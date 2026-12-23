@@ -153,6 +153,7 @@ jobs:
           path: |
             ui-home.png
             ui-scrolled.png
+            ui-fail.png
             ui-*.xml
             ui-dump-all.txt
             logcat.txt

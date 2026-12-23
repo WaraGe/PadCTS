@@ -43,7 +43,7 @@ done
 for needle in "adb install -r" "am start -W" "screencap" "logcat -d -b crash" "uiautomator dump" "pm grant"; do
   if grep -qF "$needle" "$SMOKE"; then ok "emulator-smoke.sh has: $needle"; else fail "emulator-smoke.sh missing: $needle"; fi
 done
-for f in "ui-home.png" "ui-scrolled.png" "ui-dump-all.txt" "logcat.txt" "logcat-crash.txt"; do
+for f in "ui-home.png" "ui-scrolled.png" "ui-fail.png" "ui-dump-all.txt" "logcat.txt" "logcat-crash.txt"; do
   if grep -qF "$f" "$BUILD" && grep -qF "$f" "$SMOKE"; then
     ok "artifact wiring: $f"
   else
@@ -83,10 +83,10 @@ if grep -qF 'grep -qF "$PKG" "$OUT/logcat-crash.txt"' "$SMOKE" && grep -qF 'grep
 else
   fail "smoke crash checks are not scoped to $PKG"
 fi
-if grep -qF "trap cleanup EXIT" "$SMOKE" && grep -qF "ui-fail.png" "$SMOKE"; then
-  ok "failure artifacts are collected on exit"
+if grep -qF "trap cleanup EXIT" "$SMOKE" && grep -qF "ui-fail.png" "$SMOKE" && grep -qF "ui-fail.png" "$BUILD"; then
+  ok "failure artifacts are collected on exit and uploaded (ui-fail.png)"
 else
-  fail "emulator-smoke.sh has no failure cleanup trap"
+  fail "emulator-smoke.sh has no failure cleanup trap or build.yml does not upload ui-fail.png"
 fi
 if grep -qF "'ci/**'" "$BUILD"; then
   ok "build.yml push paths include ci/**"

@@ -669,8 +669,12 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.8", manifest.contains("android:versionName=\"0.1.8\""));
-    ok("manifest versionCode 9", manifest.contains("android:versionCode=\"9\""));
+    ok("manifest versionName 0.1.9", manifest.contains("android:versionName=\"0.1.9\""));
+    ok("manifest versionCode 10", manifest.contains("android:versionCode=\"10\""));
+    ok(
+        "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
+        manifest.contains(
+            "android:configChanges=\"uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|fontScale|density|locale|layoutDirection\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));

@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.8** (실기기 검증 전 prerelease · 순정 복구 실패 시 초기값 백업 보존·su 안내 문구 개선 빌드)
+버전: **v0.1.9** (실기기 검증 전 prerelease · 구성 변경 시 진행 중 작업 유지·CI 실패 스크린샷 업로드 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 306체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 307체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.8.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.8.apk
-zipalign -c 4 PadCTS-0.1.8.apk
+  --out PadCTS-0.1.9.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.9.apk
+zipalign -c 4 PadCTS-0.1.9.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,14 @@ zipalign -c 4 PadCTS-0.1.8.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.9)
+
+- 구성 변경 생명주기 수정 빌드: `dev.warage.padcts` v0.1.9 (versionCode 10), minSdk 28, targetSdk 35
+- **글꼴 크기·화면 배율·언어 변경으로 액티비티가 재생성되면 진행 중인 설정·트리거·감시 작업이 끊기던 문제 (`AndroidManifest.xml`)**: `configChanges`에 `fontScale|density|locale|layoutDirection`이 없어, 백그라운드에서 이 설정들을 바꾸면 액티비티가 파괴(`worker.shutdown()`, 실행 중인 `su` 작업은 계속 돌고 결과는 버려짐)되고 다시 열면 `busy=false`로 시작해 설정 작업을 겹쳐 실행하거나 감시 상태 표시가 실제 서비스와 어긋날 수 있었음 → 네 항목을 `configChanges`에 추가해 재생성 없이 `onConfigurationChanged()`→`render()`로 다시 그림(작업·상태 유지)
+- **CI 스모크 실패 스크린샷(`ui-fail.png`)이 아티팩트에 올라가지 않던 문제 (`ci/build.yml`)**: 스크립트 `cleanup()`은 실패 시 `ui-fail.png`를 만들지만 `Upload UI smoke-test artifacts` path 목록에 빠져 있어 실패 화면만 유실됨 → `ui-fail.png` 추가, `tests/ci-test.sh`에서 업로드 목록 포함 검사
+- 테스트: JVM 306 → **307체크**(매니페스트 0.1.9/10, `configChanges` 검사), `padcts.sh` 53체크, CI 도우미 37 → **38체크**(아티팩트 목록 검사에 `ui-fail.png` 추가)
+- 알려진 미검증: OPD2515 실기기 동작(정식 `v1.0.0` 보류 사유)
 
 ## 변경점 (v0.1.8)
 
