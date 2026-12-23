@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
   private String triggerOutput;
 
   private boolean watchBusy;
+  private boolean firstResume = true;
 
   // ---------------------------------------------------------------- lifecycle
 
@@ -101,6 +102,19 @@ public final class MainActivity extends Activity {
     out.putString("notice", notice);
     out.putString("problem", problem);
     out.putString("triggerOutput", triggerOutput);
+  }
+
+  @Override
+  protected void onResume() {
+    super.onResume();
+    if (firstResume) {
+      firstResume = false;
+      return;
+    }
+    // The watcher can also stop outside this screen (notification [끄기], a dead root logcat loop,
+    // process cleanup). Re-read status on return so the button, callout and status card are not
+    // left showing the state from before.
+    if (!busy && !triggering && !watchBusy && status != null) refreshStatusQuiet();
   }
 
   @Override
@@ -494,8 +508,8 @@ public final class MainActivity extends Activity {
     final boolean watching = watcherRunning(status);
     Button watchBtn =
         watching
-            ? Views.dangerButton(watchRow, "Breeno 로그 감시 끄기", this::onWatchToggle)
-            : Views.primaryButton(watchRow, "Breeno 로그 감시 켜기", this::onWatchToggle);
+            ? Views.dangerButton(watchRow, "Breeno 로그 감시 끄기", () -> onWatchToggle(true))
+            : Views.primaryButton(watchRow, "Breeno 로그 감시 켜기", () -> onWatchToggle(false));
     boolean watchEnabled = !busy && !watchBusy && status != null && status.rootOk;
     watchBtn.setEnabled(watchEnabled);
     watchBtn.setAlpha(watchEnabled ? 1f : 0.45f);
@@ -763,9 +777,15 @@ public final class MainActivity extends Activity {
         });
   }
 
-  private void onWatchToggle() {
+  /**
+   * {@code stop} comes from the button label that was on screen when the user tapped it ({@link
+   * #watcherRunning}). Re-deciding stop vs start from the live flag here made a visible [끄기]
+   * button start the watcher again when the service had already stopped meanwhile (the notification
+   * [끄기] action, or a dead root logcat loop) while this screen still held the old status.
+   */
+  private void onWatchToggle(boolean stop) {
     if (watchBusy || busy || status == null) return;
-    if (watcherRunning(status)) {
+    if (stop) {
       watchBusy = true;
       notice = null;
       problem = null;

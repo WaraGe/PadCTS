@@ -667,8 +667,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.4", manifest.contains("android:versionName=\"0.1.4\""));
-    ok("manifest versionCode 5", manifest.contains("android:versionCode=\"5\""));
+    ok("manifest versionName 0.1.5", manifest.contains("android:versionName=\"0.1.5\""));
+    ok("manifest versionCode 6", manifest.contains("android:versionCode=\"6\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -734,7 +734,22 @@ public final class PadCtsTest {
         "UI cleans an orphan watcher pid left by a killed process through the service lock",
         main.contains("cleanOrphanWatcher(MainActivity.this")
             && main.contains("WatcherService.stopOrphanIfIdle(")
-            && main.contains("new CtsRepository(c).stopWatcherProcess();"));}
+            && main.contains("new CtsRepository(c).stopWatcherProcess();"));
+    ok(
+        "watch button carries the rendered action: [끄기] stops, [켜기] starts",
+        main.contains("Views.dangerButton(watchRow, \"Breeno 로그 감시 끄기\", () -> onWatchToggle(true))")
+            && main.contains("Views.primaryButton(watchRow, \"Breeno 로그 감시 켜기\", () -> onWatchToggle(false))")
+            && main.contains("private void onWatchToggle(boolean stop) {"));
+    ok(
+        "watch toggle no longer re-decides stop/start from the live flag",
+        !main.contains("private void onWatchToggle() {")
+            && main.contains("if (watchBusy || busy || status == null) return;\n    if (stop) {"));
+    ok(
+        "MainActivity refreshes stale watch status when resumed",
+        main.contains("protected void onResume() {")
+            && main.contains("if (firstResume) {")
+            && main.contains("!busy && !triggering && !watchBusy && status != null) refreshStatusQuiet();"));
+  }
 
   private static String repeat(String s, int n) {
     StringBuilder sb = new StringBuilder();

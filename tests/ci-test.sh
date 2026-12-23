@@ -70,6 +70,30 @@ for f in "ui-dump-all.txt" "logcat.txt" "logcat-crash.txt"; do
   fi
 done
 
+echo "[4b] smoke crash checks are per-run and scoped to PadCTS"
+# Buffers must be cleared right before launch so stale boot-time system crashes are not read as
+# PadCTS crashes, and only a crash naming this package may fail the test.
+if grep -qF "adb logcat -b crash -c" "$SMOKE" && grep -qF "adb logcat -c" "$SMOKE"; then
+  ok "buffers are cleared after install and before launch"
+else
+  fail "emulator-smoke.sh does not clear logcat/crash buffers before launching"
+fi
+if grep -qF 'grep -qF "$PKG" "$OUT/logcat-crash.txt"' "$SMOKE" && grep -qF 'grep -qF "Process: $PKG" "$OUT/logcat.txt"' "$SMOKE"; then
+  ok "crash / FATAL checks only match PadCTS's own package"
+else
+  fail "smoke crash checks are not scoped to $PKG"
+fi
+if grep -qF "trap cleanup EXIT" "$SMOKE" && grep -qF "ui-fail.png" "$SMOKE"; then
+  ok "failure artifacts are collected on exit"
+else
+  fail "emulator-smoke.sh has no failure cleanup trap"
+fi
+if grep -qF "'ci/**'" "$BUILD"; then
+  ok "build.yml push paths include ci/**"
+else
+  fail "build.yml push paths do not include ci/** (ci/emulator-smoke.sh changes would not trigger CI)"
+fi
+
 echo ""
 if [ "$fails" -gt 0 ]; then
   echo "FAIL: CI helper tests ($passes passed, $fails failed)" >&2

@@ -47,6 +47,28 @@ dump() {
 log "installing $APK"
 adb install -r "$APK"
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+
+# Keep failure artifacts: dump both log buffers (and a screenshot) whenever the run fails before
+# the final checks so the uploaded artifacts still explain why.
+cleanup() {
+  rc=$?
+  set +e
+  if [ "$rc" -ne 0 ]; then
+    log "collecting artifacts (rc=$rc)"
+    adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
+    adb logcat -d -b crash > "$OUT/logcat-crash.txt" 2>/dev/null
+    adb exec-out screencap -p > "$OUT/ui-fail.png" 2>/dev/null
+  fi
+  if [ "$rc" -eq 0 ]; then log "PASS"; else log "FAIL (rc=$rc)"; fi
+  exit "$rc"
+}
+trap cleanup EXIT
+
+# Start from empty log buffers right before launch: whatever ends up in them after this point came
+# from this run, so unrelated boot-time crashes on the emulator image cannot fail the test.
+adb logcat -c || true
+adb logcat -b crash -c || true
+
 adb shell am start -W -n "$ACTIVITY"
 sleep 5
 PID=$(adb shell pidof "$PKG" | tr -d '\r' || true)
@@ -78,19 +100,20 @@ for text in "지금 상태" "원클릭 설정" "서클 투 서치 테스트" "�
   fi
 done
 
-# No fatal crash: empty crash buffer, no FATAL EXCEPTION, process still alive.
-# Dumps go to files first: piping a large adb dump into `grep -q` under `set -o pipefail` lets
-# grep exit early, the writer hit SIGPIPE, and the pipeline report a false failure.
+# No fatal crash from PadCTS: the buffers were cleared right before launch, and only crashes that
+# name this package fail the test (an unrelated system-process crash on the emulator image must
+# not). Dumps go to files first: piping a large adb dump into `grep -q` under `set -o pipefail`
+# lets grep exit early, the writer hit SIGPIPE, and the pipeline report a false failure.
 adb logcat -d -b crash > "$OUT/logcat-crash.txt" 2>/dev/null || true
 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
-if [ -s "$OUT/logcat-crash.txt" ]; then
-  log "crash buffer is not empty:"
+if [ -s "$OUT/logcat-crash.txt" ] && grep -qF "$PKG" "$OUT/logcat-crash.txt"; then
+  log "crash buffer mentions $PKG:"
   cat "$OUT/logcat-crash.txt"
   exit 1
 fi
-if grep -qF "FATAL EXCEPTION" "$OUT/logcat.txt"; then
-  log "FATAL EXCEPTION found in logcat:"
-  grep -n -A8 "FATAL EXCEPTION" "$OUT/logcat.txt" || true
+if grep -qF "Process: $PKG" "$OUT/logcat.txt"; then
+  log "FATAL EXCEPTION for $PKG found in logcat:"
+  grep -n -A8 "Process: $PKG" "$OUT/logcat.txt" || true
   exit 1
 fi
 PID2=$(adb shell pidof "$PKG" | tr -d '\r' || true)

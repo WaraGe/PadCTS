@@ -12,6 +12,7 @@ on:
       - 'res/**'
       - 'assets/**'
       - 'tests/**'
+      - 'ci/**'
       - 'AndroidManifest.xml'
       - 'build.sh'
       - '.github/workflows/build.yml'

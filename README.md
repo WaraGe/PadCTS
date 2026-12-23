@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.4** (실기기 검증 전 prerelease · 배포 원자성·감시 스레드 안전 빌드)
+버전: **v0.1.5** (실기기 검증 전 prerelease · 감시 토글 상태 불일치 수정·CI 스모크 신뢰성 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 294체크 + padcts.sh 53체크 + CI 도우미 33체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 297체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.4.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.4.apk
-zipalign -c 4 PadCTS-0.1.4.apk
+  --out PadCTS-0.1.5.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.5.apk
+zipalign -c 4 PadCTS-0.1.5.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -121,7 +121,7 @@ zipalign -c 4 PadCTS-0.1.4.apk
 `ci/build.yml`은 `.github/workflows/build.yml`로 복사해 쓰는 워크플로 사본입니다(GitHub 연결 앱 토큰에 `workflows` 권한이 없으면 GitHub 웹 UI에서 한 번 복사해 넣어 주세요).
 
 - **test-and-build**: JVM/셸 테스트 → API 35 빌드 → 권한 최소성 검증 → (시크릿 있으면) 릴리스 서명 → 아티팩트 업로드
-- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)가 `script: bash ci/emulator-smoke.sh` 한 줄로 스모크 스크립트를 실행(이 액션은 다중 줄 `script:`를 줄마다 별도 `sh -c`로 쪼개므로 파일로 분리) → APK 설치 → `MainActivity` 실행 → 5초 뒤 PID 생존 → 스크롤하며 `uiautomator` 덤프 병합해 한국어 카드 문구 검증 → `ui-home.png`·`ui-scrolled.png` → crash 버퍼 공백·`FATAL EXCEPTION` 없음 → 아티팩트 업로드
+- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)가 `script: bash ci/emulator-smoke.sh` 한 줄로 스모크 스크립트를 실행(이 액션은 다중 줄 `script:`를 줄마다 별도 `sh -c`로 쪼개므로 파일로 분리) → APK 설치 → 실행 직전 `logcat`/crash 버퍼 비움 → `MainActivity` 실행 → 5초 뒤 PID 생존 → 스크롤하며 `uiautomator` 덤프 병합해 한국어 카드 문구 검증 → `ui-home.png`·`ui-scrolled.png` → **PadCTS(`dev.warage.padcts`) 패키지의** crash/FATAL만 실패로 판정 → 실패 시에도 `trap`으로 `logcat.txt`·`logcat-crash.txt`·`ui-fail.png` 수집 → 아티팩트 업로드
 
 저장소 시크릿에 `PADCTS_KEYSTORE_BASE64`, `PADCTS_KEYSTORE_PASSWORD`, `PADCTS_KEY_ALIAS`, `PADCTS_KEY_PASSWORD`가 있으면 서명 APK까지 만듭니다(없으면 CI 스모크 테스트용 임시 키로 서명). **키스토어와 비밀번호는 절대 커밋하지 마세요.**
 
@@ -136,6 +136,13 @@ zipalign -c 4 PadCTS-0.1.4.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.5)
+
+- **알림 [끄기]로 감시를 끈 뒤 화면의 [끄기] 버튼을 누르면 감시가 다시 켜지던 문제 (`MainActivity`)**: 버튼은 렌더링 시점의 `watcherRunning(status)`로 “끄기/켜기” 문구가 정해지는데, 클릭 핸들러 `onWatchToggle()`은 누른 순간 같은 조건을 다시 계산해 정지/시작을 갈랐음 → 알림 패널 [끄기]로 서비스가 멈춘 뒤(`running=false`) 화면에 남은 [끄기] 버튼을 누르면 시작 경로로 가서 감시가 되살아남(루트 `logcat` 루프가 EOF로 끝난 뒤에도 동일). 버튼이 렌더링된 동작을 그대로 전달(`() -> onWatchToggle(true/false)`)하고, `onWatchToggle(boolean stop)`은 [끄기]이면 살아 있는 상태와 무관하게 정지·`watch-stop` 정리·상태 재확인을 수행.
+- **`onResume()` 상태 재확인 (`MainActivity`)**: 첫 실행 이후 `busy`/`triggering`/`watchBusy`가 아닐 때 화면으로 돌아오면 `refreshStatusQuiet()`로 상태를 다시 읽어, 알림 [끄기]·로그 루프 종료·프로세스 정리로 바뀐 감시 상태를 버튼·안내·상태 카드에 반영.
+- **CI 스모크 신뢰성 (`ci/emulator-smoke.sh`·`ci/build.yml`)**: 설치 직후·실행 직전 `adb logcat -c`/`adb logcat -b crash -c`로 버퍼를 비우고, crash/FATAL 판정을 `dev.warage.padcts` 패키지를 가리키는 크래시만으로 한정(무관한 시스템 크래시로 실패하지 않음). 실패 시 `trap cleanup EXIT`로 `logcat.txt`·`logcat-crash.txt`·`ui-fail.png` 수집, `ci/build.yml` push 경로에 `ci/**` 추가.
+- 테스트: JVM 294 → **297체크**, `padcts.sh` 53체크, CI 도우미 33 → **37체크**, `PadCTS v0.1.5` (versionCode 6).
 
 ## 변경점 (v0.1.4)
 
