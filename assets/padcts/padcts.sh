@@ -19,6 +19,20 @@ MARKET=com.heytap.market
 is_installed() { pm path "$1" >/dev/null 2>&1; }
 is_disabled() { pm list packages -d 2>/dev/null | grep -q "^package:$1\$"; }
 
+# A pid read from watch.pid is trusted only while its live process is actually the watcher: the
+# logcat process (after `exec logcat`) or the padcts.sh watch shell just before that exec.
+# Android recycles PIDs, so a stale pidfile that now belongs to an unrelated process must never be
+# reported as running or killed.
+is_watcher_pid() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null || return 1
+  _cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null || true)
+  case "$_cmdline" in
+    *logcat*|*padcts.sh*watch*) return 0 ;;
+  esac
+  return 1
+}
+
 print_setting() {
   v=$(settings get secure "$1" 2>/dev/null | tr -d '\r' | head -n 1 || true)
   [ -n "$v" ] || v=null
@@ -52,21 +66,17 @@ cmd_status() {
   printf 'google_disabled=%s\n' "$dis"
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    case "$pid" in
-      ''|*[!0-9]*) printf 'watcher=stopped\n' ;;
-      *)
-        if kill -0 "$pid" 2>/dev/null; then
-          printf 'watcher=running\n'
-          printf 'watcher_pid=%s\n' "$pid"
-        else
-          printf 'watcher=stopped\n'
-        fi
-        ;;
-    esac
+    if is_watcher_pid "$pid"; then
+      printf 'watcher=running\n'
+      printf 'watcher_pid=%s\n' "$pid"
+    else
+      printf 'watcher=stopped\n'
+    fi
   else
     printf 'watcher=stopped\n'
   fi
-  if [ -f "$D/backup.env" ]; then printf 'backup=present\n'; else printf 'backup=absent\n'; fi
+  # An empty or half-written backup.env is not a usable backup (writes are atomic: tmp + mv).
+  if [ -s "$D/backup.env" ]; then printf 'backup=present\n'; else printf 'backup=absent\n'; fi
 }
 
 cmd_trigger() {
@@ -97,10 +107,9 @@ cmd_watch() {
 cmd_watch_stop() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    case "$pid" in
-      ''|*[!0-9]*) ;;
-      *) kill "$pid" 2>/dev/null || true ;;
-    esac
+    if is_watcher_pid "$pid"; then
+      kill "$pid" 2>/dev/null || true
+    fi
     rm -f "$PIDFILE"
     printf 'watch-stopped pid=%s\n' "${pid:-none}"
   else
@@ -111,15 +120,10 @@ cmd_watch_stop() {
 cmd_watch_status() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    case "$pid" in
-      ''|*[!0-9]*) ;;
-      *)
-        if kill -0 "$pid" 2>/dev/null; then
-          printf 'watcher=running\nwatcher_pid=%s\n' "$pid"
-          return 0
-        fi
-        ;;
-    esac
+    if is_watcher_pid "$pid"; then
+      printf 'watcher=running\nwatcher_pid=%s\n' "$pid"
+      return 0
+    fi
   fi
   printf 'watcher=stopped\n'
 }

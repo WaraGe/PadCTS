@@ -175,16 +175,24 @@ public final class Commands {
     return pmEnable(BREENO);
   }
 
-  /** Writes backup.env atomically-ish with 0600 permissions. */
+  /**
+   * Writes backup.env atomically: 0600 temp file in the same directory, then {@code mv -f}. An
+   * interrupted su command can therefore never leave a truncated backup that still looks
+   * "present" and blocks the next backup (ensureBackup never overwrites an existing one).
+   */
   public static String backupWriteScript(BackupEnv backup) {
     String content = backup.format();
     return "(umask 077; printf '%s' "
         + RootRunner.q(content)
         + " > "
+        + RootRunner.q(BACKUP + ".tmp")
+        + " && chmod 600 "
+        + RootRunner.q(BACKUP + ".tmp")
+        + " && mv -f "
+        + RootRunner.q(BACKUP + ".tmp")
+        + " "
         + RootRunner.q(BACKUP)
-        + ")\nchmod 600 "
-        + RootRunner.q(BACKUP)
-        + "\n";
+        + ")\n";
   }
 
   /** Restores every saved stock value, then removes the backup file. */

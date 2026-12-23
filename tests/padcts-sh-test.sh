@@ -55,7 +55,7 @@ done
 if printf '%s\n' "$out" | grep -q 'watcher_pid'; then fail "watcher_pid should be absent when stopped"; else ok "no watcher_pid when stopped"; fi
 
 echo "[3] status: google disabled, breeno enabled, backup present"
-: > "$D/backup.env"
+printf "# PadCTS assistant backup v1\nassistant='null'\n" > "$D/backup.env"
 FAKE_INSTALLED="com.google.android.googlequicksearchbox com.heytap.speechassist com.heytap.market" \
 FAKE_DISABLED="com.google.android.googlequicksearchbox" \
 FAKE_SET_assistant="com.other.assistant/.S" \
@@ -138,6 +138,31 @@ if [ "$out" = "watcher=stopped" ]; then ok "dead pid → stopped"; else fail "de
 run status
 if contains "$out" "watcher=stopped"; then ok "status dead pid → stopped"; else fail "status dead pid: $out"; fi
 rm -f "$D/watch.pid"
+
+echo "[11b] empty backup.env is not a usable backup"
+: > "$D/backup.env"
+FAKE_INSTALLED="" FAKE_DISABLED="" run status
+if printf '%s\n' "$out" | grep -qxF "backup=absent"; then ok "empty backup.env → backup=absent"; else fail "empty backup.env: $out"; fi
+printf "assistant='null'\n" > "$D/backup.env"
+run status
+if printf '%s\n' "$out" | grep -qxF "backup=present"; then ok "non-empty backup.env → backup=present"; else fail "non-empty backup.env: $out"; fi
+rm -f "$D/backup.env"
+
+echo "[11c] a recycled PID (live non-watcher process in watch.pid) is never trusted or killed"
+sleep 30 &
+OTHER_PID=$!
+echo "$OTHER_PID" > "$D/watch.pid"
+run watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "live non-watcher pid → stopped"; else fail "live non-watcher watch-status: $out"; fi
+run status
+if printf '%s\n' "$out" | grep -qxF "watcher=stopped"; then ok "status live non-watcher pid → stopped"; else fail "status live non-watcher pid: $out"; fi
+run watch-stop
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=$OTHER_PID"; then ok "watch-stop reports stale pid"; else fail "watch-stop stale rc=$rc out=$out"; fi
+sleep 0.2
+if kill -0 "$OTHER_PID" 2>/dev/null; then ok "watch-stop did not kill an unrelated live process"; else fail "watch-stop killed the unrelated process $OTHER_PID"; fi
+kill "$OTHER_PID" 2>/dev/null || true
+wait "$OTHER_PID" 2>/dev/null || true
+if [ -f "$D/watch.pid" ]; then fail "stale pidfile left behind"; else ok "stale pidfile removed"; fi
 
 echo "[12] unknown command exits 2"
 run bogus

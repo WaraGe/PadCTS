@@ -74,6 +74,7 @@ public final class PadCtsTest {
     status();
     logMatcher();
     gate();
+    watcherErrors();
     triggerPlan();
     assetConsistency();
 
@@ -266,7 +267,10 @@ public final class PadCtsTest {
 
     String write = Commands.backupWriteScript(tricky);
     ok("backup write uses umask 077", write.contains("umask 077"));
-    ok("backup write chmod 600", write.contains("chmod 600 '/data/adb/padcts/backup.env'"));
+    ok("backup write chmod 600 on the temp file", write.contains("chmod 600 '/data/adb/padcts/backup.env.tmp'"));
+    ok("backup write is atomic (tmp then mv)", write.contains("> '/data/adb/padcts/backup.env.tmp'")
+        && write.contains("mv -f '/data/adb/padcts/backup.env.tmp' '/data/adb/padcts/backup.env'"));
+    ok("backup write never writes backup.env in place", !write.contains("> '/data/adb/padcts/backup.env'"));
     ok("backup write quotes content", write.contains("printf '%s' '# PadCTS assistant backup v1"));
 
     String restore = Commands.restoreScript(original);
@@ -504,6 +508,44 @@ public final class PadCtsTest {
     eq("bar from different kind accepted", LogLineMatcher.ACCEPT, g5.check(LogLineMatcher.BAR, t0 + 10, t0 + 10));
     eq("power accepted after bar", LogLineMatcher.ACCEPT, g5.check(LogLineMatcher.POWER, t0 + 10, t0 + 10));
     eq("power duplicate", LogLineMatcher.DUPLICATE, g5.check(LogLineMatcher.POWER, t0 + 500, t0 + 500));
+
+    // A replayed / stale POWER line must not poison the tail rule for a real home long press.
+    LogLineMatcher.Gate g6 = new LogLineMatcher.Gate(t0, 2000);
+    eq("before-session power rejected", LogLineMatcher.BEFORE_SESSION, g6.check(LogLineMatcher.POWER, t0 - 100, t0));
+    eq("fresh home long press after rejected power accepted", LogLineMatcher.ACCEPT, g6.check(LogLineMatcher.HOME, t0 + 2, t0 + 2));
+    LogLineMatcher.Gate g7 = new LogLineMatcher.Gate(t0, 2000);
+    eq("stale power rejected", LogLineMatcher.STALE, g7.check(LogLineMatcher.POWER, t0 + 2999, t0 + 5000));
+    eq("home after stale power accepted", LogLineMatcher.ACCEPT, g7.check(LogLineMatcher.HOME, t0 + 3100, t0 + 5000));
+    eq("home duplicate within debounce", LogLineMatcher.DUPLICATE, g7.check(LogLineMatcher.HOME, t0 + 3200, t0 + 5000));
+    LogLineMatcher.Gate g8 = new LogLineMatcher.Gate(t0, 5000);
+    eq("rejected duplicate power does not move the tail", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.POWER, t0, t0));
+    eq("second power inside debounce", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.POWER, t0 + 900, t0 + 900));
+    eq("power tail still suppressed after duplicate power line", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.HOME, t0 + 902, t0 + 902));
+    eq("real home long press 1.2s later is not swallowed by the duplicate line", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.HOME, t0 + 1200, t0 + 1200));
+  }
+
+  private static void watcherErrors() {
+    System.out.println("[7b] watcher process error classification");
+    eq("null line", null, LogLineMatcher.processErrorLine(null));
+    eq("empty line", null, LogLineMatcher.processErrorLine("   "));
+    eq("system breeno line is not a watcher error",
+        null,
+        LogLineMatcher.processErrorLine(
+            "12-24 00:20:58.123  1000 12345 W ActivityManager: Unable to start service Intent { act=heytap.intent.action.ACTIVATE_SPEECH_ASSIST cmp=com.heytap.speechassist/.core.SpeechService (has extras) mCallingUid=10999 } U=0: not found"));
+    eq("unrelated system line with not found is not a watcher error",
+        null,
+        LogLineMatcher.processErrorLine("12-24 00:20:58.123  1000 12345 I OtherTag: package not found"));
+    ok("logcat error detected",
+        "logcat: Unable to open log device".equals(
+            LogLineMatcher.processErrorLine("logcat: Unable to open log device")));
+    eq("su error detected", "su: permission denied", LogLineMatcher.processErrorLine("su: permission denied"));
+    eq("sh error detected", "sh: app_process: not found", LogLineMatcher.processErrorLine("sh: app_process: not found"));
+    eq("/system/bin/sh error detected", "/system/bin/sh: logcat: inaccessible or not found",
+        LogLineMatcher.processErrorLine("/system/bin/sh: logcat: inaccessible or not found"));
+    eq("helper error detected", "padcts-helper: kind=cts accepted=false reason=no_voiceinteraction",
+        LogLineMatcher.processErrorLine("padcts-helper: kind=cts accepted=false reason=no_voiceinteraction"));
+    String longLine = "logcat: " + repeat("x", 300);
+    eq("error line truncated to 120", 120, LogLineMatcher.processErrorLine(longLine).length());
   }
 
   // ---------------------------------------------------------------- 8. trigger plan
@@ -604,6 +646,10 @@ public final class PadCtsTest {
     ok("script calls helper class", script.contains("dev.warage.padcts.helper.TriggerHelper"));
     ok("script uses app_process", script.contains("app_process -Djava.class.path"));
     ok("script writes pidfile", script.contains("watch.pid"));
+    ok("script validates a pidfile pid by its cmdline before trusting/killing it",
+        script.contains("is_watcher_pid()") && script.contains("/proc/$1/cmdline")
+            && script.contains("*logcat*|*padcts.sh*watch*"));
+    ok("script treats an empty backup.env as absent", script.contains("-s \"$D/backup.env\""));
     ok("script checks backup", script.contains("backup.env"));
     ok("script includes market", script.contains("com.heytap.market"));
     ok("script includes breeno", script.contains("com.heytap.speechassist"));
@@ -611,8 +657,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.0", manifest.contains("android:versionName=\"0.1.0\""));
-    ok("manifest versionCode 1", manifest.contains("android:versionCode=\"1\""));
+    ok("manifest versionName 0.1.1", manifest.contains("android:versionName=\"0.1.1\""));
+    ok("manifest versionCode 2", manifest.contains("android:versionCode=\"2\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));

@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.0** (실기기 검증 전 prerelease)
+버전: **v0.1.1** (실기기 검증 전 prerelease · v0.1.1 안정성 감사 빌드)
 
 ---
 
@@ -88,10 +88,11 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 
 - 1.5초 디바운스, 2초 신선도, 세션 시작 워터마크, 전원 길게→홈 꼬리 1초 중복 제거 규칙을 순수 Java(`LogLineMatcher.Gate`)로 옮겼습니다.
 - 원본 로그 내용은 저장하거나 외부로 보내지 않으며, 구조화된 이벤트 종류만 다룹니다. 알림의 **[끄기]** 또는 앱 버튼으로 `watch.pid` 프로세스를 즉시 정리합니다.
+- `watch.pid`는 PID만 믿지 않고 `/proc/<pid>/cmdline`이 `logcat`(또는 `padcts.sh watch` 셸)인지 확인한 뒤에만 감시 중으로 보고·종료합니다(PID 재사용 대비). 감시 종료 사유에는 감시 프로세스 자신(`logcat:`·`su:`·`sh:` 등)의 오류만 기록합니다.
 
 ### 3. 백업 · 순정 복구
 
-- 첫 변경 전에 `assistant`, `voice_interaction_service`, `assist_structure_enabled`, `assist_screenshot_enabled`, `breeno_state` 값을 `backup.env`(0600, single-quote 형식)에 저장합니다. 기존 백업은 덮어쓰지 않습니다.
+- 첫 변경 전에 `assistant`, `voice_interaction_service`, `assist_structure_enabled`, `assist_screenshot_enabled`, `breeno_state` 값을 `backup.env`(0600, single-quote 형식)에 저장합니다. `backup.env.tmp`에 쓴 뒤 `mv -f`로 원자적으로 교체하므로 쓰기 도중 끊겨도 기존 파일/새 파일 중 하나만 남습니다. 기존 백업은 덮어쓰지 않습니다.
 - **[순정 복구]**는 `null`이었던 값은 `settings delete`, 값이 있던 항목은 `settings put`, Breeno는 저장된 상태(활성/비활성)로 되돌린 뒤 `backup.env`를 지웁니다.
 
 ---
@@ -101,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 257체크 + padcts.sh 46체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 280체크 + padcts.sh 53체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -110,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.0.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.0.apk
-zipalign -c 4 PadCTS-0.1.0.apk
+  --out PadCTS-0.1.1.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.1.apk
+zipalign -c 4 PadCTS-0.1.1.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -135,6 +136,14 @@ zipalign -c 4 PadCTS-0.1.0.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.1)
+
+- **앱 종료 후 비동기 콜백 크래시 수정**: 종료된 Activity에서 작업 스레드에 다시 `submit`해 `RejectedExecutionException`이 나던 경로(트리거 완료 콜백, 감시 시작 900ms 뒤 새로고침, 작업 완료 콜백)를 `postUi`/`submitTask` 가드로 막았습니다. 감시 서비스 시작이 거부돼도 앱이 죽지 않고 이유를 표시합니다.
+- **PID 재사용 안전 (`padcts.sh`)**: `watch.pid`의 PID가 실제 `logcat`/`padcts.sh watch` 프로세스인지 `/proc/<pid>/cmdline`으로 확인한 뒤에만 `watcher=running`으로 보고하고 종료합니다. 재사용된 PID는 죽이지 않고 오래된 pidfile만 지웁니다.
+- **`backup.env` 원자적 쓰기**: `backup.env.tmp`(0600) → `mv -f` 교체, 빈 파일은 `backup=absent` 취급.
+- **로그 감시 게이트 정확도**: 신선도·중복 검사를 통과하지 못한(재생·오래된) POWER 줄이 1초 꼬리 규칙의 기준 시각을 덮어써 정상 HOME 길게 누르기를 삼키던 문제를 수정. 감시 종료 사유에는 감시 프로세스 자신의 오류(`logcat:`·`su:`·`sh:`·`app_process:`·`padcts-helper:`)만 기록(`LogLineMatcher.processErrorLine`).
+- 테스트: JVM 257 → **280체크**, `padcts.sh` 46 → **53체크**, `PadCTS v0.1.1` (versionCode 2).
 
 ## 변경점 (v0.1.0)
 

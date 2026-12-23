@@ -20,7 +20,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -165,15 +164,8 @@ public final class WatcherService extends Service {
   }
 
   private void notePotentialError(String line) {
-    if (lastError != null || line == null) return;
-    String l = line.toLowerCase(Locale.ROOT);
-    if (l.contains("permission denied")
-        || l.contains("not found")
-        || l.contains("logcat:")
-        || l.contains("su:")) {
-      String t = line.trim();
-      lastError = t.length() > 120 ? t.substring(0, 120) : t;
-    }
+    if (lastError != null) return;
+    lastError = LogLineMatcher.processErrorLine(line);
   }
 
   private void handleEvent(LogLineMatcher.Event e) {

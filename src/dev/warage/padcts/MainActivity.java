@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
 
     Views.caption(
         page,
-        "PadCTS v0.1.0 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS v0.1.1 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
   }
 
   // ---------------------------------------------------------------- STATUS
@@ -571,6 +571,39 @@ public final class MainActivity extends Activity {
     parent.addView(busyRow);
   }
 
+  /**
+   * True while the activity can still touch its views. Worker results and delayed refreshes are
+   * dropped after onDestroy(): the single-thread worker is shut down there, so submitting to it
+   * later (e.g. a trigger result or the 900 ms watch-start refresh arriving after the user left)
+   * would throw RejectedExecutionException on the main thread.
+   */
+  private boolean alive() {
+    return !isDestroyed() && !isFinishing();
+  }
+
+  private void postUi(Runnable r) {
+    main.post(
+        () -> {
+          if (alive()) r.run();
+        });
+  }
+
+  private void postUiDelayed(Runnable r, long delayMs) {
+    main.postDelayed(
+        () -> {
+          if (alive()) r.run();
+        },
+        delayMs);
+  }
+
+  private void submitTask(Runnable r) {
+    if (worker.isShutdown()) return;
+    try {
+      worker.submit(r);
+    } catch (java.util.concurrent.RejectedExecutionException ignored) {
+    }
+  }
+
   private void onRefreshClick() {
     if (busy || statusLoading) return;
     refreshStatus();
@@ -579,14 +612,14 @@ public final class MainActivity extends Activity {
   private void refreshStatus() {
     statusLoading = true;
     render();
-    worker.submit(
+    submitTask(
         () -> {
           CtsRepository.ReadResult rr;
           try {
             rr = new CtsRepository(MainActivity.this).readStatus();
           } catch (Throwable t) {
             final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
-            main.post(
+            postUi(
                 () -> {
                   statusLoading = false;
                   statusReadError = msg;
@@ -595,7 +628,7 @@ public final class MainActivity extends Activity {
             return;
           }
           final CtsRepository.ReadResult result = rr;
-          main.post(
+          postUi(
               () -> {
                 status = result.status;
                 statusReadError = result.error;
@@ -606,7 +639,7 @@ public final class MainActivity extends Activity {
   }
 
   private void refreshStatusQuiet() {
-    worker.submit(
+    submitTask(
         () -> {
           final CtsRepository.ReadResult rr;
           try {
@@ -614,7 +647,7 @@ public final class MainActivity extends Activity {
           } catch (Throwable t) {
             return;
           }
-          main.post(
+          postUi(
               () -> {
                 status = rr.status;
                 statusReadError = rr.error;
@@ -634,7 +667,7 @@ public final class MainActivity extends Activity {
     notice = null;
     problem = null;
     render();
-    worker.submit(
+    submitTask(
         () -> {
           CtsRepository repo = new CtsRepository(MainActivity.this);
           String n = null, p = null;
@@ -660,7 +693,7 @@ public final class MainActivity extends Activity {
           final String fn = n, fp = p;
           final StatusParser.Status stAfter = after == null ? null : after.status;
           final String errAfter = after == null ? null : after.error;
-          main.post(
+          postUi(
               () -> {
                 busy = false;
                 busyText = "";
@@ -684,6 +717,7 @@ public final class MainActivity extends Activity {
         kind,
         "앱",
         outcome -> {
+          if (!alive()) return;
           triggering = false;
           triggeringKind = null;
           triggerOutput = String.join("\n", outcome.log);
@@ -700,7 +734,7 @@ public final class MainActivity extends Activity {
       problem = null;
       render();
       WatcherService.stop(this);
-      worker.submit(
+      submitTask(
           () -> {
             CtsRepository repo = new CtsRepository(MainActivity.this);
             repo.stopWatcherProcess();
@@ -709,7 +743,7 @@ public final class MainActivity extends Activity {
             } catch (InterruptedException ignored) {
             }
             CtsRepository.ReadResult rr = repo.readStatus();
-            main.post(
+            postUi(
                 () -> {
                   watchBusy = false;
                   status = rr.status;
@@ -753,9 +787,19 @@ public final class MainActivity extends Activity {
     watchBusy = true;
     notice = null;
     render();
-    WatcherService.start(this);
-    main.postDelayed(this::refreshStatusQuiet, 900);
-    main.postDelayed(
+    try {
+      WatcherService.start(this);
+    } catch (Throwable t) {
+      // Android 12+ can refuse a foreground-service start (e.g. the app was pushed to the
+      // background in the same moment); report it instead of crashing.
+      watchBusy = false;
+      String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+      problem = "감시 서비스를 시작하지 못했어요: " + msg;
+      render();
+      return;
+    }
+    postUiDelayed(this::refreshStatusQuiet, 900);
+    postUiDelayed(
         () -> {
           watchBusy = false;
           render();

@@ -171,6 +171,30 @@ public final class LogLineMatcher {
     return t;
   }
 
+  /**
+   * Returns a short error hint when {@code line} is an error printed by the watcher's own
+   * {@code su} / {@code logcat} / helper process (stderr is merged into the same stream), else
+   * null. Ordinary system log lines are never treated as watcher errors even when they contain
+   * words like "not found" (the Breeno start failure line itself does).
+   */
+  public static String processErrorLine(String line) {
+    if (line == null) return null;
+    String t = line.trim();
+    if (t.isEmpty()) return null;
+    String l = t.toLowerCase(java.util.Locale.ROOT);
+    boolean own =
+        l.startsWith("logcat:")
+            || l.startsWith("su:")
+            || l.startsWith("sh:")
+            || l.startsWith("/system/bin/sh:")
+            || l.startsWith("app_process:")
+            || l.startsWith("app_process32:")
+            || l.startsWith("app_process64:")
+            || l.startsWith("padcts-helper:");
+    if (!own) return null;
+    return t.length() > 120 ? t.substring(0, 120) : t;
+  }
+
   private static int parseInt(String s) {
     try {
       return Integer.parseInt(s);
@@ -206,10 +230,6 @@ public final class LogLineMatcher {
 
     public int check(int kind, long entry, long now) {
       if (kind < BAR || kind > HOME) return NOT_TRIGGER;
-      if (kind == POWER) {
-        powerSeen = true;
-        lastPower = entry;
-      }
       if (entry < watermark) return BEFORE_SESSION;
       if (now < entry) return FUTURE;
       if (now - entry > maxAge) return STALE;
@@ -224,6 +244,12 @@ public final class LogLineMatcher {
       // The power long press's own caller-1000 Breeno line is part of that press, never a home long press.
       if (kind == HOME && powerSeen && entry >= lastPower && entry - lastPower < POWER_TAIL) {
         return DUPLICATE;
+      }
+      // Remember a power long press only after it passed the freshness and dedupe checks, so a
+      // replayed or stale POWER line can never swallow a real home long press that follows it.
+      if (kind == POWER) {
+        powerSeen = true;
+        lastPower = entry;
       }
       seen[kind] = true;
       last[kind] = entry;
