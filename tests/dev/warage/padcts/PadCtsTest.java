@@ -667,8 +667,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.6", manifest.contains("android:versionName=\"0.1.6\""));
-    ok("manifest versionCode 7", manifest.contains("android:versionCode=\"7\""));
+    ok("manifest versionName 0.1.7", manifest.contains("android:versionName=\"0.1.7\""));
+    ok("manifest versionCode 8", manifest.contains("android:versionCode=\"8\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -748,7 +748,10 @@ public final class PadCtsTest {
         "MainActivity refreshes stale watch status when resumed",
         main.contains("protected void onResume() {")
             && main.contains("if (firstResume) {")
-            && main.contains("!busy && !triggering && !watchBusy && status != null) refreshStatusQuiet();"));
+            && main.contains("!busy && !triggering && !watchBusy && !statusLoading) refreshStatusQuiet();"));
+    ok(
+        "a start attempt clears stale result/error callouts before validating",
+        main.contains("    // A new start attempt clears any result/error callout left by an earlier action.\n    notice = null;\n    problem = null;\n    if (!status.rootOk) {"));
     ok(
         "footer version is read from the installed package, never a hand-edited literal",
         main.contains("private String versionLabel() {")
@@ -760,6 +763,20 @@ public final class PadCtsTest {
         main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")
             && main.contains("problem = \"감시를 끄는 중 오류: \" + err;")
             && main.contains("watchBusy = false;\n                  if (result != null) {"));
+    String triggerActivity =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/TriggerActivity.java")),
+            StandardCharsets.UTF_8);
+    ok(
+        "tile trampoline remembers that it already fired across recreation",
+        triggerActivity.contains("private static final String KEY_FIRED = \"fired\";")
+            && triggerActivity.contains("out.putBoolean(KEY_FIRED, fired);")
+            && triggerActivity.contains("state.getBoolean(KEY_FIRED, false)"));
+    ok(
+        "a recreated trampoline after firing finishes instead of triggering again",
+        triggerActivity.contains(
+            "state.getBoolean(KEY_FIRED, false)")
+            && triggerActivity.contains("fired = true;\n      finish();\n      return;"));
   }
 
   private static String repeat(String s, int n) {

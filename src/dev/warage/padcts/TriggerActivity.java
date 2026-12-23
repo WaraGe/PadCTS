@@ -15,6 +15,7 @@ import android.widget.Toast;
  */
 public final class TriggerActivity extends Activity {
   private static final long FOCUS_TIMEOUT_MS = 900;
+  private static final String KEY_FIRED = "fired";
 
   private final Handler handler = new Handler(Looper.getMainLooper());
   private String kind;
@@ -29,11 +30,26 @@ public final class TriggerActivity extends Activity {
   @Override
   protected void onCreate(Bundle state) {
     super.onCreate(state);
+    if (state != null && state.getBoolean(KEY_FIRED, false)) {
+      // A configuration change (rotation, night mode, font scale) recreated the trampoline after
+      // this launch had already started its trigger. The worker keeps running in the old
+      // instance, which finishes and shows the toast; firing again here would run the whole su
+      // plan (Circle to Search / Gemini) a second time for one tile tap.
+      fired = true;
+      finish();
+      return;
+    }
     if (!readKind(getIntent())) {
       finish();
       return;
     }
     handler.postDelayed(fire, FOCUS_TIMEOUT_MS);
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle out) {
+    super.onSaveInstanceState(out);
+    out.putBoolean(KEY_FIRED, fired);
   }
 
   @Override

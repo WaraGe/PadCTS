@@ -114,7 +114,7 @@ public final class MainActivity extends Activity {
     // The watcher can also stop outside this screen (notification [끄기], a dead root logcat loop,
     // process cleanup). Re-read status on return so the button, callout and status card are not
     // left showing the state from before.
-    if (!busy && !triggering && !watchBusy && status != null) refreshStatusQuiet();
+    if (!busy && !triggering && !watchBusy && !statusLoading) refreshStatusQuiet();
   }
 
   @Override
@@ -845,6 +845,9 @@ public final class MainActivity extends Activity {
           });
       return;
     }
+    // A new start attempt clears any result/error callout left by an earlier action.
+    notice = null;
+    problem = null;
     if (!status.rootOk) {
       problem = "임시 루팅(su)을 허용해야 감시를 켤 수 있어요.";
       render();
