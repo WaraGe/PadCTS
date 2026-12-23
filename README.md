@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.2** (실기기 검증 전 prerelease · 로그 감시 수명주기 수정 빌드)
+버전: **v0.1.3** (실기기 검증 전 prerelease · 감시 재시작 경합·CI 스모크 스크립트 수정 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 285체크 + padcts.sh 53체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 288체크 + padcts.sh 53체크 + CI 도우미 33체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.2.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.2.apk
-zipalign -c 4 PadCTS-0.1.2.apk
+  --out PadCTS-0.1.3.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.3.apk
+zipalign -c 4 PadCTS-0.1.3.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -121,7 +121,7 @@ zipalign -c 4 PadCTS-0.1.2.apk
 `ci/build.yml`은 `.github/workflows/build.yml`로 복사해 쓰는 워크플로 사본입니다(GitHub 연결 앱 토큰에 `workflows` 권한이 없으면 GitHub 웹 UI에서 한 번 복사해 넣어 주세요).
 
 - **test-and-build**: JVM/셸 테스트 → API 35 빌드 → 권한 최소성 검증 → (시크릿 있으면) 릴리스 서명 → 아티팩트 업로드
-- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)로 APK 설치 → `MainActivity` 실행 → 5초 뒤 PID 생존·crash 버퍼 확인 → `uiautomator` 덤프에서 한국어 카드 문구 검증 → 실제 스크린샷 `ui-home.png` → 스크린샷·계층·logcat 아티팩트 업로드
+- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)가 `script: bash ci/emulator-smoke.sh` 한 줄로 스모크 스크립트를 실행(이 액션은 다중 줄 `script:`를 줄마다 별도 `sh -c`로 쪼개므로 파일로 분리) → APK 설치 → `MainActivity` 실행 → 5초 뒤 PID 생존 → 스크롤하며 `uiautomator` 덤프 병합해 한국어 카드 문구 검증 → `ui-home.png`·`ui-scrolled.png` → crash 버퍼 공백·`FATAL EXCEPTION` 없음 → 아티팩트 업로드
 
 저장소 시크릿에 `PADCTS_KEYSTORE_BASE64`, `PADCTS_KEYSTORE_PASSWORD`, `PADCTS_KEY_ALIAS`, `PADCTS_KEY_PASSWORD`가 있으면 서명 APK까지 만듭니다(없으면 CI 스모크 테스트용 임시 키로 서명). **키스토어와 비밀번호는 절대 커밋하지 마세요.**
 
@@ -136,6 +136,12 @@ zipalign -c 4 PadCTS-0.1.2.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.3)
+
+- **빠른 끄기→켜기 시 새 감시가 이전 정리 스레드에 죽던 경합 (`WatcherService`)**: `WATCH_STOP_LOCK` + `generation`으로 `watch-stop` 재시도를 자기 세대에 묶음. 새 서비스가 시작(`running=true`, 새 세대)하면 이전 정리 스레드는 즉시 중지. `startLoop`는 이전 감시 정리와 새 `su logcat` 시작을 같은 잠금 안에서 수행. 고아 정리(`cleanOrphanWatcher`)는 `WatcherService.stopOrphanIfIdle(...)`로 직렬화하고 실제로 정리했을 때만 `watch_on`을 내림.
+- **CI `ui-smoke-test` 실행 불가 수정 (`ci/build.yml` → `ci/emulator-smoke.sh`)**: android-emulator-runner는 다중 줄 `script:`를 줄마다 별도 `sh -c`로 실행해 변수·함수·`for`가 깨짐 → `script: bash ci/emulator-smoke.sh` 한 줄로 교체. `pipefail` 아래에서 큰 `dumpsys`/`logcat`을 파이프로 `grep -q`에 넘기지 않고 파일 저장 후 grep.
+- 테스트: JVM 285 → **288체크**, `padcts.sh` 53체크, CI 도우미 신규 **33체크** (`tests/ci-test.sh`), `PadCTS v0.1.3` (versionCode 4).
 
 ## 변경점 (v0.1.2)
 

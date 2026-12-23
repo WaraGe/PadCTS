@@ -657,8 +657,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.2", manifest.contains("android:versionName=\"0.1.2\""));
-    ok("manifest versionCode 3", manifest.contains("android:versionCode=\"3\""));
+    ok("manifest versionName 0.1.3", manifest.contains("android:versionName=\"0.1.3\""));
+    ok("manifest versionCode 4", manifest.contains("android:versionCode=\"4\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -672,10 +672,23 @@ public final class PadCtsTest {
             StandardCharsets.UTF_8);
     ok(
         "watcher thread re-checks stopping after the su logcat process starts",
-        watcher.contains("if (stopping) {") && watcher.contains("stopWatcherProcessWithRetry();"));
+        watcher.contains("if (stopping) {") && watcher.contains("stopWatcherProcessWithRetry(gen);"));
     ok(
         "watcher cleanup retries watch-stop so a just-started pidfile is caught",
         watcher.contains("for (int attempt = 0; attempt < 5; attempt++)"));
+    ok(
+        "watcher start and destroy cleanup share one lock and a generation counter",
+        watcher.contains("private static final Object WATCH_STOP_LOCK = new Object();")
+            && watcher.contains("private static volatile int generation;")
+            && watcher.contains("synchronized (WATCH_STOP_LOCK)"));
+    ok(
+        "old cleanup stops retrying once a newer watcher owns the slot",
+        watcher.contains("if (running || gen != generation) return;")
+            && watcher.contains("if (running || gen != generation) return false;")
+            && watcher.contains("final int gen = ++generation;"));
+    ok(
+        "orphan cleanup is serialized with a watcher start",
+        watcher.contains("static boolean stopOrphanIfIdle(Runnable stopAction)"));
     ok(
         "watcher finishLoop only reports when not stopping",
         watcher.contains("private void finishLoop() {\n    if (stopping) return;"));
@@ -687,9 +700,10 @@ public final class PadCtsTest {
         "UI trusts watcher=running only while the service is alive in this process",
         main.contains("st != null && st.watcherRunning && WatcherService.running"));
     ok(
-        "UI cleans an orphan watcher pid left by a killed process",
-        main.contains("cleanOrphanWatcher(MainActivity.this") &&
-            main.contains("new CtsRepository(c).stopWatcherProcess();"));}
+        "UI cleans an orphan watcher pid left by a killed process through the service lock",
+        main.contains("cleanOrphanWatcher(MainActivity.this")
+            && main.contains("WatcherService.stopOrphanIfIdle(")
+            && main.contains("new CtsRepository(c).stopWatcherProcess();"));}
 
   private static String repeat(String s, int n) {
     StringBuilder sb = new StringBuilder();

@@ -26,5 +26,8 @@ echo "== Running JVM unit tests =="
 echo "== Running padcts.sh tests =="
 sh tests/padcts-sh-test.sh
 
+echo "== Running CI helper tests =="
+sh tests/ci-test.sh
+
 echo ""
 echo "ALL TESTS PASSED"

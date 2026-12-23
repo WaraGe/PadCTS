@@ -43,6 +43,19 @@ public final class WatcherService extends Service {
 
   static volatile boolean running;
 
+  /**
+   * Serializes watcher start, destroy cleanup and orphan cleanup. An old instance's retrying
+   * watch-stop must never overlap the start of a new watcher, otherwise a quick stop→start
+   * sequence lets the old cleanup kill the freshly started root logcat.
+   */
+  private static final Object WATCH_STOP_LOCK = new Object();
+
+  /**
+   * Bumped on every watcher start and service destroy. Cleanup work is bound to the generation
+   * it owns and stops as soon as a newer watcher service takes over the pidfile.
+   */
+  private static volatile int generation;
+
   private volatile Process proc;
   private Thread reader;
   private volatile boolean stopping;
@@ -89,11 +102,12 @@ public final class WatcherService extends Service {
     startForegroundCompat("Breeno 로그 감시 준비 중…");
     if (!running) {
       running = true;
+      final int gen = ++generation;
       getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
           .edit()
           .putBoolean(KEY_WATCH_ON, true)
           .apply();
-      startLoop();
+      startLoop(gen);
     }
     return START_NOT_STICKY;
   }
@@ -112,7 +126,7 @@ public final class WatcherService extends Service {
     }
   }
 
-  private void startLoop() {
+  private void startLoop(final int gen) {
     stopping = false;
     lastError = null;
     Thread t =
@@ -120,27 +134,32 @@ public final class WatcherService extends Service {
             () -> {
               resolveIds();
               RootRunner root = new RootRunner();
-              root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
-              try {
-                proc =
-                    new ProcessBuilder("su", "-c", Commands.watchScript())
-                        .redirectErrorStream(true)
-                        .start();
-              } catch (IOException e) {
-                lastError = "su 실행 실패: " + e.getMessage();
-                finishLoop();
-                return;
+              synchronized (WATCH_STOP_LOCK) {
+                if (stopping || gen != generation) return;
+                root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
+                if (stopping || gen != generation) return; // destroyed while the pre-flight su ran
+                try {
+                  proc =
+                      new ProcessBuilder("su", "-c", Commands.watchScript())
+                          .redirectErrorStream(true)
+                          .start();
+                } catch (IOException e) {
+                  lastError = "su 실행 실패: " + e.getMessage();
+                  finishLoop();
+                  return;
+                }
               }
               if (stopping) {
-                // The service was destroyed while the pre-flight su call was running: kill this
-                // just-started watcher instead of leaving an orphan root logcat behind.
+                // The service was destroyed right after this watcher started: kill it instead of
+                // leaving an orphan root logcat behind. The destroy cleanup thread owns the kill
+                // (this generation is already stale), this only stops the local process handle.
                 final Process started = proc;
                 proc = null;
                 try {
                   if (started != null) started.destroyForcibly();
                 } catch (Throwable ignored) {
                 }
-                stopWatcherProcessWithRetry();
+                stopWatcherProcessWithRetry(gen);
                 return;
               }
               readLoop();
@@ -278,8 +297,13 @@ public final class WatcherService extends Service {
    * Kills the root-side watcher recorded in watch.pid, retrying briefly so a watcher shell that
    * was just started has time to write its pidfile. Called whenever the service is destroyed so
    * no orphan root logcat can survive and keep reporting watcher=running.
+   *
+   * <p>The retries belong to {@code gen}: as soon as a newer watcher service starts
+   * (running=true or a newer generation), the loop stops. Without this, a stop→start sequence
+   * within a couple of seconds let the old instance's retrying watch-stop kill the watcher that
+   * the new instance had just started.
    */
-  private static void stopWatcherProcessWithRetry() {
+  private static void stopWatcherProcessWithRetry(int gen) {
     for (int attempt = 0; attempt < 5; attempt++) {
       try {
         Thread.sleep(200);
@@ -287,14 +311,36 @@ public final class WatcherService extends Service {
         Thread.currentThread().interrupt();
         return;
       }
+      if (running || gen != generation) return;
+      if (stopWatcherIfOwner(gen)) return;
+    }
+  }
+
+  /** Runs watch-stop under the shared lock, only while {@code gen} still owns the watcher slot. */
+  private static boolean stopWatcherIfOwner(int gen) {
+    synchronized (WATCH_STOP_LOCK) {
+      if (running || gen != generation) return false;
       RootRunner.Result r;
       try {
         r = new RootRunner().su(Commands.watchStopScript(), 5);
       } catch (Throwable ignored) {
-        continue;
+        return false;
       }
       String out = r == null ? "" : r.combined();
-      if (out.contains("watch-stopped pid=") && !out.contains("pid=none")) return;
+      return out.contains("watch-stopped pid=") && !out.contains("pid=none");
+    }
+  }
+
+  /**
+   * Runs a root watch-stop for an orphaned pidfile only while no watcher service is alive in this
+   * process. Serialized with startLoop()/onDestroy() so an orphan cleanup can never kill a watcher
+   * that a new onStartCommand just started. Returns true when the stop action ran.
+   */
+  static boolean stopOrphanIfIdle(Runnable stopAction) {
+    synchronized (WATCH_STOP_LOCK) {
+      if (running) return false;
+      stopAction.run();
+      return true;
     }
   }
 
@@ -316,6 +362,7 @@ public final class WatcherService extends Service {
   public void onDestroy() {
     stopping = true;
     running = false;
+    final int gen = ++generation;
     final Process p = proc;
     proc = null;
     getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
@@ -326,7 +373,7 @@ public final class WatcherService extends Service {
         new Thread(
             () -> {
               try {
-                stopWatcherProcessWithRetry();
+                stopWatcherProcessWithRetry(gen);
               } catch (Throwable ignored) {
               }
               if (p != null) p.destroyForcibly();

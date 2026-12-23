@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
 
     Views.caption(
         page,
-        "PadCTS v0.1.2 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS v0.1.3 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
   }
 
   // ---------------------------------------------------------------- STATUS
@@ -622,13 +622,21 @@ public final class MainActivity extends Activity {
   /**
    * A watch.pid watcher counts as running in padcts.sh while our service is not running in this
    * process: that is an orphan from a killed app process. Kill it so the next start is clean.
+   * The stop goes through {@link WatcherService#stopOrphanIfIdle} so it is serialized with a
+   * watcher service that may be starting at the same moment and can never kill that new watcher.
    */
   private static void cleanOrphanWatcher(Context c, StatusParser.Status st) {
     if (st == null || !st.watcherRunning || WatcherService.running) return;
+    boolean stopped = false;
     try {
-      new CtsRepository(c).stopWatcherProcess();
+      stopped =
+          WatcherService.stopOrphanIfIdle(
+              () -> {
+                new CtsRepository(c).stopWatcherProcess();
+              });
     } catch (Throwable ignored) {
     }
+    if (!stopped) return;
     c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
         .edit()
         .putBoolean(WatcherService.KEY_WATCH_ON, false)

@@ -140,61 +140,10 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none
-          script: |
-            set -euo pipefail
-            APK=$(ls ci-apk/*.apk | head -n 1)
-            echo "Installing $APK"
-            adb install -r "$APK"
-            adb shell pm grant dev.warage.padcts android.permission.POST_NOTIFICATIONS || true
-            adb shell am start -W -n dev.warage.padcts/.MainActivity
-            sleep 5
-            PID=$(adb shell pidof dev.warage.padcts | tr -d '\r')
-            echo "MainActivity PID after 5s: $PID"
-            test -n "$PID"
-            # Real screenshot of the home screen (top cards).
-            adb exec-out screencap -p > ui-home.png
-            test -s ui-home.png
-            # Dump the uiautomator hierarchy while scrolling through every card and aggregate it.
-            : > ui-dump-all.txt
-            dump() {
-              adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-              adb pull /sdcard/window.xml "$1" >/dev/null 2>&1 || true
-              [ -f "$1" ] && cat "$1" >> ui-dump-all.txt
-            }
-            dump ui-home.xml
-            for i in 1 2 3 4 5 6; do
-              adb shell input swipe 540 1900 540 600 250
-              sleep 1
-              dump "ui-scroll-$i.xml"
-            done
-            adb exec-out screencap -p > ui-scrolled.png
-            test -s ui-scrolled.png
-            # Korean card text must render cleanly in the hierarchy.
-            for text in "지금 상태" "원클릭 설정" "서클 투 서치 테스트" "빠른 설정 타일" "Breeno 로그 감시" "정직한 한계"; do
-              if grep -q "$text" ui-dump-all.txt; then
-                echo "OK: $text"
-              else
-                echo "MISSING in UI hierarchy: $text"
-                exit 1
-              fi
-            done
-            # No fatal crash: empty crash buffer, no FATAL EXCEPTION, process still alive.
-            adb logcat -d -b crash > logcat-crash.txt || true
-            adb logcat -d > logcat.txt || true
-            if [ -s logcat-crash.txt ]; then
-              echo "Crash buffer is not empty:"
-              cat logcat-crash.txt
-              exit 1
-            fi
-            if grep -q "FATAL EXCEPTION" logcat.txt; then
-              echo "FATAL EXCEPTION found in logcat:"
-              grep -n -A8 "FATAL EXCEPTION" logcat.txt
-              exit 1
-            fi
-            PID2=$(adb shell pidof dev.warage.padcts | tr -d '\r')
-            echo "MainActivity PID at end: $PID2"
-            test -n "$PID2"
-            echo "UI smoke test passed"
+          # One line on purpose: android-emulator-runner splits a multi-line `script:` into
+          # separate `sh -c` lines (no shared variables, functions or loops). The test lives in
+          # ci/emulator-smoke.sh instead.
+          script: bash ci/emulator-smoke.sh
       - name: Upload UI smoke-test artifacts (screenshots, hierarchy, logcat)
         if: always()
         uses: actions/upload-artifact@v4
