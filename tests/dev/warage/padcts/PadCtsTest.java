@@ -208,8 +208,18 @@ public final class PadCtsTest {
     eq("triggerDirectScript cts", "sh '/data/adb/padcts/padcts.sh' trigger cts", Commands.triggerDirectScript("cts"));
     eq("triggerDirectScript gemini", "sh '/data/adb/padcts/padcts.sh' trigger gemini", Commands.triggerDirectScript("gemini"));
     ok("triggerDirectScript rejects unknown", threw(() -> Commands.triggerDirectScript("other")));
-    ok("deployScriptScript redirects", Commands.deployScriptScript().contains("cat > '/data/adb/padcts/padcts.sh' && chmod 755"));
-    ok("deployHelperScript redirects", Commands.deployHelperScript().contains("cat > '/data/adb/padcts/trigger-helper.dex' && chmod 644"));
+    String deployScript = Commands.deployScriptScript();
+    eq(
+        "deployScriptScript stages to .new then renames",
+        "mkdir -p '/data/adb/padcts' && cat > '/data/adb/padcts/padcts.sh.new' && chmod 755 '/data/adb/padcts/padcts.sh.new' && mv -f '/data/adb/padcts/padcts.sh.new' '/data/adb/padcts/padcts.sh'",
+        deployScript);
+    ok("deployScriptScript never truncates the live script", !deployScript.contains("cat > '/data/adb/padcts/padcts.sh'"));
+    String deployHelper = Commands.deployHelperScript();
+    eq(
+        "deployHelperScript stages to .new then renames",
+        "mkdir -p '/data/adb/padcts' && cat > '/data/adb/padcts/trigger-helper.dex.new' && chmod 644 '/data/adb/padcts/trigger-helper.dex.new' && mv -f '/data/adb/padcts/trigger-helper.dex.new' '/data/adb/padcts/trigger-helper.dex'",
+        deployHelper);
+    ok("deployHelperScript never truncates the live dex", !deployHelper.contains("cat > '/data/adb/padcts/trigger-helper.dex'"));
   }
 
   // ---------------------------------------------------------------- 4. backup.env
@@ -657,8 +667,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.3", manifest.contains("android:versionName=\"0.1.3\""));
-    ok("manifest versionCode 4", manifest.contains("android:versionCode=\"4\""));
+    ok("manifest versionName 0.1.4", manifest.contains("android:versionName=\"0.1.4\""));
+    ok("manifest versionCode 5", manifest.contains("android:versionCode=\"5\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -692,10 +702,31 @@ public final class PadCtsTest {
     ok(
         "watcher finishLoop only reports when not stopping",
         watcher.contains("private void finishLoop() {\n    if (stopping) return;"));
+    ok(
+        "watcher thread always reports a dead loop in finally for its own generation",
+        watcher.contains("catch (Throwable failure)")
+            && watcher.contains("finally {")
+            && watcher.contains("if (!stopping && gen == generation) finishLoop();"));
+    ok(
+        "a duplicate start restores the last-event notification text",
+        watcher.contains("// Already running: restore the last-event notification text")
+            && watcher.contains("} else {\n      // Already running"));
+    String repository =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/CtsRepository.java")),
+            StandardCharsets.UTF_8);
+    ok(
+        "first-time deploy is serialized across threads",
+        repository.contains("private static final Object DEPLOY_LOCK = new Object();")
+            && repository.contains("synchronized (DEPLOY_LOCK)")
+            && repository.contains("public RootRunner.Result deployIfNeeded() {\n    synchronized (DEPLOY_LOCK)"));
     String main =
         new String(
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
             StandardCharsets.UTF_8);
+    ok(
+        "UI re-checks watcher status after a slow pidfile write",
+        main.contains("if (!watcherRunning(status)) refreshStatusQuiet();"));
     ok(
         "UI trusts watcher=running only while the service is alive in this process",
         main.contains("st != null && st.watcherRunning && WatcherService.running"));

@@ -108,6 +108,10 @@ public final class WatcherService extends Service {
           .putBoolean(KEY_WATCH_ON, true)
           .apply();
       startLoop(gen);
+    } else {
+      // Already running: restore the last-event notification text instead of leaving it on the
+      // "준비 중…" text that startForegroundCompat() just posted.
+      updateNotification(null);
     }
     return START_NOT_STICKY;
   }
@@ -132,37 +136,49 @@ public final class WatcherService extends Service {
     Thread t =
         new Thread(
             () -> {
-              resolveIds();
-              RootRunner root = new RootRunner();
-              synchronized (WATCH_STOP_LOCK) {
-                if (stopping || gen != generation) return;
-                root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
-                if (stopping || gen != generation) return; // destroyed while the pre-flight su ran
-                try {
-                  proc =
-                      new ProcessBuilder("su", "-c", Commands.watchScript())
-                          .redirectErrorStream(true)
-                          .start();
-                } catch (IOException e) {
-                  lastError = "su 실행 실패: " + e.getMessage();
-                  finishLoop();
+              try {
+                resolveIds();
+                RootRunner root = new RootRunner();
+                synchronized (WATCH_STOP_LOCK) {
+                  if (stopping || gen != generation) return;
+                  root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
+                  if (stopping || gen != generation) return; // destroyed while the pre-flight su ran
+                  try {
+                    proc =
+                        new ProcessBuilder("su", "-c", Commands.watchScript())
+                            .redirectErrorStream(true)
+                            .start();
+                  } catch (IOException e) {
+                    lastError = "su 실행 실패: " + e.getMessage();
+                    return;
+                  }
+                }
+                if (stopping) {
+                  // The service was destroyed right after this watcher started: kill it instead of
+                  // leaving an orphan root logcat behind. The destroy cleanup thread owns the kill
+                  // (this generation is already stale), this only stops the local process handle.
+                  final Process started = proc;
+                  proc = null;
+                  try {
+                    if (started != null) started.destroyForcibly();
+                  } catch (Throwable ignored) {
+                  }
+                  stopWatcherProcessWithRetry(gen);
                   return;
                 }
-              }
-              if (stopping) {
-                // The service was destroyed right after this watcher started: kill it instead of
-                // leaving an orphan root logcat behind. The destroy cleanup thread owns the kill
-                // (this generation is already stale), this only stops the local process handle.
-                final Process started = proc;
-                proc = null;
-                try {
-                  if (started != null) started.destroyForcibly();
-                } catch (Throwable ignored) {
+                readLoop();
+              } catch (Throwable failure) {
+                // A crash in this thread must never leave running=true with a dead reader:
+                // onStartCommand would then ignore every later start until the process dies.
+                if (!stopping) {
+                  String msg = failure.getMessage() == null ? failure.toString() : failure.getMessage();
+                  lastError = "감시 처리 오류: " + msg;
                 }
-                stopWatcherProcessWithRetry(gen);
-                return;
+              } finally {
+                // Report the stop once (finishLoop is a no-op after onDestroy, and a newer watcher
+                // generation owns the slot when generation moved on).
+                if (!stopping && gen == generation) finishLoop();
               }
-              readLoop();
             },
             "PadCtsWatch");
     t.setDaemon(true);
@@ -191,7 +207,6 @@ public final class WatcherService extends Service {
       }
     } catch (IOException ignored) {
     }
-    finishLoop();
   }
 
   private void notePotentialError(String line) {

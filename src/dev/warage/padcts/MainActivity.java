@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
 
     Views.caption(
         page,
-        "PadCTS v0.1.3 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS v0.1.4 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
   }
 
   // ---------------------------------------------------------------- STATUS
@@ -836,6 +836,13 @@ public final class MainActivity extends Activity {
       return;
     }
     postUiDelayed(this::refreshStatusQuiet, 900);
+    // The root watcher writes watch.pid only after two su round trips; if the first read at 900 ms
+    // ran before that, check once more so the UI does not stay on "꺼짐 / 켜기".
+    postUiDelayed(
+        () -> {
+          if (!watcherRunning(status)) refreshStatusQuiet();
+        },
+        2500);
     postUiDelayed(
         () -> {
           watchBusy = false;

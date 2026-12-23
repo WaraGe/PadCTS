@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.3** (실기기 검증 전 prerelease · 감시 재시작 경합·CI 스모크 스크립트 수정 빌드)
+버전: **v0.1.4** (실기기 검증 전 prerelease · 배포 원자성·감시 스레드 안전 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 288체크 + padcts.sh 53체크 + CI 도우미 33체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 294체크 + padcts.sh 53체크 + CI 도우미 33체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.3.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.3.apk
-zipalign -c 4 PadCTS-0.1.3.apk
+  --out PadCTS-0.1.4.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.4.apk
+zipalign -c 4 PadCTS-0.1.4.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,13 @@ zipalign -c 4 PadCTS-0.1.3.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.4)
+
+- **첫 배포 경합 (`Commands`·`CtsRepository`)**: `deployIfNeeded()`의 확인과 `deploy()`의 `cat > padcts.sh`/`trigger-helper.dex`(최종 경로 직접 덮어쓰기)가 직렬화되지 않아, 앱을 막 열어 상태 새로고침과 타일 트리거가 동시에 첫 배포를 하면 한쪽이 파일을 비운 사이 다른 쪽이 `sh padcts.sh status`를 실행할 수 있었음 → `.new`에 쓰고 `chmod` 후 `mv -f`로 원자적 교체, `DEPLOY_LOCK`으로 `deploy()`·`deployIfNeeded()` 직렬화.
+- **감시 스레드가 예외로 죽으면 `running=true` 인 채 복구 불가 (`WatcherService`)**: `resolveIds()`·`handleEvent()`의 런타임 예외가 `finishLoop()`를 건너뛰면 `running=true`·알림·`watch_on=true`가 남고, 다시 [켜기]를 눌러도 `running` 때문에 새 감시가 시작되지 않았음 → 감시 스레드 전체를 `try/catch (Throwable)` + `finally`로 감싸 `!stopping && gen == generation`일 때만 `finishLoop()` 실행, 예외는 `lastError`("감시 처리 오류: …")로 기록.
+- **이미 실행 중인 감시에 [켜기]가 다시 들어오면 알림이 "준비 중…"에 머묾**: `onStartCommand()`가 `running`일 때 `updateNotification(null)`로 마지막 이벤트 문구를 복구. `MainActivity.startWatch()`는 900ms 확인에서 아직 실행 중이 아니면 2500ms에 한 번 더 상태를 조용히 다시 읽음(`watch.pid`는 `su` 두 번 왕복 뒤에 쓰임).
+- 테스트: JVM 288 → **294체크**, `padcts.sh` 53체크, CI 도우미 33체크, `PadCTS v0.1.4` (versionCode 5).
 
 ## 변경점 (v0.1.3)
 

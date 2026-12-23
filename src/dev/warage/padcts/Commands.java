@@ -225,21 +225,32 @@ public final class Commands {
   // ---------------------------------------------------------------- root helper script invocations
 
   public static String deployScriptScript() {
-    return "mkdir -p "
-        + RootRunner.q(DIR)
-        + " && cat > "
-        + RootRunner.q(SCRIPT)
-        + " && chmod 755 "
-        + RootRunner.q(SCRIPT);
+    return deployScript(SCRIPT, "755");
   }
 
   public static String deployHelperScript() {
+    return deployScript(HELPER_DEX, "644");
+  }
+
+  /**
+   * Writes the new file next to its final path and renames it into place. A concurrent reader
+   * (another thread running {@code sh padcts.sh} or {@code app_process}) therefore never sees a
+   * truncated script or dex while a deploy is in progress.
+   */
+  private static String deployScript(String path, String mode) {
+    String tmp = path + ".new";
     return "mkdir -p "
         + RootRunner.q(DIR)
         + " && cat > "
-        + RootRunner.q(HELPER_DEX)
-        + " && chmod 644 "
-        + RootRunner.q(HELPER_DEX);
+        + RootRunner.q(tmp)
+        + " && chmod "
+        + mode
+        + " "
+        + RootRunner.q(tmp)
+        + " && mv -f "
+        + RootRunner.q(tmp)
+        + " "
+        + RootRunner.q(path);
   }
 
   public static String statusScript() {

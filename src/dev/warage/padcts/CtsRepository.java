@@ -20,6 +20,8 @@ import java.util.Locale;
  */
 public final class CtsRepository {
   private static volatile boolean deployedOnce;
+  /** Serializes first-time deployment so a tile trigger and a status refresh cannot race. */
+  private static final Object DEPLOY_LOCK = new Object();
 
   public static final class ReadResult {
     public final StatusParser.Status status;
@@ -71,27 +73,31 @@ public final class CtsRepository {
 
   /** Deploys padcts.sh and trigger-helper.dex from APK assets to /data/adb/padcts. */
   public RootRunner.Result deploy() {
-    byte[] script = readAsset("padcts/padcts.sh");
-    if (script == null) {
-      return new RootRunner.Result(false, "APK에 padcts.sh가 없어요.", -1, false, "", "");
+    synchronized (DEPLOY_LOCK) {
+      byte[] script = readAsset("padcts/padcts.sh");
+      if (script == null) {
+        return new RootRunner.Result(false, "APK에 padcts.sh가 없어요.", -1, false, "", "");
+      }
+      RootRunner.Result r1 = root.suWithInput(Commands.deployScriptScript(), script, 15);
+      if (!r1.ok()) return r1;
+      byte[] dex = readAsset("padcts/trigger-helper.dex");
+      if (dex == null) {
+        return new RootRunner.Result(false, "APK에 trigger-helper.dex가 없어요.", -1, false, "", "");
+      }
+      RootRunner.Result r2 = root.suWithInput(Commands.deployHelperScript(), dex, 15);
+      if (!r2.ok()) return r2;
+      deployedOnce = true;
+      return r2;
     }
-    RootRunner.Result r1 = root.suWithInput(Commands.deployScriptScript(), script, 15);
-    if (!r1.ok()) return r1;
-    byte[] dex = readAsset("padcts/trigger-helper.dex");
-    if (dex == null) {
-      return new RootRunner.Result(false, "APK에 trigger-helper.dex가 없어요.", -1, false, "", "");
-    }
-    RootRunner.Result r2 = root.suWithInput(Commands.deployHelperScript(), dex, 15);
-    if (!r2.ok()) return r2;
-    deployedOnce = true;
-    return r2;
   }
 
   public RootRunner.Result deployIfNeeded() {
-    if (deployedOnce) {
-      return new RootRunner.Result(true, null, 0, false, "deployed", "");
+    synchronized (DEPLOY_LOCK) {
+      if (deployedOnce) {
+        return new RootRunner.Result(true, null, 0, false, "deployed", "");
+      }
+      return deploy();
     }
-    return deploy();
   }
 
   private byte[] readAsset(String path) {
