@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.5** (실기기 검증 전 prerelease · 감시 토글 상태 불일치 수정·CI 스모크 신뢰성 빌드)
+버전: **v0.1.6** (실기기 검증 전 prerelease · 하단 버전 표기 자동화·감시끄기 작업 오류 안정성 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 297체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 299체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.5.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.5.apk
-zipalign -c 4 PadCTS-0.1.5.apk
+  --out PadCTS-0.1.6.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.6.apk
+zipalign -c 4 PadCTS-0.1.6.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,12 @@ zipalign -c 4 PadCTS-0.1.5.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.6)
+
+- **하단 버전 표기가 v0.1.4에 머물러 있던 문제 (`MainActivity`)**: GUIDE 카드 아래 캡션은 `PadCTS v0.1.4 · …`처럼 손으로 적은 문자열이었고 v0.1.5 버전 범프가 이 문자열을 놓쳐, v0.1.5 APK 화면에는 여전히 `v0.1.4`가 표시됐음 → 이제 설치된 패키지의 `versionName`을 읽어 `versionLabel()`로 표시(`API 33+ PackageInfoFlags.of(0)` 분기)하므로 앞으로 버전을 올려도 표기가 어긋나지 않음. 회귀 테스트로 하드코딩 금지를 검사.
+- **감시 끄기 작업이 예외로 죽으면 버튼이 영구 비활성 (`MainActivity`)**: `onWatchToggle(true)`의 작업 스레드가 `stopWatcherProcess()`·`readStatus()`에서 예외를 던지면 `watchBusy=false`로 돌아오지 못해 감시 버튼이 다시 활성화되지 않던 경로 → 작업 전체를 `try/catch (Throwable)`로 감싸 성공 시 상태 갱신, 실패 시 `감시를 끄는 중 오류: …` 표시와 함께 `watchBusy`를 항상 해제.
+- 테스트: JVM 297 → **299체크**, `padcts.sh` 53체크, CI 도우미 37체크 그대로, `PadCTS v0.1.6` (versionCode 7).
 
 ## 변경점 (v0.1.5)
 

@@ -667,8 +667,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.5", manifest.contains("android:versionName=\"0.1.5\""));
-    ok("manifest versionCode 6", manifest.contains("android:versionCode=\"6\""));
+    ok("manifest versionName 0.1.6", manifest.contains("android:versionName=\"0.1.6\""));
+    ok("manifest versionCode 7", manifest.contains("android:versionCode=\"7\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -749,6 +749,17 @@ public final class PadCtsTest {
         main.contains("protected void onResume() {")
             && main.contains("if (firstResume) {")
             && main.contains("!busy && !triggering && !watchBusy && status != null) refreshStatusQuiet();"));
+    ok(
+        "footer version is read from the installed package, never a hand-edited literal",
+        main.contains("private String versionLabel() {")
+            && main.contains("getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0))")
+            && main.contains("\"PadCTS\"\n            + (ver.isEmpty() ? \"\" : \" \" + ver)")
+            && !main.contains("PadCTS v0."));
+    ok(
+        "stop action clears watchBusy and reports the error even when root cleanup throws",
+        main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")
+            && main.contains("problem = \"감시를 끄는 중 오류: \" + err;")
+            && main.contains("watchBusy = false;\n                  if (result != null) {"));
   }
 
   private static String repeat(String s, int n) {

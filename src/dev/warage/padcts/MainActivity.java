@@ -219,9 +219,31 @@ public final class MainActivity extends Activity {
     buildTriggersCard(page);
     buildGuideCard(page);
 
+    String ver = versionLabel();
     Views.caption(
         page,
-        "PadCTS v0.1.4 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS"
+            + (ver.isEmpty() ? "" : " " + ver)
+            + " · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+  }
+
+  /**
+   * "v0.1.6" taken from the installed APK's versionName. The footer used to be a hand-edited literal
+   * and the v0.1.5 bump missed it, so the app still showed the previous version; read it from the
+   * package so the footer can never drift from the manifest version again.
+   */
+  private String versionLabel() {
+    try {
+      String v =
+          Build.VERSION.SDK_INT >= 33
+              ? getPackageManager()
+                  .getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0))
+                  .versionName
+              : getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+      return v == null || v.trim().isEmpty() ? "" : "v" + v.trim();
+    } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+      return "";
+    }
   }
 
   // ---------------------------------------------------------------- STATUS
@@ -793,18 +815,31 @@ public final class MainActivity extends Activity {
       WatcherService.stop(this);
       submitTask(
           () -> {
-            CtsRepository repo = new CtsRepository(MainActivity.this);
-            repo.stopWatcherProcess();
+            // Whatever happens in the su cleanup/status read, watchBusy must be cleared again:
+            // the watch button stays disabled while watchBusy is true.
+            CtsRepository.ReadResult rr = null;
+            String failure = null;
             try {
-              Thread.sleep(400);
-            } catch (InterruptedException ignored) {
+              CtsRepository repo = new CtsRepository(MainActivity.this);
+              repo.stopWatcherProcess();
+              try {
+                Thread.sleep(400);
+              } catch (InterruptedException ignored) {
+              }
+              rr = repo.readStatus();
+            } catch (Throwable t) {
+              failure = t.getMessage() == null ? t.toString() : t.getMessage();
             }
-            CtsRepository.ReadResult rr = repo.readStatus();
+            final CtsRepository.ReadResult result = rr;
+            final String err = failure;
             postUi(
                 () -> {
                   watchBusy = false;
-                  status = rr.status;
-                  statusReadError = rr.error;
+                  if (result != null) {
+                    status = result.status;
+                    statusReadError = result.error;
+                  }
+                  if (err != null) problem = "감시를 끄는 중 오류: " + err;
                   render();
                 });
           });
