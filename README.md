@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.1** (실기기 검증 전 prerelease · v0.1.1 안정성 감사 빌드)
+버전: **v0.1.2** (실기기 검증 전 prerelease · 로그 감시 수명주기 수정 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 280체크 + padcts.sh 53체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 285체크 + padcts.sh 53체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.1.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.1.apk
-zipalign -c 4 PadCTS-0.1.1.apk
+  --out PadCTS-0.1.2.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.2.apk
+zipalign -c 4 PadCTS-0.1.2.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,12 @@ zipalign -c 4 PadCTS-0.1.1.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.2)
+
+- **감시를 켜자마자 끄면 루트 `logcat`이 고아로 남던 문제 (`WatcherService`)**: 감시 스레드가 `su logcat`을 띄운 직후에도 `stopping`을 다시 확인해 이미 종료 중이면 그 프로세스를 죽이고 `watch-stop`으로 정리. `stopWatcherProcessWithRetry()`로 방금 시작한 감시 셸의 `watch.pid` 작성까지 200ms×5회 재시도해 확실히 종료. `proc`은 `volatile`.
+- **서비스가 죽은 뒤 남은 pidfile을 "실행 중"으로 보여 주던 문제 (`MainActivity`)**: 이 프로세스의 `WatcherService.running`이 참일 때만 감시를 실행 중으로 취급(`watcherRunning`). 서비스가 없는 `watch.pid`는 고아로 보고 상태 읽기 스레드에서 `stopWatcherProcess()`로 정리(`cleanOrphanWatcher`).
+- 테스트: JVM 280 → **285체크**, `padcts.sh` 53체크, `PadCTS v0.1.2` (versionCode 3).
 
 ## 변경점 (v0.1.1)
 

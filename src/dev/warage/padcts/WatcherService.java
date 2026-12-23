@@ -43,7 +43,7 @@ public final class WatcherService extends Service {
 
   static volatile boolean running;
 
-  private Process proc;
+  private volatile Process proc;
   private Thread reader;
   private volatile boolean stopping;
   private volatile String lastError;
@@ -129,6 +129,18 @@ public final class WatcherService extends Service {
               } catch (IOException e) {
                 lastError = "su 실행 실패: " + e.getMessage();
                 finishLoop();
+                return;
+              }
+              if (stopping) {
+                // The service was destroyed while the pre-flight su call was running: kill this
+                // just-started watcher instead of leaving an orphan root logcat behind.
+                final Process started = proc;
+                proc = null;
+                try {
+                  if (started != null) started.destroyForcibly();
+                } catch (Throwable ignored) {
+                }
+                stopWatcherProcessWithRetry();
                 return;
               }
               readLoop();
@@ -262,6 +274,30 @@ public final class WatcherService extends Service {
     }
   }
 
+  /**
+   * Kills the root-side watcher recorded in watch.pid, retrying briefly so a watcher shell that
+   * was just started has time to write its pidfile. Called whenever the service is destroyed so
+   * no orphan root logcat can survive and keep reporting watcher=running.
+   */
+  private static void stopWatcherProcessWithRetry() {
+    for (int attempt = 0; attempt < 5; attempt++) {
+      try {
+        Thread.sleep(200);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+      RootRunner.Result r;
+      try {
+        r = new RootRunner().su(Commands.watchStopScript(), 5);
+      } catch (Throwable ignored) {
+        continue;
+      }
+      String out = r == null ? "" : r.combined();
+      if (out.contains("watch-stopped pid=") && !out.contains("pid=none")) return;
+    }
+  }
+
   private void finishLoop() {
     if (stopping) return;
     running = false;
@@ -290,7 +326,7 @@ public final class WatcherService extends Service {
         new Thread(
             () -> {
               try {
-                new RootRunner().su(Commands.watchStopScript(), 5);
+                stopWatcherProcessWithRetry();
               } catch (Throwable ignored) {
               }
               if (p != null) p.destroyForcibly();

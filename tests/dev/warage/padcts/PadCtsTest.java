@@ -657,15 +657,39 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.1", manifest.contains("android:versionName=\"0.1.1\""));
-    ok("manifest versionCode 2", manifest.contains("android:versionCode=\"2\""));
+    ok("manifest versionName 0.1.2", manifest.contains("android:versionName=\"0.1.2\""));
+    ok("manifest versionCode 3", manifest.contains("android:versionCode=\"3\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
     ok("manifest no WRITE_SECURE_SETTINGS", !manifest.contains("android.permission.WRITE_SECURE_SETTINGS"));
     ok("manifest declares both tiles", manifest.contains("CtsTileService") && manifest.contains("GeminiTileService"));
     ok("manifest declares watcher fgs type", manifest.contains("foregroundServiceType=\"specialUse\""));
-  }
+
+    String watcher =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/WatcherService.java")),
+            StandardCharsets.UTF_8);
+    ok(
+        "watcher thread re-checks stopping after the su logcat process starts",
+        watcher.contains("if (stopping) {") && watcher.contains("stopWatcherProcessWithRetry();"));
+    ok(
+        "watcher cleanup retries watch-stop so a just-started pidfile is caught",
+        watcher.contains("for (int attempt = 0; attempt < 5; attempt++)"));
+    ok(
+        "watcher finishLoop only reports when not stopping",
+        watcher.contains("private void finishLoop() {\n    if (stopping) return;"));
+    String main =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
+            StandardCharsets.UTF_8);
+    ok(
+        "UI trusts watcher=running only while the service is alive in this process",
+        main.contains("st != null && st.watcherRunning && WatcherService.running"));
+    ok(
+        "UI cleans an orphan watcher pid left by a killed process",
+        main.contains("cleanOrphanWatcher(MainActivity.this") &&
+            main.contains("new CtsRepository(c).stopWatcherProcess();"));}
 
   private static String repeat(String s, int n) {
     StringBuilder sb = new StringBuilder();

@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
 
     Views.caption(
         page,
-        "PadCTS v0.1.1 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS v0.1.2 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
   }
 
   // ---------------------------------------------------------------- STATUS
@@ -293,11 +293,12 @@ public final class MainActivity extends Activity {
     }
     Views.statusRow(card, "HeyTap 앱스토어", marketOn, marketLabel);
 
+    boolean watchOn = watcherRunning(status);
     Views.statusRow(
         card,
         "Breeno 로그 감시",
-        status == null ? null : status.watcherRunning,
-        status == null ? "확인 중…" : status.watcherRunning ? "실행 중" : "꺼짐");
+        status == null ? null : watchOn,
+        status == null ? "확인 중…" : watchOn ? "실행 중" : "꺼짐");
 
     if (statusLoading) Views.caption(card, "상태를 확인하는 중…");
 
@@ -479,7 +480,7 @@ public final class MainActivity extends Activity {
           "Breeno가 삭제되어 있어요",
           "하단 바 길게 누르기 감지는 불가능하고 전원 버튼 길게 누르기 감지만 동작해요.");
     }
-    if (status != null && status.watcherRunning) {
+    if (status != null && watcherRunning(status)) {
       Views.callout(
           card,
           Views.Tone.SUCCESS,
@@ -490,7 +491,7 @@ public final class MainActivity extends Activity {
     if (lastEvent != null) Views.caption(card, "감시 기록: " + lastEvent);
 
     LinearLayout watchRow = Views.actions(card);
-    final boolean watching = status != null && status.watcherRunning;
+    final boolean watching = watcherRunning(status);
     Button watchBtn =
         watching
             ? Views.dangerButton(watchRow, "Breeno 로그 감시 끄기", this::onWatchToggle)
@@ -609,6 +610,31 @@ public final class MainActivity extends Activity {
     refreshStatus();
   }
 
+  /**
+   * True only while this app's watcher service is actually alive in this process. padcts.sh
+   * reports watcher=running from watch.pid alone, which would also be true for a leftover root
+   * logcat process after the app process was killed.
+   */
+  private boolean watcherRunning(StatusParser.Status st) {
+    return st != null && st.watcherRunning && WatcherService.running;
+  }
+
+  /**
+   * A watch.pid watcher counts as running in padcts.sh while our service is not running in this
+   * process: that is an orphan from a killed app process. Kill it so the next start is clean.
+   */
+  private static void cleanOrphanWatcher(Context c, StatusParser.Status st) {
+    if (st == null || !st.watcherRunning || WatcherService.running) return;
+    try {
+      new CtsRepository(c).stopWatcherProcess();
+    } catch (Throwable ignored) {
+    }
+    c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(WatcherService.KEY_WATCH_ON, false)
+        .apply();
+  }
+
   private void refreshStatus() {
     statusLoading = true;
     render();
@@ -627,6 +653,7 @@ public final class MainActivity extends Activity {
                 });
             return;
           }
+          cleanOrphanWatcher(MainActivity.this, rr.status);
           final CtsRepository.ReadResult result = rr;
           postUi(
               () -> {
@@ -647,6 +674,7 @@ public final class MainActivity extends Activity {
           } catch (Throwable t) {
             return;
           }
+          cleanOrphanWatcher(MainActivity.this, rr.status);
           postUi(
               () -> {
                 status = rr.status;
@@ -688,6 +716,7 @@ public final class MainActivity extends Activity {
           CtsRepository.ReadResult after = null;
           try {
             after = repo.readStatus();
+            cleanOrphanWatcher(MainActivity.this, after == null ? null : after.status);
           } catch (Throwable ignored) {
           }
           final String fn = n, fp = p;
@@ -728,7 +757,7 @@ public final class MainActivity extends Activity {
 
   private void onWatchToggle() {
     if (watchBusy || busy || status == null) return;
-    if (status.watcherRunning) {
+    if (watcherRunning(status)) {
       watchBusy = true;
       notice = null;
       problem = null;
