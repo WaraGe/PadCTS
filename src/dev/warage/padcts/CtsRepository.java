@@ -240,11 +240,20 @@ public final class CtsRepository {
     RootRunner.Result r = root.su(Commands.restoreScript(backup), 25);
     if (!r.ok()) return new ActionResult(false, "순정 복구 실패: " + r.failureDetail());
     ReadResult after = readStatus();
-    if (after.status.matchesBackup(backup)) {
+    if (after.status != null && after.status.matchesBackup(backup)) {
+      // Only drop the saved stock values once they read back identical, so a partial restore
+      // (failed settings put / pm command, or a timeout) can be retried from backup.env.
+      RootRunner.Result rm = root.su(Commands.removeBackupScript(), 10);
+      if (!rm.ok()) {
+        return new ActionResult(
+            true, "저장해 둔 순정 값으로 되돌렸어요. (backup.env 정리는 실패했지만 값은 복구됐어요)");
+      }
       return new ActionResult(true, "저장해 둔 순정 값으로 되돌렸어요.");
     }
     return new ActionResult(
-        true, "복구 명령을 실행했어요. 일부 값이 기대와 다를 수 있어 상태를 확인해 주세요.");
+        false,
+        "복구 명령은 실행됐지만 일부 값이 저장된 초기값과 달라요. backup.env는 그대로 남겨 뒀으니 "
+            + "[순정 복구]를 다시 시도하거나 상태 카드를 확인해 주세요.");
   }
 
   // ---------------------------------------------------------------- triggers

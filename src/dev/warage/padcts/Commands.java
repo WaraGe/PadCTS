@@ -195,7 +195,12 @@ public final class Commands {
         + ")\n";
   }
 
-  /** Restores every saved stock value, then removes the backup file. */
+  /**
+   * Restores every saved stock value. The backup file is intentionally kept: the app deletes it
+   * with {@link #removeBackupScript()} only after the restored settings read back identical to the
+   * backup, so a partial restore (a failed put/pm or a timeout) can be retried with the stock
+   * values still on disk.
+   */
   public static String restoreScript(BackupEnv backup) {
     StringBuilder sb = new StringBuilder();
     String[] keys = BACKUP_SECURE_KEYS;
@@ -213,7 +218,6 @@ public final class Commands {
     } else if (BREENO_DISABLED.equals(backup.breenoState)) {
       sb.append(breenoDisableScript()).append('\n');
     }
-    sb.append("rm -f ").append(RootRunner.q(BACKUP)).append('\n');
     sb.append("echo restored=1\n");
     return sb.toString();
   }

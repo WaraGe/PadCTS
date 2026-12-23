@@ -290,7 +290,9 @@ public final class PadCtsTest {
     ok("restore puts screenshot 1", restore.contains("settings put secure 'assist_screenshot_enabled' '1'"));
     ok("restore enables breeno (was enabled)", restore.contains("pm enable 'com.heytap.speechassist'"));
     ok("restore does not disable breeno (was enabled)", !restore.contains("pm disable-user"));
-    ok("restore removes backup", restore.contains("rm -f '/data/adb/padcts/backup.env'"));
+    ok("restore keeps backup.env until the restored values are verified", !restore.contains("backup.env"));
+    ok("removeBackupScript deletes backup.env after verification",
+        Commands.removeBackupScript().contains("rm -f '/data/adb/padcts/backup.env'"));
     ok("restore echoes restored=1", restore.contains("echo restored=1"));
 
     BackupEnv disabledBefore = new BackupEnv("t", "null", "null", "null", "null", Commands.BREENO_DISABLED);
@@ -667,8 +669,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.7", manifest.contains("android:versionName=\"0.1.7\""));
-    ok("manifest versionCode 8", manifest.contains("android:versionCode=\"8\""));
+    ok("manifest versionName 0.1.8", manifest.contains("android:versionName=\"0.1.8\""));
+    ok("manifest versionCode 9", manifest.contains("android:versionCode=\"9\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
     ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
@@ -720,6 +722,16 @@ public final class PadCtsTest {
         repository.contains("private static final Object DEPLOY_LOCK = new Object();")
             && repository.contains("synchronized (DEPLOY_LOCK)")
             && repository.contains("public RootRunner.Result deployIfNeeded() {\n    synchronized (DEPLOY_LOCK)"));
+    ok(
+        "restoreStock deletes backup.env only after the restored values match the backup",
+        repository.contains("if (after.status != null && after.status.matchesBackup(backup)) {")
+            && repository.indexOf("Commands.removeBackupScript()")
+                > repository.indexOf("matchesBackup(backup)"));
+    ok(
+        "a partial restore keeps backup.env and reports a problem instead of success",
+        repository.contains("backup.env는 그대로 남겨 뒀으니")
+            && !repository.contains("복구 명령을 실행했어요. 일부 값이")
+            && repository.contains("new ActionResult(\n        false,\n        \"복구 명령은 실행됐지만"));
     String main =
         new String(
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
@@ -749,6 +761,11 @@ public final class PadCtsTest {
         main.contains("protected void onResume() {")
             && main.contains("if (firstResume) {")
             && main.contains("!busy && !triggering && !watchBusy && !statusLoading) refreshStatusQuiet();"));
+    ok(
+        "su-required callout always keeps the Shark-en guidance next to any error detail",
+        main.contains(
+                "String guide = \"Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.\";")
+            && main.contains("statusReadError == null ? guide : guide + \"\\n\" + statusReadError"));
     ok(
         "a start attempt clears stale result/error callouts before validating",
         main.contains("    // A new start attempt clears any result/error callout left by an earlier action.\n    notice = null;\n    problem = null;\n    if (!status.rootOk) {"));

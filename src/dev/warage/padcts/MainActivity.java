@@ -339,13 +339,14 @@ public final class MainActivity extends Activity {
     if (statusLoading) Views.caption(card, "상태를 확인하는 중…");
 
     if (status != null && !status.rootOk) {
+      // Keep the Shark-en guidance visible even when the su failure has a raw detail (e.g. the
+      // Java "Cannot run program \"su\"" message before Shark-en is enabled).
+      String guide = "Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.";
       Views.callout(
           card,
           Views.Tone.DANGER,
           "임시 루팅(su)이 필요해요",
-          statusReadError == null
-              ? "Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요."
-              : statusReadError);
+          statusReadError == null ? guide : guide + "\n" + statusReadError);
     } else if (statusReadError != null) {
       Views.callout(card, Views.Tone.DANGER, "상태 확인 실패", statusReadError);
     }

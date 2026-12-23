@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.7** (실기기 검증 전 prerelease · 타일 재생성 중복 실행 수정·감시 시작 안내 정리 빌드)
+버전: **v0.1.8** (실기기 검증 전 prerelease · 순정 복구 실패 시 초기값 백업 보존·su 안내 문구 개선 빌드)
 
 ---
 
@@ -93,7 +93,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 ### 3. 백업 · 순정 복구
 
 - 첫 변경 전에 `assistant`, `voice_interaction_service`, `assist_structure_enabled`, `assist_screenshot_enabled`, `breeno_state` 값을 `backup.env`(0600, single-quote 형식)에 저장합니다. `backup.env.tmp`에 쓴 뒤 `mv -f`로 원자적으로 교체하므로 쓰기 도중 끊겨도 기존 파일/새 파일 중 하나만 남습니다. 기존 백업은 덮어쓰지 않습니다.
-- **[순정 복구]**는 `null`이었던 값은 `settings delete`, 값이 있던 항목은 `settings put`, Breeno는 저장된 상태(활성/비활성)로 되돌린 뒤 `backup.env`를 지웁니다.
+- **[순정 복구]**는 `null`이었던 값은 `settings delete`, 값이 있던 항목은 `settings put`, Breeno는 저장된 상태(활성/비활성)로 되돌립니다. 복구 직후 상태를 다시 읽어 저장된 초기값과 **모두 일치할 때만** `backup.env`를 지우므로, 일부 값이 되돌아가지 않았거나 시간 초과로 끊긴 경우에는 백업이 남아 [순정 복구]를 다시 시도할 수 있습니다.
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 302체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 306체크 + padcts.sh 53체크 + CI 도우미 37체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.7.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.7.apk
-zipalign -c 4 PadCTS-0.1.7.apk
+  --out PadCTS-0.1.8.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.8.apk
+zipalign -c 4 PadCTS-0.1.8.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,12 @@ zipalign -c 4 PadCTS-0.1.7.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.8)
+
+- **순정 복구가 일부만 적용돼도 초기값 백업(`backup.env`)을 지워 버리던 문제 (`Commands.restoreScript`·`CtsRepository.restoreStock`)**: 복구 스크립트가 `settings put`/`pm`/`settings delete`를 실행한 뒤 마지막에 `rm -f backup.env`까지 한 번에 지웠고, 스크립트에는 `set -e`가 없어 한 명령이 실패하거나 25초 시간 초과로 끊겨도 백업이 사라졌음. 게다가 앱은 값이 저장된 초기값과 달라도 "복구 명령을 실행했어요"라는 성공 콜아웃만 띄웠음 → 복구 스크립트는 값만 되돌리고, 앱이 상태를 다시 읽어 저장된 값과 **모두 일치할 때만** `Commands.removeBackupScript()`로 `backup.env`를 정리. 일치하지 않으면 문제 콜아웃으로 알리고 백업을 남겨 [순정 복구]를 다시 시도할 수 있게 함(이미 있던 `removeBackupScript()`를 실제로 사용).
+- **su를 찾지 못할 때 상태 카드에 Java 오류 원문만 보이던 문제 (`MainActivity`)**: 루팅 전(su 바이너리 없음)에는 첫 배포가 실패해 `statusReadError`에 `준비 파일 배포 실패: Cannot run program "su" …`가 들어가고, 상태 카드의 "임시 루팅(su)이 필요해요" 콜아웃이 Shark-en 안내 대신 이 원문만 표시됐음 → 안내 문구("Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.")를 항상 먼저 보여 주고 오류 상세는 다음 줄에 덧붙임.
+- 테스트: JVM 302 → **306체크**(복구 스크립트가 `backup.env`를 지우지 않음, `removeBackupScript()` 동작, `restoreStock`이 일치 확인 뒤에만 `removeBackupScript()` 호출, 부분 복구 시 문제 보고, Shark-en 안내 병기), `padcts.sh` 53체크, CI 도우미 37체크 그대로, `PadCTS v0.1.8` (versionCode 9).
 
 ## 변경점 (v0.1.7)
 
