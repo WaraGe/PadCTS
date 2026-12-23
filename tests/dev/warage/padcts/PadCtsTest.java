@@ -669,8 +669,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.9", manifest.contains("android:versionName=\"0.1.9\""));
-    ok("manifest versionCode 10", manifest.contains("android:versionCode=\"10\""));
+    ok("manifest versionName 0.1.10", manifest.contains("android:versionName=\"0.1.10\""));
+    ok("manifest versionCode 11", manifest.contains("android:versionCode=\"11\""));
     ok(
         "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
         manifest.contains(
@@ -779,6 +779,15 @@ public final class PadCtsTest {
             && main.contains("getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0))")
             && main.contains("\"PadCTS\"\n            + (ver.isEmpty() ? \"\" : \" \" + ver)")
             && !main.contains("PadCTS v0."));
+    ok(
+        "back is blocked while a setup/trigger/watch action is in flight (no overlapping action after reopen)",
+        main.contains("public void onBackPressed() {")
+            && main.contains(
+                "if (busy || triggering || watchBusy) {\n      Toast.makeText(this, \"작업이 진행 중이에요. 끝날 때까지 기다려 주세요.\", Toast.LENGTH_SHORT).show();\n      return;\n    }\n    super.onBackPressed();"));
+    ok(
+        "theme toggle does not recreate the screen while a trigger or watch toggle is in flight",
+        main.contains(
+            "if (busy || triggering || watchBusy) return;\n              ThemePreference.setDark(this, !dark);\n              recreate();"));
     ok(
         "stop action clears watchBusy and reports the error even when root cleanup throws",
         main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")

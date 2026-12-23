@@ -11,7 +11,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.9** (실기기 검증 전 prerelease · 구성 변경 시 진행 중 작업 유지·CI 실패 스크린샷 업로드 빌드)
+버전: **v0.1.10** (실기기 검증 전 prerelease · 진행 중 작업 보호(뒤로가기·테마 재생성) 빌드)
 
 ---
 
@@ -102,7 +102,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 307체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 309체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +111,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.9.apk
-zipalign -c 4 PadCTS-0.1.9.apk
+  --out PadCTS-0.1.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.10.apk
+zipalign -c 4 PadCTS-0.1.10.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +136,14 @@ zipalign -c 4 PadCTS-0.1.9.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.10)
+
+- 진행 중 작업 보호 빌드: `dev.warage.padcts` v0.1.10 (versionCode 11), minSdk 28, targetSdk 35
+- **설정·복구·트리거·감시 전환 중 [뒤로가기]로 나갔다 다시 열면 같은 작업이 겹쳐 실행되던 문제 (`MainActivity`)**: PadCTS `MainActivity`에는 PadFont와 달리 루트 작업 중 뒤로가기 가드가 없어서, [순정 복구](최대 25초 `su` 스크립트)·설정 작업·트리거 계획·감시 켜기/끄기가 도는 동안 뒤로가기로 액티비티를 닫으면 `worker`는 계속 돌지만 결과는 `alive()` 가드에 버려지고, 다시 열면 새 인스턴스가 `busy/triggering/watchBusy=false`로 시작해 두 번째 작업을 겹쳐 실행하거나(트리거는 정적 `WORKER`에 뒤에 대기해 한 번 더 실행) 상태 카드가 실제와 어긋날 수 있었음 → `onBackPressed()`에서 `busy || triggering || watchBusy`인 동안 "작업이 진행 중이에요…" 토스트만 띄우고 화면에 머무름(Home은 그대로 동작).
+- **트리거·감시 전환 직후 테마 버튼을 누르면 진행 중 작업의 결과·상태가 사라지던 문제 (`MainActivity`)**: 테마 버튼은 `busy`만 막고 `triggering`/`watchBusy`는 막지 않아, 트리거·감시 시작 직후 1~수 초 안에 테마를 바꾸면 `recreate()`로 옛 인스턴스가 파괴되어 결과 콜백과 지연 상태 재확인(900/2500ms)이 버려짐(새 화면은 `triggering/watchBusy=false`로 시작해 트리거 출력이 사라지고 감시가 켜졌는데도 "꺼짐"으로 보일 수 있음) → 테마 전환도 `busy || triggering || watchBusy`인 동안 멈춤.
+- 테스트: JVM 307 → **309체크**(뒤로가기 busy/triggering/watchBusy 가드, 테마 전환 가드, 매니페스트 0.1.10/11 갱신), `padcts.sh` 53체크, CI 도우미 38체크 그대로.
+- 알려진 미검증: OPD2515 실기기 동작(정식 `v1.0.0` 보류 사유)
 
 ## 변경점 (v0.1.9)
 

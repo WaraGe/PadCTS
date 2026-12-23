@@ -27,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -123,6 +124,22 @@ public final class MainActivity extends Activity {
     worker.shutdown();
   }
 
+  /**
+   * Leaving while a setup/restore su script, a trigger plan or a watch toggle is still running
+   * would destroy this activity while the worker keeps going: the result is dropped by the
+   * postUi alive() guard and reopening PadCTS starts a new instance with busy/triggering/
+   * watchBusy=false, so a second action can overlap the first (or a second trigger can queue
+   * behind the running one). Stay on the screen until it finishes; Home still works.
+   */
+  @Override
+  public void onBackPressed() {
+    if (busy || triggering || watchBusy) {
+      Toast.makeText(this, "작업이 진행 중이에요. 끝날 때까지 기다려 주세요.", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    super.onBackPressed();
+  }
+
   @Override
   public void onConfigurationChanged(Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
@@ -200,7 +217,10 @@ public final class MainActivity extends Activity {
             dark ? R.drawable.op_ic_light_mode : R.drawable.op_ic_dark_mode,
             dark ? "라이트 테마로 전환" : "다크 테마로 전환",
             () -> {
-              if (busy) return;
+              // Recreating mid-trigger or mid-watch-toggle destroys this instance, whose result
+              // callback is then dropped (alive()); the recreated screen starts with
+              // triggering/watchBusy=false and could show stale state or start a second action.
+              if (busy || triggering || watchBusy) return;
               ThemePreference.setDark(this, !dark);
               recreate();
             }));
