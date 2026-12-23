@@ -1,0 +1,158 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Syntax (sh -n) and behavior tests for assets/padcts/padcts.sh using fake pm/settings/app_process/logcat.
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SCRIPT="$ROOT/assets/padcts/padcts.sh"
+FAKEBIN="$ROOT/tests/fixtures/bin"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+passes=0
+fails=0
+ok() { passes=$((passes + 1)); echo "  ok: $1"; }
+fail() { fails=$((fails + 1)); echo "  FAIL: $1" >&2; }
+contains() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+
+D="$TMP/padcts"
+mkdir -p "$D"
+export PADCTS_DIR="$D"
+PATH="$FAKEBIN:$PATH"
+export PATH
+
+run() {
+  out=$(sh "$SCRIPT" "$@" 2>&1)
+  rc=$?
+}
+
+echo "[1] sh -n syntax check"
+if sh -n "$SCRIPT"; then ok "sh -n passes"; else fail "sh -n failed"; fi
+
+echo "[2] status: google on, breeno disabled, market on, two google packages disabled"
+FAKE_INSTALLED="com.google.android.googlequicksearchbox com.heytap.speechassist com.heytap.market" \
+FAKE_DISABLED="com.heytap.speechassist com.google.android.gms com.android.vending" \
+FAKE_SET_assistant="com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService" \
+FAKE_SET_voice_interaction_service="null" \
+FAKE_SET_assist_structure_enabled="1" \
+FAKE_SET_assist_screenshot_enabled="0" run status
+if [ "$rc" -eq 0 ]; then ok "status exit 0"; else fail "status rc=$rc out=$out"; fi
+for line in \
+  "su=1" \
+  "google_installed=1" \
+  "google_enabled=1" \
+  "assistant=com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService" \
+  "voice_interaction_service=null" \
+  "assist_structure_enabled=1" \
+  "assist_screenshot_enabled=0" \
+  "breeno_state=disabled" \
+  "market_state=enabled" \
+  "google_disabled=com.google.android.gms,com.android.vending" \
+  "watcher=stopped" \
+  "backup=absent"; do
+  if printf '%s\n' "$out" | grep -qxF "$line"; then ok "status line: $line"; else fail "missing status line: $line (got: $out)"; fi
+done
+if printf '%s\n' "$out" | grep -q 'watcher_pid'; then fail "watcher_pid should be absent when stopped"; else ok "no watcher_pid when stopped"; fi
+
+echo "[3] status: google disabled, breeno enabled, backup present"
+: > "$D/backup.env"
+FAKE_INSTALLED="com.google.android.googlequicksearchbox com.heytap.speechassist com.heytap.market" \
+FAKE_DISABLED="com.google.android.googlequicksearchbox" \
+FAKE_SET_assistant="com.other.assistant/.S" \
+FAKE_SET_voice_interaction_service="com.other.assistant/.S" \
+FAKE_SET_assist_structure_enabled="null" \
+FAKE_SET_assist_screenshot_enabled="null" run status
+for line in "google_installed=1" "google_enabled=0" "assistant=com.other.assistant/.S" \
+  "breeno_state=enabled" "market_state=enabled" "google_disabled=com.google.android.googlequicksearchbox" "backup=present"; do
+  if printf '%s\n' "$out" | grep -qxF "$line"; then ok "status line: $line"; else fail "missing status line: $line (got: $out)"; fi
+done
+rm -f "$D/backup.env"
+
+echo "[4] status: nothing installed"
+FAKE_INSTALLED="" FAKE_DISABLED="" run status
+for line in "google_installed=0" "google_enabled=0" "breeno_state=absent" "market_state=absent" "google_disabled=" "backup=absent"; do
+  if printf '%s\n' "$out" | grep -qxF "$line"; then ok "status line: $line"; else fail "missing status line: $line (got: $out)"; fi
+done
+
+echo "[5] trigger cts invokes app_process helper"
+printf 'DEX' > "$D/trigger-helper.dex"
+run trigger cts
+if [ "$rc" -eq 0 ] && contains "$out" "accepted=true"; then ok "trigger cts exit 0 + accepted"; else fail "trigger cts rc=$rc out=$out"; fi
+if contains "$out" "APP_PROCESS: [-Djava.class.path=$D/trigger-helper.dex] [/system/bin] [--nice-name=padcts-trigger] [dev.warage.padcts.helper.TriggerHelper] [cts]"; then
+  ok "trigger cts exact app_process arguments"
+else
+  fail "trigger cts args: $out"
+fi
+
+echo "[6] trigger gemini locked passes locked"
+run trigger gemini locked
+if [ "$rc" -eq 0 ] && contains "$out" "[dev.warage.padcts.helper.TriggerHelper] [gemini] [locked]"; then
+  ok "trigger gemini locked args"
+else
+  fail "trigger gemini locked rc=$rc out=$out"
+fi
+
+echo "[7] trigger without dex fails with 3"
+mv "$D/trigger-helper.dex" "$D/helper.bak"
+run trigger cts
+if [ "$rc" -eq 3 ] && contains "$out" "missing"; then ok "missing dex → rc 3"; else fail "missing dex rc=$rc out=$out"; fi
+mv "$D/helper.bak" "$D/trigger-helper.dex"
+
+echo "[8] trigger unknown kind exits 64"
+run trigger bogus
+if [ "$rc" -eq 64 ] && contains "$out" "usage"; then ok "unknown kind → rc 64"; else fail "unknown kind rc=$rc out=$out"; fi
+
+echo "[9] watch starts logcat, writes pidfile, watch-status running, watch-stop kills"
+rm -f "$D/watch.pid"
+sh "$SCRIPT" watch > "$TMP/watch.out" 2>&1 &
+WATCH_PID=$!
+i=0
+while [ ! -f "$D/watch.pid" ] && [ "$i" -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
+if [ -f "$D/watch.pid" ] && [ "$(cat "$D/watch.pid")" = "$WATCH_PID" ]; then ok "pidfile holds watcher pid"; else fail "pidfile: $(cat "$D/watch.pid" 2>/dev/null) vs $WATCH_PID"; fi
+sleep 0.3
+run watch-status
+if [ "$rc" -eq 0 ] && contains "$out" "watcher=running" && contains "$out" "watcher_pid=$WATCH_PID"; then ok "watch-status running"; else fail "watch-status rc=$rc out=$out"; fi
+run status
+if contains "$out" "watcher=running"; then ok "status reports watcher running"; else fail "status watcher line: $out"; fi
+if grep -q 'LOGCAT: \[-b\] \[system\] \[-T\] \[1\] \[-v\] \[threadtime\] \[-s\] \[ActivityManager:W\] \[KEYLOG_SinglePowerKeyMonitor:V\] \[KEYLOG_PhoneWindowManagerExtImpl:V\] \[UserAwareMgr:I\]' "$TMP/watch.out"; then
+  ok "logcat invoked with system buffer + threadtime + exact tag filters"
+else
+  fail "logcat args: $(cat "$TMP/watch.out")"
+fi
+run watch-stop
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=$WATCH_PID"; then ok "watch-stop reports pid"; else fail "watch-stop rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$WATCH_PID" 2>/dev/null; then fail "watcher still alive after watch-stop"; kill -9 "$WATCH_PID" 2>/dev/null; else ok "watcher process terminated"; fi
+if [ -f "$D/watch.pid" ]; then fail "pidfile left behind"; else ok "pidfile removed"; fi
+run watch-status
+if [ "$rc" -eq 0 ] && [ "$out" = "watcher=stopped" ]; then ok "watch-status stopped"; else fail "watch-status after stop rc=$rc out=$out"; fi
+
+echo "[10] watch-stop when not running"
+run watch-stop
+if [ "$rc" -eq 0 ] && [ "$out" = "watch-stopped pid=none" ]; then ok "watch-stop idle"; else fail "watch-stop idle rc=$rc out=$out"; fi
+
+echo "[11] stale pidfile (dead pid) reads as stopped"
+echo "999999" > "$D/watch.pid"
+run watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "dead pid → stopped"; else fail "dead pid out=$out"; fi
+run status
+if contains "$out" "watcher=stopped"; then ok "status dead pid → stopped"; else fail "status dead pid: $out"; fi
+rm -f "$D/watch.pid"
+
+echo "[12] unknown command exits 2"
+run bogus
+if [ "$rc" -eq 2 ] && contains "$out" "Unknown command"; then ok "unknown command → rc 2"; else fail "unknown command rc=$rc out=$out"; fi
+
+echo "[13] script isolation"
+if grep -q '/data/adb/padcts' "$SCRIPT" && ! grep -q 'oppopilot' "$SCRIPT" && ! grep -qi 'xposed' "$SCRIPT" && ! grep -qi 'zygisk' "$SCRIPT"; then
+  ok "isolated path, no hook references"
+else
+  fail "script isolation"
+fi
+
+echo ""
+if [ "$fails" -gt 0 ]; then
+  echo "FAIL: padcts.sh tests ($passes passed, $fails failed)" >&2
+  exit 1
+fi
+echo "PASS: padcts.sh syntax + behavior tests ($passes checks)"

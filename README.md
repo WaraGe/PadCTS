@@ -1,0 +1,153 @@
+# PadCTS
+
+<img src="docs/icon.png" width="108" align="right" alt="PadCTS 아이콘" style="border-radius:24px;">
+
+OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서클 투 서치(Circle to Search)와 제미나이를 실행하는** 경량 안드로이드 앱입니다.
+
+- **Xposed · Vector · Zygisk · 런처 훅 전부 없음** — `system_server` 안에 들어가는 훅(Vector/Zygisk)은 이 태블릿에서 `oplus.fg` `DeadObjectException` 소프트 리부트 크래시를 일으켰습니다. PadCTS는 그 계열 코드를 완전히 배제했어요.
+- **최소 권한** — `INTERNET` · `READ_LOGS` · `WRITE_SECURE_SETTINGS` · 접근성 권한 없음. 선택형 Breeno 로그 감시용 `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` 3개만 요청합니다. 루트는 오직 `su -c` 명령 실행에만 사용해요.
+- **빠른 설정 타일 2종** — `서클 투 서치 (CTS)`, `제미나이`. 누르면 알림 패널이 접힌 뒤 실행됩니다.
+- **원클릭 설정 & 순정 복구** — Google 기본 어시스턴트 지정, 화면 읽기(Assistant can see the screen), Breeno 비활성화/복원, HeyTap 앱스토어 보호 점검. 바꾸기 전 값은 `/data/adb/padcts/backup.env`에 자동 백업합니다.
+- **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
+- UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
+
+버전: **v0.1.0** (실기기 검증 전 prerelease)
+
+---
+
+## 정직한 한계
+
+> **하단 제스처 바 길게 누르기·전원 버튼 하드웨어 가로채기는 Vector 훅 없이는 OS가 막아 두었으며, 빠른 설정 타일·원탭·Breeno 로그 감시로 안전하게 대체합니다.**
+
+- 진짜 `제스처 바 길게 누르기` · `전원 버튼 길게 누르기 하드웨어 가로채기` 훅은 Vector/Zygisk가 `system_server`/`com.android.launcher` 안에서 동작해야 합니다. PadCTS는 그 방식을 쓰지 않습니다.
+- 대신 (1) 빠른 설정 타일, (2) 앱 안 원탭 테스트, (3) `su` 로그 감시(Breeno가 비활성일 때 남는 시스템 로그 패턴) 세 가지 안전한 경로를 제공합니다.
+- 🔴 **실기기(OPD2515 · ColorOS 17) 검증 전 빌드입니다.** 직접 호출(`showSessionFromSession`)과 로그 패턴은 [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST)가 OPD2515에서 관찰한 방식을 근거로 하며, 이 앱에서의 실제 동작은 기기에서 확인이 필요합니다.
+
+---
+
+## 사용법 (3단계)
+
+1. **Shark-en v2.6.1**로 임시 루팅하고 **KernelSU v3.3.1**에서 PadCTS의 `su` 요청을 허용합니다.
+2. PadCTS의 **SETUP**에서 **[Google 기본 어시스턴트로 설정]** → **[화면 읽기 켜기]**를 누릅니다. 로그 감시를 쓸 거면 **[Breeno 비활성화]**도 누르세요(초기값 자동 백업).
+3. **TRIGGERS**에서 [서클 투 서치 테스트]·[제미나이 테스트]를 확인하고, 알림 패널 편집(연필)에서 **'서클 투 서치 (CTS)'**와 **'제미나이'** 타일을 끌어다 놓습니다.
+
+> ⚠️ 감시·타일 실행은 화면이 켜져 있고 잠금이 해제된 상태에서만 동작합니다(잠금 화면에서는 해제를 먼저 요청).
+
+### 화면 구성
+
+| 카드 | 내용 |
+|---|---|
+| Header | `PadCTS` · 다크/라이트 테마 토글 · 상태 새로고침 |
+| STATUS · 지금 상태 | `임시 루팅 (su)` · `Google 앱`(사용 중/사용 중지됨/설치 안 됨) · `기본 어시스턴트`(Google/다른 앱/미설정) · `화면 읽기`(켜짐/꺼짐) · `Breeno`(비활성/활성/없음) · `HeyTap 앱스토어` · `Breeno 로그 감시`(실행 중/꺼짐) |
+| SETUP · 원클릭 설정 & 순정 복구 | Google 기본 어시스턴트로 설정 · 화면 읽기 켜기/끄기 · Google 앱 사용 설정(필요할 때만) · Breeno 비활성화/다시 활성화 · 순정 복구 |
+| TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
+| GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
+
+---
+
+## 동작 방식
+
+```
+/data/adb/padcts/                    ← PadCTS 전용 (Ember의 /data/adb/oppopilot/ 과 분리)
+  padcts.sh                          ← status | trigger | watch | watch-stop (앱 assets에서 배포)
+  trigger-helper.dex                 ← su + app_process로 실행하는 작은 직접 호출 헬퍼
+  backup.env                         ← 첫 변경 전 순정 값 백업 (0600)
+  watch.pid                          ← 로그 감시 프로세스 PID
+```
+
+### 1. 서클 투 서치 · 제미나이 트리거 순서
+
+모든 단계는 `su`로 실행하고, 성공(요청 수락)하면 멈춥니다.
+
+| 순서 | 서클 투 서치 (CTS) | 제미나이 |
+|---|---|---|
+| 1 | `padcts.sh trigger cts` → `app_process` 헬퍼가 `IVoiceInteractionManagerService.showSessionFromSession(null, {omni.entry_point=1, invocation_time_ms}, 7)` 직접 호출 | `padcts.sh trigger gemini` → 같은 호출을 CTS 인자 없이 (`{invocation_time_ms}`) |
+| 2 | `am start -n …AssistantHandoffActivity` (Google 핸드오프 액티비티) | `am start -a ….action.CLASSIC_GSA_VOICE_SEARCH -p com.google.android.googlequicksearchbox` |
+| 3 | `am start -a android.intent.action.ASSIST` | `am start -a android.intent.action.ASSIST` |
+| 4 | `am start -a android.search.action.GLOBAL_SEARCH -p com.google.android.googlequicksearchbox` | `am start` Gemini 앱(`com.google.android.apps.bard`, 설치 시) |
+| 5 | — | `am start -a android.search.action.GLOBAL_SEARCH -p com.google.android.googlequicksearchbox` |
+
+- 직접 호출의 `flags=7`(SHOW_WITH_ASSIST | SHOW_WITH_SCREENSHOT | SHOW_SOURCE_ASSIST_GESTURE)과 `omni.entry_point=1`이 CTS를 고르는 사실, 핸드오프/음성 검색/전역 검색 인텐트는 OPD2515 실기기에서 확인된 `JngVedere/OPD2515_CST` 기록을 근거로 합니다.
+- **Lens · Search Live 딥링크는 이 ROM에서 스스로 닫혀서** 대체 경로에서 뺐습니다(참고 앱 실기기 관찰).
+- 직접 호출은 root(uid 0) `app_process`에서 실행해 앱의 hidden API 제한을 우회합니다(Xposed/Zygisk 아님, 앱 안 코드 없음). 시스템이 거부하면 즉시 다음 대체 경로로 넘어갑니다.
+
+### 2. Breeno 로그 감시 (선택, 기본 꺼짐)
+
+```
+su -c "sh /data/adb/padcts/padcts.sh watch"
+  → logcat -b system -T 1 -v threadtime -s ActivityManager:W KEYLOG_SinglePowerKeyMonitor:V KEYLOG_PhoneWindowManagerExtImpl:V UserAwareMgr:I
+```
+
+| 로그 | 감지 대상 | 실행 |
+|---|---|---|
+| `ActivityManager` W `Unable to start service Intent { …ACTIVATE_SPEECH_ASSIST… } … mCallingUid=<SystemUI/런처 UID> } U=0: not found` | 하단 제스처 바 길게 누르기 (Breeno 비활성 필요) | 서클 투 서치 |
+| 같은 줄, `mCallingUid=1000` | 3버튼 홈 길게 누르기 | 서클 투 서치 (전원 길게 누르기의 꼬리 줄은 1초 창으로 무시) |
+| `KEYLOG_SinglePowerKeyMonitor` `PowerKey:onLongPress` | 전원 버튼 길게 누르기 | 제미나이 |
+| `KEYLOG_PhoneWindowManagerExtImpl` `PowerKey: send base.powerPress…` / `onMultiPress … count:2` | 전원 단일/두 번 (중복 제거용) | — |
+| `UserAwareMgr` I `process killed: {pkgName='com.google.android.googlequicksearchbox'…:interactor…}` | 최근 앱 정리로 Google 종료 | 상태 표시만 (실행 안 함) |
+
+- 1.5초 디바운스, 2초 신선도, 세션 시작 워터마크, 전원 길게→홈 꼬리 1초 중복 제거 규칙을 순수 Java(`LogLineMatcher.Gate`)로 옮겼습니다.
+- 원본 로그 내용은 저장하거나 외부로 보내지 않으며, 구조화된 이벤트 종류만 다룹니다. 알림의 **[끄기]** 또는 앱 버튼으로 `watch.pid` 프로세스를 즉시 정리합니다.
+
+### 3. 백업 · 순정 복구
+
+- 첫 변경 전에 `assistant`, `voice_interaction_service`, `assist_structure_enabled`, `assist_screenshot_enabled`, `breeno_state` 값을 `backup.env`(0600, single-quote 형식)에 저장합니다. 기존 백업은 덮어쓰지 않습니다.
+- **[순정 복구]**는 `null`이었던 값은 `settings delete`, 값이 있던 항목은 `settings put`, Breeno는 저장된 상태(활성/비활성)로 되돌린 뒤 `backup.env`를 지웁니다.
+
+---
+
+## 빌드 & 테스트
+
+Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
+
+```bash
+# 1) 테스트: JVM 257체크 + padcts.sh 46체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+sh tests/run-tests.sh
+
+# 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
+export ANDROID_HOME=/path/to/android-sdk
+bash build.sh
+
+# 3) 서명 (키스토어는 저장소 밖에 보관)
+apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
+  --out PadCTS-0.1.0.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.0.apk
+zipalign -c 4 PadCTS-0.1.0.apk
+```
+
+### GitHub Actions (`ci/build.yml`)
+
+`ci/build.yml`은 `.github/workflows/build.yml`로 복사해 쓰는 워크플로 사본입니다(GitHub 연결 앱 토큰에 `workflows` 권한이 없으면 GitHub 웹 UI에서 한 번 복사해 넣어 주세요).
+
+- **test-and-build**: JVM/셸 테스트 → API 35 빌드 → 권한 최소성 검증 → (시크릿 있으면) 릴리스 서명 → 아티팩트 업로드
+- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)로 APK 설치 → `MainActivity` 실행 → 5초 뒤 PID 생존·crash 버퍼 확인 → `uiautomator` 덤프에서 한국어 카드 문구 검증 → 실제 스크린샷 `ui-home.png` → 스크린샷·계층·logcat 아티팩트 업로드
+
+저장소 시크릿에 `PADCTS_KEYSTORE_BASE64`, `PADCTS_KEYSTORE_PASSWORD`, `PADCTS_KEY_ALIAS`, `PADCTS_KEY_PASSWORD`가 있으면 서명 APK까지 만듭니다(없으면 CI 스모크 테스트용 임시 키로 서명). **키스토어와 비밀번호는 절대 커밋하지 마세요.**
+
+---
+
+## 문제 해결
+
+- **`su` 권한 필요** — Shark-en으로 임시 루팅 후 KernelSU 알림에서 PadCTS를 허용하세요. 앱을 다시 열면 상태가 새로고침됩니다.
+- **타일을 눌러도 안 열림** — 화면 잠금을 해제한 상태인지, Google 앱이 사용 설정이고 기본 어시스턴트인지 STATUS에서 확인하세요. TRIGGERS의 테스트 버튼으로 각 단계 결과를 볼 수 있어요.
+- **하단 바 감지가 안 됨** — Breeno가 **활성**이거나 **삭제**된 경우 실패 로그가 남지 않습니다. Breeno는 삭제하지 말고 비활성화하세요.
+- **최근 앱 '모두 닫기' 직후 첫 호출이 비어 보임** — 참고 앱(OpdCTS)의 OPD2515 관찰에서 Google `:interactor`가 종료돼 첫 호출이 빈 화면일 수 있다고 기록되어 있습니다. 다시 누르면 정상 동작합니다.
+- **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
+
+---
+
+## 변경점 (v0.1.0)
+
+- 첫 공개 빌드: `dev.warage.padcts` v0.1.0 (versionCode 1), minSdk 28, targetSdk 35, **prerelease**
+- `su` 전용(임시 루트) 구조 — Xposed/Vector/Zygisk/런처 훅 0, `INTERNET`/`READ_LOGS`/`WRITE_SECURE_SETTINGS`/접근성 권한 0
+- 순수 Java 코어: `Commands`(셸 인용·패키지/컴포넌트/설정 키 검증), `BackupEnv`(backup.env 포맷·파싱·복구 스크립트), `StatusParser`, `LogLineMatcher`(Breeno/전원 로그 분류 + 디바운스 게이트), `TriggerPlan`(CTS/제미나이 대체 순서)
+- `su` 헬퍼: `padcts.sh` (`status | trigger | watch | watch-stop`) + `trigger-helper.dex`(`app_process`로 `showSessionFromSession` 호출)
+- 빠른 설정 타일 2종(`서클 투 서치 (CTS)`, `제미나이`) + 투명 트램폴린 `TriggerActivity`(패널 접힘 대기)
+- Ember 스타일 UI: STATUS / SETUP / TRIGGERS / GUIDE, 다크 기본 + 라이트 토글, 커스텀 아이콘(적응형·모노크롬·mipmap 5종·docs/icon.png)
+- 선택형 Breeno 로그 감시 포그라운드 서비스(기본 꺼짐, 알림 [끄기], `specialUse` 타입)
+- 테스트: JVM 257체크 + `padcts.sh` 46체크, GitHub Actions CI + Android Emulator UI 스모크 테스트 워크플로(`ci/build.yml`)
+- GPL-3.0-only, `wolfdate25/ember` UI·`JngVedere/OPD2515_CST` 참고 크레딧 포함
+
+## 라이선스
+
+GPL-3.0-only. 자세한 제3자 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)를 참고하세요.

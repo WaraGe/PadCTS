@@ -1,0 +1,7 @@
+#!/bin/sh
+# Fake `logcat` for PadCTS shell tests: prints one sample line and keeps running until killed.
+printf 'LOGCAT:'
+for a in "$@"; do printf ' [%s]' "$a"; done
+printf '\n'
+echo "12-24 00:20:58.123  1000 12345 W ActivityManager: Unable to start service Intent { act=heytap.intent.action.ACTIVATE_SPEECH_ASSIST cmp=com.heytap.speechassist/.core.SpeechService (has extras) mCallingUid=10123 } U=0: not found"
+sleep 30

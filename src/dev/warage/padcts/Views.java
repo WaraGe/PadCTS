@@ -1,0 +1,469 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Adapted from wolfdate25/ember's core Views.java design system (GPL-3.0-only).
+// See THIRD_PARTY_NOTICES.md.
+package dev.warage.padcts;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Shared design system (same visual language as Ember): theme-aware colors from
+ * res/values[-night]/colors.xml, a small type scale, and the components every card is built from.
+ */
+final class Views {
+  private Views() {}
+
+  /** Type scale, in sp. */
+  static final int DISPLAY = 26, TITLE = 20, HEADING = 17, BODY = 15, CAPTION = 13, LABEL = 12;
+
+  private static final int READABLE_WIDTH = 960;
+
+  enum Tone {
+    INFO,
+    WARNING,
+    DANGER,
+    SUCCESS
+  }
+
+  static int dp(Context c, int n) {
+    return Math.round(c.getResources().getDisplayMetrics().density * n);
+  }
+
+  static int color(Context c, int res) {
+    return c.getColor(res);
+  }
+
+  static Typeface medium() {
+    return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+  }
+
+  static boolean wide(Context c) {
+    return c.getResources().getConfiguration().screenWidthDp >= 600;
+  }
+
+  static GradientDrawable rounded(Context c, int fill, int radiusDp) {
+    GradientDrawable d = new GradientDrawable();
+    d.setColor(fill);
+    d.setCornerRadius(dp(c, radiusDp));
+    return d;
+  }
+
+  // ---- Layout ----
+
+  /** A page body whose width is capped for readable line lengths on large screens. */
+  static LinearLayout page(Context c) {
+    LinearLayout l = new Clamped(c, dp(c, READABLE_WIDTH));
+    l.setOrientation(LinearLayout.VERTICAL);
+    int side = wide(c) ? 28 : 16;
+    l.setPadding(dp(c, side), dp(c, 8), dp(c, side), dp(c, 44));
+    return l;
+  }
+
+  static View scroll(LinearLayout l) {
+    ScrollView s = new ScrollView(l.getContext());
+    s.setFillViewport(true);
+    s.setClipToPadding(false);
+    s.setVerticalScrollBarEnabled(false);
+    s.addView(l, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
+    return s;
+  }
+
+  /** Buttons side by side on wide screens, stacked on phones. */
+  static LinearLayout actions(LinearLayout parent) {
+    Context c = parent.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setOrientation(wide(c) ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(c, 8), 0, 0);
+    parent.addView(row, p);
+    return row;
+  }
+
+  static LinearLayout card(LinearLayout parent) {
+    Context c = parent.getContext();
+    LinearLayout card = new LinearLayout(c);
+    card.setOrientation(LinearLayout.VERTICAL);
+    GradientDrawable bg = rounded(c, color(c, R.color.op_surface), 20);
+    bg.setStroke(dp(c, 1), color(c, R.color.op_outline));
+    card.setBackground(bg);
+    card.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 18));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, 0, 0, dp(c, 16));
+    parent.addView(card, p);
+    return card;
+  }
+
+  static void divider(LinearLayout parent) {
+    Context c = parent.getContext();
+    View line = new View(c);
+    line.setBackgroundColor(color(c, R.color.op_outline));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1)));
+    p.setMargins(0, dp(c, 14), 0, dp(c, 10));
+    parent.addView(line, p);
+  }
+
+  // ---- Text ----
+
+  private static TextView styled(
+      LinearLayout parent, String value, int size, int colorRes, boolean emphasis) {
+    Context c = parent.getContext();
+    TextView t = new TextView(c);
+    t.setText(value);
+    t.setTextSize(size);
+    t.setTextColor(color(c, colorRes));
+    if (emphasis) t.setTypeface(medium());
+    t.setLineSpacing(0, 1.18f);
+    parent.addView(t);
+    return t;
+  }
+
+  static TextView title(LinearLayout parent, String value) {
+    TextView t = styled(parent, value, TITLE, R.color.op_text, true);
+    t.setPadding(0, 0, 0, dp(parent.getContext(), 4));
+    return t;
+  }
+
+  static TextView heading(LinearLayout parent, String value) {
+    TextView t = styled(parent, value, HEADING, R.color.op_text, true);
+    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 4));
+    return t;
+  }
+
+  static TextView body(LinearLayout parent, String value) {
+    TextView t = styled(parent, value, BODY, R.color.op_text_secondary, false);
+    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 6));
+    return t;
+  }
+
+  static TextView caption(LinearLayout parent, String value) {
+    TextView t = styled(parent, value, CAPTION, R.color.op_text_muted, false);
+    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 2));
+    return t;
+  }
+
+  /** Small all-caps label above a heading. */
+  static TextView overline(LinearLayout parent, String value) {
+    TextView t = styled(parent, value, LABEL, R.color.op_primary, true);
+    t.setLetterSpacing(0.08f);
+    t.setPadding(0, 0, 0, dp(parent.getContext(), 4));
+    return t;
+  }
+
+  /** Selectable monospace box for raw device output. */
+  static TextView output(LinearLayout parent, String value) {
+    Context c = parent.getContext();
+    TextView t = new TextView(c);
+    t.setText(value);
+    t.setTextSize(CAPTION);
+    t.setTypeface(Typeface.MONOSPACE);
+    t.setTextColor(color(c, R.color.op_text_secondary));
+    t.setTextIsSelectable(true);
+    t.setBackground(rounded(c, color(c, R.color.op_surface_high), 12));
+    t.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+    t.setLineSpacing(0, 1.15f);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(c, 8), 0, dp(c, 4));
+    parent.addView(t, p);
+    return t;
+  }
+
+  /** Page title with a one-line summary and an optional refresh action. */
+  static void header(LinearLayout page, String title, String summary, Runnable refresh) {
+    Context c = page.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    LinearLayout words = new LinearLayout(c);
+    words.setOrientation(LinearLayout.VERTICAL);
+    TextView t = styled(words, title, DISPLAY, R.color.op_text, false);
+    t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+    if (summary != null) {
+      TextView s = styled(words, summary, BODY, R.color.op_text_secondary, false);
+      s.setPadding(0, dp(c, 4), 0, 0);
+    }
+    row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+    if (refresh != null) row.addView(iconButton(c, R.drawable.op_ic_refresh, "상태 새로고침", refresh));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, 0, 0, dp(c, 20));
+    page.addView(row, p);
+  }
+
+  /** Card heading trio used at the top of every card: overline, title, plain-language summary. */
+  static void cardHeader(LinearLayout card, String overline, String title, String summary) {
+    overline(card, overline);
+    title(card, title);
+    if (summary != null && !summary.isEmpty()) {
+      TextView s = styled(card, summary, BODY, R.color.op_text_secondary, false);
+      s.setPadding(0, 0, 0, dp(card.getContext(), 4));
+    }
+  }
+
+  // ---- Buttons ----
+
+  /** Tonal button for ordinary actions. */
+  static Button button(LinearLayout l, String title, Runnable action) {
+    Context c = l.getContext();
+    return styledButton(
+        l,
+        title,
+        action,
+        color(c, R.color.op_primary_container),
+        color(c, R.color.op_on_primary_container));
+  }
+
+  /** Filled button for the one recommended action in a section. */
+  static Button primaryButton(LinearLayout l, String title, Runnable action) {
+    Context c = l.getContext();
+    return styledButton(
+        l, title, action, color(c, R.color.op_primary), color(c, R.color.op_on_primary));
+  }
+
+  /** Button for removal, restore-to-stock and other actions that undo work. */
+  static Button dangerButton(LinearLayout l, String title, Runnable action) {
+    Context c = l.getContext();
+    return styledButton(
+        l, title, action, color(c, R.color.op_danger_container), color(c, R.color.op_danger));
+  }
+
+  private static Button styledButton(
+      LinearLayout l, String title, Runnable action, int fill, int textColor) {
+    Context c = l.getContext();
+    Button b = new Button(c);
+    b.setText(title);
+    b.setAllCaps(false);
+    b.setTextSize(BODY);
+    b.setTypeface(medium());
+    b.setTextColor(textColor);
+    b.setStateListAnimator(null);
+    b.setBackgroundTintList(null);
+    b.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf((textColor & 0x00ffffff) | 0x33000000),
+            rounded(c, fill, 14),
+            null));
+    b.setMinHeight(dp(c, 48));
+    b.setMinimumHeight(dp(c, 48));
+    b.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
+    b.setOnClickListener(v -> action.run());
+    LinearLayout.LayoutParams p;
+    if (l.getOrientation() == LinearLayout.HORIZONTAL) {
+      p = new LinearLayout.LayoutParams(0, -2, 1);
+      p.setMargins(0, dp(c, 4), dp(c, 8), dp(c, 4));
+    } else {
+      p = new LinearLayout.LayoutParams(-1, -2);
+      p.setMargins(0, dp(c, 4), 0, dp(c, 4));
+    }
+    l.addView(b, p);
+    return b;
+  }
+
+  static ImageView icon(Context c, int res, int tint, int sizeDp) {
+    ImageView i = new ImageView(c);
+    i.setImageResource(res);
+    i.setImageTintList(ColorStateList.valueOf(tint));
+    i.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
+    return i;
+  }
+
+  static ImageButton iconButton(Context c, int res, String description, Runnable action) {
+    ImageButton b = new ImageButton(c);
+    b.setImageResource(res);
+    b.setImageTintList(ColorStateList.valueOf(color(c, R.color.op_text_secondary)));
+    b.setBackground(
+        new RippleDrawable(ColorStateList.valueOf(color(c, R.color.op_outline)), null, null));
+    b.setContentDescription(description);
+    b.setTooltipText(description);
+    b.setOnClickListener(v -> action.run());
+    b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
+    return b;
+  }
+
+  // ---- Status ----
+
+  /** Colored, text-labeled state: green ON, red OFF, gray for unknown or not applicable. */
+  static TextView pill(Context c, Boolean on, String label) {
+    int fg =
+        color(
+            c,
+            on == null
+                ? R.color.op_text_secondary
+                : on ? R.color.op_success : R.color.op_danger);
+    int bg =
+        color(
+            c,
+            on == null
+                ? R.color.op_surface_high
+                : on ? R.color.op_success_container : R.color.op_danger_container);
+    TextView t = new TextView(c);
+    t.setText(label);
+    t.setTextSize(LABEL);
+    t.setTypeface(medium());
+    t.setLetterSpacing(0.04f);
+    t.setTextColor(fg);
+    t.setSingleLine(true);
+    t.setEllipsize(TextUtils.TruncateAt.END);
+    t.setGravity(Gravity.CENTER_VERTICAL);
+    t.setBackground(rounded(c, bg, 999));
+    t.setPadding(dp(c, 10), dp(c, 4), dp(c, 12), dp(c, 4));
+    GradientDrawable dot = new GradientDrawable();
+    dot.setShape(GradientDrawable.OVAL);
+    dot.setColor(fg);
+    dot.setSize(dp(c, 8), dp(c, 8));
+    t.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
+    t.setCompoundDrawablePadding(dp(c, 6));
+    return t;
+  }
+
+  /** "Label ........ [● value]" row. */
+  static TextView statusRow(LinearLayout parent, String label, Boolean on, String value) {
+    Context c = parent.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(c, 40));
+    TextView name = new TextView(c);
+    name.setText(label);
+    name.setTextSize(BODY);
+    name.setTextColor(color(c, R.color.op_text));
+    LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
+    np.setMargins(0, 0, dp(c, 12), 0);
+    row.addView(name, np);
+    TextView state = pill(c, on, value);
+    row.addView(state, new LinearLayout.LayoutParams(-2, -2));
+    parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    return state;
+  }
+
+  /** Neutral capsule chip for font facts (format, axes, size). */
+  static TextView chip(Context c, String label, int fgRes, int bgRes) {
+    TextView t = new TextView(c);
+    t.setText(label);
+    t.setTextSize(LABEL);
+    t.setTypeface(medium());
+    t.setTextColor(color(c, fgRes));
+    t.setBackground(rounded(c, color(c, bgRes), 999));
+    t.setPadding(dp(c, 10), dp(c, 5), dp(c, 10), dp(c, 5));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+    p.setMargins(0, dp(c, 4), dp(c, 6), 0);
+    t.setLayoutParams(p);
+    return t;
+  }
+
+  // ---- Explanations ----
+
+  /** Highlighted note with an icon: information, caution or a problem that needs attention. */
+  static LinearLayout callout(LinearLayout parent, Tone tone, String title, String text) {
+    Context c = parent.getContext();
+    int fg, bg, glyph;
+    switch (tone) {
+      case WARNING:
+        fg = R.color.op_warning;
+        bg = R.color.op_warning_container;
+        glyph = R.drawable.op_ic_warning;
+        break;
+      case DANGER:
+        fg = R.color.op_danger;
+        bg = R.color.op_danger_container;
+        glyph = R.drawable.op_ic_warning;
+        break;
+      case SUCCESS:
+        fg = R.color.op_success;
+        bg = R.color.op_success_container;
+        glyph = R.drawable.op_ic_check_circle;
+        break;
+      default:
+        fg = R.color.op_primary;
+        bg = R.color.op_primary_container;
+        glyph = R.drawable.op_ic_info;
+    }
+    LinearLayout box = new LinearLayout(c);
+    box.setBackground(rounded(c, color(c, bg), 14));
+    box.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+    ImageView i = icon(c, glyph, color(c, fg), 20);
+    ((LinearLayout.LayoutParams) i.getLayoutParams()).setMargins(0, dp(c, 1), dp(c, 12), 0);
+    box.addView(i);
+    LinearLayout words = new LinearLayout(c);
+    words.setOrientation(LinearLayout.VERTICAL);
+    if (title != null) {
+      TextView t = styled(words, title, BODY, fg, true);
+      t.setPadding(0, 0, 0, dp(c, 2));
+    }
+    styled(words, text, CAPTION + 1, R.color.op_text, false);
+    box.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(c, 8), 0, dp(c, 8));
+    parent.addView(box, p);
+    return box;
+  }
+
+  /** Collapsible section; its open/closed state is remembered under the given key. */
+  static LinearLayout disclosure(
+      LinearLayout parent, String title, String key, boolean openByDefault) {
+    Context c = parent.getContext();
+    android.content.SharedPreferences prefs =
+        c.getSharedPreferences("ui", Context.MODE_PRIVATE);
+    String pref = "open." + key;
+    LinearLayout row = new LinearLayout(c);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(c, 44));
+    row.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            null,
+            rounded(c, 0xffffffff, 12)));
+    TextView label = new TextView(c);
+    label.setText(title);
+    label.setTextSize(BODY);
+    label.setTypeface(medium());
+    label.setTextColor(color(c, R.color.op_primary));
+    row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+    ImageView chevron = icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_primary), 24);
+    row.addView(chevron);
+    LinearLayout content = new LinearLayout(c);
+    content.setOrientation(LinearLayout.VERTICAL);
+    boolean open = prefs.getBoolean(pref, openByDefault);
+    content.setVisibility(open ? View.VISIBLE : View.GONE);
+    chevron.setRotation(open ? 180 : 0);
+    row.setContentDescription(title + (open ? ", 펼쳐짐" : ", 접힘"));
+    row.setOnClickListener(
+        v -> {
+          boolean show = content.getVisibility() != View.VISIBLE;
+          content.setVisibility(show ? View.VISIBLE : View.GONE);
+          chevron.animate().rotation(show ? 180 : 0).setDuration(150).start();
+          row.setContentDescription(title + (show ? ", 펼쳐짐" : ", 접힘"));
+          prefs.edit().putBoolean(pref, show).apply();
+        });
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, dp(c, 8), 0, 0);
+    parent.addView(row, rp);
+    parent.addView(content, new LinearLayout.LayoutParams(-1, -2));
+    return content;
+  }
+
+  /** LinearLayout capped at a maximum width, centered by its parent. */
+  private static final class Clamped extends LinearLayout {
+    private final int max;
+
+    Clamped(Context c, int max) {
+      super(c);
+      this.max = max;
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+      int size = MeasureSpec.getSize(widthSpec);
+      if (size > max) widthSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.EXACTLY);
+      super.onMeasure(widthSpec, heightSpec);
+    }
+  }
+}

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Fake `app_process` for PadCTS shell tests: prints the arguments it received and pretends the
+# trigger helper accepted the request.
+printf 'APP_PROCESS:'
+for a in "$@"; do printf ' [%s]' "$a"; done
+printf '\n'
+case "$*" in
+  *TriggerHelper*cts*)
+    echo "padcts-helper: kind=cts flags=7 accepted=true"
+    exit 0
+    ;;
+  *TriggerHelper*gemini*)
+    echo "padcts-helper: kind=gemini flags=7 accepted=true"
+    exit 0
+    ;;
+  *)
+    echo "padcts-helper: usage: cts|gemini"
+    exit 64
+    ;;
+esac

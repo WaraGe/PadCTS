@@ -1,0 +1,15 @@
+# Build artifacts
+/build/
+/padcts-unsigned.apk
+/PadCTS-*.apk
+*.idsig
+# Generated helper dex (build.sh embeds it from helper/)
+/assets/padcts/trigger-helper.dex
+# IDE
+/.gradle/
+/.idea/
+*.iml
+# Local secrets — never commit keystores
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Runs PadCTS's desktop tests: pure-Java core tests + padcts.sh syntax/behavior tests.
+set -eu
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+JAVAC=${JAVAC:-javac}
+JAVA=${JAVA:-java}
+
+echo "== Compiling pure-Java core =="
+rm -rf build/test-classes
+mkdir -p build/test-classes
+"$JAVAC" -encoding UTF-8 --release 8 -d build/test-classes \
+  src/dev/warage/padcts/RootRunner.java \
+  src/dev/warage/padcts/Commands.java \
+  src/dev/warage/padcts/BackupEnv.java \
+  src/dev/warage/padcts/StatusParser.java \
+  src/dev/warage/padcts/LogLineMatcher.java \
+  src/dev/warage/padcts/TriggerPlan.java \
+  tests/dev/warage/padcts/PadCtsTest.java
+
+echo "== Running JVM unit tests =="
+"$JAVA" -cp build/test-classes dev.warage.padcts.PadCtsTest
+
+echo "== Running padcts.sh tests =="
+sh tests/padcts-sh-test.sh
+
+echo ""
+echo "ALL TESTS PASSED"

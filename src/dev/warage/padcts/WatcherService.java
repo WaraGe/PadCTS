@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.warage.padcts;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Optional, OFF-by-default foreground service that watches ColorOS system log lines through
+ * {@code su logcat -b system} (no READ_LOGS permission, no ADB re-grant after reboot, no hook).
+ *
+ * <p>When Breeno is disabled, a bottom gesture-bar long press leaves a failed Breeno service start
+ * line that SystemUI writes; a three-button home long press leaves the same line from UID 1000;
+ * the power button long press leaves KEYLOG lines. Accepted events run the same su trigger plan
+ * as the tiles. Lines and UIDs are classified in the pure-Java {@link LogLineMatcher}; raw log
+ * text is never stored or sent anywhere.
+ */
+public final class WatcherService extends Service {
+  public static final String ACTION_START = "dev.warage.padcts.action.WATCH_START";
+  public static final String ACTION_STOP = "dev.warage.padcts.action.WATCH_STOP";
+  public static final String KEY_WATCH_ON = "watch_on";
+  public static final String KEY_LAST_EVENT = "watch_last";
+
+  private static final String CHANNEL = "padcts_watch";
+  private static final int NOTIF_ID = 4701;
+
+  static volatile boolean running;
+
+  private Process proc;
+  private Thread reader;
+  private volatile boolean stopping;
+  private volatile String lastError;
+  private int systemUiUid = -1;
+  private final Set<Integer> launcherUids = new HashSet<>();
+  private int user;
+
+  public static boolean isWanted(Context c) {
+    return c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
+        .getBoolean(KEY_WATCH_ON, false);
+  }
+
+  public static void start(Context c) {
+    Intent i = new Intent(c, WatcherService.class).setAction(ACTION_START);
+    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+    else c.startService(i);
+  }
+
+  public static void stop(Context c) {
+    c.stopService(new Intent(c, WatcherService.class));
+  }
+
+  @Override
+  public void onCreate() {
+    super.onCreate();
+    NotificationManager nm = getSystemService(NotificationManager.class);
+    if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
+      NotificationChannel ch =
+          new NotificationChannel(CHANNEL, getString(R.string.watch_channel), NotificationManager.IMPORTANCE_LOW);
+      ch.setDescription("Breeno·전원 버튼 로그 감시 상태");
+      ch.setShowBadge(false);
+      nm.createNotificationChannel(ch);
+    }
+  }
+
+  @Override
+  public int onStartCommand(Intent intent, int flags, int startId) {
+    String action = intent == null ? ACTION_START : intent.getAction();
+    if (ACTION_STOP.equals(action)) {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
+    startForegroundCompat("Breeno 로그 감시 준비 중…");
+    if (!running) {
+      running = true;
+      getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+          .edit()
+          .putBoolean(KEY_WATCH_ON, true)
+          .apply();
+      startLoop();
+    }
+    return START_NOT_STICKY;
+  }
+
+  @Override
+  public IBinder onBind(Intent intent) {
+    return null;
+  }
+
+  private void startForegroundCompat(String text) {
+    Notification n = buildNotification(text);
+    if (Build.VERSION.SDK_INT >= 34) {
+      startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+    } else {
+      startForeground(NOTIF_ID, n);
+    }
+  }
+
+  private void startLoop() {
+    stopping = false;
+    lastError = null;
+    Thread t =
+        new Thread(
+            () -> {
+              resolveIds();
+              RootRunner root = new RootRunner();
+              root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
+              try {
+                proc =
+                    new ProcessBuilder("su", "-c", Commands.watchScript())
+                        .redirectErrorStream(true)
+                        .start();
+              } catch (IOException e) {
+                lastError = "su 실행 실패: " + e.getMessage();
+                finishLoop();
+                return;
+              }
+              readLoop();
+            },
+            "PadCtsWatch");
+    t.setDaemon(true);
+    reader = t;
+    t.start();
+  }
+
+  private void readLoop() {
+    final Process p = proc;
+    if (p == null) return;
+    long started = System.currentTimeMillis();
+    LogLineMatcher.Gate gate = new LogLineMatcher.Gate(started, LogLineMatcher.MAX_AGE);
+    try (BufferedReader br =
+        new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+      String line;
+      while (!stopping && (line = br.readLine()) != null) {
+        long now = System.currentTimeMillis();
+        LogLineMatcher.Event e =
+            LogLineMatcher.parse(line, now, systemUiUid, launcherUids, user);
+        if (e == null) {
+          notePotentialError(line);
+          continue;
+        }
+        if (gate.check(e.kind, e.timeMillis, now) != LogLineMatcher.ACCEPT) continue;
+        handleEvent(e);
+      }
+    } catch (IOException ignored) {
+    }
+    finishLoop();
+  }
+
+  private void notePotentialError(String line) {
+    if (lastError != null || line == null) return;
+    String l = line.toLowerCase(Locale.ROOT);
+    if (l.contains("permission denied")
+        || l.contains("not found")
+        || l.contains("logcat:")
+        || l.contains("su:")) {
+      String t = line.trim();
+      lastError = t.length() > 120 ? t.substring(0, 120) : t;
+    }
+  }
+
+  private void handleEvent(LogLineMatcher.Event e) {
+    if (e.kind == LogLineMatcher.BAR || e.kind == LogLineMatcher.HOME) {
+      noteEvent(
+          (e.kind == LogLineMatcher.BAR ? "하단 바 길게 누르기" : "홈 버튼 길게 누르기")
+              + " 감지 → 서클 투 서치");
+      TriggerRunner.trigger(
+          this,
+          TriggerPlan.KIND_CTS,
+          "감시",
+          outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_CTS, outcome)));
+    } else if (e.kind == LogLineMatcher.POWER) {
+      noteEvent("전원 버튼 길게 누르기 감지 → 제미나이");
+      TriggerRunner.trigger(
+          this,
+          TriggerPlan.KIND_GEMINI,
+          "감시",
+          outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_GEMINI, outcome)));
+    } else if (e.kind == LogLineMatcher.GOOGLE_DIED) {
+      noteEvent("최근 앱 정리로 Google 종료 감지 (실행하지 않음)");
+      updateNotification(null);
+    }
+  }
+
+  private void noteEvent(String text) {
+    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+        .edit()
+        .putString(KEY_LAST_EVENT, text)
+        .apply();
+  }
+
+  private void updateNotification(String text) {
+    if (stopping) return;
+    String body;
+    if (text != null && !text.trim().isEmpty()) {
+      body = text;
+    } else {
+      String last =
+          getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE).getString(KEY_LAST_EVENT, "");
+      body = last == null || last.isEmpty() ? "하단 바 → CTS · 전원 버튼 길게 → 제미나이" : "마지막: " + last;
+    }
+    NotificationManager nm = getSystemService(NotificationManager.class);
+    if (nm != null) nm.notify(NOTIF_ID, buildNotification(body));
+  }
+
+  private Notification buildNotification(String text) {
+    Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    PendingIntent content =
+        PendingIntent.getActivity(
+            this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    Intent stop = new Intent(this, WatcherService.class).setAction(ACTION_STOP);
+    PendingIntent stopPi =
+        PendingIntent.getService(
+            this, 2, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    String t = text == null ? "" : text;
+    if (t.length() > 110) t = t.substring(0, 110) + "…";
+    return new Notification.Builder(this, CHANNEL)
+        .setSmallIcon(R.drawable.ic_stat_padcts)
+        .setContentTitle("PadCTS Breeno 로그 감시")
+        .setContentText(t)
+        .setStyle(new Notification.BigTextStyle().bigText(t))
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setCategory(Notification.CATEGORY_SERVICE)
+        .setContentIntent(content)
+        .addAction(new Notification.Action.Builder(null, "끄기", stopPi).build())
+        .build();
+  }
+
+  private void resolveIds() {
+    user = android.os.Process.myUid() / 100000;
+    systemUiUid = -1;
+    launcherUids.clear();
+    PackageManager pm = getPackageManager();
+    try {
+      systemUiUid = pm.getApplicationInfo("com.android.systemui", 0).uid;
+    } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+    }
+    addLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER));
+    addLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+  }
+
+  private void addLauncherUids(PackageManager pm, Intent intent) {
+    try {
+      List<ResolveInfo> list = pm.queryIntentActivities(intent, 0);
+      for (ResolveInfo ri : list) {
+        ApplicationInfo ai = ri.activityInfo == null ? null : ri.activityInfo.applicationInfo;
+        if (ai == null) continue;
+        boolean system = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+        if (system && ai.uid > LogLineMatcher.SYSTEM_UID) launcherUids.add(ai.uid);
+      }
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  private void finishLoop() {
+    if (stopping) return;
+    running = false;
+    String err = lastError;
+    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+        .edit()
+        .putBoolean(KEY_WATCH_ON, false)
+        .putString(
+            KEY_LAST_EVENT,
+            err == null ? "감시가 종료됐어요." : "감시가 종료됐어요 · " + err)
+        .apply();
+    stopSelf();
+  }
+
+  @Override
+  public void onDestroy() {
+    stopping = true;
+    running = false;
+    final Process p = proc;
+    proc = null;
+    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+        .edit()
+        .putBoolean(KEY_WATCH_ON, false)
+        .apply();
+    Thread cleanup =
+        new Thread(
+            () -> {
+              try {
+                new RootRunner().su(Commands.watchStopScript(), 5);
+              } catch (Throwable ignored) {
+              }
+              if (p != null) p.destroyForcibly();
+            },
+            "PadCtsWatchStop");
+    cleanup.setDaemon(true);
+    cleanup.start();
+    if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+    else stopForeground(true);
+    super.onDestroy();
+  }
+}

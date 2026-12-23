@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.warage.padcts;
+
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Shared entry point for the in-app test buttons, the Quick Settings tiles and the Breeno log
+ * watcher. Checks screen state, runs the su trigger plan off the main thread, records the result
+ * for the UI and reports back on the main thread.
+ */
+public final class TriggerRunner {
+  public static final String PREFS = "padcts";
+  public static final String KEY_LAST_TRIGGER = "last_trigger";
+  public static final String KEY_LAST_TRIGGER_LOG = "last_trigger_log";
+  public static final String EXTRA_KIND = "kind";
+
+  public interface Callback {
+    void done(CtsRepository.TriggerOutcome outcome);
+  }
+
+  private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+  private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+  private TriggerRunner() {}
+
+  public static String kindLabel(String kind) {
+    return TriggerPlan.KIND_GEMINI.equals(kind) ? "제미나이" : "서클 투 서치";
+  }
+
+  public static void trigger(
+      final Context context, final String kind, final String source, final Callback callback) {
+    final Context app = context.getApplicationContext();
+    WORKER.execute(
+        () -> {
+          PowerManager power = app.getSystemService(PowerManager.class);
+          KeyguardManager keyguard = app.getSystemService(KeyguardManager.class);
+          boolean interactive = power == null || power.isInteractive();
+          boolean locked = keyguard != null && keyguard.isKeyguardLocked();
+          CtsRepository.TriggerOutcome outcome;
+          List<String> log = new ArrayList<>();
+          if (!interactive) {
+            log.add("화면이 꺼져 있어 실행하지 않았어요.");
+            outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+          } else if (locked) {
+            log.add("잠금을 해제한 뒤 다시 눌러 주세요.");
+            outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+          } else {
+            try {
+              outcome = new CtsRepository(app).trigger(kind);
+            } catch (Throwable t) {
+              String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+              log.add("실행 중 오류: " + msg);
+              outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+            }
+          }
+          record(app, kind, source, outcome);
+          final CtsRepository.TriggerOutcome finalOutcome = outcome;
+          MAIN.post(
+              () -> {
+                if (callback != null) callback.done(finalOutcome);
+              });
+        });
+  }
+
+  private static void record(
+      Context app, String kind, String source, CtsRepository.TriggerOutcome outcome) {
+    String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+    String summary =
+        kindLabel(kind)
+            + " · "
+            + (outcome.success ? "✓ " + (outcome.viaLabel == null ? "" : outcome.viaLabel) : "실패")
+            + " · "
+            + time
+            + (source == null ? "" : " (" + source + ")");
+    SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    prefs
+        .edit()
+        .putString(KEY_LAST_TRIGGER, summary)
+        .putString(KEY_LAST_TRIGGER_LOG, String.join("\n", outcome.log))
+        .apply();
+  }
+
+  public static String toastText(String kind, CtsRepository.TriggerOutcome outcome) {
+    if (outcome.success) {
+      return kindLabel(kind) + " 요청을 전달했어요 · " + outcome.viaLabel;
+    }
+    String reason = outcome.log.isEmpty() ? "실행하지 못했어요." : outcome.log.get(0);
+    if (reason.length() > 80) reason = reason.substring(0, 80) + "…";
+    return kindLabel(kind) + " 실행 실패 · " + reason;
+  }
+}

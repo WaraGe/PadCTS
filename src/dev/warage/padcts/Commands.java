@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.warage.padcts;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * Pure-Java builders and validators for every root shell command PadCTS runs. Kept free of Android
+ * imports so the JVM tests can verify quoting, validation and readback parsing on a desktop.
+ */
+public final class Commands {
+  public static final String DIR = "/data/adb/padcts";
+  public static final String SCRIPT = DIR + "/padcts.sh";
+  public static final String HELPER_DEX = DIR + "/trigger-helper.dex";
+  public static final String BACKUP = DIR + "/backup.env";
+  public static final String WATCH_PID = DIR + "/watch.pid";
+
+  public static final String GOOGLE = "com.google.android.googlequicksearchbox";
+  public static final String GOOGLE_VOICE_SERVICE =
+      "com.google.android.voiceinteraction.GsaVoiceInteractionService";
+  public static final String GOOGLE_ASSISTANT = GOOGLE + "/" + GOOGLE_VOICE_SERVICE;
+  public static final String GSA_HANDOFF =
+      GOOGLE + "/com.google.android.apps.gsa.assistant.handoff.AssistantHandoffActivity";
+  public static final String BREENO = "com.heytap.speechassist";
+  public static final String MARKET = "com.heytap.market";
+  public static final String BARD = "com.google.android.apps.bard";
+
+  public static final String SECURE = "secure";
+  public static final String KEY_ASSISTANT = "assistant";
+  public static final String KEY_VOICE_INTERACTION = "voice_interaction_service";
+  public static final String KEY_ASSIST_STRUCTURE = "assist_structure_enabled";
+  public static final String KEY_ASSIST_SCREENSHOT = "assist_screenshot_enabled";
+
+  public static final String[] BACKUP_SECURE_KEYS = {
+    KEY_ASSISTANT, KEY_VOICE_INTERACTION, KEY_ASSIST_STRUCTURE, KEY_ASSIST_SCREENSHOT
+  };
+
+  public static final String BREENO_ENABLED = "enabled";
+  public static final String BREENO_DISABLED = "disabled";
+  public static final String BREENO_ABSENT = "absent";
+
+  private static final Pattern PACKAGE =
+      Pattern.compile("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$");
+  private static final Pattern CLASS_NAME = Pattern.compile("^[A-Za-z_$][A-Za-z0-9_.$]*$");
+  private static final Pattern SETTING_KEY = Pattern.compile("^[a-z0-9_]{1,64}$");
+
+  private Commands() {}
+
+  // ---------------------------------------------------------------- validation
+
+  public static boolean validPackage(String pkg) {
+    return pkg != null && pkg.length() <= 128 && PACKAGE.matcher(pkg).matches();
+  }
+
+  public static boolean validComponent(String component) {
+    if (component == null || component.length() > 256) return false;
+    int slash = component.indexOf('/');
+    if (slash <= 0 || slash != component.lastIndexOf('/')) return false;
+    String pkg = component.substring(0, slash);
+    String cls = component.substring(slash + 1);
+    return validPackage(pkg) && cls.length() <= 200 && CLASS_NAME.matcher(cls).matches();
+  }
+
+  public static boolean validSettingKey(String key) {
+    return key != null && SETTING_KEY.matcher(key).matches();
+  }
+
+  /** A settings value must be one line, bounded, with no control characters that break sh. */
+  public static boolean safeSettingValue(String value) {
+    if (value == null || value.length() > 512) return false;
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c == '\n' || c == '\r' || c == '\0' || c == 0x1b) return false;
+    }
+    return true;
+  }
+
+  private static String requirePackage(String pkg) {
+    if (!validPackage(pkg)) throw new IllegalArgumentException("invalid package: " + pkg);
+    return pkg;
+  }
+
+  private static String requireComponent(String component) {
+    if (!validComponent(component)) {
+      throw new IllegalArgumentException("invalid component: " + component);
+    }
+    return component;
+  }
+
+  private static String requireKey(String namespace, String key) {
+    if (!SECURE.equals(namespace) && !"system".equals(namespace) && !"global".equals(namespace)) {
+      throw new IllegalArgumentException("invalid settings namespace: " + namespace);
+    }
+    if (!validSettingKey(key)) throw new IllegalArgumentException("invalid setting key: " + key);
+    return key;
+  }
+
+  private static String requireValue(String value) {
+    if (!safeSettingValue(value)) throw new IllegalArgumentException("unsafe setting value");
+    return value;
+  }
+
+  // ---------------------------------------------------------------- primitives
+
+  public static String settingsGet(String namespace, String key) {
+    requireKey(namespace, key);
+    return "settings get " + namespace + " " + RootRunner.q(key);
+  }
+
+  public static String settingsPut(String namespace, String key, String value) {
+    requireKey(namespace, key);
+    requireValue(value);
+    return "settings put " + namespace + " " + RootRunner.q(key) + " " + RootRunner.q(value);
+  }
+
+  public static String settingsDelete(String namespace, String key) {
+    requireKey(namespace, key);
+    return "settings delete " + namespace + " " + RootRunner.q(key);
+  }
+
+  public static String pmEnable(String pkgOrComponent) {
+    if (!validPackage(pkgOrComponent) && !validComponent(pkgOrComponent)) {
+      throw new IllegalArgumentException("invalid package/component: " + pkgOrComponent);
+    }
+    return "pm enable " + RootRunner.q(pkgOrComponent);
+  }
+
+  public static String pmDisableUser(String pkg) {
+    return "pm disable-user --user 0 " + RootRunner.q(requirePackage(pkg));
+  }
+
+  // ---------------------------------------------------------------- setup scripts
+
+  public static String enableGoogleScript() {
+    return pmEnable(GOOGLE);
+  }
+
+  /** Backs up nothing itself: the caller writes backup.env first. */
+  public static String setAssistantScript() {
+    String component = requireComponent(GOOGLE_ASSISTANT);
+    return pmEnable(component)
+        + " >/dev/null 2>&1 || true\n"
+        + settingsPut(SECURE, KEY_ASSISTANT, component)
+        + "\n"
+        + settingsPut(SECURE, KEY_VOICE_INTERACTION, component)
+        + "\n"
+        + "printf 'assistant=%s\\n' \"$("
+        + settingsGet(SECURE, KEY_ASSISTANT)
+        + ")\"\n"
+        + "printf 'voice_interaction_service=%s\\n' \"$("
+        + settingsGet(SECURE, KEY_VOICE_INTERACTION)
+        + ")\"\n";
+  }
+
+  public static String screenContextScript(boolean on) {
+    String v = on ? "1" : "0";
+    return settingsPut(SECURE, KEY_ASSIST_STRUCTURE, v)
+        + "\n"
+        + settingsPut(SECURE, KEY_ASSIST_SCREENSHOT, v)
+        + "\n"
+        + "printf 'assist_structure_enabled=%s\\n' \"$("
+        + settingsGet(SECURE, KEY_ASSIST_STRUCTURE)
+        + ")\"\n"
+        + "printf 'assist_screenshot_enabled=%s\\n' \"$("
+        + settingsGet(SECURE, KEY_ASSIST_SCREENSHOT)
+        + ")\"\n";
+  }
+
+  public static String breenoDisableScript() {
+    return pmDisableUser(BREENO);
+  }
+
+  public static String breenoEnableScript() {
+    return pmEnable(BREENO);
+  }
+
+  /** Writes backup.env atomically-ish with 0600 permissions. */
+  public static String backupWriteScript(BackupEnv backup) {
+    String content = backup.format();
+    return "(umask 077; printf '%s' "
+        + RootRunner.q(content)
+        + " > "
+        + RootRunner.q(BACKUP)
+        + ")\nchmod 600 "
+        + RootRunner.q(BACKUP)
+        + "\n";
+  }
+
+  /** Restores every saved stock value, then removes the backup file. */
+  public static String restoreScript(BackupEnv backup) {
+    StringBuilder sb = new StringBuilder();
+    String[] keys = BACKUP_SECURE_KEYS;
+    String[] values = backup.secureValues();
+    for (int i = 0; i < keys.length; i++) {
+      String value = values[i];
+      if (value == null || "null".equals(value)) {
+        sb.append(settingsDelete(SECURE, keys[i])).append('\n');
+      } else {
+        sb.append(settingsPut(SECURE, keys[i], value)).append('\n');
+      }
+    }
+    if (BREENO_ENABLED.equals(backup.breenoState)) {
+      sb.append(breenoEnableScript()).append('\n');
+    } else if (BREENO_DISABLED.equals(backup.breenoState)) {
+      sb.append(breenoDisableScript()).append('\n');
+    }
+    sb.append("rm -f ").append(RootRunner.q(BACKUP)).append('\n');
+    sb.append("echo restored=1\n");
+    return sb.toString();
+  }
+
+  public static String removeBackupScript() {
+    return "rm -f " + RootRunner.q(BACKUP);
+  }
+
+  // ---------------------------------------------------------------- root helper script invocations
+
+  public static String deployScriptScript() {
+    return "mkdir -p "
+        + RootRunner.q(DIR)
+        + " && cat > "
+        + RootRunner.q(SCRIPT)
+        + " && chmod 755 "
+        + RootRunner.q(SCRIPT);
+  }
+
+  public static String deployHelperScript() {
+    return "mkdir -p "
+        + RootRunner.q(DIR)
+        + " && cat > "
+        + RootRunner.q(HELPER_DEX)
+        + " && chmod 644 "
+        + RootRunner.q(HELPER_DEX);
+  }
+
+  public static String statusScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " status";
+  }
+
+  public static String triggerDirectScript(String kind) {
+    if (!TriggerPlan.KIND_CTS.equals(kind) && !TriggerPlan.KIND_GEMINI.equals(kind)) {
+      throw new IllegalArgumentException("unknown trigger kind: " + kind);
+    }
+    return "sh " + RootRunner.q(SCRIPT) + " trigger " + kind;
+  }
+
+  public static String watchScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " watch";
+  }
+
+  public static String watchStopScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " watch-stop";
+  }
+
+  // ---------------------------------------------------------------- output parsing
+
+  /** Parses {@code key=value} lines (first '=' splits). Unknown lines are ignored. */
+  public static Map<String, String> parseKeyValues(String output) {
+    Map<String, String> map = new LinkedHashMap<>();
+    if (output == null) return map;
+    String[] lines = output.split("\\r?\\n");
+    for (String line : lines) {
+      int eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      String key = line.substring(0, eq).trim();
+      String value = line.substring(eq + 1).trim();
+      if (!key.isEmpty()) map.put(key, value);
+    }
+    return map;
+  }
+
+  public static boolean verifySetting(String output, String key, String expected) {
+    String got = parseKeyValues(output).get(key);
+    return got != null && got.equals(expected);
+  }
+}

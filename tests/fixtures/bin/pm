@@ -1,0 +1,23 @@
+#!/bin/sh
+# Fake `pm` for PadCTS shell tests. FAKE_INSTALLED / FAKE_DISABLED are space-separated package lists.
+case "$1" in
+  path)
+    for p in ${FAKE_INSTALLED:-}; do
+      if [ "$p" = "$2" ]; then
+        echo "package:/system/app/fake/$2.apk"
+        exit 0
+      fi
+    done
+    exit 1
+    ;;
+  list)
+    for p in ${FAKE_DISABLED:-}; do
+      echo "package:$p"
+    done
+    exit 0
+    ;;
+  enable|disable-user|disable)
+    exit 0
+    ;;
+esac
+exit 1

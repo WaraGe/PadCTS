@@ -1,0 +1,765 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// PadCTS — UI built on the Ember-inspired design system (Views.java), GPL-3.0-only.
+package dev.warage.padcts;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Single-screen PadCTS UI: STATUS, SETUP (one-tap setup + stock restore), TRIGGERS (CTS/Gemini
+ * test buttons, Quick Settings tile help, optional Breeno log watcher) and GUIDE.
+ * No Xposed, Vector, Zygisk or launcher hooks — only temporary root (su).
+ */
+public final class MainActivity extends Activity {
+  private static final int REQ_NOTIF = 4201;
+
+  private final RootRunner root = new RootRunner();
+  private final ExecutorService worker = Executors.newSingleThreadExecutor();
+  private final Handler main = new Handler(Looper.getMainLooper());
+
+  private FrameLayout frame;
+  private ScrollView scroll;
+
+  private StatusParser.Status status;
+  private boolean statusLoading;
+  private String statusReadError;
+
+  private boolean busy;
+  private String busyText = "";
+  private String notice;
+  private String problem;
+
+  private boolean triggering;
+  private String triggeringKind;
+  private String triggerOutput;
+
+  private boolean watchBusy;
+
+  // ---------------------------------------------------------------- lifecycle
+
+  @Override
+  protected void attachBaseContext(Context base) {
+    super.attachBaseContext(base);
+    applyOverrideConfiguration(ThemePreference.override(base));
+  }
+
+  @Override
+  protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+    frame = new FrameLayout(this);
+    frame.setBackgroundColor(ink(R.color.op_background));
+    if (Build.VERSION.SDK_INT >= 30) {
+      frame.setOnApplyWindowInsetsListener(
+          (v, insets) -> {
+            android.graphics.Insets b =
+                insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return insets;
+          });
+    }
+    setContentView(frame);
+    if (state != null) {
+      notice = state.getString("notice");
+      problem = state.getString("problem");
+      triggerOutput = state.getString("triggerOutput");
+    }
+    render();
+    refreshStatus();
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle out) {
+    super.onSaveInstanceState(out);
+    out.putString("notice", notice);
+    out.putString("problem", problem);
+    out.putString("triggerOutput", triggerOutput);
+  }
+
+  @Override
+  protected void onDestroy() {
+    super.onDestroy();
+    worker.shutdown();
+  }
+
+  @Override
+  public void onConfigurationChanged(Configuration newConfig) {
+    super.onConfigurationChanged(newConfig);
+    render();
+  }
+
+  // ---------------------------------------------------------------- rendering
+
+  private int ink(int res) {
+    return getColor(res);
+  }
+
+  private void styleSystemBars() {
+    boolean dark = ThemePreference.dark(this);
+    Window w = getWindow();
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController c = w.getInsetsController();
+      if (c != null) {
+        int mask =
+            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        c.setSystemBarsAppearance(dark ? 0 : mask, mask);
+      }
+    } else {
+      w.setStatusBarColor(ink(R.color.op_background));
+      w.setNavigationBarColor(ink(R.color.op_background));
+      View d = w.getDecorView();
+      int flags =
+          View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+      int cur = d.getSystemUiVisibility();
+      d.setSystemUiVisibility(dark ? (cur & ~flags) : (cur | flags));
+    }
+  }
+
+  private void render() {
+    int oldY = scroll == null ? 0 : scroll.getScrollY();
+    styleSystemBars();
+    frame.removeAllViews();
+
+    LinearLayout shell = new LinearLayout(this);
+    shell.setOrientation(LinearLayout.VERTICAL);
+    shell.addView(topBar());
+
+    LinearLayout page = Views.page(this);
+    buildPage(page);
+
+    scroll = (ScrollView) Views.scroll(page);
+    scroll.setBackgroundColor(ink(R.color.op_background));
+    shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+    frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
+    scroll.post(() -> scroll.scrollTo(0, oldY));
+  }
+
+  private View topBar() {
+    LinearLayout bar = new LinearLayout(this);
+    bar.setGravity(Gravity.CENTER_VERTICAL);
+    bar.setPadding(Views.dp(this, 16), Views.dp(this, 6), Views.dp(this, 4), 0);
+    ImageView logo = new ImageView(this);
+    logo.setImageResource(R.drawable.ic_padcts);
+    logo.setContentDescription("PadCTS");
+    LinearLayout.LayoutParams lp =
+        new LinearLayout.LayoutParams(Views.dp(this, 28), Views.dp(this, 28));
+    lp.setMargins(0, 0, Views.dp(this, 10), 0);
+    bar.addView(logo, lp);
+    TextView brand = new TextView(this);
+    brand.setText("PadCTS");
+    brand.setTextSize(Views.TITLE);
+    brand.setTypeface(Views.medium());
+    brand.setTextColor(ink(R.color.op_text));
+    bar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+    final boolean dark = ThemePreference.dark(this);
+    bar.addView(
+        Views.iconButton(
+            this,
+            dark ? R.drawable.op_ic_light_mode : R.drawable.op_ic_dark_mode,
+            dark ? "라이트 테마로 전환" : "다크 테마로 전환",
+            () -> {
+              if (busy) return;
+              ThemePreference.setDark(this, !dark);
+              recreate();
+            }));
+    return bar;
+  }
+
+  private void buildPage(LinearLayout page) {
+    Views.header(
+        page,
+        "서클 투 서치 · 제미나이",
+        "임시 루팅(su)만으로 빠른 설정 타일과 원탭 실행을 켜요. Vector·Zygisk·Xposed·런처 훅 없음.",
+        this::onRefreshClick);
+
+    buildStatusCard(page);
+    buildSetupCard(page);
+    buildTriggersCard(page);
+    buildGuideCard(page);
+
+    Views.caption(
+        page,
+        "PadCTS v0.1.0 · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+  }
+
+  // ---------------------------------------------------------------- STATUS
+
+  private void buildStatusCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "STATUS", "지금 상태", null);
+
+    Views.statusRow(
+        card,
+        "임시 루팅 (su)",
+        status == null ? null : status.rootOk,
+        status == null ? "확인 중…" : status.rootOk ? "연결됨" : "권한 필요");
+
+    Boolean googleOn = null;
+    String googleLabel = "확인 중…";
+    if (status != null) {
+      if (!status.googleInstalled) {
+        googleOn = false;
+        googleLabel = "설치 안 됨";
+      } else if (!status.googleEnabled) {
+        googleOn = false;
+        googleLabel = "사용 중지됨";
+      } else {
+        googleOn = true;
+        googleLabel = "사용 중";
+      }
+    }
+    Views.statusRow(card, "Google 앱", googleOn, googleLabel);
+
+    Boolean assistOn = null;
+    String assistLabel = "확인 중…";
+    if (status != null) {
+      int a = status.assistantState();
+      if (a == StatusParser.ASSIST_GOOGLE) {
+        assistOn = true;
+        assistLabel = "Google";
+      } else if (a == StatusParser.ASSIST_UNSET) {
+        assistOn = null;
+        assistLabel = "미설정";
+      } else {
+        assistOn = false;
+        assistLabel = "다른 앱";
+      }
+    }
+    Views.statusRow(card, "기본 어시스턴트", assistOn, assistLabel);
+
+    Views.statusRow(
+        card,
+        "화면 읽기",
+        status == null ? null : status.screenContextOn(),
+        status == null ? "확인 중…" : status.screenContextOn() ? "켜짐" : "꺼짐");
+
+    Boolean breenoOn = null;
+    String breenoLabel = "확인 중…";
+    if (status != null) {
+      if (status.breenoAbsent()) {
+        breenoOn = null;
+        breenoLabel = "없음";
+      } else if (status.breenoDisabled()) {
+        breenoOn = true;
+        breenoLabel = "비활성";
+      } else {
+        breenoOn = false;
+        breenoLabel = "활성";
+      }
+    }
+    Views.statusRow(card, "Breeno", breenoOn, breenoLabel);
+
+    Boolean marketOn = null;
+    String marketLabel = "확인 중…";
+    if (status != null) {
+      if ("absent".equals(status.marketState)) {
+        marketOn = null;
+        marketLabel = "없음";
+      } else if (status.marketEnabled()) {
+        marketOn = true;
+        marketLabel = "활성";
+      } else {
+        marketOn = false;
+        marketLabel = "비활성";
+      }
+    }
+    Views.statusRow(card, "HeyTap 앱스토어", marketOn, marketLabel);
+
+    Views.statusRow(
+        card,
+        "Breeno 로그 감시",
+        status == null ? null : status.watcherRunning,
+        status == null ? "확인 중…" : status.watcherRunning ? "실행 중" : "꺼짐");
+
+    if (statusLoading) Views.caption(card, "상태를 확인하는 중…");
+
+    if (status != null && !status.rootOk) {
+      Views.callout(
+          card,
+          Views.Tone.DANGER,
+          "임시 루팅(su)이 필요해요",
+          statusReadError == null
+              ? "Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요."
+              : statusReadError);
+    } else if (statusReadError != null) {
+      Views.callout(card, Views.Tone.DANGER, "상태 확인 실패", statusReadError);
+    }
+
+    if (status != null && !status.googleDisabled.isEmpty()) {
+      Views.callout(
+          card,
+          Views.Tone.DANGER,
+          "HeyTap 앱스토어가 Google 앱을 비활성화했을 수 있어요",
+          "사용 중지된 Google 패키지: "
+              + TextUtils.join(", ", status.googleDisabled)
+              + "\nSETUP의 [Google 앱 사용 설정] 또는 [순정 복구] 뒤 다시 확인하세요.");
+    }
+    Views.caption(card, "HeyTap 앱스토어 점검은 읽기 전용이에요. 백그라운드에서 다른 앱을 강제로 끄지 않아요.");
+  }
+
+  // ---------------------------------------------------------------- SETUP
+
+  private void buildSetupCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(
+        card,
+        "SETUP",
+        "원클릭 설정 & 순정 복구",
+        "바꾸기 전에 현재 값을 /data/adb/padcts/backup.env에 저장하고, [순정 복구]로 그대로 되돌려요.");
+    if (busy) addBusyRow(card, busyText);
+    if (notice != null) Views.callout(card, Views.Tone.SUCCESS, "완료", notice);
+    if (problem != null) Views.callout(card, Views.Tone.DANGER, "문제가 생겼어요", problem);
+
+    boolean rooted = status != null && status.rootOk;
+    boolean locked = busy || !rooted;
+
+    // 1) Google assistant
+    boolean assistantIsGoogle =
+        status != null && status.assistantState() == StatusParser.ASSIST_GOOGLE;
+    boolean googleUsable = status != null && status.googleUsable();
+    LinearLayout row1 = Views.actions(card);
+    Button assistBtn =
+        Views.primaryButton(
+            row1,
+            assistantIsGoogle ? "✓ Google이 기본 어시스턴트" : "Google 기본 어시스턴트로 설정",
+            () -> runSetup("Google 기본 어시스턴트로 설정 중…", (repo, st) -> repo.applyAssistant(st)));
+    assistBtn.setEnabled(!locked && googleUsable && !assistantIsGoogle);
+    assistBtn.setAlpha(assistBtn.isEnabled() ? 1f : 0.45f);
+    if (!googleUsable && status != null) {
+      Views.caption(card, "Google 앱을 먼저 설치·사용 설정해야 어시스턴트로 지정할 수 있어요.");
+    }
+
+    // 2) screen context toggle
+    LinearLayout row2 = Views.actions(card);
+    boolean screenOn = status != null && status.screenContextOn();
+    Button screenBtn =
+        Views.button(
+            row2,
+            screenOn ? "화면 읽기 끄기" : "화면 읽기 켜기 (Assistant can see the screen)",
+            () ->
+                runSetup(
+                    screenOn ? "화면 읽기 끄는 중…" : "화면 읽기 켜는 중…",
+                    (repo, st) -> repo.applyScreenContext(st, !screenOn)));
+    screenBtn.setEnabled(!locked);
+    screenBtn.setAlpha(!locked ? 1f : 0.45f);
+
+    // 3) Google enable (only when installed but disabled)
+    if (status != null && status.googleInstalled && !status.googleEnabled) {
+      LinearLayout rowG = Views.actions(card);
+      Button gBtn =
+          Views.primaryButton(
+              rowG, "Google 앱 사용 설정", () -> runSetup("Google 앱 사용 설정 중…", CtsRepository::enableGoogle));
+      gBtn.setEnabled(!locked);
+      gBtn.setAlpha(!locked ? 1f : 0.45f);
+    }
+
+    // 4) Breeno disable / enable
+    LinearLayout row3 = Views.actions(card);
+    boolean breenoDisabled = status != null && status.breenoDisabled();
+    boolean breenoAbsent = status == null || status.breenoAbsent();
+    Button breenoBtn =
+        Views.button(
+            row3,
+            breenoDisabled ? "Breeno 다시 활성화" : "Breeno 비활성화",
+            () ->
+                runSetup(
+                    breenoDisabled ? "Breeno 다시 활성화 중…" : "Breeno 비활성화 중…",
+                    (repo, st) ->
+                        breenoDisabled ? repo.enableBreeno(st) : repo.disableBreeno(st)));
+    breenoBtn.setEnabled(!locked && !breenoAbsent);
+    breenoBtn.setAlpha(breenoBtn.isEnabled() ? 1f : 0.45f);
+    if (breenoAbsent && status != null) {
+      Views.caption(card, "Breeno 앱(com.heytap.speechassist)이 없어 비활성화할 대상이 없어요. 삭제된 경우 하단 바 감지는 동작하지 않아요.");
+    }
+
+    // 5) restore
+    boolean hasBackup = status != null && status.backupPresent;
+    LinearLayout row4 = Views.actions(card);
+    Button restoreBtn =
+        Views.dangerButton(
+            row4, "순정 복구 (저장된 초기값으로 되돌리기)", () -> runSetup("순정 복구 중…", CtsRepository::restoreStock));
+    restoreBtn.setEnabled(!locked && hasBackup);
+    restoreBtn.setAlpha(restoreBtn.isEnabled() ? 1f : 0.45f);
+    Views.caption(
+        card,
+        hasBackup
+            ? "backup.env가 있어요. 어시스턴트·화면 읽기·Breeno 상태를 저장해 둔 값으로 되돌려요."
+            : "아직 저장된 초기값이 없어요. 위 설정을 바꾸면 자동으로 backup.env를 만들어요.");
+  }
+
+  // ---------------------------------------------------------------- TRIGGERS
+
+  private void buildTriggersCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(
+        card,
+        "TRIGGERS",
+        "원탭 실행 · 빠른 설정 타일",
+        "su로 직접 호출하고, 거부되면 Google 핸드오프 → ASSIST → 검색 순서로 자동 대체해요.");
+
+    boolean rooted = status != null && status.rootOk;
+    boolean googleUsable = status != null && status.googleUsable();
+    boolean canTrigger = !busy && !triggering && rooted && googleUsable;
+
+    if (triggering) addBusyRow(card, TriggerRunner.kindLabel(triggeringKind) + " 실행 중…");
+    if (triggerOutput != null && !triggerOutput.isEmpty()) {
+      Views.output(card, triggerOutput);
+    }
+    SharedPreferences prefs = getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
+    String last = prefs.getString(TriggerRunner.KEY_LAST_TRIGGER, null);
+    if (last != null) Views.caption(card, "마지막 실행: " + last);
+
+    LinearLayout row = Views.actions(card);
+    Button ctsBtn =
+        Views.primaryButton(row, "서클 투 서치 테스트", () -> runTrigger(TriggerPlan.KIND_CTS));
+    ctsBtn.setEnabled(canTrigger);
+    ctsBtn.setAlpha(canTrigger ? 1f : 0.45f);
+    Button gemBtn =
+        Views.button(row, "제미나이 테스트", () -> runTrigger(TriggerPlan.KIND_GEMINI));
+    gemBtn.setEnabled(canTrigger);
+    gemBtn.setAlpha(canTrigger ? 1f : 0.45f);
+    if (!rooted) {
+      Views.caption(card, "임시 루팅(su)을 허용하면 테스트할 수 있어요.");
+    } else if (!googleUsable) {
+      Views.caption(card, "Google 앱을 사용 설정해야 실행할 수 있어요.");
+    } else {
+      Views.caption(card, "화면이 켜져 있고 잠금이 해제된 상태에서 실행하세요. 결과는 '요청 전달됨'이며 실제 화면 표시는 기기에서 확인해야 해요.");
+    }
+
+    Views.divider(card);
+    Views.heading(card, "빠른 설정 타일 추가");
+    Views.body(
+        card,
+        "알림 패널을 내리고 편집(연필) → '서클 투 서치 (CTS)'와 '제미나이' 타일을 끌어다 놓으세요. 타일을 누르면 알림 패널이 접힌 뒤 실행돼요.");
+    Views.caption(card, "타일은 알림 패널을 내리는 시스템 동작(startActivityAndCollapse)을 거쳐 잠금 화면에서는 해제를 먼저 요청해요.");
+
+    Views.divider(card);
+    Views.heading(card, "Breeno 로그 감시 (선택 · 기본 꺼짐)");
+    Views.body(
+        card,
+        "su로 `logcat -b system`을 읽어 하단 바 길게 누르기(Breeno 비활성 상태)와 전원 버튼 길게 누르기를 감지하면 각각 서클 투 서치와 제미나이를 실행해요. ADB READ_LOGS 재승인도, system_server 훅도 없어요.");
+    if (status != null && Commands.BREENO_ENABLED.equals(status.breenoState)) {
+      Views.callout(
+          card,
+          Views.Tone.WARNING,
+          "하단 바 감지는 Breeno가 비활성일 때만 동작해요",
+          "Breeno가 활성 상태면 실패 로그가 남지 않아요. 전원 버튼 길게 누르기 감지는 Breeno 상태와 무관하게 동작합니다. [Breeno 비활성화]를 누른 뒤 감시를 켜세요.");
+    } else if (status != null && status.breenoAbsent()) {
+      Views.callout(
+          card,
+          Views.Tone.WARNING,
+          "Breeno가 삭제되어 있어요",
+          "하단 바 길게 누르기 감지는 불가능하고 전원 버튼 길게 누르기 감지만 동작해요.");
+    }
+    if (status != null && status.watcherRunning) {
+      Views.callout(
+          card,
+          Views.Tone.SUCCESS,
+          "감시가 실행 중이에요",
+          "알림의 [끄기] 또는 아래 버튼으로 한 번에 끌 수 있어요.");
+    }
+    String lastEvent = prefs.getString(WatcherService.KEY_LAST_EVENT, null);
+    if (lastEvent != null) Views.caption(card, "감시 기록: " + lastEvent);
+
+    LinearLayout watchRow = Views.actions(card);
+    final boolean watching = status != null && status.watcherRunning;
+    Button watchBtn =
+        watching
+            ? Views.dangerButton(watchRow, "Breeno 로그 감시 끄기", this::onWatchToggle)
+            : Views.primaryButton(watchRow, "Breeno 로그 감시 켜기", this::onWatchToggle);
+    boolean watchEnabled = !busy && !watchBusy && status != null && status.rootOk;
+    watchBtn.setEnabled(watchEnabled);
+    watchBtn.setAlpha(watchEnabled ? 1f : 0.45f);
+    Views.caption(
+        card,
+        "감시는 화면이 켜져 있고 잠금이 해제됐을 때만 실행해요. 최근 앱 '모두 닫기'로 Google이 종료되면 첫 호출이 비어 보일 수 있어요.");
+  }
+
+  // ---------------------------------------------------------------- GUIDE
+
+  private void buildGuideCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "GUIDE", "Shark-en 임시 루팅 3단계", null);
+    Views.body(
+        card,
+        "1  Shark-en v2.6.1로 임시 루팅(KernelSU v3.3.1)하고, KernelSU 알림에서 PadCTS의 su 요청을 허용하세요.");
+    Views.body(
+        card,
+        "2  SETUP에서 [Google 기본 어시스턴트로 설정]과 [화면 읽기 켜기]를 누르세요. 감시를 쓸 거면 [Breeno 비활성화]도 누릅니다(초기값은 자동 백업).");
+    Views.body(
+        card,
+        "3  TRIGGERS에서 두 버튼을 테스트하고, 알림 패널 편집에서 '서클 투 서치 (CTS)'·'제미나이' 타일을 추가하세요.");
+
+    Views.callout(
+        card,
+        Views.Tone.WARNING,
+        "정직한 한계",
+        "하단 제스처 바 길게 누르기·전원 버튼 하드웨어 가로채기는 Vector 훅 없이는 OS가 막아 두었으며, 빠른 설정 타일·원탭·Breeno 로그 감시로 안전하게 대체합니다.");
+
+    Views.callout(
+        card,
+        Views.Tone.INFO,
+        "실기기 검증 전 빌드예요",
+        "OPD2515 · ColorOS 17 실기기에서 아직 확인하지 않았어요. 직접 호출(showSessionFromSession)과 로그 패턴은 JngVedere/OPD2515_CST가 OPD2515에서 관찰한 방식을 근거로 하며, 이 앱에서의 동작은 기기에서 확인이 필요해요.");
+
+    LinearLayout more = Views.disclosure(card, "알아두면 좋은 점", "guide.notes", false);
+    Views.caption(
+        more,
+        "• 직접 호출은 su로 app_process(helper dex)를 실행해 시스템 voiceinteraction 서비스에 showSessionFromSession을 요청해요. Xposed·Vector·Zygisk·런처 훅은 전혀 쓰지 않아요.");
+    Views.caption(
+        more,
+        "• 직접 호출이 거부되면 CTS는 Google 핸드오프 → ASSIST → Google 검색, 제미나이는 Google 음성 검색 → ASSIST → Gemini 앱 → Google 검색 순서로 대체해요.");
+    Views.caption(
+        more,
+        "• Lens·Search Live 딥링크는 이 ROM에서 스스로 닫혀 대체 경로에서 뺐어요(참고 앱 실기기 관찰).");
+    Views.caption(
+        more,
+        "• 작업 파일은 /data/adb/padcts/ 에만 저장돼요: padcts.sh, trigger-helper.dex, backup.env, watch.pid.");
+    Views.caption(
+        more,
+        "• OpdCTS 등 다른 감시 앱과 동시에 켜면 같은 동작이 두 번 실행될 수 있어요.");
+    Views.caption(
+        more,
+        "• /system 파티션은 수정하지 않아요. 완전 재부팅하면 임시 루팅과 함께 su 기능이 모두 풀려요.");
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  private void addBusyRow(LinearLayout parent, String text) {
+    LinearLayout busyRow = new LinearLayout(this);
+    busyRow.setGravity(Gravity.CENTER_VERTICAL);
+    busyRow.setPadding(0, Views.dp(this, 4), 0, Views.dp(this, 4));
+    ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+    pb.setIndeterminateTintList(ColorStateList.valueOf(ink(R.color.op_primary)));
+    busyRow.addView(pb, new LinearLayout.LayoutParams(Views.dp(this, 24), Views.dp(this, 24)));
+    TextView bt = new TextView(this);
+    bt.setText(text);
+    bt.setTextSize(Views.BODY);
+    bt.setTypeface(Views.medium());
+    bt.setTextColor(ink(R.color.op_primary));
+    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+    bp.setMargins(Views.dp(this, 10), 0, 0, 0);
+    busyRow.addView(bt, bp);
+    parent.addView(busyRow);
+  }
+
+  private void onRefreshClick() {
+    if (busy || statusLoading) return;
+    refreshStatus();
+  }
+
+  private void refreshStatus() {
+    statusLoading = true;
+    render();
+    worker.submit(
+        () -> {
+          CtsRepository.ReadResult rr;
+          try {
+            rr = new CtsRepository(MainActivity.this).readStatus();
+          } catch (Throwable t) {
+            final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+            main.post(
+                () -> {
+                  statusLoading = false;
+                  statusReadError = msg;
+                  render();
+                });
+            return;
+          }
+          final CtsRepository.ReadResult result = rr;
+          main.post(
+              () -> {
+                status = result.status;
+                statusReadError = result.error;
+                statusLoading = false;
+                render();
+              });
+        });
+  }
+
+  private void refreshStatusQuiet() {
+    worker.submit(
+        () -> {
+          final CtsRepository.ReadResult rr;
+          try {
+            rr = new CtsRepository(MainActivity.this).readStatus();
+          } catch (Throwable t) {
+            return;
+          }
+          main.post(
+              () -> {
+                status = rr.status;
+                statusReadError = rr.error;
+                render();
+              });
+        });
+  }
+
+  private interface SetupAction {
+    CtsRepository.ActionResult run(CtsRepository repo, StatusParser.Status st);
+  }
+
+  private void runSetup(final String busyLabel, final SetupAction action) {
+    if (busy) return;
+    busy = true;
+    busyText = busyLabel;
+    notice = null;
+    problem = null;
+    render();
+    worker.submit(
+        () -> {
+          CtsRepository repo = new CtsRepository(MainActivity.this);
+          String n = null, p = null;
+          try {
+            CtsRepository.ReadResult rr = repo.readStatus();
+            if (!rr.status.rootOk) {
+              p =
+                  "임시 루팅(su)을 허용해야 실행할 수 있어요."
+                      + (rr.error == null ? "" : " (" + rr.error + ")");
+            } else {
+              CtsRepository.ActionResult r = action.run(repo, rr.status);
+              if (r.ok) n = r.detail;
+              else p = r.detail;
+            }
+          } catch (Throwable t) {
+            p = "실행 중 오류: " + (t.getMessage() == null ? t.toString() : t.getMessage());
+          }
+          CtsRepository.ReadResult after = null;
+          try {
+            after = repo.readStatus();
+          } catch (Throwable ignored) {
+          }
+          final String fn = n, fp = p;
+          final StatusParser.Status stAfter = after == null ? null : after.status;
+          final String errAfter = after == null ? null : after.error;
+          main.post(
+              () -> {
+                busy = false;
+                busyText = "";
+                notice = fn;
+                problem = fp;
+                if (stAfter != null) status = stAfter;
+                statusReadError = errAfter;
+                render();
+              });
+        });
+  }
+
+  private void runTrigger(final String kind) {
+    if (busy || triggering) return;
+    triggering = true;
+    triggeringKind = kind;
+    triggerOutput = null;
+    render();
+    TriggerRunner.trigger(
+        this,
+        kind,
+        "앱",
+        outcome -> {
+          triggering = false;
+          triggeringKind = null;
+          triggerOutput = String.join("\n", outcome.log);
+          render();
+          refreshStatusQuiet();
+        });
+  }
+
+  private void onWatchToggle() {
+    if (watchBusy || busy || status == null) return;
+    if (status.watcherRunning) {
+      watchBusy = true;
+      notice = null;
+      problem = null;
+      render();
+      WatcherService.stop(this);
+      worker.submit(
+          () -> {
+            CtsRepository repo = new CtsRepository(MainActivity.this);
+            repo.stopWatcherProcess();
+            try {
+              Thread.sleep(400);
+            } catch (InterruptedException ignored) {
+            }
+            CtsRepository.ReadResult rr = repo.readStatus();
+            main.post(
+                () -> {
+                  watchBusy = false;
+                  status = rr.status;
+                  statusReadError = rr.error;
+                  render();
+                });
+          });
+      return;
+    }
+    if (!status.rootOk) {
+      problem = "임시 루팅(su)을 허용해야 감시를 켤 수 있어요.";
+      render();
+      return;
+    }
+    if (!status.googleUsable()) {
+      problem = "Google 앱을 먼저 사용 설정해야 감시를 켤 수 있어요.";
+      render();
+      return;
+    }
+    if (Build.VERSION.SDK_INT >= 33
+        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+      return;
+    }
+    startWatch();
+  }
+
+  @Override
+  public void onRequestPermissionsResult(
+      int requestCode, String[] permissions, int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode != REQ_NOTIF) return;
+    if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+      problem = "알림 권한이 없으면 감시 알림이 보이지 않을 수 있어요. 감시는 계속 실행할 수 있습니다.";
+    }
+    startWatch();
+  }
+
+  private void startWatch() {
+    watchBusy = true;
+    notice = null;
+    render();
+    WatcherService.start(this);
+    main.postDelayed(this::refreshStatusQuiet, 900);
+    main.postDelayed(
+        () -> {
+          watchBusy = false;
+          render();
+        },
+        1000);
+  }
+}

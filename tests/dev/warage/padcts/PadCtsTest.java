@@ -1,0 +1,629 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.warage.padcts;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.text.SimpleDateFormat;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Desktop JVM tests for PadCTS's pure-Java core: command quoting/validation, backup.env
+ * formatting/parsing, status parsing, Breeno/power log line classification, the dedupe gate and
+ * trigger fallback ordering. No test framework — plain checks, exit code 1 on any failure.
+ */
+public final class PadCtsTest {
+  private static int checks = 0;
+  private static int fails = 0;
+
+  private static void ok(String name, boolean cond) {
+    checks++;
+    if (cond) {
+      System.out.println("  ok: " + name);
+    } else {
+      fails++;
+      System.err.println("  FAIL: " + name);
+    }
+  }
+
+  private static void eq(String name, Object expected, Object actual) {
+    boolean same = expected == null ? actual == null : expected.equals(actual);
+    checks++;
+    if (same) {
+      System.out.println("  ok: " + name);
+    } else {
+      fails++;
+      System.err.println("  FAIL: " + name + " — expected <" + expected + "> got <" + actual + ">");
+    }
+  }
+
+  private static boolean threw(Runnable r) {
+    try {
+      r.run();
+      return false;
+    } catch (IllegalArgumentException e) {
+      return true;
+    } catch (RuntimeException e) {
+      return true;
+    }
+  }
+
+  private static String time(long millis) {
+    return new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date(millis));
+  }
+
+  private static String line(long millis, String level, String tag, String message) {
+    return time(millis) + "  1000  1234 " + level + " " + tag + ": " + message;
+  }
+
+  private static final String BREENO_MSG =
+      "Unable to start service Intent { act=heytap.intent.action.ACTIVATE_SPEECH_ASSIST cmp=com.heytap.speechassist/.core.SpeechService (has extras) mCallingUid=10123 } U=0: not found";
+
+  public static void main(String[] args) throws Exception {
+    quoting();
+    validation();
+    commands();
+    backup();
+    status();
+    logMatcher();
+    gate();
+    triggerPlan();
+    assetConsistency();
+
+    System.out.println();
+    if (fails > 0) {
+      System.err.println("FAIL: PadCTS JVM tests (" + (checks - fails) + " passed, " + fails + " failed)");
+      System.exit(1);
+    }
+    System.out.println("PASS: PadCTS JVM tests (" + checks + " checks)");
+  }
+
+  // ---------------------------------------------------------------- 1. quoting
+
+  private static void quoting() {
+    System.out.println("[1] shell quoting / unquoting");
+    eq("q(null)", "''", RootRunner.q(null));
+    eq("q(plain)", "'plain'", RootRunner.q("plain"));
+    eq("q(empty)", "''", RootRunner.q(""));
+    eq("q(single quote)", "'it'\"'\"'s'", RootRunner.q("it's"));
+    eq("q(dollar/backtick stays inside single quotes)", "'$(reboot) `id`'", RootRunner.q("$(reboot) `id`"));
+    eq("q(newline safe)", "'a\nb'", RootRunner.q("a\nb"));
+
+    String[] samples = {
+      "plain", "it's", "a b c", "$(rm -rf /)", "`id`", "x'\"y\"'", "", "한글 값", "a\nb"
+    };
+    for (String s : samples) {
+      eq("unq(q) round-trip: " + s.replace("\n", "\\n"), s, RootRunner.unq(RootRunner.q(s)));
+    }
+    eq("unq(unquoted)", "abc", RootRunner.unq("  abc  "));
+    eq("unq(empty quotes)", "", RootRunner.unq("''"));
+  }
+
+  // ---------------------------------------------------------------- 2. validation
+
+  private static void validation() {
+    System.out.println("[2] package / component / setting validation");
+    ok("valid package google", Commands.validPackage("com.google.android.googlequicksearchbox"));
+    ok("valid package market", Commands.validPackage("com.heytap.market"));
+    ok("valid package single segment rejected", !Commands.validPackage("google"));
+    ok("package with space rejected", !Commands.validPackage("com.google search"));
+    ok("package with empty segment rejected", !Commands.validPackage("com..google"));
+    ok("package starting with digit rejected", !Commands.validPackage("1com.google"));
+    ok("package with semicolon rejected", !Commands.validPackage("com.google;reboot"));
+    ok("package with quote rejected", !Commands.validPackage("com.google'x"));
+    ok("package with newline rejected", !Commands.validPackage("com.google\nx"));
+    ok("package too long rejected", !Commands.validPackage("com." + repeat("a", 130)));
+    ok("null package rejected", !Commands.validPackage(null));
+
+    ok("valid assistant component", Commands.validComponent(Commands.GOOGLE_ASSISTANT));
+    ok("valid handoff component", Commands.validComponent(Commands.GSA_HANDOFF));
+    ok("component without slash rejected", !Commands.validComponent("com.google.android.googlequicksearchbox"));
+    ok("component with two slashes rejected", !Commands.validComponent("com.a.b/c/d"));
+    ok("component with space rejected", !Commands.validComponent("com.a.b/c d"));
+    ok("component with semicolon rejected", !Commands.validComponent("com.a.b/c;id"));
+    ok("component with bad package rejected", !Commands.validComponent("bad/c"));
+    ok("component leading dot class rejected", !Commands.validComponent("com.a.b/.Main"));
+
+    ok("valid key", Commands.validSettingKey("voice_interaction_service"));
+    ok("uppercase key rejected", !Commands.validSettingKey("Voice"));
+    ok("dash key rejected", !Commands.validSettingKey("a-b"));
+    ok("space key rejected", !Commands.validSettingKey("a b"));
+    ok("empty key rejected", !Commands.validSettingKey(""));
+
+    ok("safe value component", Commands.safeSettingValue(Commands.GOOGLE_ASSISTANT));
+    ok("safe value null literal", Commands.safeSettingValue("null"));
+    ok("newline value rejected", !Commands.safeSettingValue("a\nsettings put"));
+    ok("CR value rejected", !Commands.safeSettingValue("a\rb"));
+    ok("NUL value rejected", !Commands.safeSettingValue("a\0b"));
+    ok("ESC value rejected", !Commands.safeSettingValue("a\u001bb"));
+    ok("long value rejected", !Commands.safeSettingValue(repeat("a", 513)));
+    ok("null value rejected", !Commands.safeSettingValue(null));
+  }
+
+  // ---------------------------------------------------------------- 3. commands
+
+  private static void commands() {
+    System.out.println("[3] command builders");
+    eq(
+        "settingsGet",
+        "settings get secure 'assistant'",
+        Commands.settingsGet("secure", Commands.KEY_ASSISTANT));
+    eq(
+        "settingsPut",
+        "settings put secure 'assistant' 'com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService'",
+        Commands.settingsPut("secure", Commands.KEY_ASSISTANT, Commands.GOOGLE_ASSISTANT));
+    eq(
+        "settingsPut escapes quote",
+        "settings put secure 'test_key' 'a'\"'\"'b'",
+        Commands.settingsPut("secure", "test_key", "a'b"));
+    eq(
+        "settingsDelete",
+        "settings delete secure 'assistant'",
+        Commands.settingsDelete("secure", Commands.KEY_ASSISTANT));
+    ok("bad namespace rejected", threw(() -> Commands.settingsGet("user", "x")));
+    ok("bad key rejected", threw(() -> Commands.settingsPut("secure", "Bad Key", "1")));
+    ok("bad value rejected", threw(() -> Commands.settingsPut("secure", "assistant", "a\nb")));
+    ok("bad package rejected in pmDisableUser", threw(() -> Commands.pmDisableUser("com.x; reboot")));
+
+    eq(
+        "enableGoogleScript",
+        "pm enable 'com.google.android.googlequicksearchbox'",
+        Commands.enableGoogleScript());
+    eq(
+        "breenoDisableScript",
+        "pm disable-user --user 0 'com.heytap.speechassist'",
+        Commands.breenoDisableScript());
+    eq("breenoEnableScript", "pm enable 'com.heytap.speechassist'", Commands.breenoEnableScript());
+
+    String assist = Commands.setAssistantScript();
+    ok("assistant script puts assistant", assist.contains("settings put secure 'assistant' '" + Commands.GOOGLE_ASSISTANT + "'"));
+    ok("assistant script puts voice_interaction_service", assist.contains("settings put secure 'voice_interaction_service' '" + Commands.GOOGLE_ASSISTANT + "'"));
+    ok("assistant script enables component", assist.contains("pm enable '" + Commands.GOOGLE_ASSISTANT + "'"));
+    ok("assistant script reads back", assist.contains("printf 'assistant=%s\\n'") && assist.contains("printf 'voice_interaction_service=%s\\n'"));
+
+    String screenOn = Commands.screenContextScript(true);
+    String screenOff = Commands.screenContextScript(false);
+    ok("screen on puts 1", screenOn.contains("settings put secure 'assist_structure_enabled' '1'") && screenOn.contains("settings put secure 'assist_screenshot_enabled' '1'"));
+    ok("screen off puts 0", screenOff.contains("settings put secure 'assist_structure_enabled' '0'") && screenOff.contains("settings put secure 'assist_screenshot_enabled' '0'"));
+    ok("screen script reads back", screenOn.contains("printf 'assist_structure_enabled=%s\\n'"));
+
+    Map<String, String> kv = Commands.parseKeyValues("a=1\nb=x=y\n# c=3\nbadline\n=v\n");
+    eq("parseKeyValues first = splits", "x=y", kv.get("b"));
+    eq("parseKeyValues ignores comment-less bad line", null, kv.get("badline"));
+    eq("parseKeyValues ignores empty key", null, kv.get(""));
+    ok("verifySetting true", Commands.verifySetting("assistant=" + Commands.GOOGLE_ASSISTANT + "\n", "assistant", Commands.GOOGLE_ASSISTANT));
+    ok("verifySetting trims", Commands.verifySetting("  assistant = foo  \n", "assistant", "foo"));
+    ok("verifySetting false on other", !Commands.verifySetting("assistant=foo", "assistant", "bar"));
+    ok("verifySetting false missing", !Commands.verifySetting("voice=x", "assistant", "x"));
+
+    eq("statusScript", "sh '/data/adb/padcts/padcts.sh' status", Commands.statusScript());
+    eq("triggerDirectScript cts", "sh '/data/adb/padcts/padcts.sh' trigger cts", Commands.triggerDirectScript("cts"));
+    eq("triggerDirectScript gemini", "sh '/data/adb/padcts/padcts.sh' trigger gemini", Commands.triggerDirectScript("gemini"));
+    ok("triggerDirectScript rejects unknown", threw(() -> Commands.triggerDirectScript("other")));
+    ok("deployScriptScript redirects", Commands.deployScriptScript().contains("cat > '/data/adb/padcts/padcts.sh' && chmod 755"));
+    ok("deployHelperScript redirects", Commands.deployHelperScript().contains("cat > '/data/adb/padcts/trigger-helper.dex' && chmod 644"));
+  }
+
+  // ---------------------------------------------------------------- 4. backup.env
+
+  private static void backup() {
+    System.out.println("[4] backup.env formatting / parsing / restore");
+    BackupEnv original =
+        new BackupEnv(
+            "2026-12-24T00:30:00+0900",
+            "com.other.assistant/Service",
+            "null",
+            "0",
+            "1",
+            Commands.BREENO_ENABLED);
+    String text = original.format();
+    ok("header present", text.startsWith("# PadCTS assistant backup v1\n"));
+    ok("saved_at quoted", text.contains("saved_at='2026-12-24T00:30:00+0900'"));
+    ok("assistant quoted", text.contains("assistant='com.other.assistant/Service'"));
+    ok("voice null quoted", text.contains("voice_interaction_service='null'"));
+    ok("breeno quoted", text.contains("breeno_state='enabled'"));
+
+    BackupEnv parsed = BackupEnv.parse(text);
+    ok("parse returns backup", parsed != null);
+    eq("roundtrip savedAt", original.savedAt, parsed.savedAt);
+    eq("roundtrip assistant", original.assistant, parsed.assistant);
+    eq("roundtrip voice", original.voiceInteractionService, parsed.voiceInteractionService);
+    eq("roundtrip structure", original.assistStructure, parsed.assistStructure);
+    eq("roundtrip screenshot", original.assistScreenshot, parsed.assistScreenshot);
+    eq("roundtrip breeno", original.breenoState, parsed.breenoState);
+
+    BackupEnv tricky =
+        new BackupEnv("t", "it's a value", "a b $c", "1", "0", Commands.BREENO_DISABLED);
+    BackupEnv trickyParsed = BackupEnv.parse(tricky.format());
+    ok("tricky roundtrip", trickyParsed != null);
+    eq("tricky quote", "it's a value", trickyParsed.assistant);
+    eq("tricky dollar", "a b $c", trickyParsed.voiceInteractionService);
+
+    ok("missing key → null", BackupEnv.parse("assistant='a'\nvoice_interaction_service='b'\nassist_structure_enabled='1'\n") == null);
+    String base = "assistant='a'\nvoice_interaction_service='b'\nassist_structure_enabled='1'\nassist_screenshot_enabled='0'\n";
+    ok("bad breeno state → null", BackupEnv.parse(base + "breeno_state='weird'\n") == null);
+    ok("absent breeno allowed", BackupEnv.parse(base) != null);
+    eq("absent breeno defaults", Commands.BREENO_ABSENT, BackupEnv.parse(base).breenoState);
+
+    Map<String, String> raw = new LinkedHashMap<>();
+    raw.put(Commands.KEY_ASSISTANT, "null");
+    raw.put(Commands.KEY_VOICE_INTERACTION, "");
+    raw.put(Commands.KEY_ASSIST_STRUCTURE, "null");
+    raw.put(Commands.KEY_ASSIST_SCREENSHOT, "0");
+    raw.put("breeno_state", "disabled");
+    BackupEnv fromRaw = BackupEnv.fromRaw(raw, "now");
+    eq("fromRaw null assistant", "null", fromRaw.assistant);
+    eq("fromRaw empty → null", "null", fromRaw.voiceInteractionService);
+    eq("fromRaw screenshot", "0", fromRaw.assistScreenshot);
+    eq("fromRaw breeno", "disabled", fromRaw.breenoState);
+
+    String write = Commands.backupWriteScript(tricky);
+    ok("backup write uses umask 077", write.contains("umask 077"));
+    ok("backup write chmod 600", write.contains("chmod 600 '/data/adb/padcts/backup.env'"));
+    ok("backup write quotes content", write.contains("printf '%s' '# PadCTS assistant backup v1"));
+
+    String restore = Commands.restoreScript(original);
+    ok("restore puts previous assistant", restore.contains("settings put secure 'assistant' 'com.other.assistant/Service'"));
+    ok("restore deletes null voice", restore.contains("settings delete secure 'voice_interaction_service'"));
+    ok("restore puts structure 0", restore.contains("settings put secure 'assist_structure_enabled' '0'"));
+    ok("restore puts screenshot 1", restore.contains("settings put secure 'assist_screenshot_enabled' '1'"));
+    ok("restore enables breeno (was enabled)", restore.contains("pm enable 'com.heytap.speechassist'"));
+    ok("restore does not disable breeno (was enabled)", !restore.contains("pm disable-user"));
+    ok("restore removes backup", restore.contains("rm -f '/data/adb/padcts/backup.env'"));
+    ok("restore echoes restored=1", restore.contains("echo restored=1"));
+
+    BackupEnv disabledBefore = new BackupEnv("t", "null", "null", "null", "null", Commands.BREENO_DISABLED);
+    String restore2 = Commands.restoreScript(disabledBefore);
+    ok("restore disables breeno (was disabled)", restore2.contains("pm disable-user --user 0 'com.heytap.speechassist'"));
+    BackupEnv absentBefore = new BackupEnv("t", "null", "null", "null", "null", Commands.BREENO_ABSENT);
+    String restore3 = Commands.restoreScript(absentBefore);
+    ok("restore skips breeno (was absent)", !restore3.contains("pm enable 'com.heytap.speechassist'") && !restore3.contains("pm disable-user"));
+
+    System.out.println("[4b] status matchesBackup");
+    StatusParser.Status restored =
+        StatusParser.parse(
+            "su=1\nassistant=com.other.assistant/Service\nvoice_interaction_service=null\n"
+                + "assist_structure_enabled=0\nassist_screenshot_enabled=1\nbreeno_state=enabled\n");
+    ok("matches restored values", restored.matchesBackup(original));
+    StatusParser.Status notRestored =
+        StatusParser.parse(
+            "su=1\nassistant=" + Commands.GOOGLE_ASSISTANT + "\nvoice_interaction_service=null\n"
+                + "assist_structure_enabled=0\nassist_screenshot_enabled=1\nbreeno_state=enabled\n");
+    ok("mismatch detected", !notRestored.matchesBackup(original));
+    ok("empty backup mismatch", !restored.matchesBackup(null));
+  }
+
+  // ---------------------------------------------------------------- 5. status parsing
+
+  private static void status() {
+    System.out.println("[5] status parsing");
+    String sample =
+        "su=1\n"
+            + "google_installed=1\n"
+            + "google_enabled=1\n"
+            + "assistant=" + Commands.GOOGLE_ASSISTANT + "\n"
+            + "voice_interaction_service=" + Commands.GOOGLE_ASSISTANT + "\n"
+            + "assist_structure_enabled=1\n"
+            + "assist_screenshot_enabled=1\n"
+            + "breeno_state=disabled\n"
+            + "market_state=enabled\n"
+            + "google_disabled=com.google.android.gms,com.android.vending\n"
+            + "watcher=running\n"
+            + "watcher_pid=4321\n"
+            + "backup=present\n";
+    StatusParser.Status st = StatusParser.parse(sample);
+    ok("rootOk", st.rootOk);
+    ok("googleInstalled/Enabled", st.googleInstalled && st.googleEnabled && st.googleUsable());
+    eq("assistantState google", StatusParser.ASSIST_GOOGLE, st.assistantState());
+    ok("googleMayReceiveAssist", st.googleMayReceiveAssist());
+    ok("screenContextOn", st.screenContextOn());
+    ok("breenoDisabled", st.breenoDisabled() && !st.breenoAbsent());
+    ok("marketEnabled", st.marketEnabled());
+    eq("googleDisabled list", 2, st.googleDisabled.size());
+    eq("googleDisabled first", "com.google.android.gms", st.googleDisabled.get(0));
+    ok("watcherRunning", st.watcherRunning);
+    ok("backupPresent", st.backupPresent);
+
+    StatusParser.Status other =
+        StatusParser.parse(
+            "su=1\ngoogle_installed=1\ngoogle_enabled=1\nassistant=com.heytap.speechassist/.x\n"
+                + "voice_interaction_service=com.heytap.speechassist/.x\nassist_structure_enabled=0\n"
+                + "assist_screenshot_enabled=0\nbreeno_state=enabled\n");
+    eq("assistantState other", StatusParser.ASSIST_OTHER, other.assistantState());
+    ok("other assistant blocks direct call", !other.googleMayReceiveAssist());
+    ok("screenContext off", !other.screenContextOn());
+    ok("no watcher", !other.watcherRunning);
+    ok("no backup", !other.backupPresent);
+    ok("empty googleDisabled", other.googleDisabled.isEmpty());
+
+    StatusParser.Status unset =
+        StatusParser.parse(
+            "su=1\ngoogle_installed=1\ngoogle_enabled=1\nassistant=null\nvoice_interaction_service=null\n");
+    eq("assistantState unset", StatusParser.ASSIST_UNSET, unset.assistantState());
+    ok("unset allows direct call", unset.googleMayReceiveAssist());
+    ok("absent breeno", unset.breenoAbsent());
+
+    StatusParser.Status voiceOnlyGoogle =
+        StatusParser.parse("su=1\nassistant=com.other/.S\nvoice_interaction_service=" + Commands.GOOGLE_ASSISTANT + "\n");
+    eq("voice setting decides first", StatusParser.ASSIST_GOOGLE, voiceOnlyGoogle.assistantState());
+
+    StatusParser.Status noSu = StatusParser.parse("google_installed=1\n");
+    ok("rootOk false without su=1", !noSu.rootOk);
+    ok("componentPackage null literal", StatusParser.componentPackage("null") == null);
+    ok("componentPackage empty", StatusParser.componentPackage("  ") == null);
+    ok("componentPackage invalid", StatusParser.componentPackage("bad;x/.A") == null);
+    eq("componentPackage valid", Commands.GOOGLE, StatusParser.componentPackage(Commands.GOOGLE_ASSISTANT));
+  }
+
+  // ---------------------------------------------------------------- 6. log matcher
+
+  private static void logMatcher() throws Exception {
+    System.out.println("[6] Breeno / power log line matcher");
+    long now = System.currentTimeMillis();
+    int sysUi = 10123;
+    Set<Integer> launchers = new HashSet<>(Arrays.asList(10110, 10111));
+    int user = 0;
+
+    LogLineMatcher.Event bar =
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", BREENO_MSG), now, sysUi, launchers, user);
+    ok("bar from SystemUI", bar != null && bar.kind == LogLineMatcher.BAR && bar.callerUid == 10123);
+
+    String launcherMsg = BREENO_MSG.replace("mCallingUid=10123", "mCallingUid=10110");
+    LogLineMatcher.Event bar2 =
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", launcherMsg), now, sysUi, launchers, user);
+    ok("bar from launcher", bar2 != null && bar2.kind == LogLineMatcher.BAR);
+
+    String sysMsg = BREENO_MSG.replace("mCallingUid=10123", "mCallingUid=1000");
+    LogLineMatcher.Event home =
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", sysMsg), now, sysUi, launchers, user);
+    ok("home from system uid", home != null && home.kind == LogLineMatcher.HOME && home.callerUid == 1000);
+
+    String otherMsg = BREENO_MSG.replace("mCallingUid=10123", "mCallingUid=10500");
+    eq("unknown caller ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", otherMsg), now, sysUi, launchers, user));
+    eq("wrong level ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "E", "ActivityManager", BREENO_MSG), now, sysUi, launchers, user));
+    eq("other user ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", BREENO_MSG.replace("U=0", "U=10")), now, sysUi, launchers, user));
+    eq("other action ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", BREENO_MSG.replace("ACTIVATE_SPEECH_ASSIST", "OTHER")), now, sysUi, launchers, user));
+    eq("other component ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", BREENO_MSG.replace(".core.SpeechService", ".core.Other")), now, sysUi, launchers, user));
+    eq("duplicate calling uid ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", BREENO_MSG.replace("mCallingUid=10123", "mCallingUid=10123 mCallingUid=10123")), now, sysUi, launchers, user));
+    eq("launcher uid null set ignored",
+        null,
+        LogLineMatcher.parse(line(now - 100, "W", "ActivityManager", launcherMsg), now, sysUi, null, user));
+
+    LogLineMatcher.Event power =
+        LogLineMatcher.parse(line(now - 50, "D", "KEYLOG_SinglePowerKeyMonitor", "PowerKey:onLongPress"), now, sysUi, launchers, user);
+    ok("power long press", power != null && power.kind == LogLineMatcher.POWER);
+    LogLineMatcher.Event power2 =
+        LogLineMatcher.parse(line(now - 50, "D", "KEYLOG_SinglePowerKeyMonitor", "PowerKey:onLongPress, extra"), now, sysUi, launchers, user);
+    ok("power long press with suffix", power2 != null && power2.kind == LogLineMatcher.POWER);
+    eq("power other message ignored",
+        null,
+        LogLineMatcher.parse(line(now - 50, "D", "KEYLOG_SinglePowerKeyMonitor", "PowerKey:onShortPress"), now, sysUi, launchers, user));
+    LogLineMatcher.Event dbl =
+        LogLineMatcher.parse(line(now - 50, "D", "KEYLOG_SinglePowerKeyMonitor", "PowerKey: onMultiPress, down time:12345 count:2"), now, sysUi, launchers, user);
+    ok("power double press", dbl != null && dbl.kind == LogLineMatcher.POWER_DOUBLE);
+    eq("power triple press ignored",
+        null,
+        LogLineMatcher.parse(line(now - 50, "D", "KEYLOG_SinglePowerKeyMonitor", "PowerKey: onMultiPress, down time:12345 count:3"), now, sysUi, launchers, user));
+
+    long dt = 1712345678901L;
+    LogLineMatcher.Event single =
+        LogLineMatcher.parse(
+            line(now - 50, "D", "KEYLOG_PhoneWindowManagerExtImpl",
+                "PowerKey: send base.powerPress, beganFromNonInteractive=false downTime=" + dt),
+            now, sysUi, launchers, user);
+    ok("power single press line", single != null && single.kind == LogLineMatcher.POWER_SINGLE);
+    eq("power single from interactive ignored",
+        null,
+        LogLineMatcher.parse(
+            line(now - 50, "D", "KEYLOG_PhoneWindowManagerExtImpl",
+                "PowerKey: send base.powerPress, beganFromNonInteractive=true downTime=" + dt),
+            now, sysUi, launchers, user));
+
+    String kill =
+        "process killed: {pkgName='com.google.android.googlequicksearchbox', serviceName='', procName=com.google.android.googlequicksearchbox:interactor, pid=123, caller=...}";
+    LogLineMatcher.Event died =
+        LogLineMatcher.parse(line(now - 50, "I", "UserAwareMgr", kill), now, sysUi, launchers, user);
+    ok("google interactor killed", died != null && died.kind == LogLineMatcher.GOOGLE_DIED);
+    eq("kill level W ignored",
+        null,
+        LogLineMatcher.parse(line(now - 50, "W", "UserAwareMgr", kill), now, sysUi, launchers, user));
+    eq("other package killed ignored",
+        null,
+        LogLineMatcher.parse(
+            line(now - 50, "I", "UserAwareMgr", kill.replace("com.google.android.googlequicksearchbox', serviceName", "com.other.app', serviceName")),
+            now, sysUi, launchers, user));
+    eq("kill with two procName ignored",
+        null,
+        LogLineMatcher.parse(line(now - 50, "I", "UserAwareMgr", kill + " procName=x"), now, sysUi, launchers, user));
+
+    eq("garbage line ignored", null, LogLineMatcher.parse("not a logcat line", now, sysUi, launchers, user));
+    eq("empty line ignored", null, LogLineMatcher.parse("", now, sysUi, launchers, user));
+    eq("null line ignored", null, LogLineMatcher.parse(null, now, sysUi, launchers, user));
+    eq("line without colon ignored", null, LogLineMatcher.parse("12-24 00:00:00.000  1000 1234 I NoColonHere", now, sysUi, launchers, user));
+
+    // Timestamps across a year boundary (local time).
+    long newYear = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        .parse("2027-01-01 00:00:05.000").getTime();
+    long prevDec = LogLineMatcher.parseTime(12, 31, 23, 59, 58, 0, newYear);
+    ok("Dec 31 line near Jan 1 maps to previous year", newYear - prevDec == 7000);
+    long oldYear = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        .parse("2026-12-31 23:59:58.000").getTime();
+    long nextJan = LogLineMatcher.parseTime(1, 1, 0, 0, 1, 0, oldYear);
+    ok("Jan 1 line near Dec 31 maps to next year", nextJan - oldYear == 3000);
+    eq("bad month rejected", -1L, LogLineMatcher.parseTime(13, 1, 0, 0, 0, 0, now));
+    eq("bad hour rejected", -1L, LogLineMatcher.parseTime(1, 1, 24, 0, 0, 0, now));
+  }
+
+  // ---------------------------------------------------------------- 7. gate
+
+  private static void gate() {
+    System.out.println("[7] dedupe / freshness gate");
+    long t0 = 1_000_000L;
+    LogLineMatcher.Gate g = new LogLineMatcher.Gate(t0, 2000);
+    eq("accept fresh", LogLineMatcher.ACCEPT, g.check(LogLineMatcher.BAR, t0, t0));
+    eq("duplicate within debounce", LogLineMatcher.DUPLICATE, g.check(LogLineMatcher.BAR, t0 + 500, t0 + 500));
+    eq("accept after debounce", LogLineMatcher.ACCEPT, g.check(LogLineMatcher.BAR, t0 + 1600, t0 + 1600));
+
+    LogLineMatcher.Gate g2 = new LogLineMatcher.Gate(t0, 2000);
+    eq("before watermark", LogLineMatcher.BEFORE_SESSION, g2.check(LogLineMatcher.BAR, t0 - 1, t0));
+    eq("future entry", LogLineMatcher.FUTURE, g2.check(LogLineMatcher.BAR, t0 + 10, t0));
+    eq("stale entry", LogLineMatcher.STALE, g2.check(LogLineMatcher.BAR, t0, t0 + 2001));
+    eq("not a trigger", LogLineMatcher.NOT_TRIGGER, g2.check(LogLineMatcher.NONE, t0, t0 + 10));
+
+    LogLineMatcher.Gate g3 = new LogLineMatcher.Gate(t0, 5000);
+    eq("double press accepted", LogLineMatcher.ACCEPT, g3.check(LogLineMatcher.POWER_DOUBLE, t0, t0));
+    eq("paired single suppressed", LogLineMatcher.DUPLICATE, g3.check(LogLineMatcher.POWER_SINGLE, t0 + 5, t0 + 5));
+    eq("single after pair accepted", LogLineMatcher.ACCEPT, g3.check(LogLineMatcher.POWER_SINGLE, t0 + 400, t0 + 400));
+
+    LogLineMatcher.Gate g4 = new LogLineMatcher.Gate(t0, 5000);
+    eq("power long accepted", LogLineMatcher.ACCEPT, g4.check(LogLineMatcher.POWER, t0, t0));
+    eq("power tail breeno line suppressed", LogLineMatcher.DUPLICATE, g4.check(LogLineMatcher.HOME, t0 + 2, t0 + 2));
+    eq("home long press after tail accepted", LogLineMatcher.ACCEPT, g4.check(LogLineMatcher.HOME, t0 + 1001, t0 + 1001));
+
+    LogLineMatcher.Gate g5 = new LogLineMatcher.Gate(t0, 5000);
+    eq("home accepted directly", LogLineMatcher.ACCEPT, g5.check(LogLineMatcher.HOME, t0 + 10, t0 + 10));
+    eq("bar from different kind accepted", LogLineMatcher.ACCEPT, g5.check(LogLineMatcher.BAR, t0 + 10, t0 + 10));
+    eq("power accepted after bar", LogLineMatcher.ACCEPT, g5.check(LogLineMatcher.POWER, t0 + 10, t0 + 10));
+    eq("power duplicate", LogLineMatcher.DUPLICATE, g5.check(LogLineMatcher.POWER, t0 + 500, t0 + 500));
+  }
+
+  // ---------------------------------------------------------------- 8. trigger plan
+
+  private static void triggerPlan() {
+    System.out.println("[8] trigger fallback ordering");
+    TriggerPlan.Input full = new TriggerPlan.Input(true, true, true, true);
+
+    List<TriggerPlan.Step> cts = TriggerPlan.forCts(full);
+    eq("cts step count", 4, cts.size());
+    eq("cts order 0", TriggerPlan.STEP_DIRECT, cts.get(0).id);
+    eq("cts order 1", TriggerPlan.STEP_HANDOFF, cts.get(1).id);
+    eq("cts order 2", TriggerPlan.STEP_ASSIST, cts.get(2).id);
+    eq("cts order 3", TriggerPlan.STEP_SEARCH, cts.get(3).id);
+    eq("cts direct cmd", "sh '/data/adb/padcts/padcts.sh' trigger cts", cts.get(0).command);
+    ok("cts direct flagged", cts.get(0).direct);
+    ok("cts handoff cmd", cts.get(1).command.equals(
+        "am start --user 0 -n '" + Commands.GSA_HANDOFF + "' -f 0x10000000"));
+    ok("cts assist cmd", cts.get(2).command.contains("android.intent.action.ASSIST"));
+    ok("cts search cmd", cts.get(3).command.contains("android.search.action.GLOBAL_SEARCH")
+        && cts.get(3).command.contains("-p '" + Commands.GOOGLE + "'"));
+
+    List<TriggerPlan.Step> ctsNoDirect = TriggerPlan.forCts(new TriggerPlan.Input(true, false, true, true));
+    eq("cts other assistant skips direct", 3, ctsNoDirect.size());
+    eq("cts other assistant first is handoff", TriggerPlan.STEP_HANDOFF, ctsNoDirect.get(0).id);
+
+    List<TriggerPlan.Step> ctsNoHelper = TriggerPlan.forCts(new TriggerPlan.Input(true, true, false, true));
+    eq("cts without helper skips direct", 3, ctsNoHelper.size());
+
+    List<TriggerPlan.Step> ctsNoGoogle = TriggerPlan.forCts(new TriggerPlan.Input(false, true, true, false));
+    eq("cts without google only direct", 1, ctsNoGoogle.size());
+    eq("cts without google direct", TriggerPlan.STEP_DIRECT, ctsNoGoogle.get(0).id);
+
+    List<TriggerPlan.Step> ctsNothing = TriggerPlan.forCts(new TriggerPlan.Input(false, true, false, false));
+    eq("cts with nothing → empty", 0, ctsNothing.size());
+
+    List<TriggerPlan.Step> gem = TriggerPlan.forGemini(full);
+    eq("gemini step count", 5, gem.size());
+    eq("gemini order 0", TriggerPlan.STEP_DIRECT, gem.get(0).id);
+    eq("gemini order 1", TriggerPlan.STEP_VOICE, gem.get(1).id);
+    eq("gemini order 2", TriggerPlan.STEP_ASSIST, gem.get(2).id);
+    eq("gemini order 3", TriggerPlan.STEP_BARD, gem.get(3).id);
+    eq("gemini order 4", TriggerPlan.STEP_SEARCH, gem.get(4).id);
+    eq("gemini direct cmd", "sh '/data/adb/padcts/padcts.sh' trigger gemini", gem.get(0).command);
+    ok("gemini voice cmd", gem.get(1).command.contains(".action.CLASSIC_GSA_VOICE_SEARCH")
+        && gem.get(1).command.contains("-p '" + Commands.GOOGLE + "'"));
+    ok("gemini bard cmd", gem.get(3).command.equals(
+        "monkey -p '" + Commands.BARD + "' -c android.intent.category.LAUNCHER 1"));
+
+    List<TriggerPlan.Step> gemNoBard = TriggerPlan.forGemini(new TriggerPlan.Input(true, true, true, false));
+    eq("gemini without bard step count", 4, gemNoBard.size());
+    eq("gemini without bard skips monkey", null, find(gemNoBard, TriggerPlan.STEP_BARD));
+
+    ok("forKind dispatch cts", TriggerPlan.forKind("cts", full).get(0).id.equals(TriggerPlan.STEP_DIRECT));
+    ok("forKind dispatch gemini", TriggerPlan.forKind("gemini", full).get(0).command.endsWith("trigger gemini"));
+    ok("forKind unknown throws", threw(() -> TriggerPlan.forKind("bogus", full)));
+
+    System.out.println("[8b] step success evaluation");
+    TriggerPlan.Step direct = cts.get(0);
+    TriggerPlan.Step handoff = cts.get(1);
+    ok("direct accepted exit 0", TriggerPlan.stepSucceeded(direct, res(0, "padcts-helper: kind=cts flags=7 accepted=true", "")));
+    ok("direct refused exit 2", !TriggerPlan.stepSucceeded(direct, res(2, "padcts-helper: kind=cts flags=7 accepted=false", "")));
+    ok("direct accepted=false exit 0 rejected", !TriggerPlan.stepSucceeded(direct, res(0, "padcts-helper: accepted=false accepted=true", "")));
+    ok("direct timeout rejected", !TriggerPlan.stepSucceeded(direct, new RootRunner.Result(true, null, -1, true, "", "")));
+    ok("direct launch failure rejected", !TriggerPlan.stepSucceeded(direct, new RootRunner.Result(false, "no su", -1, false, "", "")));
+    ok("am start clean accepted", TriggerPlan.stepSucceeded(handoff, res(0, "Starting: Intent { cmp=x }", "")));
+    ok("am start Error rejected", !TriggerPlan.stepSucceeded(handoff, res(0, "Error: Activity not started, unable to resolve Intent", "")));
+    ok("am start permission denial rejected", !TriggerPlan.stepSucceeded(handoff, res(0, "java.lang.SecurityException: Permission Denial", "")));
+    ok("am start exit 1 rejected", !TriggerPlan.stepSucceeded(handoff, res(1, "Starting...", "")));
+    ok("monkey ok", TriggerPlan.stepSucceeded(gem.get(3), res(0, "Events injected: 1", "// Monkey finished")));
+    ok("monkey aborted rejected", !TriggerPlan.stepSucceeded(gem.get(3), res(0, "** No activities found to run, monkey aborted.", "")));
+    ok("outputOk null", TriggerPlan.outputOk(null));
+    ok("outputOk does not exist", !TriggerPlan.outputOk("Activity does not exist"));
+    ok("outputOk no activities match", !TriggerPlan.outputOk("No activities match this intent"));
+  }
+
+  private static TriggerPlan.Step find(List<TriggerPlan.Step> steps, String id) {
+    for (TriggerPlan.Step s : steps) if (s.id.equals(id)) return s;
+    return null;
+  }
+
+  private static RootRunner.Result res(int code, String out, String err) {
+    return new RootRunner.Result(true, null, code, false, out, err);
+  }
+
+  // ---------------------------------------------------------------- 9. asset consistency
+
+  private static void assetConsistency() throws Exception {
+    System.out.println("[9] bundled script consistency");
+    String script = new String(Files.readAllBytes(Paths.get("assets/padcts/padcts.sh")), StandardCharsets.UTF_8);
+    ok("script default dir", script.contains("D=${PADCTS_DIR:-/data/adb/padcts}"));
+    ok("script uses system log buffer", script.contains("-b system"));
+    ok("script uses threadtime", script.contains("-v threadtime"));
+    ok("script filters ActivityManager W", script.contains("ActivityManager:W"));
+    ok("script filters power monitor", script.contains("KEYLOG_SinglePowerKeyMonitor:V"));
+    ok("script filters press tag", script.contains("KEYLOG_PhoneWindowManagerExtImpl:V"));
+    ok("script filters UserAwareMgr", script.contains("UserAwareMgr:I"));
+    ok("script calls helper class", script.contains("dev.warage.padcts.helper.TriggerHelper"));
+    ok("script uses app_process", script.contains("app_process -Djava.class.path"));
+    ok("script writes pidfile", script.contains("watch.pid"));
+    ok("script checks backup", script.contains("backup.env"));
+    ok("script includes market", script.contains("com.heytap.market"));
+    ok("script includes breeno", script.contains("com.heytap.speechassist"));
+    ok("script has no Xposed/Vector/Zygisk hooks", !script.toLowerCase(Locale.ROOT).contains("xposed")
+        && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
+
+    String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("manifest versionName 0.1.0", manifest.contains("android:versionName=\"0.1.0\""));
+    ok("manifest versionCode 1", manifest.contains("android:versionCode=\"1\""));
+    ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
+    ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
+    ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
+    ok("manifest no WRITE_SECURE_SETTINGS", !manifest.contains("android.permission.WRITE_SECURE_SETTINGS"));
+    ok("manifest declares both tiles", manifest.contains("CtsTileService") && manifest.contains("GeminiTileService"));
+    ok("manifest declares watcher fgs type", manifest.contains("foregroundServiceType=\"specialUse\""));
+  }
+
+  private static String repeat(String s, int n) {
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < n; i++) sb.append(s);
+    return sb.toString();
+  }
+}

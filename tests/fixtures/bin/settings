@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fake `settings` for PadCTS shell tests: `get secure KEY` answers from FAKE_SET_<KEY> (default null).
+case "$1" in
+  get)
+    key=$3
+    eval "v=\${FAKE_SET_$key:-null}"
+    printf '%s\n' "$v"
+    exit 0
+    ;;
+  put|delete)
+    exit 0
+    ;;
+esac
+exit 1

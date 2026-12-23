@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+  <string name="app_name">PadCTS</string>
+  <string name="tile_cts">서클 투 서치 (CTS)</string>
+  <string name="tile_gemini">제미나이</string>
+  <string name="watch_channel">PadCTS 감시</string>
+</resources>
