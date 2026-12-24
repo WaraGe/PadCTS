@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.3.1** (실기기 검증 전 prerelease · KernelSU 버전 경계 검사 수정: 3.3.10을 3.3.1로 오판하지 않음)
+버전: **v0.3.2** (실기기 검증 전 prerelease · Windows 스크립트 유니코드 둥근 따옴표 0개 정적 검사 추가)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)** → **`v0.3.1`(26)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)** → **`v0.3.1`(26)** → **`v0.3.2`(27)**.
 
 ---
 
@@ -246,7 +246,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 919체크 + padcts.sh 80체크 + CI 도우미 38체크 + 스크립트 검사 26체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 925체크 + padcts.sh 80체크 + CI 도우미 38체크 + 스크립트 검사 26체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -255,9 +255,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.3.1.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.3.1.apk
-zipalign -c 4 PadCTS-0.3.1.apk
+  --out PadCTS-0.3.2.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.3.2.apk
+zipalign -c 4 PadCTS-0.3.2.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -280,6 +280,12 @@ zipalign -c 4 PadCTS-0.3.1.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.3.2)
+
+- **PowerShell에서 문자열 구분자로 취급되는 유니코드 둥근 따옴표 0개 정적 검사 추가 — `tests/setup-scripts-test.sh`**: PowerShell(5.1 포함)은 `“ ”`(U+201C·U+201D)를 큰따옴표 구분자로, `‘ ’ ‚ ‛`(U+2018~U+201B)를 작은따옴표 구분자로 취급하고, 전각 `＂`(U+FF02)·`＇`(U+FF07)도 위험합니다. 같은 날 PadFont 스크립트의 중국어 안내에서 `“ ”`가 문자열을 닫아 `ParserError`가 났던 사고를 막기 위해, `setup-windows.ps1`·`setup-unix.sh`에 `U+2018`~`U+201F`·`U+FF02`·`U+FF07`가 **0개**인지 검사하는 항목을 영구 추가했습니다. (`setup-windows.ps1`·`setup-unix.sh` 자체는 이미 0개 — 스크립트 코드 변경 없음)
+- 테스트: `setup-scripts-test.sh` 26체크 유지(스크립트 정적 검사 블록에 유니코드 따옴표 0개 검사 편입), JVM 925·padcts.sh 80·CI 도우미 38·setup-unix flow 100체크 통과.
+- 알려진 미검증: Windows PowerShell 5.1/7.3+ 실제 실행(이 환경에 실행 가능한 `pwsh` 없음 → 정적 검증만), Unix 스크립트는 가짜 `adb` 하네스 실행만, OPD2515 실기기 검증 전(v1.0.0 보류 유지).
 
 ## 변경점 (v0.3.1)
 

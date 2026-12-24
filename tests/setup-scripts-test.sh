@@ -22,7 +22,7 @@ if [ -f "$PS" ]; then ok "tools/setup-windows.ps1 exists"; else fail "tools/setu
 if [ -f "$SH" ]; then ok "tools/setup-unix.sh exists"; else fail "tools/setup-unix.sh missing"; fi
 
 if command -v python3 >/dev/null 2>&1; then
-  if python3 - "$PS" <<'PY'
+  if python3 - "$PS" "$SH" <<'PY'
 import re, sys
 p = sys.argv[1]
 b = open(p, 'rb').read()
@@ -30,6 +30,14 @@ b = open(p, 'rb').read()
 # a leading BOM as U+FEFF at index 0, which makes Invoke-Expression fail to parse the script.
 assert b[:3] != b'\xef\xbb\xbf', 'UTF-8 BOM breaks irm | iex (leading U+FEFF)'
 t = b.decode('utf-8')
+# PowerShell treats Unicode curly quotes (U+2018-U+201F, U+FF02, U+FF07) as string delimiters:
+# a “ or ” inside a "..." string closes it and raises ParserError under irm | iex.
+BAD_Q = set('\u2018\u2019\u201a\u201b\u201c\u201d\u201e\u201f\uff02\uff07')
+bad_q = [n for n, line in enumerate(t.split('\n'), 1) if any(ch in BAD_Q for ch in line)]
+assert not bad_q, 'Unicode curly quotes (PowerShell string delimiters) at lines %r' % bad_q
+sh_t = open(sys.argv[2], encoding='utf-8').read()
+bad_q_sh = [n for n, line in enumerate(sh_t.split('\n'), 1) if any(ch in BAD_Q for ch in line)]
+assert not bad_q_sh, 'Unicode curly quotes in setup-unix.sh at lines %r' % bad_q_sh
 # quote-aware bracket balance (single-quoted PS strings, doubled '' escapes)
 depth = {'{': 0, '(': 0, '[': 0}
 i, n = 0, len(t)

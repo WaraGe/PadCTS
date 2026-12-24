@@ -1961,11 +1961,11 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest keeps 3 permissions, no INTERNET, 0.3.1/26",
+    ok("manifest keeps 3 permissions, no INTERNET, 0.3.2/27",
         countOf(manifest, "<uses-permission ") == 3
             && !manifest.contains("android.permission.INTERNET")
-            && manifest.contains("android:versionName=\"0.3.1\"")
-            && manifest.contains("android:versionCode=\"26\""));
+            && manifest.contains("android:versionName=\"0.3.2\"")
+            && manifest.contains("android:versionCode=\"27\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2202,8 +2202,8 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v0.3.1, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
-          r.contains("v0.3.1")
+      ok("README has v0.3.2, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
+          r.contains("v0.3.2")
               && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
               && r.contains(
                   "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
@@ -2225,10 +2225,10 @@ public final class PadCtsTest {
               && r.contains("INTERNET")
               && r.contains("POST_NOTIFICATIONS"));
     }
-    ok("v0.3.1 release notes exist",
-        fileSize("docs/releases/v0.3.1.md") > 200
-            && fileContains("docs/releases/v0.3.1.md", "v0.3.1")
-            && fileContains("docs/releases/v0.3.1.md", "PadCTS-0.3.1.apk"));
+    ok("v0.3.2 release notes exist",
+        fileSize("docs/releases/v0.3.2.md") > 200
+            && fileContains("docs/releases/v0.3.2.md", "v0.3.2")
+            && fileContains("docs/releases/v0.3.2.md", "PadCTS-0.3.2.apk"));
   }
 
   // ---------------------------------------------------------------- 9. asset consistency
@@ -2257,8 +2257,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.3.1", manifest.contains("android:versionName=\"0.3.1\""));
-    ok("manifest versionCode 26", manifest.contains("android:versionCode=\"26\""));
+    ok("manifest versionName 0.3.2", manifest.contains("android:versionName=\"0.3.2\""));
+    ok("manifest versionCode 27", manifest.contains("android:versionCode=\"27\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
