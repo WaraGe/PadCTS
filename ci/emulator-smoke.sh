@@ -91,7 +91,7 @@ adb exec-out screencap -p > "$OUT/ui-scrolled.png"
 [ -s "$OUT/ui-scrolled.png" ] || { log "ui-scrolled.png is empty"; exit 1; }
 
 # Korean card text must render cleanly in the hierarchy.
-for text in "지금 상태" "원클릭 설정" "서클 투 서치 테스트" "빠른 설정 타일" "최근 앱에서 숨기기" "Breeno 로그 감시" "정직한 한계"; do
+for text in "지금 상태" "원클릭 설정" "서클 투 서치 테스트" "빠른 설정 타일" "최근 앱에서 숨기기" "앱 아이콘" "Breeno 로그 감시" "정직한 한계"; do
   if grep -qF "$text" "$OUT/ui-dump-all.txt"; then
     log "OK: $text"
   else

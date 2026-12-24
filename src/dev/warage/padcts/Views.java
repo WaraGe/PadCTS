@@ -12,6 +12,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -411,6 +412,70 @@ final class Views {
     rp.setMargins(0, dp(c, 1), 0, dp(c, 1));
     parent.addView(row, rp);
     return row;
+  }
+
+  /**
+   * One selectable launcher icon cell (v0.2.1): rounded, clipped preview, short label and a check
+   * badge when selected. The whole cell is one tap target with ripple feedback.
+   */
+  static LinearLayout iconChoiceCell(
+      LinearLayout row, int previewRes, String label, boolean selected, Runnable onClick) {
+    Context c = row.getContext();
+    LinearLayout cell = new LinearLayout(c);
+    cell.setOrientation(LinearLayout.VERTICAL);
+    cell.setGravity(Gravity.CENTER_HORIZONTAL);
+    cell.setMinimumHeight(dp(c, 88));
+    cell.setPadding(dp(c, 2), dp(c, 8), dp(c, 2), dp(c, 8));
+    GradientDrawable bg =
+        rounded(c, selected ? color(c, R.color.op_primary_container) : 0x00000000, 16);
+    if (selected) bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    cell.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            bg,
+            rounded(c, 0xffffffff, 16)));
+    cell.setClickable(true);
+    cell.setFocusable(true);
+    cell.setOnClickListener(v -> onClick.run());
+    cell.setContentDescription(label + " 아이콘" + (selected ? ", 선택됨" : ", 눌러서 선택"));
+
+    int px = dp(c, 48);
+    FrameLayout box = new FrameLayout(c);
+    ImageView icon = new ImageView(c);
+    icon.setImageResource(previewRes);
+    icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    icon.setBackground(rounded(c, 0xffffffff, 13));
+    icon.setClipToOutline(true);
+    icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    box.addView(icon, new FrameLayout.LayoutParams(px, px));
+    if (selected) {
+      ImageView check = new ImageView(c);
+      check.setImageResource(R.drawable.op_ic_check_circle);
+      check.setImageTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
+      check.setBackground(rounded(c, color(c, R.color.op_surface), 999));
+      check.setPadding(dp(c, 1), dp(c, 1), dp(c, 1), dp(c, 1));
+      check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      box.addView(
+          check,
+          new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.TOP | Gravity.END));
+    }
+    cell.addView(box, new LinearLayout.LayoutParams(px, px));
+
+    TextView name = new TextView(c);
+    name.setText(label);
+    name.setTextSize(LABEL);
+    name.setTypeface(medium());
+    name.setSingleLine(true);
+    name.setGravity(Gravity.CENTER);
+    name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text_secondary));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+    lp.setMargins(0, dp(c, 6), 0, 0);
+    cell.addView(name, lp);
+
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
+    rp.setMargins(dp(c, 2), 0, dp(c, 2), 0);
+    row.addView(cell, rp);
+    return cell;
   }
 
   /** Neutral capsule chip for font facts (format, axes, size). */

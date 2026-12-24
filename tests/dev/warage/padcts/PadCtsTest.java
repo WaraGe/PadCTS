@@ -95,6 +95,7 @@ public final class PadCtsTest {
     warmClient();
     statusCheck();
     triggerTiming();
+    iconChoice();
     assetConsistency();
 
     System.out.println();
@@ -1412,6 +1413,70 @@ public final class PadCtsTest {
         TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_WARM, -5));
   }
 
+  // ---------------------------------------------------------------- 8f. icon choice (v0.2.1)
+
+  private static void iconChoice() {
+    System.out.println("[8f] selectable launcher icon choice (5 activity-alias variants)");
+    List<IconChoice.Option> options = IconChoice.options();
+    eq("five icon variants", 5, options.size());
+    StringBuilder ids = new StringBuilder();
+    StringBuilder labels = new StringBuilder();
+    Set<String> aliases = new HashSet<>();
+    for (IconChoice.Option o : options) {
+      ids.append(o.id).append(',');
+      labels.append(o.label).append(',');
+      aliases.add(o.aliasClassName);
+    }
+    eq("icon ids in order", "amber,indigo,aurora,titanium,violet,", ids.toString());
+    eq("icon labels in Korean", "앰버,인디고,오로라,티타늄,바이올렛,", labels.toString());
+    eq("five distinct alias classes", 5, aliases.size());
+    eq("default id is amber", "amber", IconChoice.DEFAULT_ID);
+    ok("amber is the default option", IconChoice.option(null) == IconChoice.find("amber"));
+    ok("valid ids accepted", IconChoice.isValid("indigo") && IconChoice.isValid("violet"));
+    ok("unknown / null ids rejected", !IconChoice.isValid("bogus") && !IconChoice.isValid(null)
+        && !IconChoice.isValid("Indigo") && !IconChoice.isValid(""));
+    eq("normalize keeps a valid id", "titanium", IconChoice.normalize("titanium"));
+    eq("normalize falls back for null", "amber", IconChoice.normalize(null));
+    eq("normalize falls back for unknown", "amber", IconChoice.normalize("gold"));
+    eq("label for violet", "바이올렛", IconChoice.label("violet"));
+    eq("label for unknown falls back to amber", "앰버", IconChoice.label("nope"));
+    eq("alias class for amber", "dev.warage.padcts.LauncherAmber", IconChoice.aliasClassName("amber"));
+    eq("alias class for indigo", "dev.warage.padcts.LauncherIndigo", IconChoice.aliasClassName("indigo"));
+    eq("alias class for aurora", "dev.warage.padcts.LauncherAurora", IconChoice.aliasClassName("aurora"));
+    eq("alias class for titanium", "dev.warage.padcts.LauncherTitanium", IconChoice.aliasClassName("titanium"));
+    eq("alias class for violet", "dev.warage.padcts.LauncherViolet", IconChoice.aliasClassName("violet"));
+    eq("alias simple name", "LauncherAurora", IconChoice.find("aurora").aliasSimpleName());
+    eq("five alias class names", 5, IconChoice.aliasClassNames().size());
+
+    for (IconChoice.Option o : options) {
+      Map<String, Boolean> states = IconChoice.statesFor(o.id);
+      int on = 0;
+      for (Boolean v : states.values()) if (v) on++;
+      eq("statesFor(" + o.id + ") enables exactly one alias", 1, on);
+      eq("statesFor(" + o.id + ") size", 5, states.size());
+      ok("statesFor(" + o.id + ") enables its own alias",
+          Boolean.TRUE.equals(states.get(o.aliasClassName)));
+      List<String> order = IconChoice.enableOrder(o.id);
+      eq("enableOrder(" + o.id + ") lists all five aliases", 5, order.size());
+      eq("enableOrder(" + o.id + ") enables the chosen alias first", o.aliasClassName, order.get(0));
+      String other = o.id.equals("amber") ? "violet" : "amber";
+      ok("isSelected true only for the chosen alias",
+          IconChoice.isSelected(o.aliasClassName, o.id)
+              && !IconChoice.isSelected(o.aliasClassName, other)
+              && !IconChoice.isSelected(null, o.id));
+    }
+    Map<String, Boolean> fallback = IconChoice.statesFor("bogus");
+    ok("statesFor(unknown) behaves as amber",
+        Boolean.TRUE.equals(fallback.get("dev.warage.padcts.LauncherAmber")));
+    eq("enableOrder(null) starts with amber", "dev.warage.padcts.LauncherAmber",
+        IconChoice.enableOrder(null).get(0));
+    eq("launcher delay note", "일부 런처는 아이콘 반영까지 몇 초 걸릴 수 있어요.",
+        IconChoice.launcherDelayNote());
+    eq("switch notice names the icon and the delay",
+        "오로라 아이콘으로 바꿨어요. 일부 런처는 아이콘 반영까지 몇 초 걸릴 수 있어요.",
+        IconChoice.switchNotice("aurora"));
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -1438,8 +1503,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2", manifest.contains("android:versionName=\"0.2\""));
-    ok("manifest versionCode 14", manifest.contains("android:versionCode=\"14\""));
+    ok("manifest versionName 0.2.1", manifest.contains("android:versionName=\"0.2.1\""));
+    ok("manifest versionCode 15", manifest.contains("android:versionCode=\"15\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -1870,6 +1935,169 @@ public final class PadCtsTest {
             && repository.contains("final long startedNs = System.nanoTime();")
             && repository.contains("msSince(startedNs)")
             && repository.contains("public String headline(String kind)"));
+
+    // ---- selectable launcher icons via <activity-alias> (v0.2.1) ----
+    String iconChoiceSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/IconChoice.java")),
+            StandardCharsets.UTF_8);
+    ok("IconChoice is pure Java (shared with the desktop JVM tests)",
+        !iconChoiceSrc.contains("import android."));
+    ok("IconChoice introduces no hooks (su-only rule kept)",
+        !iconChoiceSrc.toLowerCase(Locale.ROOT).contains("xposed")
+            && !iconChoiceSrc.toLowerCase(Locale.ROOT).contains("zygisk")
+            && !iconChoiceSrc.contains("system_server"));
+    ok("manifest has exactly five activity-alias entries",
+        countOf(manifest, "<activity-alias") == 5);
+    ok("manifest enables exactly one alias (amber) and disables the other four",
+        countOf(manifest, "android:enabled=\"true\"") == 1
+            && countOf(manifest, "android:enabled=\"false\"") == 4);
+    String mainActivityBlock = "";
+    int mainAt = manifest.indexOf("<activity\n        android:name=\".MainActivity\"");
+    if (mainAt >= 0) {
+      int mainEnd = manifest.indexOf("/>", mainAt);
+      if (mainEnd > mainAt) mainActivityBlock = manifest.substring(mainAt, mainEnd);
+    }
+    ok("MainActivity itself has no MAIN/LAUNCHER filter (no duplicate launcher icon)",
+        !mainActivityBlock.isEmpty()
+            && !mainActivityBlock.contains("intent-filter")
+            && !mainActivityBlock.contains("android.intent.action.MAIN")
+            && !mainActivityBlock.contains("LAUNCHER"));
+    // 1 in <queries> + exactly 5 on the aliases.
+    eq("only the five aliases declare LAUNCHER (plus the queries entry)", 6,
+        countOf(manifest, "android.intent.category.LAUNCHER"));
+    int aliasesChecked = 0;
+    int enabledAliases = 0;
+    for (IconChoice.Option o : IconChoice.options()) {
+      String simple = o.aliasSimpleName();
+      String block = aliasBlock(manifest, simple);
+      if (block.isEmpty()) continue;
+      aliasesChecked++;
+      boolean enabled = block.contains("android:enabled=\"true\"");
+      if (enabled) enabledAliases++;
+      ok("alias " + simple + " targets MainActivity, exported, app label, MAIN/LAUNCHER",
+          block.contains("android:targetActivity=\".MainActivity\"")
+              && block.contains("android:exported=\"true\"")
+              && block.contains("android:label=\"@string/app_name\"")
+              && block.contains("android.intent.action.MAIN")
+              && block.contains("android.intent.category.LAUNCHER")
+              && block.indexOf("<activity-alias") < block.indexOf("android:name=\"." + simple + "\""));
+      String expectIcon =
+          o.id.equals("amber") ? "@mipmap/ic_launcher" : "@mipmap/ic_launcher_" + o.id;
+      String expectRound =
+          o.id.equals("amber") ? "@mipmap/ic_launcher_round" : "@mipmap/ic_launcher_" + o.id + "_round";
+      ok("alias " + simple + " has its own icon/roundIcon",
+          block.contains("android:icon=\"" + expectIcon + "\"")
+              && block.contains("android:roundIcon=\"" + expectRound + "\""));
+      ok("alias " + simple + " enabled state matches amber-only default",
+          enabled == o.id.equals("amber"));
+    }
+    eq("all five aliases present in manifest", 5, aliasesChecked);
+    eq("exactly one alias enabled by default", 1, enabledAliases);
+    // Every alias comes after the target activity declaration.
+    ok("aliases are declared after MainActivity",
+        mainAt >= 0 && manifest.indexOf("<activity-alias") > mainAt);
+    // Icon resources for the four extra variants + previews for all five.
+    String[] densities = {"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
+    for (IconChoice.Option o : IconChoice.options()) {
+      if (!o.id.equals("amber")) {
+        ok("variant " + o.id + " has adaptive icon xml + round xml with shared monochrome",
+            fileContains(
+                    "res/mipmap-anydpi-v26/ic_launcher_" + o.id + ".xml",
+                    "@mipmap/ic_launcher_" + o.id + "_foreground")
+                && fileContains(
+                    "res/mipmap-anydpi-v26/ic_launcher_" + o.id + ".xml",
+                    "@mipmap/ic_launcher_monochrome")
+                && fileContains(
+                    "res/mipmap-anydpi-v26/ic_launcher_" + o.id + "_round.xml",
+                    "@mipmap/ic_launcher_" + o.id + "_foreground"));
+        boolean allDensities = true;
+        for (String d : densities) {
+          allDensities &=
+              fileSize("res/mipmap-" + d + "/ic_launcher_" + o.id + ".png") > 0
+                  && fileSize("res/mipmap-" + d + "/ic_launcher_" + o.id + "_round.png") > 0
+                  && fileSize("res/mipmap-" + d + "/ic_launcher_" + o.id + "_foreground.png") > 0;
+        }
+        ok("variant " + o.id + " ships legacy/round/foreground PNGs in all five densities", allDensities);
+      }
+      ok("in-app preview drawable for " + o.id,
+          fileSize("res/drawable-nodpi/ic_icon_preview_" + o.id + ".png") > 0);
+    }
+    String launcherIconsSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/LauncherIcons.java")),
+            StandardCharsets.UTF_8);
+    ok("LauncherIcons toggles aliases with setComponentEnabledSetting + DONT_KILL_APP",
+        launcherIconsSrc.contains("pm.setComponentEnabledSetting(")
+            && launcherIconsSrc.contains("PackageManager.DONT_KILL_APP")
+            && launcherIconsSrc.contains("PackageManager.COMPONENT_ENABLED_STATE_ENABLED")
+            && launcherIconsSrc.contains("PackageManager.COMPONENT_ENABLED_STATE_DISABLED")
+            && launcherIconsSrc.contains("new ComponentName(pkg, alias)"));
+    ok("LauncherIcons enables the chosen alias first, then disables the other four",
+        launcherIconsSrc.indexOf("IconChoice.enableOrder(chosen)") > 0
+            && launcherIconsSrc.contains("IconChoice.isSelected(alias, chosen)")
+            && launcherIconsSrc.indexOf("if (enable) chosenEnabled = true;") > 0
+            && launcherIconsSrc.indexOf("putString(IconChoice.KEY, chosen)")
+                > launcherIconsSrc.indexOf("if (!chosenEnabled)"));
+    ok("LauncherIcons keeps the old icon when enabling the chosen alias fails",
+        launcherIconsSrc.contains(
+            "if (enable) {\n          // The chosen alias could not be enabled: keep the previous icon active instead of\n          // disabling it and leaving the app with no launcher entry.\n          return new Result(false, \"아이콘을 바꾸지 못했어요: \" + message(e));"));
+    ok("LauncherIcons syncs drifted alias states only for a saved choice",
+        launcherIconsSrc.contains("static void sync(Context c) {")
+            && launcherIconsSrc.contains("if (!hasSavedChoice(c)) return;")
+            && launcherIconsSrc.contains("getComponentEnabledSetting(cn) != want"));
+    ok("LauncherIcons stores the choice in the shared ui preferences via IconChoice",
+        launcherIconsSrc.contains("c.getSharedPreferences(IconChoice.PREFS, Context.MODE_PRIVATE)")
+            && launcherIconsSrc.contains("prefs(c).getString(IconChoice.KEY, null)"));
+    ok("LauncherIcons uses no root, no hooks and never touches TriggerActivity/tasks",
+        !launcherIconsSrc.contains("RootRunner")
+            && !launcherIconsSrc.contains("TriggerActivity")
+            && !launcherIconsSrc.contains("finish()")
+            && !launcherIconsSrc.contains("recreate()")
+            && !launcherIconsSrc.toLowerCase(Locale.ROOT).contains("xposed")
+            && !launcherIconsSrc.toLowerCase(Locale.ROOT).contains("zygisk")
+            && !launcherIconsSrc.contains("system_server")
+            && !launcherIconsSrc.contains("android.permission"));
+    ok("MainActivity loads + syncs the saved icon before the first render",
+        main.indexOf("iconChoice = LauncherIcons.selected(this);") > 0
+            && main.indexOf("LauncherIcons.sync(this);")
+                > main.indexOf("iconChoice = LauncherIcons.selected(this);")
+            && main.indexOf("LauncherIcons.sync(this);")
+                < main.indexOf("render();\n    refreshStatus();"));
+    ok("MainActivity builds the ICON · 앱 아이콘 card with five preview cells",
+        main.contains("buildIconCard(page);")
+            && main.contains("\"ICON\",\n        \"앱 아이콘\",")
+            && main.contains("for (final IconChoice.Option option : IconChoice.options())")
+            && main.contains("Views.iconChoiceCell(")
+            && main.contains("R.drawable.ic_icon_preview_amber")
+            && main.contains("R.drawable.ic_icon_preview_indigo")
+            && main.contains("R.drawable.ic_icon_preview_aurora")
+            && main.contains("R.drawable.ic_icon_preview_titanium")
+            && main.contains("R.drawable.ic_icon_preview_violet"));
+    ok("MainActivity shows the launcher delay note and the switch callout",
+        main.contains("Views.caption(card, IconChoice.launcherDelayNote());")
+            && main.contains("iconNotice = IconChoice.switchNotice(chosen);")
+            && main.contains("Views.callout(card, Views.Tone.SUCCESS, \"앱 아이콘을 바꿨어요\", iconNotice)")
+            && main.contains("Views.callout(card, Views.Tone.WARNING, \"아이콘을 바꾸지 못했어요\", iconProblem)"));
+    int iconHandlerAt = main.indexOf("private void onIconChoice(final String id) {");
+    int guideAt = main.indexOf("// ---------------------------------------------------------------- GUIDE");
+    String iconHandler =
+        iconHandlerAt >= 0 && guideAt > iconHandlerAt
+            ? main.substring(iconHandlerAt, guideAt)
+            : "";
+    ok("icon switch applies through LauncherIcons without recreating or finishing the activity",
+        iconHandler.contains("LauncherIcons.Result result = LauncherIcons.apply(this, chosen);")
+            && iconHandler.contains("iconChoice = LauncherIcons.selected(this);")
+            && iconHandler.contains("render();")
+            && !iconHandler.contains("recreate()")
+            && !iconHandler.contains("finish()")
+            && !iconHandler.contains("startActivity"));
+    ok("Views has the icon choice cell (ripple, clipped rounded preview, check badge, a11y)",
+        viewsSrc.contains("static LinearLayout iconChoiceCell(")
+            && viewsSrc.contains("icon.setClipToOutline(true);")
+            && viewsSrc.contains("R.drawable.op_ic_check_circle")
+            && viewsSrc.contains("setContentDescription(label + \" 아이콘\" + (selected ? \", 선택됨\" : \", 눌러서 선택\"))")
+            && viewsSrc.contains("new RippleDrawable("));
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {
@@ -1877,6 +2105,34 @@ public final class PadCtsTest {
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/TriggerRunner.java")),
             StandardCharsets.UTF_8)
         .contains(needle);
+  }
+
+  /** Returns the {@code <activity-alias ...>...</activity-alias>} block for the given simple name. */
+  private static String aliasBlock(String manifest, String simpleName) {
+    int from = 0;
+    String nameNeedle = "android:name=\"." + simpleName + "\"";
+    while (true) {
+      int at = manifest.indexOf("<activity-alias", from);
+      if (at < 0) return "";
+      int end = manifest.indexOf("</activity-alias>", at);
+      if (end < 0) return "";
+      String block = manifest.substring(at, end);
+      if (block.contains(nameNeedle)) return block;
+      from = end + 1;
+    }
+  }
+
+  private static boolean fileContains(String path, String needle) throws IOException {
+    if (!Files.exists(Paths.get(path))) return false;
+    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8).contains(needle);
+  }
+
+  private static long fileSize(String path) {
+    try {
+      return Files.exists(Paths.get(path)) ? Files.size(Paths.get(path)) : 0;
+    } catch (IOException e) {
+      return 0;
+    }
   }
 
   private static int countOf(String haystack, String needle) {

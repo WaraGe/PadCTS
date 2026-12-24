@@ -77,6 +77,11 @@ public final class MainActivity extends Activity {
   private String triggerHeadline;
   private boolean triggerSucceeded;
 
+  // v0.2.1 — selectable launcher icon (five <activity-alias> entries toggled with DONT_KILL_APP).
+  private String iconChoice = IconChoice.DEFAULT_ID;
+  private String iconNotice;
+  private String iconProblem;
+
   // ---------------------------------------------------------------- lifecycle
 
   @Override
@@ -107,6 +112,9 @@ public final class MainActivity extends Activity {
       problem = state.getString("problem");
       triggerOutput = state.getString("triggerOutput");
     }
+    // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
+    iconChoice = LauncherIcons.selected(this);
+    LauncherIcons.sync(this);
     applyRecentsHide(false);
     render();
     refreshStatus();
@@ -254,6 +262,7 @@ public final class MainActivity extends Activity {
     buildSetupCard(page);
     buildTriggersCard(page);
     buildRecentsCard(page);
+    buildIconCard(page);
     buildGuideCard(page);
 
     String ver = versionLabel();
@@ -687,6 +696,78 @@ public final class MainActivity extends Activity {
               : "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 해제하지 못했어요.";
     }
     recentsProblem = err;
+    render();
+  }
+
+  // ---------------------------------------------------------------- ICON (v0.2.1)
+
+  private void buildIconCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(
+        card,
+        "ICON",
+        "앱 아이콘",
+        "마음에 드는 아이콘을 누르면 런처에 바로 반영돼요.");
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, Views.dp(this, 6), 0, 0);
+    card.addView(row, rp);
+    for (final IconChoice.Option option : IconChoice.options()) {
+      final boolean selected = option.id.equals(iconChoice);
+      Views.iconChoiceCell(
+          row,
+          iconPreviewRes(option.id),
+          option.label,
+          selected,
+          () -> onIconChoice(option.id));
+    }
+    if (iconProblem != null) {
+      Views.callout(card, Views.Tone.WARNING, "아이콘을 바꾸지 못했어요", iconProblem);
+    } else if (iconNotice != null) {
+      Views.callout(card, Views.Tone.SUCCESS, "앱 아이콘을 바꿨어요", iconNotice);
+    }
+    Views.caption(
+        card,
+        "지금은 " + IconChoice.label(iconChoice) + " 아이콘을 쓰고 있어요. 선택은 이 기기에 저장돼요.");
+    Views.caption(card, IconChoice.launcherDelayNote());
+  }
+
+  /** In-app preview artwork for each icon id (drawable-nodpi/ic_icon_preview_*.png). */
+  private static int iconPreviewRes(String id) {
+    switch (IconChoice.normalize(id)) {
+      case "indigo":
+        return R.drawable.ic_icon_preview_indigo;
+      case "aurora":
+        return R.drawable.ic_icon_preview_aurora;
+      case "titanium":
+        return R.drawable.ic_icon_preview_titanium;
+      case "violet":
+        return R.drawable.ic_icon_preview_violet;
+      default:
+        return R.drawable.ic_icon_preview_amber;
+    }
+  }
+
+  /**
+   * Tap on an icon cell: toggles the five <activity-alias> entries through LauncherIcons with
+   * DONT_KILL_APP and saves the choice. No recreate()/finish() here, so this screen's task id (used
+   * by 최근 앱 숨기기), TriggerActivity, the tiles and the watcher service stay untouched.
+   */
+  private void onIconChoice(final String id) {
+    final String chosen = IconChoice.normalize(id);
+    if (chosen.equals(iconChoice) && iconProblem == null) return;
+    LauncherIcons.Result result = LauncherIcons.apply(this, chosen);
+    if (result.ok) {
+      iconChoice = chosen;
+      iconProblem = null;
+      iconNotice = IconChoice.switchNotice(chosen);
+    } else {
+      // Re-read what the system actually has saved instead of guessing after a partial failure.
+      iconChoice = LauncherIcons.selected(this);
+      iconNotice = null;
+      iconProblem = result.error == null ? "아이콘을 바꾸지 못했어요." : result.error;
+    }
     render();
   }
 

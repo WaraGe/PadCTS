@@ -10,13 +10,14 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **원클릭 설정 & 순정 복구** — Google 기본 어시스턴트 지정, 화면 읽기(Assistant can see the screen), Breeno 비활성화/복원, HeyTap 앱스토어 보호 점검. 바꾸기 전 값은 `/data/adb/padcts/backup.env`에 자동 백업합니다.
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기. 감시를 켜면 **상주(워밍업) 헬퍼**(`padcts.sh warm`, 단일 `app_process`)가 `IVoiceInteractionManagerService` 바인더를 미리 잡아 두어, 감지 순간 파이프 한 줄로 바로 호출합니다(감시 끄기·세대 교체 시 파이프 EOF + `warm.pid` 검증으로 고아 없이 종료).
 - **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
-- UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
+- **앱 아이콘 5종 선택 (v0.2.1)** — `ICON · 앱 아이콘` 카드의 미리보기 5종(**앰버**·**인디고**·**오로라**·**티타늄**·**바이올렛**) 중 하나를 누르면 `<activity-alias>` 5개를 `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`으로 전환해 런처 아이콘을 바꿉니다. 선택한 별칭을 먼저 켜고 나머지 4개를 꺼서 아이콘이 사라지는 순간이 없고, 선택값은 `ui` SharedPreferences(`icon`)에 저장됩니다. 전환 중 `MainActivity` 작업(`taskId`)·타일·`TriggerActivity`·감시 서비스는 그대로 유지됩니다.
+- UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별)에 4종 변형을 더했습니다.
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2** (실기기 검증 전 prerelease · 인터랙티브 STATUS 권한 체크 + 호출 시간·경로 표시 빌드)
+버전: **v0.2.1** (실기기 검증 전 prerelease · 앱 아이콘 5종 선택 빌드)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. 이전 `v0.1.12`(versionCode 13) 다음이 `v0.2`(versionCode 14)입니다.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → **`v0.2.1`(15)**.
 
 ---
 
@@ -47,6 +48,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | SETUP · 원클릭 설정 & 순정 복구 | Google 기본 어시스턴트로 설정 · 화면 읽기 켜기/끄기 · Google 앱 사용 설정(필요할 때만) · Breeno 비활성화/다시 활성화 · 순정 복구 |
 | TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그 + **호출 소요 ms·경로 콜아웃**) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
 | RECENTS · 최근 앱에서 숨기기 | 최근 앱 숨기기(켜짐/꺼짐, 기본 꺼짐) · 최근 앱 숨기기 켜기/끄기 · 안내 문구 |
+| ICON · 앱 아이콘 (v0.2.1) | 미리보기 5종(앰버·인디고·오로라·티타늄·바이올렛) 선택 · 선택됨 테두리/체크 배지 · 반영 지연 안내 |
 | GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
 
 ---
@@ -119,7 +121,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 591체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 693체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -128,9 +130,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.apk
-zipalign -c 4 PadCTS-0.2.apk
+  --out PadCTS-0.2.1.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.1.apk
+zipalign -c 4 PadCTS-0.2.1.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -153,6 +155,15 @@ zipalign -c 4 PadCTS-0.2.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.1)
+
+- 앱 아이콘 5종 선택 빌드: `dev.warage.padcts` v0.2.1 (versionCode 15), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **`<activity-alias>` 5종 (`IconChoice` · `LauncherIcons` · `AndroidManifest.xml`)**: `MainActivity`의 MAIN/LAUNCHER 필터를 제거하고 `.LauncherAmber`(기본 `enabled="true"`)·`.LauncherIndigo`·`.LauncherAurora`·`.LauncherTitanium`·`.LauncherViolet`(나머지 `enabled="false"`) 5개 별칭으로 분리. 앱 안에서 고른 아이콘의 별칭만 `PackageManager.setComponentEnabledSetting(..., COMPONENT_ENABLED_STATE_ENABLED/DISABLED, DONT_KILL_APP)`으로 켜고 나머지 4개를 꺼서 즉시 전환. 선택한 별칭을 먼저 켜고(실패 시 기존 아이콘 유지) 나머지를 끄며, 선택값은 `ui` SharedPreferences(`icon`)에 저장하고 시작 시 `LauncherIcons.sync()`가 어긋난 상태만 복구합니다. `recreate()`/`finish()` 없이 `DONT_KILL_APP`만 사용해 이 화면의 `taskId`(최근 앱 숨기기)·`TriggerActivity`·타일·감시 서비스가 유지됩니다.
+- **`ICON · 앱 아이콘` 카드 (`MainActivity` · `Views.iconChoiceCell`)**: 5종 미리보기 썸네일(반올림 클립) + 한글 라벨(앰버·인디고·오로라·티타늄·바이올렛), 선택됨은 `op_primary_container` 배경 + 2dp `op_primary` 테두리 + 체크 배지, 리플 탭, 접근성 설명. 전환 결과 콜아웃(성공/실패)과 `일부 런처는 아이콘 반영까지 몇 초 걸릴 수 있어요.` 안내.
+- **아이콘 리소스 (`tools/make_icon_variants.py`)**: 4개 추가 변형의 레거시/라운드/적응형 전경 PNG를 5개 밀도(`mipmap-*`)에 생성, 적응형 XML(`mipmap-anydpi-v26/ic_launcher_<id>.xml`, `_round.xml`) 및 `drawable-nodpi/ic_icon_preview_<id>.png` 5종 추가. PNG는 64색 팔레트로 정규화하고 모노크롬(테마 아이콘) 레이어는 공용 앰버 마스크를 공유해 리소스 증가를 약 1.2 MB(APK 585 KB → 1.17 MB)로 억제.
+- 테스트: JVM 591 → **693체크**(아이콘 5종 정의/라벨/별칭명/유효성/전환 상태·순서, 매니페스트 별칭 5개·enabled 1개·MainActivity 필터 없음·아이콘/리소스 연결, `LauncherIcons`의 `DONT_KILL_APP`·켜기 우선·실패 처리·`sync`, 화면 배선과 `recreate()` 금지), `padcts.sh` 80체크, CI 도우미 38체크 그대로.
+- 알려진 미검증: OPD2515 실기기에서의 아이콘 즉시 반영·ColorOS 런처 캐시·전환 중 태스크/타일/감시 유지
 
 ## 변경점 (v0.2)
 
