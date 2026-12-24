@@ -64,6 +64,38 @@ cleanup() {
 }
 trap cleanup EXIT
 
+
+# v1.0.0: the UI is three tabs behind a floating capsule bar. Tap a tab by its localized
+# accessibility label (e.g. "가이드 탭" / "Guide tab") using the bounds from a fresh UI dump.
+tap_tab() {
+  local pattern="$1" i b
+  for i in 1 2 3; do
+    adb shell rm -f /sdcard/window.xml >/dev/null 2>&1 || true
+    adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/window.xml "$OUT/ui-tab.xml" >/dev/null 2>&1 || continue
+    b=$(python3 - "$OUT/ui-tab.xml" "$pattern" <<'PYEOF'
+import re, sys
+xml = open(sys.argv[1], encoding='utf-8', errors='ignore').read()
+pat = sys.argv[2]
+for m in re.finditer(r'<node[^>]*>', xml):
+    tag = m.group(0)
+    if re.search(pat, tag):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PYEOF
+)
+    if [ -n "$b" ]; then
+      adb shell input tap $b
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 # Start from empty log buffers right before launch: whatever ends up in them after this point came
 # from this run, so unrelated boot-time crashes on the emulator image cannot fail the test.
 adb logcat -c || true
@@ -89,6 +121,34 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
 done
 adb exec-out screencap -p > "$OUT/ui-scrolled.png"
 [ -s "$OUT/ui-scrolled.png" ] || { log "ui-scrolled.png is empty"; exit 1; }
+
+# v1.0.0: move through the Guide and Settings tabs so their cards reach the aggregated dump.
+if tap_tab 'content-desc="[^"]*(가이드 탭|Guide tab)'; then
+  sleep 2
+  dump "$OUT/ui-guide.xml"
+  adb exec-out screencap -p > "$OUT/ui-guide.png"
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    adb shell input swipe 540 1900 540 600 250
+    sleep 1
+    dump "$OUT/ui-guide-scroll-$i.xml"
+  done
+else
+  log "could not tap the Guide tab"
+  exit 1
+fi
+if tap_tab 'content-desc="[^"]*(설정 탭|Settings tab)'; then
+  sleep 2
+  dump "$OUT/ui-settings.xml"
+  adb exec-out screencap -p > "$OUT/ui-settings.png"
+  for i in 1 2 3 4 5 6 7 8; do
+    adb shell input swipe 540 1900 540 600 250
+    sleep 1
+    dump "$OUT/ui-settings-scroll-$i.xml"
+  done
+else
+  log "could not tap the Settings tab"
+  exit 1
+fi
 
 # Card text must render cleanly in the hierarchy in BOTH locales the app can start in:
 # the emulator default is en-US (unsupported locales fall back to English) while a Korean

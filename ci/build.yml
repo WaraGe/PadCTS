@@ -48,7 +48,7 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-35'
           fi
           bash build.sh
-      - name: Verify APK permissions are minimal and assets are embedded
+      - name: Verify APK permissions are honest (5: watch 3 + update 2) and assets are embedded
         run: |
           BT="$ANDROID_HOME/build-tools/35.0.0"
           "$BT/aapt" dump permissions padcts-unsigned.apk
@@ -57,10 +57,12 @@ jobs:
           echo "$PERMS" | grep -q "android.permission.FOREGROUND_SERVICE'"
           echo "$PERMS" | grep -q "android.permission.FOREGROUND_SERVICE_SPECIAL_USE'"
           echo "$PERMS" | grep -q "android.permission.POST_NOTIFICATIONS'"
-          ! echo "$PERMS" | grep -q "INTERNET"
+          echo "$PERMS" | grep -q "android.permission.INTERNET'"
+          echo "$PERMS" | grep -q "android.permission.REQUEST_INSTALL_PACKAGES'"
           ! echo "$PERMS" | grep -q "READ_LOGS"
           ! echo "$PERMS" | grep -q "WRITE_SECURE_SETTINGS"
-          [ "$(echo "$PERMS" | grep -c "uses-permission")" -eq 3 ]
+          ! echo "$PERMS" | grep -q "WRITE_EXTERNAL_STORAGE"
+          [ "$(echo "$PERMS" | grep -c "uses-permission")" -eq 5 ]
           python3 - <<'PY'
           import zipfile
           z = zipfile.ZipFile('padcts-unsigned.apk')
@@ -153,6 +155,8 @@ jobs:
           path: |
             ui-home.png
             ui-scrolled.png
+            ui-guide.png
+            ui-settings.png
             ui-fail.png
             ui-*.xml
             ui-dump-all.txt

@@ -7,7 +7,7 @@
 OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでかこって検索と Gemini を起動する**軽量 Android アプリです。
 
 - **Xposed・Vector・Zygisk・ランチャーフックなし** — `system_server` に入るフック（Vector/Zygisk）はこのタブレットで `oplus.fg` `DeadObjectException` のソフトリブートクラッシュを起こしました。PadCTS はその系統のコードを完全に排除しています。
-- **最小権限** — `INTERNET`・`READ_LOGS`・`WRITE_SECURE_SETTINGS`・アクセシビリティ権限はありません。任意の Breeno ログ監視用に 3 つのみ：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`。root は `su -c` コマンド実行だけに使います。
+- **最小権限 · フック 0** — 権限はちょうど 5 つ：任意の Breeno ログ監視用 3 つ（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ アプリ内アップデート用 2 つ（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。`READ_LOGS`・`WRITE_SECURE_SETTINGS`・外部ストレージ・アクセシビリティ権限はありません。root は `su -c` コマンド実行だけに使います。
 - **クイック設定タイル 2種** — `かこって検索 (CTS)` と `Gemini`。押すと通知パネルが閉じてから起動します。
 - **ワンクリック設定と純正復元** — Google をデフォルトのアシスタントに設定、画面読み取り（Assistant can see the screen）のオン/オフ、Breeno の無効化/再有効化、HeyTap アプリストアの読み取り専用チェック。変更前に `/data/adb/padcts/backup.env` へバックアップします。
 - **任意の Breeno ログ監視（既定オフ）** — `su` で `logcat -b system` を読み、下部バー長押し（Breeno 無効時）と電源ボタン長押しを検知して CTS / Gemini を起動します。監視中は**常駐ウォームアップヘルパー**が `IVoiceInteractionManagerService` を先にバインドします。
@@ -17,7 +17,9 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 - **インタラクティブ STATUS チェックリスト（v0.2）** — `N/7 準備完了` バッジ、タップできる 9 行、結果コールアウトと直し方。
 - **アプリ内の詳しい初心者ガイド + ワンクリック ADB スクリプト（v0.2.9）** — GUIDE カードに概要、Ember との違い、10 個のショートカットボタン、6 ステップの初心者ガイド、FAQ、PC（ADB）PowerShell/CMD ワンクリックコマンドとコピーボタンを追加。`tools/setup-windows.ps1` は ADB（なければ）と必要な APK をインストールし、Google アプリを確認し、確認のうえ任意の安全な ADB 設定を適用し、PASS/FAIL/SKIP/UNKNOWN の結果表を表示します。
 
-バージョン: **v0.3.3**（実機検証前のプレリリース · Shark-en をディシィ原典確認版の v2.6.1 に固定 · ColorOS のセキュリティ警告/スライド認証の案内を追加）
+- **Liquid Glass UI + 3 タブ（v1.0.0）** — 純粋な Android API で半透明ガラス表面を実装（`LiquidGlassDrawable.java`：上→下のシーン、1dp スペキュラーグラデーション枠、柔らかい外側シャドウ、200ms スライド選択インジケーター、`onDraw` 割り当てゼロ、API 28~35 安全フォールバック）。下部の**フローティングカプセルナビゲーションバー**で **ホーム（状態・実行）/ 設定 / ガイド** の 3 タブに分け、スクロール下部にバーの高さ分の余白を確保しました。
+- **アプリ内アップデート（v1.0.0）** — アプリ起動時に 1 日 1 回 GitHub の最新リリースを静かに確認し、新しければ Liquid Glass ポップアップ（`[あとで]` / `[更新する]`）を表示。APK と SHA-256（API `digest` または `.sha256` アセット）をダウンロードし、**ハッシュ検証後にのみ**アプリ専用の `cache/updates/` へ保存。未許可なら `設定 → 不明なアプリのインストール` へ案内し、許可後に `ACTION_VIEW` でインストール画面を開きます。非公開 `UpdateProvider` が `cache/updates/PadCTS-*.apk` のみ読み取り専用で提供します。
+バージョン: **v1.0.0 正式版**（OPD2515 · ColorOS 17 実機検証済み · Liquid Glass UI + 3 タブ · アプリ内アップデート（ポップアップ・SHA-256 検証・インストール）· 実機で確認した必須ヒント 2 つ）
 
 ---
 
@@ -31,7 +33,7 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 | 電源ボタン長押し | 電源ログ検知 | ランチャーフック | アクセシビリティサービス |
 | クラッシュの危険 | 低い（`su` 専用、フック 0） | このタブレットで `system_server DeadObjectException` のソフトリブートクラッシュを発生 | 低い |
 | CTS / Gemini の呼び出し | `su` → `showSessionFromSession` 直接呼び出し + 常駐ウォームアップヘルパー | フック + Vector | ワイヤレスデバッグ + アクセシビリティ |
-| 必要な権限 | 3 つ（通知 / フォアグラウンドサービス）· `INTERNET` なし | 多数 + モジュール | アクセシビリティ、通知ほか |
+| 必要な権限 | 5 つ（監視 3 + 更新用 `INTERNET`·`REQUEST_INSTALL_PACKAGES`）· フック 0 | 多数 + モジュール | アクセシビリティ、通知ほか |
 
 > Ember は Zygisk Next · Vector · Ember ランチャーフックを `system_server` とランチャーに入れて下部バー長押しを横取りしますが、このタブレットではその方式が `system_server DeadObjectException (oplus.fg)` のソフトリブートクラッシュを起こしました。**PadCTS はその系統のコードをすべて外し、`su`（KernelSU）と安全な Breeno・電源ボタンのログ検知だけで CTS と Gemini を直接呼び出します。** そのためランチャーフックのクラッシュの心配がずっと少なくなります。
 >
@@ -52,6 +54,21 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 | OPD2515_CST | 任意 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | root なしの代替案 |
 | 参考記事 | — | [ディシィ原典ガイド](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
 | Windows ADB | PC での作業時 | [Google 公式 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | ワンクリックスクリプトが自動で取得します。 |
+
+---
+
+## 実機で確認した必須ヒント（OPD2515 · ColorOS 17）
+
+> OPD2515 · ColorOS 17 の実機で、**電源ボタン長押し（Gemini）**と**下部バー長押し（かこって検索）**の両方が成功することを確認しました。
+
+1. **Breeno（`com.heytap.speechassist`）が「なし（削除済み）」のときの復旧** — Breeno が削除されて下部バー検知が動かない場合、PC で次の 2 つのコマンドを順に実行します。まず内蔵アプリを復元し、削除せず無効化だけにします。
+
+   ```sh
+   adb shell cmd package install-existing com.heytap.speechassist
+   adb shell pm disable-user --user 0 com.heytap.speechassist
+   ```
+
+2. **下部バーが無反応ならジェスチャーガイドバー設定を ON** — タブレットの **設定 → システムナビゲーション → ジェスチャー → 「ジェスチャーガイドバーを長押しして Breeno を有効化」**。オフだと Breeno が無効（`disabled-user`）でもログが出力されません。
 
 ---
 
@@ -124,23 +141,26 @@ SETUP で **[Google をデフォルトのアシスタントに設定]** と **[�
 
 ## よくある質問・注意事項
 
-- **KernelSU を v3.3.2 以上に更新しないでください。** カーネル LKM のバージョンが合わずソフトリブートが効かなくなることがあるため、v3.3.1 のままがおすすめです。
-- **Breeno が無効になるのは正常です。** 下部バー長押しの検知ログを残すには Breeno を無効にする必要があります。削除せず無効にするだけにしてください。
-- **完全再起動すると root もログ監視もオフになります。** Shark-en で一時 root をやり直し、PadCTS を開いて Breeno ログ監視を再度オンにします。
-- **最近のアプリから隠す** — RECENTS カードのトグルをオンにします。この画面のタスクだけに適用され、タイルはそのまま動きます。
-- **root なしで使いたい場合** — 非 root の代替 [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST) を参照してください。
-- **他の監視アプリ（OpdCTS など）と同時にオンにすると** 同じ動作が二重に実行されることがあります。監視アプリは 1 つだけにしてください。
-- **監視とタイルは画面がオンでロック解除された状態でのみ動作します。**
-- **バックグラウンドで監視が止まる場合** は、タブレットで PadCTS のバッテリー最適化・自動起動を確認してください。ワンクリックスクリプトは ColorOS のシステム全体の最適化設定を変更しません。
+- **KernelSU を v3.3.2 以上に更新しないでください。** v3.3.1 を維持してください。
+- **Breeno が無効なのは正常です。** 削除せず無効化だけに。Breeno が「なし（削除済み）」なら上のコマンドで復元してから無効化します。
+- **下部バーが無反応なら** **設定 → システムナビゲーション → ジェスチャー → 「ジェスチャーガイドバーを長押しして Breeno を有効化」** が ON か確認してください。
+- **完全再起動すると root と監視がオフになります。** Shark-en で再度 root して監視をオンに戻します。
+- **最近のアプリから隠す** — 設定タブの RECENTS カードで切り替えます。
+- **アップデートのインストールが止まったら** UPDATE カードの `[設定を開く]` から「不明なアプリのインストール」を許可してください。SHA-256 が不一致だと中止し、ファイルは残しません。
+- **root なしで使いたい場合** [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST) を参照してください。
+- **他の監視アプリ（OpdCTS など）** と同時にオンにすると二重実行になります。1 つだけにしてください。
+- **監視・タイル実行は画面がオンでロック解除されているときだけ動きます。**
+- **バックグラウンドで監視が止まる場合** バッテリー最適化・自動起動を確認してください。
 
 ---
 
 ## 権限・セキュリティ
 
-- 要求する権限は **3 つだけ**: `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`。
-- **`INTERNET` 権限なし。** GUIDE のリンクやダウンロードボタンは `Intent.ACTION_VIEW` で外部ブラウザを開くだけで、アプリ自身は何もダウンロードしません。`READ_LOGS`・`WRITE_SECURE_SETTINGS`・アクセシビリティ権限もありません。
-- **`su` 専用・フック 0。** Xposed・Vector・Zygisk・ランチャーフックは一切使いません。root は `su -c` コマンド実行だけに使います。
-- ログの内容は保存も外部送信もせず、構造化されたイベント種別だけを扱います。
+- 要求する権限はちょうど **5 つ**：任意の Breeno ログ監視用 3 つ（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ アプリ内アップデート用 2 つ（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。
+- **`INTERNET` はアプリの更新確認・ダウンロードだけに使います。** GUIDE のリンクは従来どおり `Intent.ACTION_VIEW` で外部ブラウザを開きます。ダウンロードは GitHub 最新リリース JSON と APK・SHA-256 ファイルだけです。`READ_LOGS`・`WRITE_SECURE_SETTINGS`・外部ストレージ・アクセシビリティ権限はありません。
+- **更新ファイルは SHA-256 を検証してから**アプリ専用の `cache/updates/` へ保存し、非公開 `UpdateProvider`（exported=false）が `cache/updates/PadCTS-*.apk` のみ読み取り専用で提供します。未許可なら 設定 → 不明なアプリのインストール へ案内し、許可後に `ACTION_VIEW` で開きます。
+- **`su` 専用 · フック 0。** root は `su -c` コマンド実行だけに使います。
+- ログ本文は保存も外部送信もせず、構造化されたイベント種別だけを扱います。
 
 ---
 
@@ -152,26 +172,31 @@ SETUP で **[Google をデフォルトのアシスタントに設定]** と **[�
 
 ## 正直な限界
 
-> **Vector フックなしでは下部ジェスチャーバー長押し・電源ボタンのハードウェア横取りは OS が塞いでいるため、クイック設定タイル・ワンタップ・Breeno ログ監視で安全に代替します。**
+> **Vector フックなしでは OS が下部ジェスチャーバー長押しと電源ボタンの横取りを止めているため、PadCTS はクイック設定タイル・ワンタップ・Breeno ログ監視で安全に代替します。**
 
-- 本当の「ジェスチャーバー長押し」「電源ボタンのハードウェア横取り」フックは Vector/Zygisk が `system_server` / `com.android.launcher` の中で動く必要があります。PadCTS はその方式を使いません。
-- 代わりに (1) クイック設定タイル、(2) アプリ内ワンタップテスト、(3) `su` ログ監視（Breeno 無効時に残るシステムログパターン）の 3 つの安全な経路を提供します。
-- 🔴 **実機（OPD2515 · ColorOS 17）検証前のビルドです。** 直接呼び出し（`showSessionFromSession`）とログパターンは [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) が OPD2515 で観察した方式に基づき、このアプリでの実際の動作は端末での確認が必要です。
+- 本物のフック横取りは Vector/Zygisk が `system_server` / `com.android.launcher` で動く必要があります。PadCTS はその方式を使いません。
+- 代わりに (1) クイック設定タイル、(2) アプリ内ワンタップテスト、(3) `su` ログ監視の 3 つの安全な経路を提供します。
+- ✅ **OPD2515 · ColorOS 17 の実機で検証済み** — 電源ボタン長押し（Gemini）と下部バー長押し（かこって検索）の両方が成功しました。直接呼び出し（`showSessionFromSession`）とログパターンは [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) の観察に基づきます。
+- 実機で確認した必須ヒント 2 つは上のセクションとアプリ内 GUIDE にまとめています。
 
 ---
 
 ## 画面構成
 
-| カード | 内容 |
-|---|---|
-| Header | `PadCTS` · ダーク/ライトテーマ切替 · 状態更新 |
-| STATUS · 現在の状態 | `N/7 準備完了` バッジ · タップで再確認 + コールアウト + 直し方 · 一時 root (su) · 通知権限 · Google アプリ · デフォルトアシスタント · 画面読み取り · Breeno · HeyTap アプリストア · Breeno ログ監視 · 高速呼び出し |
-| SETUP · ワンクリック設定と純正復元 | Google をデフォルトのアシスタントに設定 · 画面読み取りオン/オフ · Google アプリを有効化（必要時）· Breeno 無効化/再有効化 · 純正に復元 |
-| TRIGGERS · ワンタップ実行 | かこって検索をテスト · Gemini をテスト（段階ログ + **ms・経路コールアウト**）· クイック設定タイルの説明 · Breeno ログ監視オン/オフ |
-| RECENTS · 最近のアプリから隠す | 最近のアプリから隠すトグル（既定オフ）· 説明 |
-| ICON · アプリアイコン | 5 種プレビュー（アンバー・インディゴ・オーロラ・チタン・バイオレット）· 選択枠/チェックバッジ · ランチャー反映遅延の注記 |
-| LANGUAGE · 言語 | 自動（端末の言語）· 한국어 · English · 中文 · 日本語 · Русский · ไทย — タップで保存・即適用 |
-| GUIDE · 初心者向け詳しい説明書 | 概要 · Ember との決定的な違い · ショートカットボタン 10 個（ブラウザで開く）· 6 ステップガイド · FAQ 8 個 · PC（ADB）PowerShell/CMD ワンクリックコマンド + コピーボタン · 正直な限界 · 実機検証前の案内 · 折りたたみ「知っておくと便利なこと」 |
+下部の**フローティング Liquid Glass カプセルナビゲーションバー**で 3 タブを切り替えます（選択インジケーター 200ms スライド）。各タブの ScrollView 下部はバーの高さ分のパディングを確保します。
+
+| タブ | カード | 内容 |
+|---|---|---|
+| ホーム | Header | `PadCTS` · ダーク/ライトテーマ切替 · 状態更新 |
+| ホーム | STATUS · 現在の状態 | `N/7 準備完了` バッジ · タップで再確認 + コールアウト + 直し方 · 9 項目 |
+| ホーム | TRIGGERS · ワンタップ実行 | かこって検索テスト · Gemini テスト（**ms・経路コールアウト**）· クイック設定タイル案内 · **Breeno ログ監視オン/オフ** |
+| ホーム | SETUP · ワンクリック設定と純正復元 | Google をアシスタントに設定 · 画面読み取りオン/オフ · Google アプリ有効化 · **Breeno 無効化/再有効化** · 純正に復元 |
+| 設定 | THEME · テーマ | ダーク / ライト（即時反映） |
+| 設定 | LANGUAGE · 言語 | 自動（端末の言語）· 한국어 · English · 中文 · 日本語 · Русский · ไทย |
+| 設定 | ICON · アプリアイコン | 5 種のプレビュー（アンバー・インディゴ・オーロラ・チタン・バイオレット） |
+| 設定 | RECENTS · 最近のアプリから隠す | 最近のアプリから隠すトグル（既定オフ） |
+| 設定 | UPDATE · アプリの更新 | `[アップデートを確認]` · 1 日 1 回の自動確認 · 最後の確認時刻 · 新バージョンのポップアップ（`[あとで]`/`[更新する]`）· SHA-256 検証 · インストール画面を開く |
+| ガイド | GUIDE | 初心者向け詳しい説明書 · **実機で確認した必須ヒント 2 つ** · 10 個のリンク · 6 ステップ · FAQ 8 項目 · PC（ADB）PowerShell/CMD コマンド + コピー · 正直な限界 |
 
 ---
 
@@ -194,57 +219,36 @@ SETUP で **[Google をデフォルトのアシスタントに設定]** と **[�
 
 ## ビルドとテスト
 
-Android SDK（`platforms;android-35`、`build-tools;35.0.0`）と JDK 17 だけで足ります。Gradle 依存はありません。
+Android SDK（`platforms;android-35`、`build-tools;35.0.0`）と JDK 17 だけで十分です。Gradle 依存はありません。
 
 ```bash
-# 1) テスト: JVM + padcts.sh 80 チェック + CI ヘルパー 38 チェック
+# 1) テスト: JVM（AppUpdater・Liquid Glass・6 言語を含む）+ padcts.sh + CI ヘルパー + スクリプト検査 + setup-unix flow
 sh tests/run-tests.sh
 
-# 2) APK ビルド → padcts-unsigned.apk（ヘルパー dex をビルドして assets/padcts/trigger-helper.dex に同梱）
+# 2) APK ビルド → padcts-unsigned.apk
 export ANDROID_HOME=/path/to/android-sdk
 bash build.sh
 
-# 3) 署名（キーストアはリポジトリ外に保管）
+# 3) 署名（キーストアはリポジトリ外に保存）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.10.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
-zipalign -c 4 PadCTS-0.2.10.apk
+  --out PadCTS-1.0.0.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
+zipalign -c 4 PadCTS-1.0.0.apk
 ```
 
-エミュレーター UI スモーク（`ci/emulator-smoke.sh`）は API 34 で動き、カード文言を **韓国語|英語** ペアで確認します（新しいガイド項目も含む）。
+エミュレーター UI スモークテスト（`ci/emulator-smoke.sh`）は API 34 で実行し、ホーム・設定・ガイドのタブを移動しながらカード文言を **韓国語|英語** のペアで確認します。
 
 ---
 
-## 変更点（v0.3）
+## 変更点（v1.0.0）
 
-- **ワンライナー `irm ... | iex` の BOM 修正（`tools/setup-windows.ps1` を BOM なし UTF-8 に）**：`Invoke-RestMethod` は先頭の UTF-8 BOM を文字列先頭に `U+FEFF` として残し、`Invoke-Expression` がスクリプトを解析できません。`raw.githubusercontent.com` は `text/plain; charset=utf-8` で返すため、BOM がなくても 6 言語は正しくデコードされます。
-- **CMD コピーの案内を分離（6 言語）**：CMD コピーボタンが「PowerShell コマンドをクリップボードにコピーしました」と表示していた問題を、新キー `guide_ps_copied_cmd_toast` に修正しました。
-- **`setup-unix.sh` の修正**：`--lang`/`--serial` の値がない場合は無限ループせずエラー終了します。`curl | bash -s -- …` でスクリプト自体が標準入力のときは `/dev/tty` から入力を読むため、`read` がスクリプト行を消費しません。`--serial`/`-Serial` は別の 1 台にフォールバックせず、`offline` 端末には案内（`device_offline`）を出します。
-
-## 変更点（v0.2.10）
-
-- **Windows セットアップスクリプトが PowerShell 5.1 で途中終了する問題を修正（`tools/setup-windows.ps1`）**：`$ErrorActionPreference = 'Stop'` のまま `adb ... 2>&1` で stderr をリダイレクトすると、Windows PowerShell 5.1 はネイティブコマンドの stderr を ErrorRecord に変換し、最初の行でスクリプトを終了します（`adb` はデーモン起動・インストール失敗のメッセージを stderr に出します）。`Invoke-Adb` が adb 呼び出しの周囲だけ（関数スコープ）で `$ErrorActionPreference` を `'Continue'` に下げ、`ErrorRecord` を元のテキストに戻して返します。PowerShell 7.2+ は影響を受けません。
-- **Shark-en は実験用プレリリースではなく正式版をインストール（`setup-windows.ps1`·`setup-unix.sh`）**：`/releases?per_page=10` の一覧から `draft` を除き、**`prerelease = false` の正式版を `published_at` の新しい順に優先**します。プレリリースしかないリポジトリ（PadCTS · PadFont）は最新のプレリリースにフォールバックします。以前は一覧先頭の実験ビルド `Shark-en_2.6.10-op15-…-preview` が選ばれていました。
-- **Unix スクリプト整理（`tools/setup-unix.sh`）**：macOS/Linux 向けのメッセージを `adb.exe` → `adb` に修正し、開始前に `curl`·`python3` を確認。
-- テスト: JVM 916 → **919 チェック**、`setup-scripts-test.sh` 25 → **26 チェック**。
-- 未検証: OPD2515 · Windows 実機での実行は引き続き未確認（v1.0.0 は保留）。
-
-## 変更点（v0.2.9）
-
-- 初心者向け詳しい説明書 + ワンクリック ADB ビルド: `dev.warage.padcts` v0.2.9（versionCode 23）、minSdk 28、targetSdk 35、権限 3 つのまま · `su` 専用 · フック 0 · `INTERNET` なし。
-- **GUIDE カードを全面刷新**（`MainActivity.buildGuideCard`、6 言語）: 概要 · Ember との決定的な違い · 「Zygisk Next・Vector・Ember フックは不要」コールアウト · **ショートカットボタン 10 個**（Google アプリ、Shizuku GitHub/Play、KernelSU v3.3.1、Shark-en、PadFont、OPD2515_CST、ディシィ原典、GitHub README、PadCTS 最新リリース）· **6 ステップ初心者ガイド** · **FAQ・注意 8 個** · **PC（ADB）PowerShell 1 行 + Windows CMD 1 行 + コピーボタン 2 個** · 言語自動判定の案内（`-Lang` 固定例）· 正直な限界。
-- **リンクは外部ブラウザで開く**（`GuideLinks.java`、純粋 Java）: `Intent.ACTION_VIEW`、`ActivityNotFoundException` など失敗時は URL をクリップボードにコピーしてトースト。**`INTERNET` 権限は追加しません。**
-- **`tools/setup-windows.ps1`**（UTF-8 BOM、PowerShell 5.1+）: `adb` が無ければ公式 platform-tools をダウンロード · 許可済み端末を待機 · **Google アプリ確認、無ければ Play ストアを自動で開く**（`market://details?id=…`）· GitHub REST API で KernelSU v3.3.1（タグ固定）、Shizuku 最新、Shark-en 最新、PadCTS 最新（プレリリース含む）をインストール · `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 案内 · **Y/N 確認付きの任意 ADB 設定**（アシスタントの役割、画面読み取り、`pm disable-user` による Breeno 無効化、PadCTS の `POST_NOTIFICATIONS` + バッテリー許可リスト。Breeno を削除せず、システム全体の最適化も変更しない）· 10 項目の **PASS/FAIL/SKIP/UNKNOWN サマリー表** · **6 言語出力**（`-Lang` または PC ロケール自動判定、他は English）· `-InstallPadFont`、`-SkipKernelSU`、`-SkipShizuku`、`-SkipShark`、`-Serial`、`-ConfigureAssistant`、`-SkipConfigure`、`-Yes`、`-DryRun`。
-- **`tools/setup-unix.sh`**: macOS/Linux 向けに同じ流れ、6 言語出力。
-- **README を 6 言語で全面改訂**: Ember/OPD2515_CST 比較表、準備物表、PowerShell/CMD 1 行、手動ステップ、FAQ、PadFont、権限・セキュリティ案内。
-- テスト: JVM 832 → ガイドキー、`GuideLinks`、`MainActivity` 配線、セットアップスクリプト（BOM・オプション・URL・6 言語・括弧の均衡）、6 つの README の検証を追加。
-
-### 既知の未検証項目
-
-- 実機 OPD2515 · Windows PC での GUIDE ショートカットボタンとブラウザ起動、クリップボードコピー、`setup-windows.ps1` の実実行（ADB 導入・APK インストール・任意設定・サマリー表）は未確認です。
-- この環境には `/dev/kvm` が無くエミュレーター UI スモークは実行できないため、シェル/静的チェックのみ実行しました。
-
----
+- **🎉 PadCTS v1.0.0 正式リリース** — OPD2515 · ColorOS 17 の実機で電源ボタン長押し（Gemini）・下部バー長押し（かこって検索）の両方が成功しました。
+- **Liquid Glass UI + 3 タブ** — 下部フローティングカプセルナビゲーション（**ホーム · 設定 · ガイド**）、200ms スライド選択インジケーター、シーン・1dp スペキュラーグラデーション枠・柔らかい外側シャドウ（`LiquidGlassDrawable.java`、`onDraw` 割り当てゼロ、API 28~35 安全フォールバック）。カードと更新ポップアップにも同じガラス表面を使い、既存の動作は 100% 維持しています。
+- **アプリ内アップデート** — GitHub 最新リリースを 1 日 1 回静かに確認 → 新バージョンの Liquid Glass ポップアップ（`[あとで]`/`[更新する]`）→ APK + SHA-256（API `digest` または `.sha256`）検証 → 非公開 `UpdateProvider` → インストール画面（`ACTION_VIEW`）。
+- **権限を 5 つに正直に更新** — 監視 3（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ 更新 2（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）· `READ_LOGS` なし · `WRITE_SECURE_SETTINGS` なし · 外部ストレージなし · フック 0。
+- **実機で確認した必須ヒント 2 つ** — Breeno 復旧コマンド（`adb shell cmd package install-existing com.heytap.speechassist` → `adb shell pm disable-user --user 0 com.heytap.speechassist`）と **設定 → システムナビゲーション → ジェスチャー → 「ジェスチャーガイドバーを長押しして Breeno を有効化」ON**。
+- **ドキュメント整理** — 長かった過去の変更点（`v0.1.0` ~ `v0.3.3`）は [`CHANGELOG.md`](../CHANGELOG.md) に分離しました。
+- ファイル: `PadCTS-1.0.0.apk` + `PadCTS-1.0.0.apk.sha256` · versionName `1.0.0` · versionCode `29`。
 
 ## ライセンス
 

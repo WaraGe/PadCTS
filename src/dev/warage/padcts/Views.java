@@ -32,6 +32,12 @@ final class Views {
 
   private static final int READABLE_WIDTH = 960;
 
+  /** Floating Liquid Glass capsule navigation bar (v1.0.0) metrics, in dp. */
+  static final int NAV_BAR_HEIGHT_DP = 64;
+  static final int NAV_BAR_MARGIN_DP = 10;
+  /** Bottom padding of every tab page so content scrolls clear of the floating capsule bar. */
+  static final int PAGE_BOTTOM_DP = 108;
+
   enum Tone {
     INFO,
     WARNING,
@@ -69,7 +75,8 @@ final class Views {
     LinearLayout l = new Clamped(c, dp(c, READABLE_WIDTH));
     l.setOrientation(LinearLayout.VERTICAL);
     int side = wide(c) ? 28 : 16;
-    l.setPadding(dp(c, side), dp(c, 8), dp(c, side), dp(c, 44));
+    // v1.0.0: reserve the height of the floating Liquid Glass capsule navigation bar.
+    l.setPadding(dp(c, side), dp(c, 8), dp(c, side), dp(c, PAGE_BOTTOM_DP));
     return l;
   }
 
@@ -97,9 +104,8 @@ final class Views {
     Context c = parent.getContext();
     LinearLayout card = new LinearLayout(c);
     card.setOrientation(LinearLayout.VERTICAL);
-    GradientDrawable bg = rounded(c, color(c, R.color.op_surface), 20);
-    bg.setStroke(dp(c, 1), color(c, R.color.op_outline));
-    card.setBackground(bg);
+    // v1.0.0: Liquid Glass card surface (translucent tint, sheen, 1dp specular border, soft shadow).
+    card.setBackground(LiquidGlassDrawable.card(c));
     card.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 18));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, 0, 0, dp(c, 16));

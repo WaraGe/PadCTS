@@ -4,6 +4,7 @@ package dev.warage.padcts;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -13,7 +14,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -23,9 +26,11 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -35,16 +40,42 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Single-screen PadCTS UI: STATUS, SETUP (one-tap setup + stock restore), TRIGGERS (CTS/Gemini
- * test buttons, Quick Settings tile help, optional Breeno log watcher) and GUIDE.
+ * PadCTS v1.0.0 — Liquid Glass UI with three tabs in a floating capsule navigation bar:
+ * HOME (STATUS checklist, TRIGGERS — one-tap tests and the Breeno watcher, SETUP), SETTINGS
+ * (theme, language, icon, recents hiding, in-app update) and GUIDE (beginner guide + the two
+ * tips verified on the OPD2515 · ColorOS 17 device).
  * No Xposed, Vector, Zygisk or launcher hooks — only temporary root (su).
  */
 public final class MainActivity extends Activity {
   private static final int REQ_NOTIF = 4201;
+
+  // v1.0.0 — bottom capsule tabs.
+  private static final String TAB_HOME = "home";
+  private static final String TAB_SETTINGS = "settings";
+  private static final String TAB_GUIDE = "guide";
+  private static final String[] TABS = {TAB_HOME, TAB_SETTINGS, TAB_GUIDE};
+  private static final int[] TAB_ICONS = {
+    R.drawable.op_ic_home, R.drawable.op_ic_settings, R.drawable.op_ic_book
+  };
+
+  private String tab = TAB_HOME;
+  private int lastRenderedTabIndex = 0;
+  private boolean animateIndicator;
+  private boolean scrollToTopNext;
+
+  // v1.0.0 — in-app update (check / download / SHA-256 verify / install screen).
+  private boolean updateBusy;
+  private boolean updateChecking;
+  private String updateBusyText = "";
+  private String updateNotice;
+  private boolean updateNoticeError;
+  private boolean waitingInstallPermission;
 
   private final RootRunner root = new RootRunner();
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -131,6 +162,10 @@ public final class MainActivity extends Activity {
       String checkItem = state.getString("checkResultItem");
       if (isCheckItem(checkItem)) restoredCheckItem = checkItem;
       pendingScrollY = state.getInt("scrollY", 0);
+      tab = normalizeTab(state.getString("tab"));
+      lastRenderedTabIndex = tabIndex(tab);
+      updateNotice = state.getString("updateNotice");
+      updateNoticeError = state.getBoolean("updateNoticeError", false);
     }
     // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
     iconChoice = LauncherIcons.selected(this);
@@ -138,6 +173,7 @@ public final class MainActivity extends Activity {
     applyRecentsHide(false);
     render();
     refreshStatus();
+    maybeAutoUpdateCheck();
   }
 
   @Override
@@ -159,6 +195,9 @@ public final class MainActivity extends Activity {
             : (checkResult == null ? null : checkResult.item);
     out.putString("checkResultItem", pendingCheckItem);
     out.putInt("scrollY", currentScrollY());
+    out.putString("tab", tab);
+    out.putString("updateNotice", updateNotice);
+    out.putBoolean("updateNoticeError", updateNoticeError);
   }
 
   @Override
@@ -168,6 +207,12 @@ public final class MainActivity extends Activity {
     if (firstResume) {
       firstResume = false;
       return;
+    }
+    if (waitingInstallPermission
+        && UpdateCenter.canInstall(this)
+        && !UpdateCenter.pendingApk(this).isEmpty()) {
+      waitingInstallPermission = false;
+      launchPendingInstall();
     }
     // The watcher can also stop outside this screen (notification [끄기], a dead root logcat loop,
     // process cleanup). Re-read status on return so the button, callout and status card are not
@@ -243,7 +288,8 @@ public final class MainActivity extends Activity {
   }
 
   private void render() {
-    int oldY = currentScrollY();
+    int oldY = scrollToTopNext ? 0 : currentScrollY();
+    scrollToTopNext = false;
     pendingScrollY = oldY;
     // A STATUS tap callout carried across recreate() (theme toggle): re-evaluate its item against
     // the fresh status in the current language/env instead of leaving the callout missing.
@@ -265,6 +311,20 @@ public final class MainActivity extends Activity {
     scroll.setBackgroundColor(ink(R.color.op_background));
     shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
+
+    // v1.0.0: floating Liquid Glass capsule navigation bar (3 tabs) over the scrolling page.
+    int navWidth =
+        Math.min(
+            Views.dp(this, 520),
+            getResources().getDisplayMetrics().widthPixels - Views.dp(this, 40));
+    FrameLayout.LayoutParams navLp =
+        new FrameLayout.LayoutParams(navWidth, Views.dp(this, Views.NAV_BAR_HEIGHT_DP));
+    navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+    navLp.bottomMargin = Views.dp(this, Views.NAV_BAR_MARGIN_DP);
+    frame.addView(bottomNav(), navLp);
+    lastRenderedTabIndex = tabIndex(tab);
+    animateIndicator = false;
+
     final ScrollView target = scroll;
     if (oldY > 0) {
       // ScrollView.scrollTo() clamps to the laid-out height of the view and its child. When this
@@ -331,7 +391,97 @@ public final class MainActivity extends Activity {
     return bar;
   }
 
+  // ---------------------------------------------------------------- tabs (v1.0.0)
+
+  private static String normalizeTab(String value) {
+    return TAB_SETTINGS.equals(value) || TAB_GUIDE.equals(value) ? value : TAB_HOME;
+  }
+
+  private static int tabIndex(String value) {
+    for (int i = 0; i < TABS.length; i++) {
+      if (TABS[i].equals(value)) return i;
+    }
+    return 0;
+  }
+
+  /** Switches tab without recreating the activity; the capsule indicator glides over 200ms. */
+  private void selectTab(String next) {
+    String target = normalizeTab(next);
+    if (target.equals(tab)) return;
+    tab = target;
+    scrollToTopNext = true;
+    animateIndicator = true;
+    render();
+  }
+
+  /** Floating Liquid Glass capsule with three tabs and a sliding selection indicator. */
+  private View bottomNav() {
+    final int current = tabIndex(tab);
+    final LiquidGlassDrawable glass =
+        LiquidGlassDrawable.capsule(this, lastRenderedTabIndex, TABS.length);
+    glass.setIndicator(current, TABS.length, animateIndicator);
+    FrameLayout bar = new FrameLayout(this);
+    bar.setBackground(glass);
+    bar.setClipToPadding(false);
+    bar.setClipChildren(false);
+    bar.setOnClickListener(null);
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setPadding(Views.dp(this, 4), Views.dp(this, 4), Views.dp(this, 4), Views.dp(this, 4));
+    bar.addView(row, new FrameLayout.LayoutParams(-1, -1));
+    for (int i = 0; i < TABS.length; i++) {
+      final String id = TABS[i];
+      final boolean selected = i == current;
+      final String label = Lang.t("tab_" + id);
+      LinearLayout cell = new LinearLayout(this);
+      cell.setOrientation(LinearLayout.VERTICAL);
+      cell.setGravity(Gravity.CENTER);
+      cell.setClickable(true);
+      cell.setFocusable(true);
+      cell.setContentDescription(
+          Lang.f(selected ? "a11y_tab_selected" : "a11y_tab_unselected", label));
+      cell.setForeground(
+          new android.graphics.drawable.RippleDrawable(
+              ColorStateList.valueOf(ink(R.color.op_outline)),
+              null,
+              Views.rounded(this, 0xffffffff, 28)));
+      cell.setOnClickListener(v -> selectTab(id));
+      ImageView icon = new ImageView(this);
+      icon.setImageResource(TAB_ICONS[i]);
+      icon.setImageTintList(
+          ColorStateList.valueOf(ink(selected ? R.color.op_primary : R.color.op_text_secondary)));
+      icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      cell.addView(icon, new LinearLayout.LayoutParams(Views.dp(this, 22), Views.dp(this, 22)));
+      TextView text = new TextView(this);
+      text.setText(label);
+      text.setTextSize(11);
+      text.setTypeface(Views.medium());
+      text.setSingleLine(true);
+      text.setGravity(Gravity.CENTER);
+      text.setTextColor(
+          ink(selected ? R.color.op_primary : R.color.op_text_secondary));
+      LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+      tp.setMargins(0, Views.dp(this, 2), 0, 0);
+      cell.addView(text, tp);
+      row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+    return bar;
+  }
+
   private void buildPage(LinearLayout page) {
+    if (TAB_SETTINGS.equals(tab)) {
+      buildSettingsPage(page);
+      return;
+    }
+    if (TAB_GUIDE.equals(tab)) {
+      buildGuidePage(page);
+      return;
+    }
+    buildHomePage(page);
+  }
+
+  /** HOME tab: status checklist, one-tap tests + watcher, core SETUP actions. */
+  private void buildHomePage(LinearLayout page) {
     Views.header(
         page,
         Lang.t("app_tagline"),
@@ -339,13 +489,30 @@ public final class MainActivity extends Activity {
         this::onRefreshClick);
 
     buildStatusCard(page);
-    buildSetupCard(page);
     buildTriggersCard(page);
-    buildRecentsCard(page);
-    buildIconCard(page);
-    buildLanguageCard(page);
-    buildGuideCard(page);
+    buildSetupCard(page);
+    footer(page);
+  }
 
+  /** SETTINGS tab: theme, language, icon, recents hiding and the in-app updater. */
+  private void buildSettingsPage(LinearLayout page) {
+    Views.header(page, Lang.t("settings_title"), Lang.t("settings_summary"), null);
+    buildThemeCard(page);
+    buildLanguageCard(page);
+    buildIconCard(page);
+    buildRecentsCard(page);
+    buildUpdateCard(page);
+    footer(page);
+  }
+
+  /** GUIDE tab: the detailed beginner guide with the two tips verified on the device. */
+  private void buildGuidePage(LinearLayout page) {
+    Views.header(page, Lang.t("guide_title"), Lang.t("guide_summary"), null);
+    buildGuideCard(page);
+    footer(page);
+  }
+
+  private void footer(LinearLayout page) {
     String ver = versionLabel();
     Views.caption(
         page,
@@ -793,6 +960,30 @@ public final class MainActivity extends Activity {
     render();
   }
 
+  // ---------------------------------------------------------------- THEME (v1.0.0 settings tab)
+
+  /** THEME card: dark / light choice with an immediate re-create (same guard as the top-bar icon). */
+  private void buildThemeCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "THEME", Lang.t("theme_title"), Lang.t("theme_summary"));
+    final boolean dark = ThemePreference.dark(this);
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, Views.dp(this, 8), 0, 0);
+    card.addView(row, rp);
+    Views.langChoiceCell(row, Lang.t("theme_dark"), dark, () -> onThemeChoice(true));
+    Views.langChoiceCell(row, Lang.t("theme_light"), !dark, () -> onThemeChoice(false));
+  }
+
+  private void onThemeChoice(boolean dark) {
+    // Same guard as the top-bar theme button: never recreate while an action is in flight.
+    if (busy || triggering || watchBusy || checkingItem != null) return;
+    if (ThemePreference.dark(this) == dark) return;
+    ThemePreference.setDark(this, dark);
+    recreate();
+  }
+
   // ---------------------------------------------------------------- ICON (v0.2.1)
 
   private void buildIconCard(LinearLayout page) {
@@ -934,6 +1125,23 @@ public final class MainActivity extends Activity {
     Views.callout(
         card, Views.Tone.SUCCESS, Lang.t("guide_nohook_title"), Lang.t("guide_nohook_body"));
 
+    // v1.0.0: the two must-know tips verified on the OPD2515 · ColorOS 17 device today.
+    Views.divider(card);
+    Views.heading(card, Lang.t("guide_tips_title"));
+    guideStep(card, "guide_tip_breeno_title", "guide_tip_breeno_body");
+    Views.output(card, Lang.t("guide_tip_breeno_cmd1"));
+    Views.output(card, Lang.t("guide_tip_breeno_cmd2"));
+    LinearLayout tipCopyRow = Views.actions(card);
+    Views.button(
+        tipCopyRow,
+        Lang.t("guide_tip_copy_btn"),
+        () ->
+            copyWithToast(
+                Lang.t("guide_tip_breeno_cmd1") + "\n" + Lang.t("guide_tip_breeno_cmd2"),
+                "guide_tip_copied_toast",
+                "guide_tip_copy_failed"));
+    guideStep(card, "guide_tip_gesture_title", "guide_tip_gesture_body");
+
     Views.divider(card);
     Views.heading(card, Lang.t("guide_links_title"));
     Views.body(card, Lang.t("guide_links_body"));
@@ -1045,6 +1253,300 @@ public final class MainActivity extends Activity {
   private void copyWithToast(String text, String toastKey, String failedKey) {
     boolean ok = copyToClipboard(text);
     Toast.makeText(this, Lang.t(ok ? toastKey : failedKey), Toast.LENGTH_SHORT).show();
+  }
+
+  // ---------------------------------------------------------------- UPDATE (v1.0.0)
+
+  /** UPDATE card: auto/manual check status, verified download and the install screen entry. */
+  private void buildUpdateCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "UPDATE", Lang.t("update_title"), Lang.t("update_summary"));
+
+    if (updateChecking || updateBusy) {
+      addBusyRow(
+          card, updateBusyText == null || updateBusyText.isEmpty() ? Lang.t("update_checking") : updateBusyText);
+    }
+    if (updateNotice != null && !updateNotice.isEmpty()) {
+      Views.callout(
+          card,
+          updateNoticeError ? Views.Tone.WARNING : Views.Tone.SUCCESS,
+          Lang.t(updateNoticeError ? "problem_title" : "done_title"),
+          updateNotice);
+    }
+
+    String cur = "v" + UpdateCenter.currentVersion(this);
+    long last = UpdateCenter.lastCheckedMs(this);
+    String latest = UpdateCenter.latestVersion(this);
+    String err = UpdateCenter.lastError(this);
+    if (last <= 0L) {
+      Views.body(card, Lang.t("update_never_checked"));
+    } else {
+      if (UpdateCenter.available(this) && !latest.isEmpty()) {
+        Views.body(card, Lang.f("update_available", "v" + latest, cur));
+      } else if (!latest.isEmpty()) {
+        Views.body(card, Lang.f("update_up_to_date", cur));
+      } else if (!err.isEmpty()) {
+        Views.body(card, Lang.f("update_failed", err));
+      }
+      Views.caption(card, Lang.f("update_last_checked", formatCheckTime(last)));
+    }
+
+    String pending = UpdateCenter.pendingApk(this);
+    if (!pending.isEmpty()) {
+      Views.caption(card, Lang.f("update_ready_caption", pending));
+      String sha = UpdateCenter.pendingSha(this);
+      if (sha != null && !sha.isEmpty()) {
+        Views.caption(card, Lang.f("update_sha_ok_caption", sha));
+      }
+      if (!UpdateCenter.canInstall(this)) {
+        Views.callout(
+            card,
+            Views.Tone.WARNING,
+            Lang.t("update_permission_title"),
+            Lang.t("update_permission_caption"));
+        LinearLayout pr = Views.actions(card);
+        Views.primaryButton(pr, Lang.t("update_open_settings"), () -> openInstallPermission());
+      } else {
+        LinearLayout pr = Views.actions(card);
+        Views.primaryButton(pr, Lang.t("update_install_btn"), () -> launchPendingInstall());
+      }
+    }
+
+    LinearLayout row = Views.actions(card);
+    Button checkBtn =
+        Views.primaryButton(
+            row,
+            (updateChecking || updateBusy)
+                ? Lang.t("update_checking")
+                : Lang.t("update_check_btn"),
+            () -> onUpdateCheckClick());
+    boolean enabled = !updateBusy && !updateChecking;
+    checkBtn.setEnabled(enabled);
+    checkBtn.setAlpha(enabled ? 1f : 0.45f);
+    Views.caption(card, Lang.t("update_auto_caption"));
+    Views.caption(card, Lang.t("update_perm_caption"));
+  }
+
+  private String formatCheckTime(long ms) {
+    try {
+      return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(ms));
+    } catch (RuntimeException e) {
+      return String.valueOf(ms);
+    }
+  }
+
+  /** Daily silent check on app launch; offline / 403 / rate-limit responses are skipped quietly. */
+  private void maybeAutoUpdateCheck() {
+    if (updateBusy || updateChecking) return;
+    if (!UpdateCenter.shouldAutoCheck(this)) return;
+    UpdateCenter.check(
+        this,
+        (ok, release, newer, error) -> {
+          if (!alive()) return;
+          if (!ok || release == null) return; // offline / 403: quiet skip
+          if (TAB_SETTINGS.equals(tab)) render();
+          if (newer && !release.version.equals(UpdateCenter.skippedVersion(this))) {
+            showUpdateDialog(release);
+          }
+        });
+  }
+
+  /** Manual [업데이트 확인]: always immediate; shows the dialog or the status message. */
+  private void onUpdateCheckClick() {
+    if (updateBusy || updateChecking) return;
+    updateChecking = true;
+    updateBusy = true;
+    updateBusyText = Lang.t("update_checking");
+    updateNotice = null;
+    render();
+    UpdateCenter.check(
+        this,
+        (ok, release, newer, error) -> {
+          if (!alive()) return;
+          updateChecking = false;
+          updateBusy = false;
+          updateBusyText = "";
+          if (!ok) {
+            updateNotice = Lang.f("update_failed", error == null ? "" : error);
+            updateNoticeError = true;
+            render();
+          } else if (newer && release != null) {
+            render();
+            showUpdateDialog(release);
+          } else {
+            updateNotice = Lang.f("update_up_to_date", "v" + UpdateCenter.currentVersion(this));
+            updateNoticeError = false;
+            render();
+          }
+        });
+  }
+
+  /** Liquid Glass pop-up: title, message, [나중에] and [업데이트]. */
+  private void showUpdateDialog(final AppUpdater.ReleaseInfo release) {
+    if (!alive() || release == null) return;
+    String cur = "v" + UpdateCenter.currentVersion(this);
+    String newer = "v" + release.version;
+    String msg = Lang.f("update_dialog_current", cur, newer);
+    String summary = AppUpdater.summarizeBody(release.body, 700);
+    if (!summary.isEmpty()) msg = msg + "\n\n" + summary;
+    showGlassDialog(
+        Lang.f("update_dialog_title", newer),
+        msg,
+        Lang.t("update_now"),
+        Lang.t("update_later"),
+        () -> startUpdateDownload(release),
+        () -> UpdateCenter.skipVersion(this, release.version));
+  }
+
+  /** Liquid Glass dialog: translucent tint, sheen, 1dp specular border and soft shadow. */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative) {
+    final Dialog dialog = new Dialog(this);
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setBackground(LiquidGlassDrawable.dialog(this));
+    int pad = Views.dp(this, 28);
+    box.setPadding(pad, pad, pad, pad);
+
+    TextView t = new TextView(this);
+    t.setText(title);
+    t.setTextSize(Views.TITLE);
+    t.setTypeface(Views.medium());
+    t.setTextColor(ink(R.color.op_text));
+    box.addView(t);
+
+    TextView m = new TextView(this);
+    m.setText(message);
+    m.setTextSize(Views.BODY);
+    m.setTextColor(ink(R.color.op_text_secondary));
+    m.setLineSpacing(0f, 1.18f);
+    LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+    mp.setMargins(0, Views.dp(this, 10), 0, 0);
+    box.addView(m, mp);
+
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, Views.dp(this, 16), 0, 0);
+    box.addView(row, rp);
+    Views.button(
+        row,
+        negativeLabel,
+        () -> {
+          dialog.dismiss();
+          if (onNegative != null) onNegative.run();
+          if (alive()) render();
+        });
+    Views.primaryButton(
+        row,
+        positiveLabel,
+        () -> {
+          dialog.dismiss();
+          if (onPositive != null) onPositive.run();
+        });
+
+    dialog.setContentView(box);
+    Window w = dialog.getWindow();
+    if (w != null) {
+      w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+      int width =
+          Math.min(
+              Views.dp(this, 520),
+              getResources().getDisplayMetrics().widthPixels - Views.dp(this, 32));
+      w.setLayout(Math.max(1, width), WindowManager.LayoutParams.WRAP_CONTENT);
+    }
+    dialog.show();
+  }
+
+  /** Downloads + SHA-256 verification on a background thread, then opens the install screen. */
+  private void startUpdateDownload(final AppUpdater.ReleaseInfo release) {
+    if (updateBusy) return;
+    updateBusy = true;
+    updateBusyText = Lang.t("update_downloading");
+    updateNotice = null;
+    render();
+    UpdateCenter.downloadAndVerify(
+        this,
+        release,
+        release.version,
+        (ok, fileName, sha, reasonKey, detail) -> {
+          if (!alive()) return;
+          updateBusy = false;
+          updateBusyText = "";
+          if (!ok) {
+            updateNotice =
+                "update_sha_failed".equals(reasonKey)
+                    ? Lang.t("update_sha_failed")
+                    : Lang.f(
+                        reasonKey == null ? "update_download_failed" : reasonKey,
+                        detail == null ? "" : detail);
+            updateNoticeError = true;
+            render();
+            return;
+          }
+          updateNotice = Lang.t("update_install_ready");
+          updateNoticeError = false;
+          render();
+          if (!UpdateCenter.canInstall(this)) {
+            waitingInstallPermission = true;
+            showInstallPermissionDialog();
+          } else {
+            launchPendingInstall();
+          }
+        });
+  }
+
+  private void showInstallPermissionDialog() {
+    if (!alive()) return;
+    showGlassDialog(
+        Lang.t("update_permission_title"),
+        Lang.t("update_permission_body"),
+        Lang.t("update_open_settings"),
+        Lang.t("update_later"),
+        this::openInstallPermission,
+        () -> {
+          waitingInstallPermission = false;
+          render();
+        });
+  }
+
+  /** Opens Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES for PadCTS; returning resumes the install. */
+  private void openInstallPermission() {
+    waitingInstallPermission = true;
+    if (UpdateCenter.openInstallPermissionSettings(this)) {
+      updateNotice = Lang.t("update_permission_caption");
+      updateNoticeError = false;
+    } else {
+      updateNotice = Lang.t("sc_settings_open_failed_msg");
+      updateNoticeError = true;
+    }
+    render();
+  }
+
+  /** ACTION_VIEW on the verified APK via UpdateProvider (temporary read grant). */
+  private void launchPendingInstall() {
+    String pending = UpdateCenter.pendingApk(this);
+    if (pending.isEmpty()) {
+      updateNotice = Lang.t("update_no_apk");
+      updateNoticeError = true;
+      render();
+      return;
+    }
+    if (!UpdateCenter.launchInstall(this, pending)) {
+      updateNotice = Lang.f("update_install_failed", pending);
+      updateNoticeError = true;
+      render();
+      return;
+    }
+    updateNotice = Lang.t("update_install_ready");
+    updateNoticeError = false;
+    render();
   }
 
   // ---------------------------------------------------------------- actions

@@ -7,7 +7,7 @@
 在 OPPO Pad Mini（OPD2515 · ColorOS 17）上**仅靠临时 root（`su`）**启动**即圈即搜和 Gemini** 的轻量安卓应用。
 
 - **没有 Xposed、Vector、Zygisk 或桌面钩子** — 注入 `system_server` 的钩子（Vector/Zygisk）在这台平板上导致了 `oplus.fg` `DeadObjectException` 软重启崩溃。PadCTS 完全排除了这一类代码。
-- **最小权限** — 没有 `INTERNET`、`READ_LOGS`、`WRITE_SECURE_SETTINGS` 或无障碍权限。只请求可选的 Breeno 日志监视所需的 3 个权限：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`。root 仅用于执行 `su -c` 命令。
+- **最小权限 · 0 个钩子** — 恰好请求 5 个权限：可选的 Breeno 日志监视用 3 个（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ 应用内更新用 2 个（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。没有 `READ_LOGS`、`WRITE_SECURE_SETTINGS`、外部存储或无障碍权限。root 仅用于执行 `su -c` 命令。
 - **两个快捷设置磁贴** — `即圈即搜 (CTS)` 和 `Gemini`。点按后先收起通知栏再启动。
 - **一键设置与恢复原厂** — 把 Google 设为默认助理、开关屏幕读取（Assistant can see the screen）、停用/重新启用 Breeno、只读检查 HeyTap 应用商店。第一次更改前会把原值备份到 `/data/adb/padcts/backup.env`。
 - **可选的 Breeno 日志监视（默认关闭）** — 通过 `su` 读取 `logcat -b system`，检测长按底部导航栏（需停用 Breeno）和长按电源键来启动 CTS / Gemini。监视开启时**常驻预热助手**会预先绑定 `IVoiceInteractionManagerService`。
@@ -17,7 +17,9 @@
 - **交互式 STATUS 清单（v0.2）** — `N/7 已就绪` 徽章、9 个可点按行，带结果提示与修复方法。
 - **应用内详细新手指南 + 一键 ADB 脚本（v0.2.9）** — GUIDE 卡片新增一览、与 Ember 的区别、10 个快捷链接按钮、6 步新手教程、常见问题，以及 PC（ADB）PowerShell/CMD 一键命令和复制按钮。`tools/setup-windows.ps1` 会自动安装 ADB（如缺失）和所需 APK、检查 Google 应用、在确认后应用可选的安全 ADB 设置，并输出 PASS/FAIL/SKIP/UNKNOWN 汇总表。
 
-版本：**v0.3.3**（实机验证前的预发布 · 将 Shark-en 固定为 DCInside 原帖确认版本 v2.6.1 · 新增 ColorOS 安全警告/滑动验证提示）
+- **Liquid Glass UI + 3 个标签页（v1.0.0）** — 用纯 Android API 实现半透明玻璃表面（`LiquidGlassDrawable.java`：上→下光泽、1dp 镜面渐变边框、柔和外阴影、200ms 滑动选择指示器、`onDraw` 零分配、API 28~35 安全回退）。底部**浮动胶囊导航栏**把界面分为 **首页（状态·执行）/ 设置 / 指南**，页面滚动底部留出胶囊栏高度。
+- **应用内更新（v1.0.0）** — 打开应用时每天静默检查一次 GitHub 最新发布；有新版本时弹出 Liquid Glass 弹窗（`[稍后]` / `[更新]`）。下载 APK 与 SHA-256（API `digest` 或 `.sha256` 资产），**校验哈希后**才写入应用私有的 `cache/updates/`；无安装权限时引导到 `设置 → 安装未知应用`，允许后用 `ACTION_VIEW` 打开安装界面。非导出 `UpdateProvider` 只读提供 `cache/updates/PadCTS-*.apk`。
+版本：**v1.0.0 正式版**（OPD2515 · ColorOS 17 实机验证完成 · Liquid Glass UI + 3 个标签页 · 应用内更新（弹窗·SHA-256 校验·安装）· 实机必备提示 2 条）
 
 ---
 
@@ -31,7 +33,7 @@
 | 长按电源键 | 电源日志检测 | 桌面钩子 | 无障碍服务 |
 | 崩溃风险 | 低（仅 `su`，0 个钩子） | 在这台平板上导致 `system_server DeadObjectException` 软重启崩溃 | 低 |
 | CTS / Gemini 调用 | `su` → 直接 `showSessionFromSession` + 常驻预热助手 | 钩子 + Vector | 无线调试 + 无障碍 |
-| 所需权限 | 3 个（通知 / 前台服务）· 无 `INTERNET` | 多个 + 模块 | 无障碍、通知等 |
+| 所需权限 | 5 个（监视 3 + 更新用 `INTERNET`·`REQUEST_INSTALL_PACKAGES`）· 0 个钩子 | 多个 + 模块 | 无障碍、通知等 |
 
 > Ember 会把 Zygisk Next · Vector · Ember 桌面钩子注入 `system_server` 和桌面来拦截长按底部导航栏，但在这台平板上这种方式导致了 `system_server DeadObjectException (oplus.fg)` 软重启崩溃。**PadCTS 移除了那一整类代码，只用 `su`（KernelSU）加安全的 Breeno/电源键日志检测直接调用 CTS 和 Gemini**，大大减少了桌面钩子崩溃的担忧。
 >
@@ -52,6 +54,21 @@
 | OPD2515_CST | 可选 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | 免 root 的替代方案 |
 | 参考原帖 | — | [DCInside 原始指南](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
 | Windows ADB | PC 安装时 | [Google 官方 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | 一键脚本会自动下载。 |
+
+---
+
+## 实机必备提示（OPD2515 · ColorOS 17 确认）
+
+> 在 OPD2515 · ColorOS 17 实机上已确认**长按电源键（Gemini）**与**长按底部导航栏（即圈即搜）**均成功运行。
+
+1. **Breeno（`com.heytap.speechassist`）显示“不存在（已删除）”时如何恢复** — 如果 Breeno 被删除导致底部导航栏检测失效，请在 PC 上依次运行以下两条命令：先恢复系统内置应用，再只停用而不卸载。
+
+   ```sh
+   adb shell cmd package install-existing com.heytap.speechassist
+   adb shell pm disable-user --user 0 com.heytap.speechassist
+   ```
+
+2. **底部导航栏无反应时，开启手势引导栏设置** — 平板 **设置 → 系统导航 → 手势 → “长按手势引导栏以激活 Breeno”**。若此项关闭，即使 Breeno 已停用（`disabled-user`），日志也不会输出。
 
 ---
 
@@ -124,22 +141,25 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 ## 常见问题 · 注意事项
 
-- **不要把 KernelSU 更新到 v3.3.2 以上。** 内核 LKM 版本不匹配可能导致软重启失效，建议保持 v3.3.1。
-- **Breeno 被停用是正常的。** 要留下长按底部导航栏的检测日志，必须停用 Breeno。不要卸载，只停用。
-- **完全重启后 root 和日志监视都会关闭。** 用 Shark-en 重新临时 root，打开 PadCTS 重新开启 Breeno 日志监视即可。
-- **从最近任务隐藏** — 开启 RECENTS 卡片中的开关。只作用于本屏幕的任务，磁贴照常工作。
-- **不想 root？** 可参考免 root 替代方案 [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST)。
-- **与其他监视应用（如 OpdCTS）同时开启** 时同一操作可能执行两次。请只开启一个监视应用。
+- **不要把 KernelSU 更新到 v3.3.2 以上。** 建议保持 v3.3.1。
+- **Breeno 被停用是正常的。** 不要卸载，只停用。若显示“不存在（已删除）”，先用上面的命令恢复再停用。
+- **底部导航栏无反应时**，确认 **设置 → 系统导航 → 手势 → “长按手势引导栏以激活 Breeno”** 已开启。
+- **完全重启后 root 和日志监视都会关闭。** 用 Shark-en 重新临时 root 后重新开启监视。
+- **从最近任务隐藏** — 在设置标签页 RECENTS 卡片中切换。
+- **更新安装被阻止时**，点 UPDATE 卡片的 `[打开设置]` 为 PadCTS 允许“安装未知应用”。SHA-256 不匹配时会中止安装且不保留文件。
+- **不想 root？** 见 [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST)。
+- **与其他监视应用（如 OpdCTS）同时开启** 可能执行两次，只开一个。
 - **监视和磁贴只在屏幕开启且已解锁时工作。**
-- **若监视在后台停止**，请在平板上检查 PadCTS 的电池优化/自动启动。一键脚本不会更改 ColorOS 系统级优化设置。
+- **若监视在后台停止**，检查 PadCTS 的电池优化/自动启动。
 
 ---
 
 ## 权限 · 安全
 
-- 只请求 **3 个权限**：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`。
-- **没有 `INTERNET` 权限。** GUIDE 的链接和下载按钮只用 `Intent.ACTION_VIEW` 打开外部浏览器，应用本身不下载任何内容。也没有 `READ_LOGS`、`WRITE_SECURE_SETTINGS` 或无障碍权限。
-- **仅 `su` · 0 个钩子。** 完全不使用 Xposed、Vector、Zygisk 或桌面钩子。root 仅用于执行 `su -c` 命令。
+- 恰好请求 **5 个权限**：可选的 Breeno 日志监视用 3 个（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ 应用内更新用 2 个（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。
+- **`INTERNET` 只用于检查并下载应用更新。** GUIDE 链接仍用 `Intent.ACTION_VIEW` 打开外部浏览器；应用只下载 GitHub 最新发布 JSON 与 APK、SHA-256 文件。没有 `READ_LOGS`、`WRITE_SECURE_SETTINGS`、外部存储或无障碍权限。
+- **更新文件只有在 SHA-256 校验通过后**才写入应用私有的 `cache/updates/`；非导出 `UpdateProvider`（exported=false）只读提供 `cache/updates/PadCTS-*.apk`。无权限时引导到 设置 → 安装未知应用，允许后打开 `ACTION_VIEW`。
+- **仅 `su` · 0 个钩子。** root 仅用于 `su -c` 命令。
 - 不会保存或外传任何日志内容，只处理结构化的事件类型。
 
 ---
@@ -154,24 +174,29 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 > **没有 Vector 钩子时，系统会阻止拦截底部手势栏和硬件电源键，因此 PadCTS 用快捷设置磁贴、一键启动和 Breeno 日志监视安全地替代。**
 
-- 真正的“长按手势栏”/“拦截电源键硬件”钩子需要 Vector/Zygisk 在 `system_server` / `com.android.launcher` 内运行。PadCTS 不采用这种方式。
-- 取而代之提供三条安全路径：(1) 快捷设置磁贴，(2) 应用内一键测试按钮，(3) `su` 日志监视（Breeno 停用时留下的系统日志模式）。
-- 🔴 **本版本尚未在真实 OPD2515 · ColorOS 17 设备上验证。** 直接调用（`showSessionFromSession`）和日志模式基于 [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) 在 OPD2515 上的观察；本应用中的实际行为需要在设备上确认。
+- 真正的钩子拦截需要 Vector/Zygisk 在 `system_server` / `com.android.launcher` 内运行。PadCTS 不采用这种方式。
+- 取而代之提供三条安全路径：(1) 快捷设置磁贴，(2) 应用内一键测试按钮，(3) `su` 日志监视。
+- ✅ **已在真实 OPD2515 · ColorOS 17 设备上验证** — 长按电源键（Gemini）和长按底部导航栏（即圈即搜）均成功。直接调用（`showSessionFromSession`）和日志模式基于 [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) 在 OPD2515 上的观察。
+- 两条实机必备提示已写在上方章节与应用内 GUIDE 中。
 
 ---
 
 ## 界面结构
 
-| 卡片 | 内容 |
-|---|---|
-| Header | `PadCTS` · 深色/浅色主题切换 · 刷新状态 |
-| STATUS · 当前状态 | `N/7 已就绪` 徽章 · 点按重新检查项目 + 结果提示 + 修复方法 · 临时 root (su) · 通知权限 · Google 应用 · 默认助理 · 屏幕读取 · Breeno · HeyTap 应用商店 · Breeno 日志监视 · 快速调用 |
-| SETUP · 一键设置与恢复原厂 | 设为默认 Google 助理 · 屏幕读取开关 · 启用 Google 应用（需要时）· 停用/重新启用 Breeno · 恢复原厂 |
-| TRIGGERS · 一键启动 | 测试即圈即搜 · 测试 Gemini（逐步日志 + **耗时 ms/路径提示**）· 快捷设置磁贴说明 · Breeno 日志监视开关 |
-| RECENTS · 从最近任务隐藏 | 最近任务隐藏开关（默认关闭）· 说明 |
-| ICON · 应用图标 | 5 种预览（琥珀·靛蓝·极光·钛金·紫罗兰）· 选中边框/勾选徽章 · 启动器延迟说明 |
-| LANGUAGE · 语言 | 自动（设备语言）· 한국어 · English · 中文 · 日本語 · Русский · ไทย — 点按即保存并应用 |
-| GUIDE · 新手详细指南 | 一览 · 与 Ember 的核心区别 · 10 个快捷链接按钮（在浏览器打开）· 6 步教程 · 8 条常见问题 · PC（ADB）PowerShell/CMD 一键命令 + 复制按钮 · 诚实的限制 · 实机验证前说明 · 可折叠“值得了解” |
+底部**浮动 Liquid Glass 胶囊导航栏**切换 3 个标签页（选择指示器 200ms 滑动）。每个标签页 ScrollView 底部留出胶囊栏高度的内边距。
+
+| 标签页 | 卡片 | 内容 |
+|---|---|---|
+| 首页 | Header | `PadCTS` · 深色/浅色主题切换 · 刷新状态 |
+| 首页 | STATUS · 当前状态 | `N/7 已就绪` 徽章 · 点按重新检查 + 结果提示 + 修复方法 · 9 项 |
+| 首页 | TRIGGERS · 一键启动 | 测试即圈即搜 · 测试 Gemini（**耗时 ms·路径提示**）· 快捷设置磁贴说明 · **Breeno 日志监视开关** |
+| 首页 | SETUP · 一键设置与恢复原厂 | 设为默认 Google 助理 · 屏幕读取开关 · 启用 Google 应用 · **停用/重新启用 Breeno** · 恢复原厂 |
+| 设置 | THEME · 主题 | 深色 / 浅色（立即生效） |
+| 设置 | LANGUAGE · 语言 | 自动（设备语言）· 한국어 · English · 中文 · 日本語 · Русский · ไทย |
+| 设置 | ICON · 应用图标 | 5 种预览（琥珀·靛蓝·极光·钛金·紫罗兰） |
+| 设置 | RECENTS · 从最近任务隐藏 | 最近任务隐藏开关（默认关闭） |
+| 设置 | UPDATE · 应用更新 | `[检查更新]` · 每天自动 1 次 · 上次检查时间 · 新版本弹窗（`[稍后]`/`[更新]`）· SHA-256 校验 · 打开安装界面 |
+| 指南 | GUIDE | 新手详细指南 · **实机必备提示 2 条** · 10 个快捷链接 · 6 步教程 · 8 条常见问题 · PC（ADB）PowerShell/CMD 命令 + 复制 · 诚实的限制 |
 
 ---
 
@@ -197,54 +222,33 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 只需 Android SDK（`platforms;android-35`、`build-tools;35.0.0`）和 JDK 17，无 Gradle 依赖。
 
 ```bash
-# 1) 测试：JVM + padcts.sh 80 项 + CI 辅助 38 项
+# 1) 测试：JVM（含 AppUpdater、Liquid Glass、6 种语言）+ padcts.sh + CI 辅助 + 脚本检查 + setup-unix flow
 sh tests/run-tests.sh
 
-# 2) 构建 APK → padcts-unsigned.apk（构建助手 dex 并内嵌到 assets/padcts/trigger-helper.dex）
+# 2) 构建 APK → padcts-unsigned.apk
 export ANDROID_HOME=/path/to/android-sdk
 bash build.sh
 
 # 3) 签名（密钥库保存在仓库之外）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.10.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
-zipalign -c 4 PadCTS-0.2.10.apk
+  --out PadCTS-1.0.0.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
+zipalign -c 4 PadCTS-1.0.0.apk
 ```
 
-模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 运行，以 **韩语|英语** 对检查卡片文本（包括新的指南分区）。
+模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 运行，依次切换首页、设置、指南标签页，以 **韩语|英语** 对检查卡片文本。
 
 ---
 
-## 变更（v0.3）
+## 变更（v1.0.0）
 
-- **一键命令 `irm ... | iex` 的 BOM 修复（`tools/setup-windows.ps1` 改为无 BOM 的 UTF-8）**：`Invoke-RestMethod` 会把开头的 UTF-8 BOM 作为 `U+FEFF` 保留在字符串开头，导致 `Invoke-Expression` 解析失败。`raw.githubusercontent.com` 以 `text/plain; charset=utf-8` 返回，因此没有 BOM 也能正确解码六种语言。
-- **CMD 复制提示独立（6 种语言）**：CMD 复制按钮不再显示“已将 PowerShell 命令复制到剪贴板”，改用新键 `guide_ps_copied_cmd_toast`。
-- **`setup-unix.sh` 修复**：缺少 `--lang`/`--serial` 的值时直接报错退出（不再死循环）；通过 `curl | bash -s -- …` 管道执行时提示从 `/dev/tty` 读取，不再吞掉脚本行；`--serial`/`-Serial` 不再回退到其他单台设备；`offline` 设备会给出提示（`device_offline`）。
-
-## 变更（v0.2.10）
-
-- **修复 Windows 安装脚本在 PowerShell 5.1 中中途退出（`tools/setup-windows.ps1`）**：在 `$ErrorActionPreference = 'Stop'` 下用 `adb ... 2>&1` 重定向 stderr 时，Windows PowerShell 5.1 会把原生命令的 stderr 变成 ErrorRecord 并在第一行终止脚本（`adb` 的守护进程启动、安装失败消息都输出到 stderr）。`Invoke-Adb` 仅在 adb 调用前后（函数作用域）把 `$ErrorActionPreference` 降为 `'Continue'`，并把 `ErrorRecord` 还原为原文文本。PowerShell 7.2+ 不受影响。
-- **Shark-en 改为安装正式版而不是实验性预发布（`setup-windows.ps1`·`setup-unix.sh`）**：`/releases?per_page=10` 列表跳过 `draft`，**优先 `prerelease = false` 的正式版，并按 `published_at` 由新到旧**选择；只有预发布的仓库（PadCTS · PadFont）回退到最新预发布。此前会选中列表第一项的实验构建 `Shark-en_2.6.10-op15-…-preview`。
-- **Unix 脚本整理（`tools/setup-unix.sh`）**：macOS/Linux 提示由 `adb.exe` 改为 `adb`，启动前检查 `curl`·`python3`。
-- 测试：JVM 916 → **919 项检查**，`setup-scripts-test.sh` 25 → **26 项检查**。
-- 已知未验证：OPD2515 · Windows 实机实际运行仍需确认（v1.0.0 继续保留）。
-
-## 变更（v0.2.9）
-
-- 新手详细指南 + 一键 ADB 构建：`dev.warage.padcts` v0.2.9（versionCode 23），minSdk 28，targetSdk 35，权限仍为 3 个 · 仅 `su` · 0 个钩子 · 无 `INTERNET`。
-- **GUIDE 卡片重做**（`MainActivity.buildGuideCard`，6 种语言）：一览 · 与 Ember 的核心区别 · “不需要 Zygisk Next · Vector · Ember 钩子”提示 · **10 个快捷链接按钮**（Google 应用、Shizuku GitHub/Play、KernelSU v3.3.1、Shark-en、PadFont、OPD2515_CST、DCInside 原帖、GitHub README、最新 PadCTS 发布）· **6 步新手教程** · **8 条常见问题/注意事项** · **PC（ADB）PowerShell 一行命令 + Windows CMD 一行命令 + 2 个复制按钮** · 语言自动检测说明及 `-Lang` 示例 · 诚实的限制。
-- **链接用外部浏览器打开**（`GuideLinks.java`，纯 Java）：`Intent.ACTION_VIEW`，遇到 `ActivityNotFoundException` 等失败时把 URL 复制到剪贴板并提示。**不添加 `INTERNET` 权限。**
-- **`tools/setup-windows.ps1`**（UTF-8 BOM，PowerShell 5.1+）：缺少 `adb` 时下载官方 platform-tools · 等待已授权设备 · **检查 Google 应用并在缺失时自动打开 Play 商店**（`market://details?id=…`）· 通过 GitHub REST API 安装 KernelSU v3.3.1（固定标签）、最新 Shizuku、最新 Shark-en、最新 PadCTS（含预发布）· `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 提示 · **经 Y/N 确认的可选 ADB 设置**（助理角色、屏幕读取、通过 `pm disable-user` 停用 Breeno、PadCTS `POST_NOTIFICATIONS` + 电池白名单；绝不卸载 Breeno，绝不更改系统级优化）· 10 项 **PASS/FAIL/SKIP/UNKNOWN 汇总表** · **6 种语言输出**（`-Lang` 或 PC 语言自动检测，其他为 English）· `-InstallPadFont`、`-SkipKernelSU`、`-SkipShizuku`、`-SkipShark`、`-Serial`、`-ConfigureAssistant`、`-SkipConfigure`、`-Yes`、`-DryRun`。
-- **`tools/setup-unix.sh`**：macOS/Linux 终端同样的流程，6 种语言输出。
-- **6 种语言的 README 全面改版**：Ember/OPD2515_CST 对比、准备表、PowerShell/CMD 一行命令、手动步骤、FAQ、PadFont 以及权限/安全说明。
-- 测试：JVM 832 → 更多检查（指南键、`GuideLinks`、`MainActivity` 接线、脚本 BOM/选项/URL/6 种语言/括号平衡、6 个 README）。
-
-### 已知未验证事项
-
-- 在真实 OPD2515 · Windows PC 上：GUIDE 快捷链接按钮与浏览器打开、剪贴板复制、实际运行 `setup-windows.ps1`（ADB 安装、APK 安装、可选设置、汇总表）仍有待验证。
-- 本环境无法运行模拟器 UI 冒烟（无 `/dev/kvm`），只运行了 shell/静态检查。
-
----
+- **🎉 PadCTS v1.0.0 正式发布** — 在 OPD2515 · ColorOS 17 实机上确认长按电源键（Gemini）与长按底部导航栏（即圈即搜）均成功。
+- **Liquid Glass UI + 3 个标签页** — 底部浮动胶囊导航栏（**首页 · 设置 · 指南**）、200ms 滑动选择指示器、光泽·1dp 镜面渐变边框·柔和外阴影（`LiquidGlassDrawable.java`，`onDraw` 零分配，API 28~35 安全回退）。卡片和更新弹窗使用同一玻璃表面，原有功能 100% 保留。
+- **应用内更新** — 每天静默检查 GitHub 最新发布 → 新版本 Liquid Glass 弹窗（`[稍后]`/`[更新]`）→ APK + SHA-256（API `digest` 或 `.sha256`）校验 → 非导出 `UpdateProvider` → 安装界面（`ACTION_VIEW`）。
+- **权限如实更新为 5 个** — 监视 3 个（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ 更新 2 个（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）· 无 `READ_LOGS` · 无 `WRITE_SECURE_SETTINGS` · 无外部存储 · 0 个钩子。
+- **实机必备提示 2 条** — Breeno 恢复命令（`adb shell cmd package install-existing com.heytap.speechassist` → `adb shell pm disable-user --user 0 com.heytap.speechassist`）与 **设置 → 系统导航 → 手势 → “长按手势引导栏以激活 Breeno” ON**。
+- **文档整理** — 历史变更（`v0.1.0` ~ `v0.3.3`）移至 [`CHANGELOG.md`](../CHANGELOG.md)。
+- 文件：`PadCTS-1.0.0.apk` + `PadCTS-1.0.0.apk.sha256` · versionName `1.0.0` · versionCode `29`。
 
 ## 许可证
 

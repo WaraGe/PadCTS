@@ -100,6 +100,8 @@ public final class PadCtsTest {
     iconChoice();
     langChoice();
     guideCard();
+    appUpdater();
+    liquidGlassAndTabs();
     assetConsistency();
 
     System.out.println();
@@ -1757,7 +1759,7 @@ public final class PadCtsTest {
             && mainSrc.contains("if (scroll != null && scroll.getHeight() > 0) return scroll.getScrollY();")
             && mainSrc.contains("return pendingScrollY;"));
     ok("render() keeps the restored offset across onCreate's second render before layout and drops a stale posted scrollTo",
-        mainSrc.contains("  private void render() {\n    int oldY = currentScrollY();\n    pendingScrollY = oldY;")
+        mainSrc.contains("  private void render() {\n    int oldY = scrollToTopNext ? 0 : currentScrollY();\n    scrollToTopNext = false;\n    pendingScrollY = oldY;")
             && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);")
             && !mainSrc.contains("pendingScrollY = 0;")
             && !mainSrc.contains("target.post(")
@@ -1968,11 +1970,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest keeps 3 permissions, no INTERNET, 0.3.3/28",
-        countOf(manifest, "<uses-permission ") == 3
-            && !manifest.contains("android.permission.INTERNET")
-            && manifest.contains("android:versionName=\"0.3.3\"")
-            && manifest.contains("android:versionCode=\"28\""));
+    ok("manifest v1.0.0/29 with exactly 5 permissions (watch 3 + update 2)",
+        countOf(manifest, "<uses-permission ") == 5
+            && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
+            && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
+            && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
+            && manifest.contains("android.permission.INTERNET\"")
+            && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
+            && manifest.contains("android:versionName=\"1.0.0\"")
+            && manifest.contains("android:versionCode=\"29\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2226,8 +2232,18 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v0.3.3, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
-          r.contains("v0.3.3")
+      ok("README has v1.0.0, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
+          r.contains("v1.0.0")
+              && r.contains("v1.0.0") && r.contains("Liquid Glass")
+              && r.contains("OPD2515") && r.contains("ColorOS 17")
+              && r.contains("com.heytap.speechassist")
+              && r.contains("install-existing")
+              && r.contains("disable-user")
+              && r.contains("REQUEST_INSTALL_PACKAGES")
+              && r.contains("INTERNET")
+              && r.contains("POST_NOTIFICATIONS")
+              && r.contains("CHANGELOG.md")
+              && !r.contains("변경점 (v0.3.3)")
               && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
               && r.contains(
                   "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
@@ -2249,10 +2265,15 @@ public final class PadCtsTest {
               && r.contains("INTERNET")
               && r.contains("POST_NOTIFICATIONS"));
     }
-    ok("v0.3.3 release notes exist",
-        fileSize("docs/releases/v0.3.3.md") > 200
-            && fileContains("docs/releases/v0.3.3.md", "v0.3.3")
-            && fileContains("docs/releases/v0.3.3.md", "PadCTS-0.3.3.apk"));
+    ok("v1.0.0 release notes exist",
+        fileSize("docs/releases/v1.0.0.md") > 200
+            && fileContains("docs/releases/v1.0.0.md", "v1.0.0")
+            && fileContains("docs/releases/v1.0.0.md", "PadCTS-1.0.0.apk"));
+    ok("CHANGELOG.md carries the v0.1.0 ~ v0.3.3 history",
+        fileSize("CHANGELOG.md") > 2000
+            && fileContains("CHANGELOG.md", "v0.3.3")
+            && fileContains("CHANGELOG.md", "v0.1.0")
+            && fileContains("CHANGELOG.md", "v1.0.0"));
   }
 
   // ---------------------------------------------------------------- 9. asset consistency
@@ -2281,21 +2302,28 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.3.3", manifest.contains("android:versionName=\"0.3.3\""));
-    ok("manifest versionCode 28", manifest.contains("android:versionCode=\"28\""));
-    ok("manifest still has exactly the 3 permissions",
-        countOf(manifest, "<uses-permission ") == 3
+    ok("manifest versionName 1.0.0", manifest.contains("android:versionName=\"1.0.0\""));
+    ok("manifest versionCode 29", manifest.contains("android:versionCode=\"29\""));
+    ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
+        countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
+            && manifest.contains("android.permission.INTERNET\"")
+            && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
             && !manifest.contains("android.permission.WRITE_EXTERNAL_STORAGE"));
     ok(
         "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
         manifest.contains(
             "android:configChanges=\"uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|fontScale|density|locale|layoutDirection\""));
     ok("manifest package", manifest.contains("package=\"dev.warage.padcts\""));
-    ok("manifest no INTERNET", !manifest.contains("android.permission.INTERNET"));
     ok("manifest no READ_LOGS", !manifest.contains("android.permission.READ_LOGS"));
+    ok("manifest no WRITE_EXTERNAL_STORAGE", !manifest.contains("android.permission.WRITE_EXTERNAL_STORAGE"));
+    ok("manifest declares the non-exported updates ContentProvider",
+        manifest.contains("android:name=\".UpdateProvider\"")
+            && manifest.contains("android:authorities=\"dev.warage.padcts.updates\"")
+            && manifest.contains("android:exported=\"false\"")
+            && manifest.contains("android:grantUriPermissions=\"true\""));
     ok("manifest no WRITE_SECURE_SETTINGS", !manifest.contains("android.permission.WRITE_SECURE_SETTINGS"));
     ok("manifest declares both tiles", manifest.contains("CtsTileService") && manifest.contains("GeminiTileService"));
     ok("manifest declares watcher fgs type", manifest.contains("foregroundServiceType=\"specialUse\""));
@@ -2883,6 +2911,209 @@ public final class PadCtsTest {
             && viewsSrc.contains("Lang.f(\"a11y_icon_selected\", label)")
             && viewsSrc.contains("Lang.f(\"a11y_icon_unselected\", label)")
             && viewsSrc.contains("new RippleDrawable("));
+  }
+
+  // ---------------------------------------------------------------- 10. in-app updater (AppUpdater)
+
+  private static void appUpdater() throws Exception {
+    System.out.println("[10] in-app updater core (AppUpdater, v1.0.0)");
+    ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
+        !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
+    String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.0.0",
+        src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.0.0\"")
+            && src.contains("TIMEOUT_MS = 8000")
+            && src.contains("/releases/latest")
+            && src.contains("setConnectTimeout(TIMEOUT_MS)")
+            && src.contains("setReadTimeout(TIMEOUT_MS)")
+            && src.contains("setRequestProperty(\"User-Agent\", USER_AGENT)"));
+
+    // Version handling.
+    eq("normalize tag v1.0.0", "1.0.0", AppUpdater.normalizeVersion(" v1.0.0 "));
+    eq("apk file name", "PadCTS-1.0.0.apk", AppUpdater.apkFileName("v1.0.0"));
+    ok("1.0.0 newer than 0.3.3", AppUpdater.isNewer("0.3.3", "1.0.0"));
+    ok("same version is not newer", !AppUpdater.isNewer("1.0.0", "1.0.0"));
+    ok("older release is not newer", !AppUpdater.isNewer("1.0.0", "0.3.3"));
+    ok("1.0.1 newer than 1.0.0", AppUpdater.isNewer("1.0.0", "v1.0.1"));
+    ok("1.0 equals 1.0.0 (missing part = 0)", !AppUpdater.isNewer("1.0.0", "1.0") && !AppUpdater.isNewer("1.0", "1.0.0"));
+    ok("1.0.1 newer than 1.0", AppUpdater.isNewer("1.0", "1.0.1"));
+    ok("1.10.0 newer than 1.9.9 (numeric, not lexical)", AppUpdater.isNewer("1.9.9", "1.10.0"));
+    ok("prerelease sorts before release", AppUpdater.isNewer("1.0.0-beta.1", "1.0.0"));
+    ok("release is not older than own prerelease", !AppUpdater.isNewer("1.0.0", "1.0.0-beta.1"));
+    eq("compareVersions equal", 0, AppUpdater.compareVersions("v2.0", "2.0.0"));
+    ok("compareVersions sign", AppUpdater.compareVersions("0.3.3", "1.0.0") < 0 && AppUpdater.compareVersions("1.0.0", "0.3.3") > 0);
+
+    // Daily auto-check interval.
+    long now = 1800000000000L;
+    ok("never checked -> auto check", AppUpdater.shouldAutoCheck(0L, now));
+    ok("23h ago -> no auto check", !AppUpdater.shouldAutoCheck(now - 23L * 3600L * 1000L, now));
+    ok("24h ago -> auto check", AppUpdater.shouldAutoCheck(now - 24L * 3600L * 1000L, now));
+    ok("clock moved back -> auto check", AppUpdater.shouldAutoCheck(now + 5000L, now));
+
+    // JSON parsing of the GitHub release payload (escapes, assets, digest).
+    String json =
+        "{\"tag_name\":\"v1.2.0\",\"name\":\"PadCTS v1.2.0\",\"html_url\":\"https://github.com/WaraGe/PadCTS/releases/tag/v1.2.0\","
+            + "\"body\":\"## Highlights\\n- Liquid Glass tabs\\n- \\\"quoted\\\" \\u00e9 \\\\ path\","
+            + "\"assets\":["
+            + "{\"name\":\"PadCTS-1.2.0.apk\",\"browser_download_url\":\"https://github.com/WaraGe/PadCTS/releases/download/v1.2.0/PadCTS-1.2.0.apk\",\"size\":1234567,\"digest\":\"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"},"
+            + "{\"name\":\"PadCTS-1.2.0.apk.sha256\",\"browser_download_url\":\"https://example.invalid/PadCTS-1.2.0.apk.sha256\",\"size\":88},"
+            + "{\"name\":\"notes.txt\",\"browser_download_url\":\"https://example.invalid/notes.txt\",\"size\":3}"
+            + "]}";
+    AppUpdater.ReleaseInfo release = AppUpdater.parseReleaseJson(json);
+    ok("release JSON parsed", release != null);
+    eq("tag", "v1.2.0", release.tag);
+    eq("version", "1.2.0", release.version);
+    eq("name", "PadCTS v1.2.0", release.name);
+    ok("body escapes decoded", release.body.contains("## Highlights\n- Liquid Glass tabs") && release.body.contains("\"quoted\" é \\ path"));
+    eq("assets count", 3, release.assets.size());
+    AppUpdater.Asset apk = AppUpdater.pickApkAsset(release, release.version);
+    ok("picked PadCTS-1.2.0.apk", apk != null && "PadCTS-1.2.0.apk".equals(apk.name) && apk.size == 1234567L);
+    eq("api digest used", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", AppUpdater.expectedSha(apk, null));
+    AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
+    ok("picked .apk.sha256 asset", shaAsset != null && "PadCTS-1.2.0.apk.sha256".equals(shaAsset.name));
+    ok("invalid JSON -> null", AppUpdater.parseReleaseJson("{not json") == null);
+    ok("missing tag_name -> null", AppUpdater.parseReleaseJson("{\"name\":\"x\"}") == null);
+    ok("null JSON -> null", AppUpdater.parseReleaseJson(null) == null);
+
+    // Fallback: no API digest -> parse the .sha256 asset text.
+    AppUpdater.ReleaseInfo noDigest = AppUpdater.parseReleaseJson(json.replace(",\"digest\":\"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"", ""));
+    AppUpdater.Asset apk2 = AppUpdater.pickApkAsset(noDigest, "1.2.0");
+    String shaText = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789  PadCTS-1.2.0.apk\n";
+    eq("sha256 file parsed", "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789", AppUpdater.expectedSha(apk2, shaText));
+    ok("no digest and no sha text -> null", AppUpdater.expectedSha(apk2, "garbage") == null);
+
+    // SHA-256 verification.
+    eq("sha256('hello')", "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", AppUpdater.sha256Hex("hello".getBytes("UTF-8")));
+    ok("verifySha256 accepts matching digest (case-insensitive)",
+        AppUpdater.verifySha256("hello".getBytes("UTF-8"), "2CF24DBA5FB0A30E26E83B2AC5B9E29E1B161E5C1FA7425E73043362938B9824"));
+    ok("verifySha256 rejects a mismatch", !AppUpdater.verifySha256("hello".getBytes("UTF-8"), "0000000000000000000000000000000000000000000000000000000000000000"));
+    ok("verifySha256 rejects malformed digest", !AppUpdater.verifySha256("hello".getBytes("UTF-8"), "abc"));
+    ok("isSha256Hex strict length/chars", AppUpdater.isSha256Hex("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+        && !AppUpdater.isSha256Hex("zzzz"));
+
+    // Release notes summary for the dialog.
+    String summary = AppUpdater.summarizeBody("## Title\n\n- **Item** one\n- `code` two\n", 200);
+    ok("summary strips markdown", summary.contains("Title") && summary.contains("• Item one") && summary.contains("• code two") && !summary.contains("**") && !summary.contains("##"));
+    String cut = AppUpdater.summarizeBody("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 10);
+    ok("summary truncates with ellipsis", cut.length() <= 10 && cut.endsWith("…"));
+
+    // Android glue (static checks).
+    String center = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateCenter.java")), StandardCharsets.UTF_8);
+    ok("UpdateCenter: background check, SHA verify before write, install permission flow",
+        center.contains("NET.execute(") && center.contains("AppUpdater.fetchLatest()")
+            && center.contains("AppUpdater.verifySha256(bytes, expected)")
+            && center.contains("canRequestPackageInstalls()")
+            && center.contains("Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES")
+            && center.contains("Intent.ACTION_VIEW")
+            && center.contains("FLAG_GRANT_READ_URI_PERMISSION")
+            && center.contains("UpdateProvider.uriFor(fileName)"));
+    ok("UpdateCenter writes only into cache/updates after verification",
+        center.indexOf("AppUpdater.verifySha256(bytes, expected)") > 0
+            && center.indexOf("UpdateProvider.updatesDir(app)") > center.indexOf("AppUpdater.verifySha256(bytes, expected)"));
+    String provider = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateProvider.java")), StandardCharsets.UTF_8);
+    ok("UpdateProvider serves only validated cache/updates/PadCTS-*.apk read-only",
+        provider.contains("SAFE_APK = Pattern.compile(\"PadCTS-[0-9A-Za-z._-]+\\\\.apk\")")
+            && provider.contains("getCanonicalFile()")
+            && provider.contains("MODE_READ_ONLY")
+            && provider.contains("UnsupportedOperationException"));
+    String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("manifest: REQUEST_INSTALL_PACKAGES + INTERNET are the only added permissions",
+        manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES")
+            && manifest.contains("android.permission.INTERNET")
+            && countOf(manifest, "<uses-permission ") == 5);
+    ok("MainActivity wires auto check, manual check, update dialog and install resume",
+        mainSrcContains("maybeAutoUpdateCheck();")
+            && mainSrcContains("onUpdateCheckClick()")
+            && mainSrcContains("showUpdateDialog(release)")
+            && mainSrcContains("LiquidGlassDrawable.dialog(this)")
+            && mainSrcContains("launchPendingInstall()")
+            && mainSrcContains("waitingInstallPermission")
+            && mainSrcContains("UpdateCenter.downloadAndVerify("));
+  }
+
+  private static boolean mainSrcContains(String needle) throws IOException {
+    return new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
+            StandardCharsets.UTF_8)
+        .contains(needle);
+  }
+
+  // ---------------------------------------------------------------- 11. Liquid Glass UI + tabs
+
+  private static void liquidGlassAndTabs() throws Exception {
+    System.out.println("[11] Liquid Glass UI + 3-tab capsule navigation (v1.0.0)");
+    String glass = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/LiquidGlassDrawable.java")), StandardCharsets.UTF_8);
+    String mainSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    String viewsSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")), StandardCharsets.UTF_8);
+
+    ok("LiquidGlassDrawable is a single Drawable with no external dependencies",
+        glass.contains("extends Drawable") && !glass.contains("androidx.") && !glass.contains("com.google."));
+    ok("200ms sliding selection indicator with ValueAnimator",
+        glass.contains("INDICATOR_MS = 200L")
+            && glass.contains("ValueAnimator.ofFloat(from, to)")
+            && glass.contains("anim.setDuration(INDICATOR_MS)")
+            && glass.contains("public void setIndicator(int index, int count, boolean animate)"));
+    ok("Liquid Glass layers: tint gradient, sheen, 1dp specular border, soft outer shadow rings",
+        glass.contains("fillPaint.setShader(") && glass.contains("new LinearGradient(")
+            && glass.contains("sheenPaint.setShader(") && glass.contains("sheenTop")
+            && glass.contains("borderPaint.setStrokeWidth(borderWidth)")
+            && glass.contains("borderTop") && glass.contains("borderBottom")
+            && glass.contains("SHADOW_RINGS = 6")
+            && glass.indexOf("canvas.drawRoundRect(tmp, radius + spread, radius + spread, shadowPaints[i])") > 0);
+    int onDrawAt = glass.indexOf("void onDraw(Canvas canvas) {");
+    int onDrawEnd = onDrawAt >= 0 ? glass.indexOf("  @Override\n  public void setAlpha", onDrawAt) : -1;
+    ok("onDraw has zero allocations (no new inside the draw method)",
+        onDrawAt > 0 && onDrawEnd > onDrawAt && !glass.substring(onDrawAt, onDrawEnd).contains("new "));
+    ok("API 28-35 safe fallback: no blur/RenderEffect/shadow-layer crashes",
+        !glass.contains("setRenderEffect(") && !glass.contains("new BlurMaskFilter")
+            && !glass.contains(".setShadowLayer(") && !glass.contains("ScriptIntrinsicBlur")
+            && !glass.contains("setLayerType("));
+    ok("three tab surfaces exist (card, capsule nav, dialog)",
+        glass.contains("public static LiquidGlassDrawable card(")
+            && glass.contains("public static LiquidGlassDrawable capsule(")
+            && glass.contains("public static LiquidGlassDrawable dialog("));
+    ok("cards and dialog use Liquid Glass",
+        viewsSrc.contains("card.setBackground(LiquidGlassDrawable.card(c));")
+            && mainSrc.contains("LiquidGlassDrawable.dialog(this)")
+            && mainSrc.contains("box.setBackground(LiquidGlassDrawable.dialog(this))"));
+    ok("MainActivity has three tabs in a floating capsule bar with sliding indicator",
+        mainSrc.contains("TAB_HOME = \"home\"") && mainSrc.contains("TAB_SETTINGS = \"settings\"")
+            && mainSrc.contains("TAB_GUIDE = \"guide\"")
+            && mainSrc.contains("private View bottomNav()")
+            && mainSrc.contains("LiquidGlassDrawable.capsule(this, lastRenderedTabIndex, TABS.length)")
+            && mainSrc.contains("glass.setIndicator(current, TABS.length, animateIndicator);")
+            && mainSrc.contains("navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;"));
+    ok("HOME / SETTINGS / GUIDE tab builders present",
+        mainSrc.contains("private void buildHomePage(LinearLayout page)")
+            && mainSrc.contains("private void buildSettingsPage(LinearLayout page)")
+            && mainSrc.contains("private void buildGuidePage(LinearLayout page)")
+            && mainSrc.contains("buildStatusCard(page);\n    buildTriggersCard(page);\n    buildSetupCard(page);")
+            && mainSrc.contains("buildThemeCard(page);\n    buildLanguageCard(page);\n    buildIconCard(page);\n    buildRecentsCard(page);\n    buildUpdateCard(page);"));
+    ok("ScrollView pages reserve the floating capsule bar height (bottom padding 108dp)",
+        viewsSrc.contains("NAV_BAR_HEIGHT_DP = 64")
+            && viewsSrc.contains("PAGE_BOTTOM_DP = 108")
+            && viewsSrc.contains("dp(c, PAGE_BOTTOM_DP)"));
+    ok("tab resources: home/settings/book icons and 6-language tab labels",
+        fileSize("res/drawable/op_ic_home.xml") > 100
+            && fileSize("res/drawable/op_ic_settings.xml") > 100
+            && fileSize("res/drawable/op_ic_book.xml") > 100
+            && fileSize("res/drawable/op_ic_download.xml") > 100);
+    for (String code : Lang.SUPPORTED) {
+      ok("tab + update + tip strings present in " + code,
+          !Lang.t(code, "tab_home").equals("tab_home")
+              && !Lang.t(code, "tab_settings").equals("tab_settings")
+              && !Lang.t(code, "tab_guide").equals("tab_guide")
+              && !Lang.t(code, "update_title").equals("update_title")
+              && !Lang.t(code, "guide_tips_title").equals("guide_tips_title"));
+    }
+    ok("device-verified tips are in the GUIDE card builder",
+        mainSrc.contains("guide_tip_breeno_title") && mainSrc.contains("guide_tip_breeno_cmd1")
+            && mainSrc.contains("Lang.t(\"guide_tip_breeno_cmd2\")")
+            && mainSrc.contains("guide_tip_gesture_title") && mainSrc.contains("guide_tip_gesture_body")
+            && Lang.t("ko", "guide_tip_breeno_cmd1").contains("install-existing com.heytap.speechassist")
+            && Lang.t("ko", "guide_tip_breeno_cmd2").contains("pm disable-user --user 0 com.heytap.speechassist")
+            && Lang.t("ko", "guide_tip_gesture_body").contains("제스처 가이드 바를 길게 눌러 Breeno 활성화"));
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

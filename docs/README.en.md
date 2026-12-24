@@ -7,7 +7,7 @@
 A lightweight Android app that launches **Circle to Search and Gemini on the OPPO Pad Mini (OPD2515 · ColorOS 17) using only temporary root (`su`)**.
 
 - **No Xposed, Vector, Zygisk or launcher hooks** — hooks inside `system_server` (Vector/Zygisk) caused `oplus.fg` `DeadObjectException` soft-reboot crashes on this tablet. PadCTS excludes that whole family of code.
-- **Minimal permissions** — no `INTERNET`, `READ_LOGS`, `WRITE_SECURE_SETTINGS` or accessibility permission. Only the three permissions for the optional Breeno log watcher: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`. Root is used only to run `su -c` commands.
+- **Minimal permissions · 0 hooks** — exactly 5 permissions: three for the optional Breeno log watcher (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) plus two for in-app updates (`INTERNET`, `REQUEST_INSTALL_PACKAGES`). No `READ_LOGS`, `WRITE_SECURE_SETTINGS`, external storage or accessibility permission. Root is used only to run `su -c` commands.
 - **Two Quick Settings tiles** — `Circle to Search (CTS)` and `Gemini`. Tapping collapses the shade first, then launches.
 - **One-tap setup & restore stock** — set Google as the default assistant, turn screen reading (Assistant can see the screen) on/off, disable/re-enable Breeno, read-only check of HeyTap App Market. Values are backed up to `/data/adb/padcts/backup.env` before the first change.
 - **Optional Breeno log watcher (off by default)** — reads `logcat -b system` through `su` and detects a bottom-bar long press (with Breeno disabled) and a power-button long press to launch CTS / Gemini. While the watcher is on, a **resident (warm-up) helper** pre-binds `IVoiceInteractionManagerService` so a detected gesture is one pipe line away.
@@ -17,7 +17,9 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — `N/7 ready` badge, nine tappable rows with result callout and fix guidance.
 - **Detailed in-app GUIDE + one-click ADB script (v0.2.9)** — the GUIDE card now has an overview, the Ember difference, 10 quick-link buttons, a 6-step beginner guide, FAQ and PC (ADB) PowerShell/CMD one-click commands with copy buttons. `tools/setup-windows.ps1` installs ADB (if missing) and the required APKs, checks the Google app, offers optional safe ADB settings and prints a PASS/FAIL/SKIP/UNKNOWN summary table.
 
-Version: **v0.3.3** (pre-release before on-device verification · Shark-en pinned to the DCInside-guide version v2.6.1 · ColorOS security-warning/slide-verification note)
+- **Liquid Glass UI + 3 tabs (v1.0.0)** — translucent glass surfaces implemented with pure Android APIs (`LiquidGlassDrawable.java`: top→bottom sheen, 1dp specular gradient border, soft outer shadow, 200ms sliding selection indicator, zero allocations in `onDraw`, safe API 28–35 fallback). A floating capsule bottom navigation bar splits the screen into **Home (status · actions) / Settings / Guide**, and the page scrolls clear of the bar.
+- **In-app updates (v1.0.0)** — checks GitHub's latest release once a day on launch and shows a Liquid Glass pop-up (`[Later]` / `[Update]`) when a newer version exists. It downloads the APK and SHA-256 (API `digest` or `.sha256` asset), verifies the hash before writing to the app-private `cache/updates/`, guides you to `Settings → Install unknown apps` when needed, and opens the install screen with `ACTION_VIEW`. A non-exported `UpdateProvider` serves only `cache/updates/PadCTS-*.apk` read-only.
+Version: **v1.0.0 stable** (verified on a real OPD2515 · ColorOS 17 device · Liquid Glass UI + 3 tabs · in-app updates (pop-up · SHA-256 verify · install) · two device-verified tips)
 
 ---
 
@@ -31,7 +33,7 @@ Version: **v0.3.3** (pre-release before on-device verification · Shark-en pinne
 | Power-button long press | Power log detection | Launcher hooks | Accessibility service |
 | Crash risk | Low (`su` only, 0 hooks) | Caused `system_server DeadObjectException` soft-reboot crashes on this tablet | Low |
 | CTS / Gemini call | `su` → direct `showSessionFromSession` + resident warm-up helper | Hooks + Vector | Wireless debugging + accessibility |
-| Permissions | 3 (notifications / foreground service) · no `INTERNET` | Many + modules | Accessibility, notifications, … |
+| Permissions | 5 (watch 3 + update `INTERNET` · `REQUEST_INSTALL_PACKAGES`) · 0 hooks | Many + modules | Accessibility, notifications, … |
 
 > Ember injects Zygisk Next · Vector · Ember launcher hooks into `system_server` and the launcher to intercept the bottom-bar long press, but on this tablet that caused `system_server DeadObjectException (oplus.fg)` soft-reboot crashes. **PadCTS drops that whole family of code and calls CTS and Gemini directly with `su` (KernelSU) plus safe Breeno/power-button log detection**, so there is far less to worry about from launcher-hook crashes.
 >
@@ -52,6 +54,21 @@ Version: **v0.3.3** (pre-release before on-device verification · Shark-en pinne
 | OPD2515_CST | Optional | [GitHub](https://github.com/JngVedere/OPD2515_CST) | Non-root alternative |
 | Reference guide | — | [Original DCInside guide](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
 | Windows ADB | For PC setup | [Official Google platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | The one-click script downloads it automatically. |
+
+---
+
+## Device-verified must-know tips (OPD2515 · ColorOS 17)
+
+> On a real OPD2515 · ColorOS 17 device, both the **power-button long press (Gemini)** and the **bottom-bar long press (Circle to Search)** were confirmed working.
+
+1. **Recovering Breeno (`com.heytap.speechassist`) when it shows "Absent (removed)"** — if Breeno was removed and bottom-bar detection does not work, run these two commands in order on a PC. The first restores the built-in app; the second only disables it (never uninstall it).
+
+   ```sh
+   adb shell cmd package install-existing com.heytap.speechassist
+   adb shell pm disable-user --user 0 com.heytap.speechassist
+   ```
+
+2. **If the bottom bar does nothing, turn ON the gesture guide bar setting** — Tablet **Settings → System navigation → Gestures → "Touch and hold gesture guide bar to activate Breeno"**. If this is off, no log is written even when Breeno is disabled (`disabled-user`).
 
 ---
 
@@ -124,22 +141,25 @@ Temporary root is lost on a full reboot. Apps and settings stay, so root again w
 
 ## FAQ · Cautions
 
-- **Do not update KernelSU to v3.3.2 or newer.** A kernel LKM mismatch can break Soft Reboot, so keep v3.3.1.
-- **Breeno being off is normal.** Bottom-bar long-press detection needs Breeno disabled so its log line appears. Disable it; do not uninstall it.
-- **A full reboot turns off both root and the log watcher.** Root again with Shark-en, open PadCTS and turn the Breeno log watcher back on.
-- **Hide from recents** — turn on the toggle in the RECENTS card. It applies only to this screen's task and tiles keep working.
-- **Prefer not to root?** See the non-root alternative [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST).
-- **Another watcher app (such as OpdCTS)** running at the same time can trigger the same action twice. Keep only one watcher on.
+- **Do not update KernelSU to v3.3.2 or newer.** Keep v3.3.1.
+- **Breeno being off is normal.** Disable it; do not uninstall it. If it is "Absent (removed)", restore it with the commands above and then disable it.
+- **If the bottom bar does nothing**, check that **Settings → System navigation → Gestures → "Touch and hold gesture guide bar to activate Breeno"** is ON. If off, no log appears even with `disabled-user`.
+- **A full reboot turns off root and the log watcher.** Root again with Shark-en and turn the Breeno log watcher back on.
+- **Hide from recents** — toggle it in the RECENTS card on the Settings tab.
+- **If an update install is blocked**, tap `[Open settings]` in the UPDATE card and allow "Install unknown apps" for PadCTS. A SHA-256 mismatch stops the install and keeps no file.
+- **Prefer not to root?** See [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST).
+- **Another watcher app (OpdCTS etc.)** at the same time can trigger the action twice. Keep only one watcher on.
 - **The watcher and tiles work only while the screen is on and unlocked.**
-- **If the watcher stops in the background**, check battery optimization / auto-launch for PadCTS on the tablet. The one-click script never changes ColorOS system-wide optimization settings.
+- **If the watcher stops in the background**, check battery optimization / auto-launch for PadCTS.
 
 ---
 
 ## Permissions · Security
 
-- Requests only **3 permissions**: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`.
-- **No `INTERNET` permission.** GUIDE links and download buttons only open the external browser with `Intent.ACTION_VIEW`; the app never downloads anything itself. No `READ_LOGS`, `WRITE_SECURE_SETTINGS` or accessibility permission either.
-- **`su` only · 0 hooks.** No Xposed, Vector, Zygisk or launcher hooks. Root is used only to run `su -c` commands.
+- Requests exactly **5 permissions**: three for the optional Breeno log watcher (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) and two for in-app updates (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
+- **`INTERNET` is used only to check for and download app updates.** GUIDE links still open the external browser with `Intent.ACTION_VIEW`; the app downloads only the GitHub latest-release JSON and the APK / SHA-256 files. No `READ_LOGS`, `WRITE_SECURE_SETTINGS`, external storage or accessibility permission.
+- **An update file is written only after its SHA-256 is verified**, into app-private `cache/updates/`; the non-exported `UpdateProvider` serves only `cache/updates/PadCTS-*.apk` read-only. Without the install permission it guides to Settings → Install unknown apps, then opens `ACTION_VIEW` once allowed.
+- **`su` only · 0 hooks.** No Xposed, Vector, Zygisk or launcher hooks. Root is used only for `su -c` commands.
 - Raw log text is never stored or sent anywhere; only structured event kinds are handled.
 
 ---
@@ -154,24 +174,29 @@ This app pairs with [PadFont](https://github.com/WaraGe/PadFont/releases/latest)
 
 > **Without Vector hooks the OS blocks intercepting the bottom gesture bar and the hardware power button, so PadCTS safely replaces them with Quick Settings tiles, one-tap launch and the Breeno log watcher.**
 
-- Real "gesture bar long press" / "power button hardware intercept" hooks require Vector/Zygisk inside `system_server` / `com.android.launcher`. PadCTS does not use that approach.
-- Instead it offers three safe routes: (1) Quick Settings tiles, (2) in-app one-tap test buttons, (3) `su` log watching (system log patterns left while Breeno is disabled).
-- 🔴 **This build has not been verified on a real OPD2515 · ColorOS 17 device.** The direct call (`showSessionFromSession`) and log patterns are based on what [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) observed on OPD2515; actual behavior in this app needs on-device checking.
+- Real hook interception requires Vector/Zygisk inside `system_server` / `com.android.launcher`. PadCTS does not use that approach.
+- Instead it offers three safe routes: (1) Quick Settings tiles, (2) in-app one-tap tests, (3) `su` log watching.
+- ✅ **Verified on a real OPD2515 · ColorOS 17 device** — the power-button long press (Gemini) and the bottom-bar long press (Circle to Search) both worked. The direct call (`showSessionFromSession`) and log patterns are based on what [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) observed on OPD2515.
+- The two device-verified tips are collected above and in the in-app GUIDE.
 
 ---
 
 ## Screen layout
 
-| Card | Contents |
-|---|---|
-| Header | `PadCTS` · dark/light theme toggle · refresh status |
-| STATUS · Current status | `N/7 ready` badge · tap to re-check an item + callout + fix · temporary root (su) · notification permission · Google app · default assistant · screen reading · Breeno · HeyTap App Market · Breeno log watcher · fast call |
-| SETUP · One-tap setup & restore stock | Set Google as default assistant · screen reading on/off · enable Google app (when needed) · disable/re-enable Breeno · restore stock |
-| TRIGGERS · One-tap launch | Test Circle to Search · Test Gemini (per-step log + **ms/route callout**) · Quick Settings tile help · Breeno log watcher on/off |
-| RECENTS · Hide from recents | Hide from recents toggle (off by default) · guidance |
-| ICON · App icon | Five previews (Amber·Indigo·Aurora·Titanium·Violet) · selected border/check badge · launcher delay note |
-| LANGUAGE · Language | Auto (device language) · 한국어 · English · 中文 · 日本語 · Русский · ไทย — tap to save and apply immediately |
-| GUIDE · Beginner's full guide | At a glance · key difference from Ember · 10 quick-link buttons (open in browser) · 6-step guide · 8 FAQ items · PC (ADB) PowerShell/CMD one-click commands + copy buttons · honest limits · pre-verification notice · collapsible "Good to know" |
+A floating **Liquid Glass capsule navigation bar** switches three tabs (selection indicator slides over 200ms). Every tab page reserves the bar height as bottom padding.
+
+| Tab | Card | Contents |
+|---|---|---|
+| Home | Header | `PadCTS` · dark/light theme toggle · refresh status |
+| Home | STATUS · Current status | `N/7 ready` badge · tap to re-check + callout + fix · 9 items (temporary root, notification permission, Google app, default assistant, screen reading, Breeno, HeyTap App Market, Breeno log watcher, fast call) |
+| Home | TRIGGERS · One-tap launch | Test Circle to Search · Test Gemini (**ms/route callout**) · Quick Settings tile help · **Breeno log watcher on/off** |
+| Home | SETUP · One-tap setup & restore stock | Set Google as default assistant · screen reading on/off · enable Google app · **disable/re-enable Breeno** · restore stock |
+| Settings | THEME | Dark / Light selection (applies immediately) |
+| Settings | LANGUAGE · Language | Auto (device language) · 한국어 · English · 中文 · 日本語 · Русский · ไทย |
+| Settings | ICON · App icon | Five previews (Amber·Indigo·Aurora·Titanium·Violet) |
+| Settings | RECENTS · Hide from recents | Hide from recents toggle (off by default) |
+| Settings | UPDATE · App updates | `[Check for updates]` · daily auto check · last-checked time · new-version pop-up (`[Later]`/`[Update]`) · SHA-256 verify · open install screen |
+| Guide | GUIDE | Beginner's full guide · **two device-verified tips** · 10 quick-link buttons · 6-step guide · 8 FAQ items · PC (ADB) PowerShell/CMD commands + copy · honest limits |
 
 ---
 
@@ -197,7 +222,7 @@ This app pairs with [PadFont](https://github.com/WaraGe/PadFont/releases/latest)
 Android SDK (`platforms;android-35`, `build-tools;35.0.0`) and JDK 17 are all you need. No Gradle dependencies.
 
 ```bash
-# 1) tests: JVM checks + padcts.sh 80 checks + CI helper 38 checks
+# 1) tests: JVM (AppUpdater, Liquid Glass, 6 languages) + padcts.sh + CI helper + script checks + setup-unix flow
 sh tests/run-tests.sh
 
 # 2) APK build → padcts-unsigned.apk (builds the helper dex and embeds it as assets/padcts/trigger-helper.dex)
@@ -206,45 +231,24 @@ bash build.sh
 
 # 3) sign (keystore is kept outside the repository)
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.10.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
-zipalign -c 4 PadCTS-0.2.10.apk
+  --out PadCTS-1.0.0.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
+zipalign -c 4 PadCTS-1.0.0.apk
 ```
 
-The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34 and checks card text as **Korean|English** pairs, including the new guide sections.
+The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34, moves through the Home, Settings and Guide tabs and checks card text as **Korean|English** pairs.
 
 ---
 
-## Changes (v0.3)
+## Changes (v1.0.0)
 
-- **One-liner `irm ... | iex` BOM fix (`tools/setup-windows.ps1` is now UTF-8 without BOM)**: `Invoke-RestMethod` keeps a leading UTF-8 BOM as `U+FEFF` at the start of the string, so `Invoke-Expression` fails to parse the script. `raw.githubusercontent.com` serves `text/plain; charset=utf-8`, so the six languages decode correctly without the BOM.
-- **CMD copy toast is CMD-specific (6 languages)**: the CMD copy button no longer says "PowerShell command copied…"; it uses the new key `guide_ps_copied_cmd_toast`.
-- **`setup-unix.sh` fixes**: a missing `--lang`/`--serial` value now exits with an error instead of looping forever; prompts read from `/dev/tty` when the script itself is piped to bash (`curl | bash -s -- …`) so `read` no longer swallows script lines; `--serial`/`-Serial` no longer fall back to another single device; offline devices get a hint (`device_offline`).
-
-## Changes (v0.2.10)
-
-- **Windows setup script no longer aborts on PowerShell 5.1 (`tools/setup-windows.ps1`)**: under `$ErrorActionPreference = 'Stop'`, redirecting stderr with `adb ... 2>&1` turns each stderr line into an ErrorRecord and terminates the script on Windows PowerShell 5.1 (`adb` writes daemon-start and install-failure messages to stderr). `Invoke-Adb` now relaxes `$ErrorActionPreference` to `'Continue'` only around the adb call (function scope) and flattens each `ErrorRecord` back to its plain text. PowerShell 7.2+ was never affected.
-- **Stable Shark-en instead of an experimental prerelease (`setup-windows.ps1`·`setup-unix.sh`)**: the `/releases?per_page=10` list skips `draft` and **prefers stable releases (`prerelease = false`), newest `published_at` first**; repositories that publish only prereleases (PadCTS · PadFont) fall back to the newest prerelease. Before this, the first list entry — an experimental `Shark-en_2.6.10-op15-…-preview` build — was installed.
-- **Unix script cleanup (`tools/setup-unix.sh`)**: messages say `adb` (not `adb.exe`) on macOS/Linux, and `curl`/`python3` are checked before starting.
-- Tests: JVM 916 → **919 checks** (stable-first release pick and draft skip, local `Continue` + `ErrorRecord` in `Invoke-Adb`, Unix stable preference), `setup-scripts-test.sh` 25 → **26 checks** (fixture release JSON: Shark-en stable pick, PadCTS prerelease fallback, pinned tag, draft, unsigned).
-- Known unverified: an actual run on OPD2515 · Windows is still pending (v1.0.0 remains on hold).
-
-## Changes (v0.2.9)
-
-- Detailed beginner guide + one-click ADB build: `dev.warage.padcts` v0.2.9 (versionCode 23), minSdk 28, targetSdk 35, same 3 permissions · `su` only · 0 hooks · no `INTERNET`.
-- **GUIDE card rebuilt** (`MainActivity.buildGuideCard`, localized in all 6 languages): at a glance · key difference from Ember · "Zygisk Next · Vector · Ember hooks are not needed" callout · **10 quick-link buttons** (Google app, Shizuku GitHub/Play, KernelSU v3.3.1, Shark-en, PadFont, OPD2515_CST, DCInside guide, GitHub README, latest PadCTS release) · **6-step beginner guide** · **8 FAQ/cautions** · **PC (ADB) PowerShell one-liner + Windows CMD one-liner + 2 copy buttons** · auto-language note with a `-Lang` example · honest limits.
-- **Links open in the external browser** (`GuideLinks.java`, pure Java): `Intent.ACTION_VIEW`, and on `ActivityNotFoundException` etc. the URL is copied to the clipboard with a toast. **No `INTERNET` permission added.**
-- **`tools/setup-windows.ps1`** (UTF-8 with BOM, PowerShell 5.1+): official platform-tools download when `adb` is missing · authorized device wait · **Google app check + Play Store auto-open** (`market://details?id=…`) · GitHub REST API installs KernelSU v3.3.1 (pinned), latest Shizuku, latest Shark-en and latest PadCTS (prereleases included) · `INSTALL_FAILED_UPDATE_INCOMPATIBLE` guidance · **optional Y/N-confirmed ADB settings** (assistant role, screen reading, Breeno disable via `pm disable-user`, PadCTS `POST_NOTIFICATIONS` + battery whitelist; never uninstalls Breeno, never changes system-wide optimization) · **PASS/FAIL/SKIP/UNKNOWN summary table** for 10 items · **6-language output** (`-Lang` or PC locale auto-detect, fallback English) · `-InstallPadFont`, `-SkipKernelSU`, `-SkipShizuku`, `-SkipShark`, `-Serial`, `-ConfigureAssistant`, `-SkipConfigure`, `-Yes`, `-DryRun`.
-- **`tools/setup-unix.sh`**: the same flow for macOS/Linux terminals with 6-language output.
-- **READMEs rewritten in 6 languages** with the Ember/OPD2515_CST comparison, requirements table, PowerShell/CMD one-liners, manual steps, FAQ, PadFont and permission/security notes.
-- Tests: JVM 832 → **916 checks** (guide keys in 6 languages, `GuideLinks` URLs/commands, `MainActivity` wiring, `setup-windows.ps1` BOM/options/URLs/6 languages/bracket balance, `setup-unix.sh`, all six READMEs, manifest 0.2.9/23), `padcts.sh` 80, CI helper 38, setup script checks 25.
-
-### Known unverified items
-
-- On a real OPD2515 · Windows PC: GUIDE quick-link buttons and browser opening, clipboard copy, and an actual `setup-windows.ps1` run (ADB install, APK installs, optional settings, summary table) are still pending verification.
-- The emulator UI smoke cannot run locally here (no `/dev/kvm`); only shell/static checks were run.
-
----
+- **🎉 PadCTS v1.0.0 stable** — on a real OPD2515 · ColorOS 17 device the power-button long press (Gemini) and bottom-bar long press (Circle to Search) both worked.
+- **Liquid Glass UI + 3 tabs** — floating capsule bottom navigation (**Home · Settings · Guide**), 200ms sliding selection indicator, sheen · 1dp specular gradient border · soft outer shadow (`LiquidGlassDrawable.java`, zero allocations in `onDraw`, safe API 28–35 fallback). Cards and the update pop-up share the glass surface; all existing behavior is preserved.
+- **In-app updates** — quiet daily check of GitHub's latest release → new-version Liquid Glass pop-up (`[Later]`/`[Update]`) → APK + SHA-256 (API `digest` or `.sha256`) verification → non-exported `UpdateProvider` → install screen (`ACTION_VIEW`).
+- **Honest 5 permissions** — watch 3 (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) + update 2 (`INTERNET`, `REQUEST_INSTALL_PACKAGES`) · no `READ_LOGS` · no `WRITE_SECURE_SETTINGS` · no external storage · 0 hooks.
+- **Two device-verified tips** — Breeno recovery (`adb shell cmd package install-existing com.heytap.speechassist` → `adb shell pm disable-user --user 0 com.heytap.speechassist`) and **Settings → System navigation → Gestures → "Touch and hold gesture guide bar to activate Breeno" ON**.
+- **Docs tidy-up** — the long history (`v0.1.0` ~ `v0.3.3`) moved to [`CHANGELOG.md`](../CHANGELOG.md).
+- Assets: `PadCTS-1.0.0.apk` + `PadCTS-1.0.0.apk.sha256` · versionName `1.0.0` · versionCode `29`.
 
 ## License
 
