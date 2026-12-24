@@ -65,7 +65,7 @@ final class LauncherIcons {
     } catch (RuntimeException e) {
       return new Result(false, message(e));
     }
-    if (pm == null) return new Result(false, "패키지 관리자를 사용할 수 없어요.");
+    if (pm == null) return new Result(false, Lang.t("icon_err_no_pm"));
     final String pkg = c.getPackageName();
     final List<String> order = IconChoice.enableOrder(chosen);
     boolean chosenEnabled = false;
@@ -84,12 +84,12 @@ final class LauncherIcons {
         if (enable) {
           // The chosen alias could not be enabled: keep the previous icon active instead of
           // disabling it and leaving the app with no launcher entry.
-          return new Result(false, "아이콘을 바꾸지 못했어요: " + message(e));
+          return new Result(false, Lang.f("icon_err_switch", message(e)));
         }
         if (disableError == null) disableError = message(e);
       }
     }
-    if (!chosenEnabled) return new Result(false, "아이콘을 바꾸지 못했어요.");
+    if (!chosenEnabled) return new Result(false, Lang.t("icon_err_switch_generic"));
     String saveError = null;
     try {
       prefs(c).edit().putString(IconChoice.KEY, chosen).apply();
@@ -97,9 +97,9 @@ final class LauncherIcons {
       saveError = message(e);
     }
     if (disableError != null) {
-      return new Result(false, "이전 아이콘을 정리하지 못했어요: " + disableError);
+      return new Result(false, Lang.f("icon_err_disable_old", disableError));
     }
-    if (saveError != null) return new Result(false, "아이콘 설정을 저장하지 못했어요: " + saveError);
+    if (saveError != null) return new Result(false, Lang.f("icon_err_save", saveError));
     return new Result(true, null);
   }
 

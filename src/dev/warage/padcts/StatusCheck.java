@@ -10,7 +10,8 @@ import java.util.List;
  * re-checks, which fix (permission request / system settings screen) a missing item maps to, the
  * readiness count badge and the guard that keeps a tap from colliding with a running action.
  *
- * <p>No Android imports so the desktop JVM tests drive exactly the same decisions the screen uses.
+ * <p>All user-visible text goes through {@link Lang} (v0.2.2, six languages). No Android imports
+ * so the desktop JVM tests drive exactly the same decisions the screen uses.
  */
 public final class StatusCheck {
   public static final String ITEM_ROOT = "root";
@@ -23,7 +24,7 @@ public final class StatusCheck {
   public static final String ITEM_WATCH = "watch";
   public static final String ITEM_WARM = "warm";
 
-  /** The seven core readiness items counted in the "N/7 준비됨" badge (watch/warm are optional). */
+  /** The seven core readiness items counted in the "N/7 ready" badge (watch/warm are optional). */
   public static final List<String> CORE_ITEMS =
       Collections.unmodifiableList(
           Arrays.asList(
@@ -44,9 +45,10 @@ public final class StatusCheck {
   public static final String ACTION_APPLICATION_DETAILS =
       "android.settings.APPLICATION_DETAILS_SETTINGS";
 
-  /** The Shark-en / KernelSU guidance kept next to every su failure. */
-  public static final String ROOT_GUIDE =
-      "Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.";
+  /** The Shark-en / KernelSU guidance kept next to every su failure (localized). */
+  public static String rootGuide() {
+    return Lang.t("root_guide");
+  }
 
   public enum Tone {
     SUCCESS,
@@ -62,7 +64,7 @@ public final class StatusCheck {
     REQUEST_NOTIFICATIONS,
     /** Open this app's notification settings screen. */
     OPEN_NOTIFICATION_SETTINGS,
-    /** Open HeyTap 앱스토어's application details screen. */
+    /** Open HeyTap App Market's application details screen. */
     OPEN_MARKET_DETAILS
   }
 
@@ -132,8 +134,9 @@ public final class StatusCheck {
   }
 
   /**
-   * What tapping the 알림 권한 row should do when it is not ready: ask for the permission while the
-   * system still lets us show the dialog, otherwise open this app's notification settings screen.
+   * What tapping the notification-permission row should do when it is not ready: ask for the
+   * permission while the system still lets us show the dialog, otherwise open this app's
+   * notification settings screen.
    */
   public static Fix notificationFix(Env env) {
     boolean granted = notificationPermissionGranted(env);
@@ -168,29 +171,29 @@ public final class StatusCheck {
       return new Row(
           ITEM_NOTIF,
           true,
-          "허용됨",
+          Lang.t("pill_allowed"),
           Tone.SUCCESS,
-          "알림 권한이 허용됐어요",
-          "감시 알림과 결과 알림을 표시할 수 있어요.",
+          Lang.t("sc_notif_granted_title"),
+          Lang.t("sc_notif_granted_msg"),
           Fix.NONE);
     }
     if (granted) {
       return new Row(
           ITEM_NOTIF,
           false,
-          "꺼짐",
+          Lang.t("pill_off"),
           Tone.WARNING,
-          "권한은 허용됐지만 알림이 꺼져 있어요",
-          "알림 설정 화면에서 PadCTS 알림을 켜 주세요.",
+          Lang.t("sc_notif_perm_ok_off_title"),
+          Lang.t("sc_notif_perm_ok_off_msg"),
           Fix.OPEN_NOTIFICATION_SETTINGS);
     }
     return new Row(
         ITEM_NOTIF,
         false,
-        "미허용",
+        Lang.t("pill_denied"),
         Tone.WARNING,
-        "알림 권한이 허용되지 않았어요",
-        "알림 없이도 감시는 동작해요. 행을 다시 누르면 권한을 다시 요청하거나 알림 설정 화면을 열게요.",
+        Lang.t("sc_notif_denied_title"),
+        Lang.t("sc_notif_denied_msg"),
         Fix.NONE);
   }
 
@@ -199,10 +202,10 @@ public final class StatusCheck {
     return new Row(
         ITEM_NOTIF,
         false,
-        "미허용",
+        Lang.t("pill_denied"),
         Tone.WARNING,
-        "설정 화면을 열지 못했어요",
-        "시스템 설정 > 앱 > PadCTS > 알림에서 직접 허용해 주세요.",
+        Lang.t("sc_settings_open_failed_title"),
+        Lang.t("sc_settings_open_failed_msg"),
         Fix.NONE);
   }
 
@@ -212,19 +215,19 @@ public final class StatusCheck {
       return new Row(
           ITEM_NOTIF,
           false,
-          "꺼짐",
+          Lang.t("pill_off"),
           Tone.WARNING,
-          "알림이 꺼져 있어요",
-          "시스템 알림 설정에서 PadCTS 알림을 켜 주세요. (감시 자체는 계속 동작해요.)",
+          Lang.t("sc_notif_off_title"),
+          Lang.t("sc_notif_off_msg"),
           Fix.OPEN_NOTIFICATION_SETTINGS);
     }
     return new Row(
         ITEM_NOTIF,
         false,
-        "미허용",
+        Lang.t("pill_denied"),
         Tone.WARNING,
-        "알림 권한이 필요해요",
-        "알림 설정 화면에서 PadCTS 알림을 허용으로 바꿔 주세요.",
+        Lang.t("sc_notif_need_title"),
+        Lang.t("sc_notif_settings_msg"),
         Fix.OPEN_NOTIFICATION_SETTINGS);
   }
 
@@ -250,10 +253,10 @@ public final class StatusCheck {
       return new Row(
           item,
           null,
-          "확인 중…",
+          Lang.t("checking"),
           Tone.INFO,
-          "상태를 읽는 중이에요",
-          "잠시 후 항목을 다시 눌러 확인하세요.",
+          Lang.t("sc_loading_title"),
+          Lang.t("sc_loading_msg"),
           Fix.NONE);
     }
     if (ITEM_ROOT.equals(item)) return evaluateRoot(st);
@@ -271,14 +274,20 @@ public final class StatusCheck {
       return new Row(
           ITEM_ROOT,
           true,
-          "연결됨",
+          Lang.t("pill_connected"),
           Tone.SUCCESS,
-          "임시 루팅 (su) 연결됨",
-          "su 명령이 정상 동작해요. SETUP과 TRIGGERS를 쓸 수 있어요.",
+          Lang.t("sc_root_ok_title"),
+          Lang.t("sc_root_ok_msg"),
           Fix.NONE);
     }
     return new Row(
-        ITEM_ROOT, false, "권한 필요", Tone.DANGER, "임시 루팅(su)이 필요해요", ROOT_GUIDE, Fix.NONE);
+        ITEM_ROOT,
+        false,
+        Lang.t("pill_need_permission"),
+        Tone.DANGER,
+        Lang.t("status_root_needed_title"),
+        rootGuide(),
+        Fix.NONE);
   }
 
   private static Row evaluateNotif(StatusParser.Status st, Env env) {
@@ -287,12 +296,12 @@ public final class StatusCheck {
       return new Row(
           ITEM_NOTIF,
           true,
-          "허용됨",
+          Lang.t("pill_allowed"),
           Tone.SUCCESS,
-          "알림 권한 허용됨",
+          Lang.t("sc_notif_ready_title"),
           env.sdkInt < 33
-              ? "알림이 켜져 있어요. 감시 알림과 결과 알림을 표시할 수 있어요."
-              : "알림 권한이 허용되어 있어요. 감시 알림과 결과 알림을 표시할 수 있어요.",
+              ? Lang.t("sc_notif_ready_msg_pre33")
+              : Lang.t("sc_notif_ready_msg"),
           Fix.NONE);
     }
     Fix fix = notificationFix(env);
@@ -301,10 +310,10 @@ public final class StatusCheck {
         return new Row(
             ITEM_NOTIF,
             false,
-            "미허용",
+            Lang.t("pill_denied"),
             Tone.WARNING,
-            "알림 권한이 필요해요",
-            "알림 권한 요청 창에서 [허용]을 눌러 주세요.",
+            Lang.t("sc_notif_need_title"),
+            Lang.t("sc_notif_request_msg"),
             fix);
       }
       return notificationSettingsRow(env);
@@ -317,29 +326,29 @@ public final class StatusCheck {
       return new Row(
           ITEM_GOOGLE,
           false,
-          "설치 안 됨",
+          Lang.t("pill_not_installed"),
           Tone.WARNING,
-          "Google 앱이 설치되어 있지 않아요",
-          "com.google.android.googlequicksearchbox 패키지가 필요해요. Play 스토어에서 Google 앱을 설치하세요.",
+          Lang.t("sc_google_missing_title"),
+          Lang.t("sc_google_missing_msg"),
           Fix.NONE);
     }
     if (!st.googleEnabled) {
       return new Row(
           ITEM_GOOGLE,
           false,
-          "사용 중지됨",
+          Lang.t("pill_google_disabled"),
           Tone.DANGER,
-          "Google 앱이 사용 중지되어 있어요",
-          "SETUP의 [Google 앱 사용 설정]을 누르세요.",
+          Lang.t("sc_google_disabled_title"),
+          Lang.t("sc_google_disabled_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_GOOGLE,
         true,
-        "사용 중",
+        Lang.t("pill_in_use"),
         Tone.SUCCESS,
-        "Google 앱 사용 중",
-        "서클 투 서치·제미나이가 Google 앱을 통해 호출돼요.",
+        Lang.t("sc_google_ok_title"),
+        Lang.t("sc_google_ok_msg"),
         Fix.NONE);
   }
 
@@ -351,27 +360,27 @@ public final class StatusCheck {
           true,
           "Google",
           Tone.SUCCESS,
-          "기본 어시스턴트: Google",
-          "Google이 기본 디지털 어시스턴트로 지정되어 있어요.",
+          Lang.t("sc_assist_google_title"),
+          Lang.t("sc_assist_google_msg"),
           Fix.NONE);
     }
     if (a == StatusParser.ASSIST_UNSET) {
       return new Row(
           ITEM_ASSISTANT,
           null,
-          "미설정",
+          Lang.t("pill_unset"),
           Tone.WARNING,
-          "기본 어시스턴트가 미설정이에요",
-          "SETUP의 [Google 기본 어시스턴트로 설정]을 누르세요.",
+          Lang.t("sc_assist_unset_title"),
+          Lang.t("sc_assist_need_google_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_ASSISTANT,
         false,
-        "다른 앱",
+        Lang.t("pill_other_app"),
         Tone.WARNING,
-        "다른 앱이 기본 어시스턴트예요",
-        "SETUP의 [Google 기본 어시스턴트로 설정]을 누르세요.",
+        Lang.t("sc_assist_other_title"),
+        Lang.t("sc_assist_need_google_msg"),
         Fix.NONE);
   }
 
@@ -380,19 +389,19 @@ public final class StatusCheck {
       return new Row(
           ITEM_SCREEN,
           true,
-          "켜짐",
+          Lang.t("pill_on"),
           Tone.SUCCESS,
-          "화면 읽기 켜짐",
-          "Assistant can see the screen(화면 텍스트·스크린샷)이 켜져 있어요.",
+          Lang.t("sc_screen_on_title"),
+          Lang.t("sc_screen_on_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_SCREEN,
         false,
-        "꺼짐",
+        Lang.t("pill_off"),
         Tone.WARNING,
-        "화면 읽기가 꺼져 있어요",
-        "SETUP의 [화면 읽기 켜기 (Assistant can see the screen)]를 누르세요.",
+        Lang.t("sc_screen_off_title"),
+        Lang.t("sc_screen_off_msg"),
         Fix.NONE);
   }
 
@@ -401,29 +410,29 @@ public final class StatusCheck {
       return new Row(
           ITEM_BREENO,
           null,
-          "없음",
+          Lang.t("pill_absent"),
           Tone.INFO,
-          "Breeno 앱이 없어요",
-          "하단 바 감지는 불가능하고 전원 버튼 길게 누르기 감지만 동작해요.",
+          Lang.t("sc_breeno_absent_title"),
+          Lang.t("sc_breeno_absent_msg"),
           Fix.NONE);
     }
     if (st.breenoDisabled()) {
       return new Row(
           ITEM_BREENO,
           true,
-          "비활성",
+          Lang.t("pill_inactive"),
           Tone.SUCCESS,
-          "Breeno 비활성 (원하는 상태)",
-          "하단 바 길게 누르기 감지가 동작할 수 있어요.",
+          Lang.t("sc_breeno_disabled_title"),
+          Lang.t("sc_breeno_disabled_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_BREENO,
         false,
-        "활성",
+        Lang.t("pill_active"),
         Tone.WARNING,
-        "Breeno가 활성 상태예요",
-        "하단 바 감지를 쓰려면 SETUP의 [Breeno 비활성화]를 누르세요. 전원 버튼 감지는 Breeno 상태와 무관해요.",
+        Lang.t("sc_breeno_enabled_title"),
+        Lang.t("sc_breeno_enabled_msg"),
         Fix.NONE);
   }
 
@@ -432,29 +441,29 @@ public final class StatusCheck {
       return new Row(
           ITEM_MARKET,
           null,
-          "없음",
+          Lang.t("pill_absent"),
           Tone.INFO,
-          "HeyTap 앱스토어가 없어요",
-          "Google 앱을 다시 끄는 감시 대상이 없어요.",
+          Lang.t("sc_market_absent_title"),
+          Lang.t("sc_market_absent_msg"),
           Fix.NONE);
     }
     if (st.marketEnabled()) {
       return new Row(
           ITEM_MARKET,
           true,
-          "활성",
+          Lang.t("pill_active"),
           Tone.SUCCESS,
-          "HeyTap 앱스토어 활성",
-          "Google 앱을 비활성화하지 않았는지 읽기 전용으로 점검해요.",
+          Lang.t("sc_market_ok_title"),
+          Lang.t("sc_market_ok_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_MARKET,
         false,
-        "비활성",
+        Lang.t("pill_inactive"),
         Tone.WARNING,
-        "HeyTap 앱스토어가 비활성 상태예요",
-        "Google 앱을 다시 켜 두세요. 필요하면 앱 설정 화면에서 HeyTap 앱스토어를 사용으로 바꿀 수 있어요.",
+        Lang.t("sc_market_disabled_title"),
+        Lang.t("sc_market_disabled_msg"),
         Fix.OPEN_MARKET_DETAILS);
   }
 
@@ -464,19 +473,19 @@ public final class StatusCheck {
       return new Row(
           ITEM_WATCH,
           true,
-          "실행 중",
+          Lang.t("pill_running"),
           Tone.SUCCESS,
-          "Breeno 로그 감시 실행 중",
-          "알림의 [끄기] 또는 TRIGGERS 버튼으로 한 번에 끌 수 있어요.",
+          Lang.t("sc_watch_on_title"),
+          Lang.t("sc_watch_on_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_WATCH,
         false,
-        "꺼짐",
+        Lang.t("pill_off"),
         Tone.WARNING,
-        "Breeno 로그 감시가 꺼져 있어요",
-        "TRIGGERS의 [Breeno 로그 감시 켜기]를 누르면 하단 바·전원 버튼 길게 누르기를 감지해요.",
+        Lang.t("sc_watch_off_title"),
+        Lang.t("sc_watch_off_msg"),
         Fix.NONE);
   }
 
@@ -485,39 +494,39 @@ public final class StatusCheck {
       return new Row(
           ITEM_WARM,
           true,
-          "대기 중",
+          Lang.t("pill_standby"),
           Tone.SUCCESS,
-          "빠른 호출: 대기 중",
-          "상주 워밍업 헬퍼가 바인더를 잡아 두어 감지 즉시 파이프 한 줄로 호출해요.",
+          Lang.t("sc_warm_ready_title"),
+          Lang.t("sc_warm_ready_msg"),
           Fix.NONE);
     }
     if (st == null) {
       return new Row(
           ITEM_WARM,
           null,
-          "확인 중…",
+          Lang.t("checking"),
           Tone.INFO,
-          "빠른 호출 상태를 읽는 중이에요",
-          "잠시 후 항목을 다시 눌러 확인하세요.",
+          Lang.t("sc_warm_loading_title"),
+          Lang.t("sc_loading_msg"),
           Fix.NONE);
     }
     if (st.warmRunning) {
       return new Row(
           ITEM_WARM,
           false,
-          "꺼짐",
+          Lang.t("pill_off"),
           Tone.WARNING,
-          "빠른 호출: 꺼짐",
-          "상주 헬퍼 PID가 남아 있지만 이 앱이 연결하고 있지 않아요. 감시를 껐다 켜면 정리돼요.",
+          Lang.t("sc_warm_off_title"),
+          Lang.t("sc_warm_orphan_msg"),
           Fix.NONE);
     }
     return new Row(
         ITEM_WARM,
         false,
-        "꺼짐",
+        Lang.t("pill_off"),
         Tone.INFO,
-        "빠른 호출: 꺼짐",
-        "Breeno 로그 감시를 켜면 상주 헬퍼가 함께 대기해요. 감시 없이 원탭·타일은 원샷 호출로 동작해요.",
+        Lang.t("sc_warm_off_title"),
+        Lang.t("sc_warm_off_msg"),
         Fix.NONE);
   }
 
@@ -533,9 +542,9 @@ public final class StatusCheck {
     return n;
   }
 
-  /** Badge text at the top of STATUS, e.g. "5/7 준비됨". */
+  /** Badge text at the top of STATUS, e.g. "5/7 ready" (localized). */
   public static String readinessBadge(StatusParser.Status st, Env env) {
-    return readyCount(st, env) + "/" + CORE_ITEMS.size() + " 준비됨";
+    return Lang.f("badge_ready", readyCount(st, env), CORE_ITEMS.size());
   }
 
   /** True when every core readiness item is ready (badge uses the success colors). */

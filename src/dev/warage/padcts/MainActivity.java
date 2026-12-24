@@ -87,12 +87,14 @@ public final class MainActivity extends Activity {
   @Override
   protected void attachBaseContext(Context base) {
     super.attachBaseContext(base);
+    Languages.apply(base);
     applyOverrideConfiguration(ThemePreference.override(base));
   }
 
   @Override
   protected void onCreate(Bundle state) {
     super.onCreate(state);
+    Languages.apply(this);
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     frame = new FrameLayout(this);
     frame.setBackgroundColor(ink(R.color.op_background));
@@ -158,7 +160,7 @@ public final class MainActivity extends Activity {
   @Override
   public void onBackPressed() {
     if (busy || triggering || watchBusy) {
-      Toast.makeText(this, "작업이 진행 중이에요. 끝날 때까지 기다려 주세요.", Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, Lang.t("back_busy_toast"), Toast.LENGTH_SHORT).show();
       return;
     }
     super.onBackPressed();
@@ -167,6 +169,7 @@ public final class MainActivity extends Activity {
   @Override
   public void onConfigurationChanged(Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
+    Languages.apply(this);
     render();
   }
 
@@ -239,7 +242,7 @@ public final class MainActivity extends Activity {
         Views.iconButton(
             this,
             dark ? R.drawable.op_ic_light_mode : R.drawable.op_ic_dark_mode,
-            dark ? "라이트 테마로 전환" : "다크 테마로 전환",
+            dark ? Lang.t("theme_to_light") : Lang.t("theme_to_dark"),
             () -> {
               // Recreating mid-trigger or mid-watch-toggle destroys this instance, whose result
               // callback is then dropped (alive()); the recreated screen starts with
@@ -254,8 +257,8 @@ public final class MainActivity extends Activity {
   private void buildPage(LinearLayout page) {
     Views.header(
         page,
-        "서클 투 서치 · 제미나이",
-        "임시 루팅(su)만으로 빠른 설정 타일과 원탭 실행을 켜요. Vector·Zygisk·Xposed·런처 훅 없음.",
+        Lang.t("app_tagline"),
+        Lang.t("app_summary"),
         this::onRefreshClick);
 
     buildStatusCard(page);
@@ -263,14 +266,13 @@ public final class MainActivity extends Activity {
     buildTriggersCard(page);
     buildRecentsCard(page);
     buildIconCard(page);
+    buildLanguageCard(page);
     buildGuideCard(page);
 
     String ver = versionLabel();
     Views.caption(
         page,
-        "PadCTS"
-            + (ver.isEmpty() ? "" : " " + ver)
-            + " · GPL-3.0-only · UI 참고: wolfdate25/ember · 로그·호출 사실 참고: JngVedere/OPD2515_CST");
+        "PadCTS" + (ver.isEmpty() ? "" : " " + ver) + Lang.t("footer_credit"));
   }
 
   /**
@@ -299,7 +301,7 @@ public final class MainActivity extends Activity {
     StatusCheck.Env env = checkEnv();
     boolean loading = status == null;
     boolean allReady = !loading && StatusCheck.allReady(status, env);
-    String badgeText = loading ? "점검 중…" : StatusCheck.readinessBadge(status, env);
+    String badgeText = loading ? Lang.t("status_checking_badge") : StatusCheck.readinessBadge(status, env);
     TextView badge =
         Views.chip(
             this,
@@ -310,18 +312,18 @@ public final class MainActivity extends Activity {
         card,
         "STATUS",
         badge,
-        "지금 상태",
-        "항목을 누르면 그 항목을 바로 다시 확인하고, 부족하면 고치는 방법을 안내해요.");
+        Lang.t("status_title"),
+        Lang.t("status_summary"));
 
-    statusCheckRow(card, StatusCheck.ITEM_ROOT, "임시 루팅 (su)", env);
-    statusCheckRow(card, StatusCheck.ITEM_NOTIF, "알림 권한", env);
-    statusCheckRow(card, StatusCheck.ITEM_GOOGLE, "Google 앱", env);
-    statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, "기본 어시스턴트", env);
-    statusCheckRow(card, StatusCheck.ITEM_SCREEN, "화면 읽기", env);
-    statusCheckRow(card, StatusCheck.ITEM_BREENO, "Breeno", env);
-    statusCheckRow(card, StatusCheck.ITEM_MARKET, "HeyTap 앱스토어", env);
-    statusCheckRow(card, StatusCheck.ITEM_WATCH, "Breeno 로그 감시", env);
-    statusCheckRow(card, StatusCheck.ITEM_WARM, "빠른 호출", env);
+    statusCheckRow(card, StatusCheck.ITEM_ROOT, Lang.t("item_root"), env);
+    statusCheckRow(card, StatusCheck.ITEM_NOTIF, Lang.t("item_notif"), env);
+    statusCheckRow(card, StatusCheck.ITEM_GOOGLE, Lang.t("item_google"), env);
+    statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, Lang.t("item_assistant"), env);
+    statusCheckRow(card, StatusCheck.ITEM_SCREEN, Lang.t("item_screen"), env);
+    statusCheckRow(card, StatusCheck.ITEM_BREENO, Lang.t("item_breeno"), env);
+    statusCheckRow(card, StatusCheck.ITEM_MARKET, Lang.t("item_market"), env);
+    statusCheckRow(card, StatusCheck.ITEM_WATCH, Lang.t("item_watch"), env);
+    statusCheckRow(card, StatusCheck.ITEM_WARM, Lang.t("item_warm"), env);
 
     if (checkResult != null) {
       Views.Tone tone = viewsTone(checkResult.tone);
@@ -340,32 +342,31 @@ public final class MainActivity extends Activity {
       }
     }
 
-    if (statusLoading) Views.caption(card, "상태를 확인하는 중…");
+    if (statusLoading) Views.caption(card, Lang.t("status_loading_caption"));
 
     if (status != null && !status.rootOk) {
       // Keep the Shark-en guidance visible even when the su failure has a raw detail (e.g. the
       // Java "Cannot run program \"su\"" message before Shark-en is enabled).
-      String guide = "Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.";
+      String guide = StatusCheck.rootGuide();
       Views.callout(
           card,
           Views.Tone.DANGER,
-          "임시 루팅(su)이 필요해요",
+          Lang.t("status_root_needed_title"),
           statusReadError == null ? guide : guide + "\n" + statusReadError);
     } else if (statusReadError != null) {
-      Views.callout(card, Views.Tone.DANGER, "상태 확인 실패", statusReadError);
+      Views.callout(card, Views.Tone.DANGER, Lang.t("status_read_failed_title"), statusReadError);
     }
 
     if (status != null && !status.googleDisabled.isEmpty()) {
       Views.callout(
           card,
           Views.Tone.DANGER,
-          "HeyTap 앱스토어가 Google 앱을 비활성화했을 수 있어요",
-          "사용 중지된 Google 패키지: "
-              + TextUtils.join(", ", status.googleDisabled)
-              + "\nSETUP의 [Google 앱 사용 설정] 또는 [순정 복구] 뒤 다시 확인하세요.");
+          Lang.t("status_google_disabled_title"),
+          Lang.f(
+              "status_google_disabled_body", TextUtils.join(", ", status.googleDisabled)));
     }
-    Views.caption(card, "HeyTap 앱스토어 점검은 읽기 전용이에요. 백그라운드에서 다른 앱을 강제로 끄지 않아요.");
-    Views.caption(card, "각 항목을 누르면 그 항목만 다시 확인해요. 오른쪽 위 새로고침은 전체를 다시 읽어요.");
+    Views.caption(card, Lang.t("status_market_caption"));
+    Views.caption(card, Lang.t("status_refresh_caption"));
   }
 
   // ---------------------------------------------------------------- STATUS checklist helpers
@@ -376,7 +377,7 @@ public final class MainActivity extends Activity {
     boolean checking = item.equals(checkingItem);
     StatusCheck.Row row = StatusCheck.evaluate(item, status, env);
     Boolean on = checking ? null : row.on;
-    String value = checking ? "확인 중…" : row.pill;
+    String value = checking ? Lang.t("checking") : row.pill;
     Views.checkRow(card, label, on, value, checking, () -> onCheckItem(item));
   }
 
@@ -422,8 +423,8 @@ public final class MainActivity extends Activity {
   }
 
   private static String checkActionLabel(StatusCheck.Fix fix) {
-    if (fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) return "알림 설정 열기";
-    if (fix == StatusCheck.Fix.OPEN_MARKET_DETAILS) return "HeyTap 앱스토어 설정 열기";
+    if (fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) return Lang.t("fix_open_notification_settings");
+    if (fix == StatusCheck.Fix.OPEN_MARKET_DETAILS) return Lang.t("fix_open_market_settings");
     return null;
   }
 
@@ -464,11 +465,11 @@ public final class MainActivity extends Activity {
     Views.cardHeader(
         card,
         "SETUP",
-        "원클릭 설정 & 순정 복구",
-        "바꾸기 전에 현재 값을 /data/adb/padcts/backup.env에 저장하고, [순정 복구]로 그대로 되돌려요.");
+        Lang.t("setup_title"),
+        Lang.t("setup_summary"));
     if (busy) addBusyRow(card, busyText);
-    if (notice != null) Views.callout(card, Views.Tone.SUCCESS, "완료", notice);
-    if (problem != null) Views.callout(card, Views.Tone.DANGER, "문제가 생겼어요", problem);
+    if (notice != null) Views.callout(card, Views.Tone.SUCCESS, Lang.t("done_title"), notice);
+    if (problem != null) Views.callout(card, Views.Tone.DANGER, Lang.t("problem_title"), problem);
 
     boolean rooted = status != null && status.rootOk;
     boolean locked = busy || !rooted;
@@ -481,12 +482,14 @@ public final class MainActivity extends Activity {
     Button assistBtn =
         Views.primaryButton(
             row1,
-            assistantIsGoogle ? "✓ Google이 기본 어시스턴트" : "Google 기본 어시스턴트로 설정",
-            () -> runSetup("Google 기본 어시스턴트로 설정 중…", (repo, st) -> repo.applyAssistant(st)));
+            assistantIsGoogle ? Lang.t("setup_assistant_done") : Lang.t("setup_assistant_btn"),
+            () ->
+                runSetup(
+                    Lang.t("setup_assistant_busy"), (repo, st) -> repo.applyAssistant(st)));
     assistBtn.setEnabled(!locked && googleUsable && !assistantIsGoogle);
     assistBtn.setAlpha(assistBtn.isEnabled() ? 1f : 0.45f);
     if (!googleUsable && status != null) {
-      Views.caption(card, "Google 앱을 먼저 설치·사용 설정해야 어시스턴트로 지정할 수 있어요.");
+      Views.caption(card, Lang.t("setup_assistant_need_google"));
     }
 
     // 2) screen context toggle
@@ -495,10 +498,10 @@ public final class MainActivity extends Activity {
     Button screenBtn =
         Views.button(
             row2,
-            screenOn ? "화면 읽기 끄기" : "화면 읽기 켜기 (Assistant can see the screen)",
+            screenOn ? Lang.t("setup_screen_off_btn") : Lang.t("setup_screen_on_btn"),
             () ->
                 runSetup(
-                    screenOn ? "화면 읽기 끄는 중…" : "화면 읽기 켜는 중…",
+                    screenOn ? Lang.t("setup_screen_off_busy") : Lang.t("setup_screen_on_busy"),
                     (repo, st) -> repo.applyScreenContext(st, !screenOn)));
     screenBtn.setEnabled(!locked);
     screenBtn.setAlpha(!locked ? 1f : 0.45f);
@@ -508,7 +511,9 @@ public final class MainActivity extends Activity {
       LinearLayout rowG = Views.actions(card);
       Button gBtn =
           Views.primaryButton(
-              rowG, "Google 앱 사용 설정", () -> runSetup("Google 앱 사용 설정 중…", CtsRepository::enableGoogle));
+              rowG,
+              Lang.t("setup_google_enable_btn"),
+              () -> runSetup(Lang.t("setup_google_enable_busy"), CtsRepository::enableGoogle));
       gBtn.setEnabled(!locked);
       gBtn.setAlpha(!locked ? 1f : 0.45f);
     }
@@ -520,16 +525,18 @@ public final class MainActivity extends Activity {
     Button breenoBtn =
         Views.button(
             row3,
-            breenoDisabled ? "Breeno 다시 활성화" : "Breeno 비활성화",
+            breenoDisabled ? Lang.t("setup_breeno_enable_btn") : Lang.t("setup_breeno_disable_btn"),
             () ->
                 runSetup(
-                    breenoDisabled ? "Breeno 다시 활성화 중…" : "Breeno 비활성화 중…",
+                    breenoDisabled
+                        ? Lang.t("setup_breeno_enable_busy")
+                        : Lang.t("setup_breeno_disable_busy"),
                     (repo, st) ->
                         breenoDisabled ? repo.enableBreeno(st) : repo.disableBreeno(st)));
     breenoBtn.setEnabled(!locked && !breenoAbsent);
     breenoBtn.setAlpha(breenoBtn.isEnabled() ? 1f : 0.45f);
     if (breenoAbsent && status != null) {
-      Views.caption(card, "Breeno 앱(com.heytap.speechassist)이 없어 비활성화할 대상이 없어요. 삭제된 경우 하단 바 감지는 동작하지 않아요.");
+      Views.caption(card, Lang.t("setup_breeno_absent_caption"));
     }
 
     // 5) restore
@@ -537,14 +544,14 @@ public final class MainActivity extends Activity {
     LinearLayout row4 = Views.actions(card);
     Button restoreBtn =
         Views.dangerButton(
-            row4, "순정 복구 (저장된 초기값으로 되돌리기)", () -> runSetup("순정 복구 중…", CtsRepository::restoreStock));
+            row4,
+            Lang.t("setup_restore_btn"),
+            () -> runSetup(Lang.t("setup_restore_busy"), CtsRepository::restoreStock));
     restoreBtn.setEnabled(!locked && hasBackup);
     restoreBtn.setAlpha(restoreBtn.isEnabled() ? 1f : 0.45f);
     Views.caption(
         card,
-        hasBackup
-            ? "backup.env가 있어요. 어시스턴트·화면 읽기·Breeno 상태를 저장해 둔 값으로 되돌려요."
-            : "아직 저장된 초기값이 없어요. 위 설정을 바꾸면 자동으로 backup.env를 만들어요.");
+        hasBackup ? Lang.t("setup_backup_present") : Lang.t("setup_backup_absent"));
   }
 
   // ---------------------------------------------------------------- TRIGGERS
@@ -554,19 +561,21 @@ public final class MainActivity extends Activity {
     Views.cardHeader(
         card,
         "TRIGGERS",
-        "원탭 실행 · 빠른 설정 타일",
-        "su로 직접 호출하고, 거부되면 Google 핸드오프 → ASSIST → 검색 순서로 자동 대체해요.");
+        Lang.t("triggers_title"),
+        Lang.t("triggers_summary"));
 
     boolean rooted = status != null && status.rootOk;
     boolean googleUsable = status != null && status.googleUsable();
     boolean canTrigger = !busy && !triggering && rooted && googleUsable;
 
-    if (triggering) addBusyRow(card, TriggerRunner.kindLabel(triggeringKind) + " 실행 중…");
+    if (triggering) {
+      addBusyRow(card, Lang.f("trigger_running", TriggerRunner.kindLabel(triggeringKind)));
+    }
     if (triggerHeadline != null && !triggerHeadline.isEmpty()) {
       Views.callout(
           card,
           triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING,
-          triggerSucceeded ? "호출 결과" : "호출 실패",
+          Lang.t(triggerSucceeded ? "trigger_result_title" : "trigger_fail_title"),
           triggerHeadline);
     }
     if (triggerOutput != null && !triggerOutput.isEmpty()) {
@@ -574,99 +583,94 @@ public final class MainActivity extends Activity {
     }
     SharedPreferences prefs = getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
     String last = prefs.getString(TriggerRunner.KEY_LAST_TRIGGER, null);
-    if (last != null) Views.caption(card, "마지막 실행: " + last);
+    if (last != null) Views.caption(card, Lang.f("last_trigger_caption", last));
 
     LinearLayout row = Views.actions(card);
     Button ctsBtn =
-        Views.primaryButton(row, "서클 투 서치 테스트", () -> runTrigger(TriggerPlan.KIND_CTS));
+        Views.primaryButton(row, Lang.t("test_cts_btn"), () -> runTrigger(TriggerPlan.KIND_CTS));
     ctsBtn.setEnabled(canTrigger);
     ctsBtn.setAlpha(canTrigger ? 1f : 0.45f);
     Button gemBtn =
-        Views.button(row, "제미나이 테스트", () -> runTrigger(TriggerPlan.KIND_GEMINI));
+        Views.button(row, Lang.t("test_gemini_btn"), () -> runTrigger(TriggerPlan.KIND_GEMINI));
     gemBtn.setEnabled(canTrigger);
     gemBtn.setAlpha(canTrigger ? 1f : 0.45f);
     if (!rooted) {
-      Views.caption(card, "임시 루팅(su)을 허용하면 테스트할 수 있어요.");
+      Views.caption(card, Lang.t("trigger_need_root"));
     } else if (!googleUsable) {
-      Views.caption(card, "Google 앱을 사용 설정해야 실행할 수 있어요.");
+      Views.caption(card, Lang.t("trigger_need_google"));
     } else {
-      Views.caption(card, "화면이 켜져 있고 잠금이 해제된 상태에서 실행하세요. 결과는 '요청 전달됨'이며 실제 화면 표시는 기기에서 확인해야 해요.");
+      Views.caption(card, Lang.t("trigger_hint"));
     }
 
     Views.divider(card);
-    Views.heading(card, "빠른 설정 타일 추가");
-    Views.body(
-        card,
-        "알림 패널을 내리고 편집(연필) → '서클 투 서치 (CTS)'와 '제미나이' 타일을 끌어다 놓으세요. 타일을 누르면 알림 패널이 접힌 뒤 실행돼요.");
-    Views.caption(card, "타일은 알림 패널을 내리는 시스템 동작(startActivityAndCollapse)을 거쳐 잠금 화면에서는 해제를 먼저 요청해요.");
+    Views.heading(card, Lang.t("tile_add_heading"));
+    Views.body(card, Lang.t("tile_add_body"));
+    Views.caption(card, Lang.t("tile_add_caption"));
 
     Views.divider(card);
-    Views.heading(card, "Breeno 로그 감시 (선택 · 기본 꺼짐)");
-    Views.body(
-        card,
-        "su로 `logcat -b system`을 읽어 하단 바 길게 누르기(Breeno 비활성 상태)와 전원 버튼 길게 누르기를 감지하면 각각 서클 투 서치와 제미나이를 실행해요. ADB READ_LOGS 재승인도, system_server 훅도 없어요.");
+    Views.heading(card, Lang.t("watch_heading"));
+    Views.body(card, Lang.t("watch_body"));
     if (status != null && Commands.BREENO_ENABLED.equals(status.breenoState)) {
       Views.callout(
           card,
           Views.Tone.WARNING,
-          "하단 바 감지는 Breeno가 비활성일 때만 동작해요",
-          "Breeno가 활성 상태면 실패 로그가 남지 않아요. 전원 버튼 길게 누르기 감지는 Breeno 상태와 무관하게 동작합니다. [Breeno 비활성화]를 누른 뒤 감시를 켜세요.");
+          Lang.t("watch_breeno_active_title"),
+          Lang.t("watch_breeno_active_body"));
     } else if (status != null && status.breenoAbsent()) {
       Views.callout(
           card,
           Views.Tone.WARNING,
-          "Breeno가 삭제되어 있어요",
-          "하단 바 길게 누르기 감지는 불가능하고 전원 버튼 길게 누르기 감지만 동작해요.");
+          Lang.t("watch_breeno_absent_title"),
+          Lang.t("watch_breeno_absent_body"));
     }
     if (status != null && watcherRunning(status)) {
       Views.callout(
           card,
           Views.Tone.SUCCESS,
-          "감시가 실행 중이에요",
-          "알림의 [끄기] 또는 아래 버튼으로 한 번에 끌 수 있어요.");
+          Lang.t("watch_running_title"),
+          Lang.t("watch_running_body"));
     }
     String lastEvent = prefs.getString(WatcherService.KEY_LAST_EVENT, null);
-    if (lastEvent != null) Views.caption(card, "감시 기록: " + lastEvent);
+    if (lastEvent != null) Views.caption(card, Lang.f("watch_last_event_caption", lastEvent));
 
     LinearLayout watchRow = Views.actions(card);
     final boolean watching = watcherRunning(status);
     Button watchBtn =
         watching
-            ? Views.dangerButton(watchRow, "Breeno 로그 감시 끄기", () -> onWatchToggle(true))
-            : Views.primaryButton(watchRow, "Breeno 로그 감시 켜기", () -> onWatchToggle(false));
+            ? Views.dangerButton(watchRow, Lang.t("watch_stop_btn"), () -> onWatchToggle(true))
+            : Views.primaryButton(watchRow, Lang.t("watch_start_btn"), () -> onWatchToggle(false));
     boolean watchEnabled = !busy && !watchBusy && status != null && status.rootOk;
     watchBtn.setEnabled(watchEnabled);
     watchBtn.setAlpha(watchEnabled ? 1f : 0.45f);
-    Views.caption(
-        card,
-        "감시는 화면이 켜져 있고 잠금이 해제됐을 때만 실행해요. 최근 앱 '모두 닫기'로 Google이 종료되면 첫 호출이 비어 보일 수 있어요.");
+    Views.caption(card, Lang.t("watch_caption"));
   }
 
   // ---------------------------------------------------------------- RECENTS
 
   private void buildRecentsCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "RECENTS", "최근 앱에서 숨기기 (기본 꺼짐)", null);
+    Views.cardHeader(card, "RECENTS", Lang.t("recents_title"), null);
 
     final boolean hide = RecentAppsHider.isEnabled(this);
-    Views.statusRow(card, "최근 앱 숨기기", hide, hide ? "켜짐" : "꺼짐");
+    Views.statusRow(
+        card,
+        Lang.t("recents_row_label"),
+        hide,
+        hide ? Lang.t("pill_on") : Lang.t("pill_off"));
     if (recentsProblem != null) {
-      Views.callout(card, Views.Tone.WARNING, "최근 앱 설정을 적용하지 못했어요", recentsProblem);
+      Views.callout(
+          card, Views.Tone.WARNING, Lang.t("recents_apply_failed_title"), recentsProblem);
     }
 
     LinearLayout row = Views.actions(card);
     if (hide) {
-      Views.button(row, "최근 앱 숨기기 끄기", () -> onHideToggle(false));
+      Views.button(row, Lang.t("recents_disable_btn"), () -> onHideToggle(false));
     } else {
-      Views.primaryButton(row, "최근 앱 숨기기 켜기", () -> onHideToggle(true));
+      Views.primaryButton(row, Lang.t("recents_enable_btn"), () -> onHideToggle(true));
     }
 
-    Views.body(
-        card,
-        "최근 앱(작업 전환) 화면에서 숨겨 실수로 밀어 끄는 걸 줄여 줍니다. 일부 기기는 백그라운드 유지를 위해 배터리 최적화 제외·자동 실행 허용을 함께 권장합니다.");
-    Views.caption(
-        card,
-        "켜면 이 화면(PadCTS)의 작업이 최근 앱 목록에서 빠지고, 끄면 다시 나타나요. 최근 앱 표시만 바꾸는 설정이며 백그라운드 종료를 막아 주지는 않아요.");
+    Views.body(card, Lang.t("recents_body"));
+    Views.caption(card, Lang.t("recents_caption"));
   }
 
   /** Applies the saved "최근 앱에서 숨기기" choice to this screen's task and records any error. */
@@ -674,7 +678,7 @@ public final class MainActivity extends Activity {
     RecentAppsHider.Result result = RecentAppsHider.apply(this);
     String next = result.error;
     if (next == null && result.applied == 0 && RecentAppsHider.isEnabled(this)) {
-      next = "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 적용하지 못했어요.";
+      next = Lang.t("recents_task_not_found_apply");
     }
     boolean changed = !TextUtils.equals(next, recentsProblem);
     recentsProblem = next;
@@ -683,7 +687,7 @@ public final class MainActivity extends Activity {
 
   private void onHideToggle(boolean enable) {
     if (!RecentAppsHider.setEnabled(this, enable)) {
-      recentsProblem = "최근 앱 숨기기 설정을 저장하지 못했어요.";
+      recentsProblem = Lang.t("recents_save_failed");
       render();
       return;
     }
@@ -692,8 +696,8 @@ public final class MainActivity extends Activity {
     if (err == null && result.applied == 0) {
       err =
           enable
-              ? "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 적용하지 못했어요."
-              : "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 해제하지 못했어요.";
+              ? Lang.t("recents_task_not_found_apply")
+              : Lang.t("recents_task_not_found_disable");
     }
     recentsProblem = err;
     render();
@@ -703,11 +707,7 @@ public final class MainActivity extends Activity {
 
   private void buildIconCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
-    Views.cardHeader(
-        card,
-        "ICON",
-        "앱 아이콘",
-        "마음에 드는 아이콘을 누르면 런처에 바로 반영돼요.");
+    Views.cardHeader(card, "ICON", Lang.t("icon_title"), Lang.t("icon_summary"));
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
@@ -718,18 +718,16 @@ public final class MainActivity extends Activity {
       Views.iconChoiceCell(
           row,
           iconPreviewRes(option.id),
-          option.label,
+          option.label(),
           selected,
           () -> onIconChoice(option.id));
     }
     if (iconProblem != null) {
-      Views.callout(card, Views.Tone.WARNING, "아이콘을 바꾸지 못했어요", iconProblem);
+      Views.callout(card, Views.Tone.WARNING, Lang.t("icon_switch_failed_title"), iconProblem);
     } else if (iconNotice != null) {
-      Views.callout(card, Views.Tone.SUCCESS, "앱 아이콘을 바꿨어요", iconNotice);
+      Views.callout(card, Views.Tone.SUCCESS, Lang.t("icon_switched_title"), iconNotice);
     }
-    Views.caption(
-        card,
-        "지금은 " + IconChoice.label(iconChoice) + " 아이콘을 쓰고 있어요. 선택은 이 기기에 저장돼요.");
+    Views.caption(card, Lang.f("icon_current_caption", IconChoice.label(iconChoice)));
     Views.caption(card, IconChoice.launcherDelayNote());
   }
 
@@ -766,8 +764,51 @@ public final class MainActivity extends Activity {
       // Re-read what the system actually has saved instead of guessing after a partial failure.
       iconChoice = LauncherIcons.selected(this);
       iconNotice = null;
-      iconProblem = result.error == null ? "아이콘을 바꾸지 못했어요." : result.error;
+      iconProblem = result.error == null ? Lang.t("icon_err_switch_generic") : result.error;
     }
+    render();
+  }
+
+  // ---------------------------------------------------------------- LANGUAGE (v0.2.2)
+
+  /**
+   * "LANGUAGE · language" card: Auto (device language) plus the six supported languages, each
+   * shown by its own endonym. Tapping saves the choice in the shared ui preferences and applies it
+   * immediately through a plain re-render (no activity recreation). Guarded while a setup script,
+   * trigger plan or watch toggle is in flight, like the theme and icon switches.
+   */
+  private void buildLanguageCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "LANGUAGE", Lang.t("lang_title"), Lang.t("lang_summary"));
+    final String saved = Languages.saved(this);
+    LinearLayout autoRow = Views.actions(card);
+    Views.langChoiceCell(
+        autoRow,
+        Lang.t("lang_auto"),
+        Lang.AUTO.equals(saved),
+        () -> onLanguageChoice(Lang.AUTO));
+    for (int start = 0; start < Lang.SUPPORTED.size(); start += 3) {
+      LinearLayout row = new LinearLayout(this);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+      rp.setMargins(0, Views.dp(this, 12), 0, 0);
+      card.addView(row, rp);
+      for (int i = start; i < start + 3 && i < Lang.SUPPORTED.size(); i++) {
+        final String code = Lang.SUPPORTED.get(i);
+        Views.langChoiceCell(
+            row, Lang.displayName(code), code.equals(saved), () -> onLanguageChoice(code));
+      }
+    }
+    Views.caption(card, Lang.t("lang_saved_caption"));
+  }
+
+  private void onLanguageChoice(final String choice) {
+    // Language switch is a plain re-render, but never while a su action/trigger/watch toggle is
+    // in flight (their callbacks would be lost or shown in the old language).
+    if (busy || triggering || watchBusy) return;
+    final String normalized = Lang.normalizeChoice(choice);
+    Languages.save(this, normalized);
+    Lang.setLanguage(Lang.resolve(normalized, Languages.deviceLocale(this)));
     render();
   }
 
@@ -775,48 +816,27 @@ public final class MainActivity extends Activity {
 
   private void buildGuideCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "GUIDE", "Shark-en 임시 루팅 3단계", null);
-    Views.body(
-        card,
-        "1  Shark-en v2.6.1로 임시 루팅(KernelSU v3.3.1)하고, KernelSU 알림에서 PadCTS의 su 요청을 허용하세요.");
-    Views.body(
-        card,
-        "2  SETUP에서 [Google 기본 어시스턴트로 설정]과 [화면 읽기 켜기]를 누르세요. 감시를 쓸 거면 [Breeno 비활성화]도 누릅니다(초기값은 자동 백업).");
-    Views.body(
-        card,
-        "3  TRIGGERS에서 두 버튼을 테스트하고, 알림 패널 편집에서 '서클 투 서치 (CTS)'·'제미나이' 타일을 추가하세요.");
+    Views.cardHeader(card, "GUIDE", Lang.t("guide_title"), null);
+    Views.body(card, Lang.t("guide_step1"));
+    Views.body(card, Lang.t("guide_step2"));
+    Views.body(card, Lang.t("guide_step3"));
 
     Views.callout(
-        card,
-        Views.Tone.WARNING,
-        "정직한 한계",
-        "하단 제스처 바 길게 누르기·전원 버튼 하드웨어 가로채기는 Vector 훅 없이는 OS가 막아 두었으며, 빠른 설정 타일·원탭·Breeno 로그 감시로 안전하게 대체합니다.");
+        card, Views.Tone.WARNING, Lang.t("guide_limit_title"), Lang.t("guide_limit_body"));
 
     Views.callout(
         card,
         Views.Tone.INFO,
-        "실기기 검증 전 빌드예요",
-        "OPD2515 · ColorOS 17 실기기에서 아직 확인하지 않았어요. 직접 호출(showSessionFromSession)과 로그 패턴은 JngVedere/OPD2515_CST가 OPD2515에서 관찰한 방식을 근거로 하며, 이 앱에서의 동작은 기기에서 확인이 필요해요.");
+        Lang.t("guide_preverify_title"),
+        Lang.t("guide_preverify_body"));
 
-    LinearLayout more = Views.disclosure(card, "알아두면 좋은 점", "guide.notes", false);
-    Views.caption(
-        more,
-        "• 직접 호출은 su로 app_process(helper dex)를 실행해 시스템 voiceinteraction 서비스에 showSessionFromSession을 요청해요. Xposed·Vector·Zygisk·런처 훅은 전혀 쓰지 않아요.");
-    Views.caption(
-        more,
-        "• 직접 호출이 거부되면 CTS는 Google 핸드오프 → ASSIST → Google 검색, 제미나이는 Google 음성 검색 → ASSIST → Gemini 앱 → Google 검색 순서로 대체해요.");
-    Views.caption(
-        more,
-        "• Lens·Search Live 딥링크는 이 ROM에서 스스로 닫혀 대체 경로에서 뺐어요(참고 앱 실기기 관찰).");
-    Views.caption(
-        more,
-        "• 작업 파일은 /data/adb/padcts/ 에만 저장돼요: padcts.sh, trigger-helper.dex, backup.env, watch.pid.");
-    Views.caption(
-        more,
-        "• OpdCTS 등 다른 감시 앱과 동시에 켜면 같은 동작이 두 번 실행될 수 있어요.");
-    Views.caption(
-        more,
-        "• /system 파티션은 수정하지 않아요. 완전 재부팅하면 임시 루팅과 함께 su 기능이 모두 풀려요.");
+    LinearLayout more = Views.disclosure(card, Lang.t("guide_notes_title"), "guide.notes", false);
+    Views.caption(more, Lang.t("guide_notes_1"));
+    Views.caption(more, Lang.t("guide_notes_2"));
+    Views.caption(more, Lang.t("guide_notes_3"));
+    Views.caption(more, Lang.t("guide_notes_4"));
+    Views.caption(more, Lang.t("guide_notes_5"));
+    Views.caption(more, Lang.t("guide_notes_6"));
   }
 
   // ---------------------------------------------------------------- actions
@@ -980,7 +1000,7 @@ public final class MainActivity extends Activity {
             CtsRepository.ReadResult rr = repo.readStatus();
             if (!rr.status.rootOk) {
               p =
-                  "임시 루팅(su)을 허용해야 실행할 수 있어요."
+                  Lang.t("error_need_root")
                       + (rr.error == null ? "" : " (" + rr.error + ")");
             } else {
               CtsRepository.ActionResult r = action.run(repo, rr.status);
@@ -988,7 +1008,7 @@ public final class MainActivity extends Activity {
               else p = r.detail;
             }
           } catch (Throwable t) {
-            p = "실행 중 오류: " + (t.getMessage() == null ? t.toString() : t.getMessage());
+            p = Lang.f("error_run_failed", t.getMessage() == null ? t.toString() : t.getMessage());
           }
           CtsRepository.ReadResult after = null;
           try {
@@ -1024,7 +1044,7 @@ public final class MainActivity extends Activity {
     TriggerRunner.trigger(
         this,
         kind,
-        "앱",
+        Lang.t("source_app"),
         outcome -> {
           if (!alive()) return;
           triggering = false;
@@ -1079,7 +1099,7 @@ public final class MainActivity extends Activity {
                     status = result.status;
                     statusReadError = result.error;
                   }
-                  if (err != null) problem = "감시를 끄는 중 오류: " + err;
+                  if (err != null) problem = Lang.f("error_watch_stop_failed", err);
                   render();
                 });
           });
@@ -1091,12 +1111,12 @@ public final class MainActivity extends Activity {
     notice = null;
     problem = null;
     if (!status.rootOk) {
-      problem = "임시 루팅(su)을 허용해야 감시를 켤 수 있어요.";
+      problem = Lang.t("error_watch_need_root");
       render();
       return;
     }
     if (!status.googleUsable()) {
-      problem = "Google 앱을 먼저 사용 설정해야 감시를 켤 수 있어요.";
+      problem = Lang.t("error_watch_need_google");
       render();
       return;
     }
@@ -1203,7 +1223,7 @@ public final class MainActivity extends Activity {
     if (notifRequestForWatch) {
       notifRequestForWatch = false;
       if (!granted) {
-        problem = "알림 권한이 없으면 감시 알림이 보이지 않을 수 있어요. 감시는 계속 실행할 수 있습니다.";
+        problem = Lang.t("notif_missing_watch_warning");
       }
       startWatch();
       return;
@@ -1225,7 +1245,7 @@ public final class MainActivity extends Activity {
       // background in the same moment); report it instead of crashing.
       watchBusy = false;
       String msg = t.getMessage() == null ? t.toString() : t.getMessage();
-      problem = "감시 서비스를 시작하지 못했어요: " + msg;
+      problem = Lang.f("error_watch_start_failed", msg);
       render();
       return;
     }

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Default (no locale qualifier) is English: unsupported device locales fall back to English,
+     matching Lang.FALLBACK. Each supported locale overrides the tile labels below. -->
 <resources>
   <string name="app_name">PadCTS</string>
-  <string name="tile_cts">서클 투 서치 (CTS)</string>
-  <string name="tile_gemini">제미나이</string>
-  <string name="watch_channel">PadCTS 감시</string>
+  <string name="tile_cts">Circle to Search (CTS)</string>
+  <string name="tile_gemini">Gemini</string>
+  <string name="watch_channel">PadCTS watch</string>
+  <string name="watch_channel_desc">Breeno and power-button log watcher status</string>
 </resources>

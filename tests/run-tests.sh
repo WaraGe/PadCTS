@@ -24,6 +24,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/WarmClient.java \
   src/dev/warage/padcts/StatusCheck.java \
   src/dev/warage/padcts/IconChoice.java \
+  src/dev/warage/padcts/Lang.java \
   tests/dev/warage/padcts/PadCtsTest.java
 
 echo "== Running JVM unit tests =="

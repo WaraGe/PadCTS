@@ -13,6 +13,8 @@ import java.util.List;
  * activity, the {@code CLASSIC_GSA_VOICE_SEARCH} action and {@code GLOBAL_SEARCH} are its verified
  * Google entry points. The Lens / Search Live deep links close themselves on this ROM (noted in
  * its GoogleAction.java), so they are intentionally not used as fallbacks.
+ *
+ * <p>Every user-visible label and result line is localized through {@link Lang} (v0.2.2).
  */
 public final class TriggerPlan {
   public static final String KIND_CTS = "cts", KIND_GEMINI = "gemini";
@@ -60,6 +62,11 @@ public final class TriggerPlan {
 
   private TriggerPlan() {}
 
+  /** Localized display name of a trigger kind ("Circle to Search" / "Gemini"). */
+  public static String kindLabel(String kind) {
+    return Lang.t(KIND_GEMINI.equals(kind) ? "kind_gemini" : "kind_cts");
+  }
+
   public static List<Step> forKind(String kind, Input in) {
     if (KIND_CTS.equals(kind)) return forCts(in);
     if (KIND_GEMINI.equals(kind)) return forGemini(in);
@@ -69,19 +76,19 @@ public final class TriggerPlan {
   public static List<Step> forCts(Input in) {
     List<Step> steps = new ArrayList<>();
     if (in.helperPresent && in.googleMayReceiveAssist) {
-      steps.add(direct(KIND_CTS, "Google 음성 세션 직접 호출 (CTS)"));
+      steps.add(direct(KIND_CTS, Lang.t("step_direct_cts")));
     }
     if (in.googleInstalled) {
       steps.add(
           new Step(
               STEP_HANDOFF,
-              "Google 핸드오프 액티비티",
+              Lang.t("step_handoff"),
               "am start --user 0 -n " + RootRunner.q(Commands.GSA_HANDOFF) + NEW_TASK,
               false));
       steps.add(
           new Step(
               STEP_ASSIST,
-              "시스템 어시스턴트(ASSIST)",
+              Lang.t("step_assist"),
               "am start --user 0 -a " + RootRunner.q("android.intent.action.ASSIST") + NEW_TASK,
               false));
       steps.add(searchStep());
@@ -92,13 +99,13 @@ public final class TriggerPlan {
   public static List<Step> forGemini(Input in) {
     List<Step> steps = new ArrayList<>();
     if (in.helperPresent && in.googleMayReceiveAssist) {
-      steps.add(direct(KIND_GEMINI, "Google 음성 세션 직접 호출 (제미나이)"));
+      steps.add(direct(KIND_GEMINI, Lang.t("step_direct_gemini")));
     }
     if (in.googleInstalled) {
       steps.add(
           new Step(
               STEP_VOICE,
-              "Google 음성 검색",
+              Lang.t("step_voice"),
               "am start --user 0 -a "
                   + RootRunner.q(Commands.GOOGLE + ".action.CLASSIC_GSA_VOICE_SEARCH")
                   + " -p "
@@ -108,7 +115,7 @@ public final class TriggerPlan {
       steps.add(
           new Step(
               STEP_ASSIST,
-              "시스템 어시스턴트(ASSIST)",
+              Lang.t("step_assist"),
               "am start --user 0 -a " + RootRunner.q("android.intent.action.ASSIST") + NEW_TASK,
               false));
     }
@@ -116,7 +123,7 @@ public final class TriggerPlan {
       steps.add(
           new Step(
               STEP_BARD,
-              "Gemini 앱",
+              Lang.t("step_bard"),
               "monkey -p " + RootRunner.q(Commands.BARD) + " -c android.intent.category.LAUNCHER 1",
               false));
     }
@@ -133,7 +140,7 @@ public final class TriggerPlan {
   private static Step searchStep() {
     return new Step(
         STEP_SEARCH,
-        "Google 검색",
+        Lang.t("step_search"),
         "am start --user 0 -a "
             + RootRunner.q("android.search.action.GLOBAL_SEARCH")
             + " -p "
@@ -154,36 +161,40 @@ public final class TriggerPlan {
   }
 
   /**
-   * Route family shown next to the elapsed time (v0.2): the resident warm helper ("빠른 호출"),
-   * the one-shot direct call ("기본 호출") or any am start / monkey fallback ("폴백").
+   * Route family shown next to the elapsed time (v0.2): the resident warm helper (fast call), the
+   * one-shot direct call (direct call) or any am start / monkey fallback. Localized.
    */
   public static String pathLabel(String viaId) {
     if (viaId == null) return null;
-    if (STEP_WARM.equals(viaId)) return "빠른 호출";
-    if (STEP_DIRECT.equals(viaId)) return "기본 호출";
-    return "폴백";
+    if (STEP_WARM.equals(viaId)) return Lang.t("route_warm");
+    if (STEP_DIRECT.equals(viaId)) return Lang.t("route_direct");
+    return Lang.t("route_fallback");
   }
 
   /**
    * One-line result for the trigger callout and the last-trigger summary, e.g.
-   * "제미나이 호출 완료 · 12ms (빠른 호출)". Failures keep the elapsed time when a call was tried.
+   * "Gemini call complete · 12ms (Fast call)" in English or the Korean equivalent. Failures keep
+   * the elapsed time when a call was tried.
    */
   public static String outcomeHeadline(
       String kind, boolean success, String viaId, long elapsedMs) {
-    String name = KIND_GEMINI.equals(kind) ? "제미나이" : "서클 투 서치";
+    String name = kindLabel(kind);
     long ms = Math.max(0L, elapsedMs);
     if (!success) {
-      return elapsedMs > 0 ? name + " 호출 실패 · " + ms + "ms" : name + " 실행 실패";
+      return elapsedMs > 0
+          ? Lang.f("outcome_fail_ms", name, ms)
+          : Lang.f("outcome_fail", name);
     }
     String path = pathLabel(viaId);
-    String head = name + " 호출 완료 · " + ms + "ms";
-    return path == null ? head : head + " (" + path + ")";
+    return path == null
+        ? Lang.f("outcome_ok", name, ms)
+        : Lang.f("outcome_ok_path", name, ms, path);
   }
 
   /** Label of the warm fast-path step for toasts, logs and the last-trigger summary. */
   public static String warmLabel(String kind) {
-    if (KIND_GEMINI.equals(kind)) return "상주 헬퍼 직접 호출 (제미나이)";
-    if (KIND_CTS.equals(kind)) return "상주 헬퍼 직접 호출 (CTS)";
+    if (KIND_GEMINI.equals(kind)) return Lang.t("warm_label_gemini");
+    if (KIND_CTS.equals(kind)) return Lang.t("warm_label_cts");
     throw new IllegalArgumentException("unknown trigger kind: " + kind);
   }
 

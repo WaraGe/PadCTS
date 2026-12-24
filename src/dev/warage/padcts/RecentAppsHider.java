@@ -66,14 +66,14 @@ final class RecentAppsHider {
     try {
       am = activity.getSystemService(ActivityManager.class);
     } catch (RuntimeException e) {
-      return new Result(0, "활동 관리자를 사용할 수 없어요: " + message(e));
+      return new Result(0, Lang.f("recents_err_no_am", message(e)));
     }
-    if (am == null) return new Result(0, "활동 관리자를 사용할 수 없어요.");
+    if (am == null) return new Result(0, Lang.t("recents_err_no_am_generic"));
     final List<ActivityManager.AppTask> tasks;
     try {
       tasks = am.getAppTasks();
     } catch (RuntimeException e) {
-      return new Result(0, "최근 앱 목록을 읽지 못했어요: " + message(e));
+      return new Result(0, Lang.f("recents_err_read_failed", message(e)));
     }
     if (tasks == null) return new Result(0, null);
     final int ownTaskId = activity.getTaskId();
@@ -103,9 +103,9 @@ final class RecentAppsHider {
         task.setExcludeFromRecents(hide);
         applied++;
       } catch (SecurityException e) {
-        error = "최근 앱 숨기기 권한이 없어요: " + message(e);
+        error = Lang.f("recents_err_no_permission", message(e));
       } catch (RuntimeException e) {
-        error = "최근 앱 설정을 바꾸지 못했어요: " + message(e);
+        error = Lang.f("recents_err_change_failed", message(e));
       }
     }
     return new Result(applied, error);

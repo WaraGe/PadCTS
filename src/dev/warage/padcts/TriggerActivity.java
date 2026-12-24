@@ -30,6 +30,7 @@ public final class TriggerActivity extends Activity {
   @Override
   protected void onCreate(Bundle state) {
     super.onCreate(state);
+    Languages.apply(this);
     if (state != null && state.getBoolean(KEY_FIRED, false)) {
       // A configuration change (rotation, night mode, font scale) recreated the trampoline after
       // this launch had already started its trigger. The worker keeps running in the old
@@ -84,7 +85,7 @@ public final class TriggerActivity extends Activity {
     TriggerRunner.trigger(
         this,
         k,
-        "타일",
+        Lang.t("source_tile"),
         outcome -> {
           Toast.makeText(
                   getApplicationContext(),

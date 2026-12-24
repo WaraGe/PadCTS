@@ -1,5 +1,7 @@
 # PadCTS
 
+**한국어** | [English](docs/README.en.md) | [中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Русский](docs/README.ru.md) | [ไทย](docs/README.th.md)
+
 <img src="docs/icon.png" width="108" align="right" alt="PadCTS 아이콘" style="border-radius:24px;">
 
 OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서클 투 서치(Circle to Search)와 제미나이를 실행하는** 경량 안드로이드 앱입니다.
@@ -11,13 +13,14 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기. 감시를 켜면 **상주(워밍업) 헬퍼**(`padcts.sh warm`, 단일 `app_process`)가 `IVoiceInteractionManagerService` 바인더를 미리 잡아 두어, 감지 순간 파이프 한 줄로 바로 호출합니다(감시 끄기·세대 교체 시 파이프 EOF + `warm.pid` 검증으로 고아 없이 종료).
 - **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
 - **앱 아이콘 5종 선택 (v0.2.1)** — `ICON · 앱 아이콘` 카드의 미리보기 5종(**앰버**·**인디고**·**오로라**·**티타늄**·**바이올렛**) 중 하나를 누르면 `<activity-alias>` 5개를 `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`으로 전환해 런처 아이콘을 바꿉니다. 선택한 별칭을 먼저 켜고 나머지 4개를 꺼서 아이콘이 사라지는 순간이 없고, 선택값은 `ui` SharedPreferences(`icon`)에 저장됩니다. 전환 중 `MainActivity` 작업(`taskId`)·타일·`TriggerActivity`·감시 서비스는 그대로 유지됩니다.
+- **6개 언어 지원 (v0.2.2)** — 앱 UI 전체를 **한국어·English·中文·日本語·Русский·ไทย** 6개 언어로 제공합니다. `LANGUAGE · 언어` 카드에서 `자동 (기기 언어)` 또는 6개 언어를 각 언어명으로 골라 바로 바꿀 수 있고(`ui` SharedPreferences의 `lang` 키), 자동은 기기 로케일을 따르며 **미지원 언어는 English로 폴백**합니다(`zh-CN`/`zh-TW`는 모두 `zh`). 순수 Java `Lang.java`에 번역 테이블을 중앙화했고, 빠른 설정 타일 라벨·알림·토스트까지 로컬라이즈됩니다. GitHub 문서도 5개 언어 번역을 추가했습니다.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별)에 4종 변형을 더했습니다.
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.1** (실기기 검증 전 prerelease · 앱 아이콘 5종 선택 빌드)
+버전: **v0.2.2** (실기기 검증 전 prerelease · 6개 언어 지원 빌드)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → **`v0.2.1`(15)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → **`v0.2.2`(16)**.
 
 ---
 
@@ -49,6 +52,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그 + **호출 소요 ms·경로 콜아웃**) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
 | RECENTS · 최근 앱에서 숨기기 | 최근 앱 숨기기(켜짐/꺼짐, 기본 꺼짐) · 최근 앱 숨기기 켜기/끄기 · 안내 문구 |
 | ICON · 앱 아이콘 (v0.2.1) | 미리보기 5종(앰버·인디고·오로라·티타늄·바이올렛) 선택 · 선택됨 테두리/체크 배지 · 반영 지연 안내 |
+| LANGUAGE · 언어 (v0.2.2) | `자동 (기기 언어)` · `한국어` · `English` · `中文` · `日本語` · `Русский` · `ไทย` — 탭 즉시 저장·적용(진행 중 작업 가드) |
 | GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
 
 ---
@@ -121,7 +125,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 693체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 803체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -130,9 +134,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.1.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.1.apk
-zipalign -c 4 PadCTS-0.2.1.apk
+  --out PadCTS-0.2.2.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
+zipalign -c 4 PadCTS-0.2.2.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -140,7 +144,7 @@ zipalign -c 4 PadCTS-0.2.1.apk
 `ci/build.yml`은 `.github/workflows/build.yml`로 복사해 쓰는 워크플로 사본입니다(GitHub 연결 앱 토큰에 `workflows` 권한이 없으면 GitHub 웹 UI에서 한 번 복사해 넣어 주세요).
 
 - **test-and-build**: JVM/셸 테스트 → API 35 빌드 → 권한 최소성 검증 → (시크릿 있으면) 릴리스 서명 → 아티팩트 업로드
-- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)가 `script: bash ci/emulator-smoke.sh` 한 줄로 스모크 스크립트를 실행(이 액션은 다중 줄 `script:`를 줄마다 별도 `sh -c`로 쪼개므로 파일로 분리) → APK 설치 → 실행 직전 `logcat`/crash 버퍼 비움 → `MainActivity` 실행 → 5초 뒤 PID 생존 → 스크롤하며 `uiautomator` 덤프 병합해 한국어 카드 문구 검증 → `ui-home.png`·`ui-scrolled.png` → **PadCTS(`dev.warage.padcts`) 패키지의** crash/FATAL만 실패로 판정 → 실패 시에도 `trap`으로 `logcat.txt`·`logcat-crash.txt`·`ui-fail.png` 수집 → 아티팩트 업로드
+- **ui-smoke-test (Android Emulator)**: `reactivecircus/android-emulator-runner@v2` (API 34, `x86_64`, `google_apis`, `-no-window -no-audio -no-boot-anim -gpu swiftshader_indirect`)가 `script: bash ci/emulator-smoke.sh` 한 줄로 스모크 스크립트를 실행(이 액션은 다중 줄 `script:`를 줄마다 별도 `sh -c`로 쪼개므로 파일로 분리) → APK 설치 → 실행 직전 `logcat`/crash 버퍼 비움 → `MainActivity` 실행 → 5초 뒤 PID 생존 → 스크롤하며 `uiautomator` 덤프 병합해 카드 문구를 **한국어|English 쌍**으로 검증(에뮬레이터 기본 `en-US`와 `ko` 로케일 모두 통과, `LANGUAGE`·6개 자기 언어명 포함) → `ui-home.png`·`ui-scrolled.png` → **PadCTS(`dev.warage.padcts`) 패키지의** crash/FATAL만 실패로 판정 → 실패 시에도 `trap`으로 `logcat.txt`·`logcat-crash.txt`·`ui-fail.png` 수집 → 아티팩트 업로드
 
 저장소 시크릿에 `PADCTS_KEYSTORE_BASE64`, `PADCTS_KEYSTORE_PASSWORD`, `PADCTS_KEY_ALIAS`, `PADCTS_KEY_PASSWORD`가 있으면 서명 APK까지 만듭니다(없으면 CI 스모크 테스트용 임시 키로 서명). **키스토어와 비밀번호는 절대 커밋하지 마세요.**
 
@@ -155,6 +159,17 @@ zipalign -c 4 PadCTS-0.2.1.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.2)
+
+- **6개 언어 지원 빌드**: `dev.warage.padcts` v0.2.2 (versionCode 16), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **순수 Java `Lang.java` (v0.2.2)**: `ko`·`en`·`zh`·`ja`·`ru`·`th` 6개 언어 번역 테이블(300여 키)과 자동 감지/수동 우선 로직. 저장값이 없거나 `system`이면 기기 로케일을 따르고 `ko`/`en`/`zh`(`zh-CN`·`zh-TW` 포함)/`ja`/`ru`/`th`만 매칭하며, **그 밖의 언어(`fr`·`de`·`es`·`vi`·`ar` 등)는 반드시 `en`으로 폴백**합니다. `Languages.java`가 `ui` SharedPreferences(`lang`)와 기기 로케일을 읽어 `Lang.resolve`에 전달합니다.
+- **`LANGUAGE · 언어` 카드 (`MainActivity.buildLanguageCard` · `Views.langChoiceCell`)**: `자동 (기기 언어)` + `한국어`/`English`/`中文`/`日本語`/`Русский`/`ไทย`를 자기 언어명으로 표시하고, 탭하면 SharedPreferences 저장 + 즉시 `render()`(재생성 없음). `busy`/`triggering`/`watchBusy` 가드 준수. `attachBaseContext`·`onCreate`·`onConfigurationChanged`에서 언어를 적용합니다.
+- **모든 UI 문자열 번역**: `MainActivity`(헤더·STATUS·SETUP·TRIGGERS·RECENTS·ICON·LANGUAGE·GUIDE·콜아웃·토스트), `StatusCheck`(9개 행·배지·필·탭 결과), `TriggerPlan`/`TriggerRunner`(ms·경로 헤드라인·단계 라벨·토스트), `IconChoice`/`LauncherIcons`(아이콘 5종 라벨·오류), `CtsRepository`/`RootRunner`/`RecentAppsHider`, `WatcherService`(알림 채널·본문·이벤트·**끄기**·종료), `BaseLaunchTile`/`TriggerActivity`(타일 부제·토스트), `Views`(접근성 설명). 빠진 키 0·빈 문자열 0.
+- **타일 라벨 리소스**: 기본 `res/values/strings.xml`을 영어 폴백으로 두고 `values-ko`·`values-zh`·`values-ja`·`values-ru`·`values-th`에 타일 라벨(`서클 투 서치 (CTS)`/`제미나이` 등)와 채널 이름을 추가.
+- **GitHub 다국어 문서**: `README.md` 상단 언어 바 + `docs/README.{en,zh,ja,ru,th}.md` (핵심 설명·`su` 전용·훅 0개·상주 워밍업 헬퍼·아이콘 5종·6개 언어·실기기 미검증 안내).
+- **테스트**: JVM 693 → **803체크**(로케일 매핑·미지원→`en` 폴백·SharedPreferences 수동 선택 우선·6개 언어 키 누락 0/빈 문자열 0/자리표시자 일치·언어별 활성 전환·화면/서비스 배선·문자열 리소스·스모크 한/영 병기), `padcts.sh` 80체크, CI 도우미 38체크 그대로. `ci/emulator-smoke.sh`는 한국어|English 쌍과 `LANGUAGE`·6개 자기 언어명을 검사.
+- 알려진 미검증: OPD2515 실기기에서의 언어 즉시 전환·알림/타일 문구 반영(타일 라벨은 시스템 로케일 리소스), 전환 중 작업 유지
 
 ## 변경점 (v0.2.1)
 

@@ -19,10 +19,11 @@ public abstract class BaseLaunchTile extends TileService {
 
   @Override
   public void onStartListening() {
+    Languages.apply(this);
     Tile tile = getQsTile();
     if (tile == null) return;
     tile.setState(Tile.STATE_INACTIVE);
-    if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle("누르면 실행");
+    if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(Lang.t("tile_subtitle"));
     tile.updateTile();
   }
 

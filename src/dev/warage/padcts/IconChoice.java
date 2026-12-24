@@ -20,16 +20,19 @@ final class IconChoice {
   static final String KEY = "icon";
   static final String DEFAULT_ID = "amber";
 
-  /** One selectable icon: id (saved in preferences), short Korean label and its alias class. */
+  /** One selectable icon: id (saved in preferences), localized label key and its alias class. */
   static final class Option {
     final String id;
-    final String label;
     final String aliasClassName;
 
-    Option(String id, String label, String aliasClassName) {
+    Option(String id, String aliasClassName) {
       this.id = id;
-      this.label = label;
       this.aliasClassName = aliasClassName;
+    }
+
+    /** Icon name in the active language (v0.2.2: six languages via Lang). */
+    String label() {
+      return Lang.t("icon_" + id);
     }
 
     String aliasSimpleName() {
@@ -38,15 +41,12 @@ final class IconChoice {
   }
 
   private static final Option[] OPTIONS = {
-    new Option("amber", "앰버", "dev.warage.padcts.LauncherAmber"),
-    new Option("indigo", "인디고", "dev.warage.padcts.LauncherIndigo"),
-    new Option("aurora", "오로라", "dev.warage.padcts.LauncherAurora"),
-    new Option("titanium", "티타늄", "dev.warage.padcts.LauncherTitanium"),
-    new Option("violet", "바이올렛", "dev.warage.padcts.LauncherViolet"),
+    new Option("amber", "dev.warage.padcts.LauncherAmber"),
+    new Option("indigo", "dev.warage.padcts.LauncherIndigo"),
+    new Option("aurora", "dev.warage.padcts.LauncherAurora"),
+    new Option("titanium", "dev.warage.padcts.LauncherTitanium"),
+    new Option("violet", "dev.warage.padcts.LauncherViolet"),
   };
-
-  private static final String LAUNCHER_DELAY_NOTE =
-      "일부 런처는 아이콘 반영까지 몇 초 걸릴 수 있어요.";
 
   private IconChoice() {}
 
@@ -77,7 +77,7 @@ final class IconChoice {
   }
 
   static String label(String id) {
-    return option(id).label;
+    return option(id).label();
   }
 
   static String aliasClassName(String id) {
@@ -120,13 +120,13 @@ final class IconChoice {
     return order;
   }
 
-  /** Caption shown under the ICON card (launcher refresh can take a few seconds). */
+  /** Caption shown under the ICON card (launcher refresh can take a few seconds). Localized. */
   static String launcherDelayNote() {
-    return LAUNCHER_DELAY_NOTE;
+    return Lang.t("icon_launcher_delay");
   }
 
-  /** Success callout after a switch. */
+  /** Success callout after a switch. Localized. */
   static String switchNotice(String id) {
-    return label(id) + " 아이콘으로 바꿨어요. " + LAUNCHER_DELAY_NOTE;
+    return Lang.f("icon_switch_notice", label(id), launcherDelayNote());
   }
 }

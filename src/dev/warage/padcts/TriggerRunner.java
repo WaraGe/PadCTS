@@ -36,12 +36,13 @@ public final class TriggerRunner {
   private TriggerRunner() {}
 
   public static String kindLabel(String kind) {
-    return TriggerPlan.KIND_GEMINI.equals(kind) ? "제미나이" : "서클 투 서치";
+    return TriggerPlan.kindLabel(kind);
   }
 
   public static void trigger(
       final Context context, final String kind, final String source, final Callback callback) {
     final Context app = context.getApplicationContext();
+    Languages.apply(app);
     WORKER.execute(
         () -> {
           PowerManager power = app.getSystemService(PowerManager.class);
@@ -51,17 +52,17 @@ public final class TriggerRunner {
           CtsRepository.TriggerOutcome outcome;
           List<String> log = new ArrayList<>();
           if (!interactive) {
-            log.add("화면이 꺼져 있어 실행하지 않았어요.");
+            log.add(Lang.t("tr_screen_off"));
             outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
           } else if (locked) {
-            log.add("잠금을 해제한 뒤 다시 눌러 주세요.");
+            log.add(Lang.t("tr_locked"));
             outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
           } else {
             try {
               outcome = new CtsRepository(app).trigger(kind);
             } catch (Throwable t) {
               String msg = t.getMessage() == null ? t.toString() : t.getMessage();
-              log.add("실행 중 오류: " + msg);
+              log.add(Lang.f("error_run_failed", msg));
               outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
             }
           }
@@ -93,18 +94,17 @@ public final class TriggerRunner {
   }
 
   public static String toastText(String kind, CtsRepository.TriggerOutcome outcome) {
+    String name = kindLabel(kind);
     if (outcome.success) {
       String path = TriggerPlan.pathLabel(outcome.viaId);
-      return kindLabel(kind)
-          + " 요청을 전달했어요 · "
-          + outcome.viaLabel
-          + " · "
-          + Math.max(0L, outcome.elapsedMs)
-          + "ms"
-          + (path == null ? "" : " (" + path + ")");
+      String via = outcome.viaLabel == null ? "" : outcome.viaLabel;
+      long ms = Math.max(0L, outcome.elapsedMs);
+      return path == null
+          ? Lang.f("toast_ok", name, via, ms)
+          : Lang.f("toast_ok_path", name, via, ms, path);
     }
-    String reason = outcome.log.isEmpty() ? "실행하지 못했어요." : outcome.log.get(0);
+    String reason = outcome.log.isEmpty() ? Lang.t("tr_not_run") : outcome.log.get(0);
     if (reason.length() > 80) reason = reason.substring(0, 80) + "…";
-    return kindLabel(kind) + " 실행 실패 · " + reason;
+    return Lang.f("toast_fail", name, reason);
   }
 }

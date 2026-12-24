@@ -93,13 +93,13 @@ public final class CtsRepository {
     synchronized (DEPLOY_LOCK) {
       byte[] script = readAsset("padcts/padcts.sh");
       if (script == null) {
-        return new RootRunner.Result(false, "APK에 padcts.sh가 없어요.", -1, false, "", "");
+        return new RootRunner.Result(false, Lang.t("repo_err_no_script"), -1, false, "", "");
       }
       RootRunner.Result r1 = root.suWithInput(Commands.deployScriptScript(), script, 15);
       if (!r1.ok()) return r1;
       byte[] dex = readAsset("padcts/trigger-helper.dex");
       if (dex == null) {
-        return new RootRunner.Result(false, "APK에 trigger-helper.dex가 없어요.", -1, false, "", "");
+        return new RootRunner.Result(false, Lang.t("repo_err_no_dex"), -1, false, "", "");
       }
       RootRunner.Result r2 = root.suWithInput(Commands.deployHelperScript(), dex, 15);
       if (!r2.ok()) return r2;
@@ -134,7 +134,7 @@ public final class CtsRepository {
   public ReadResult readStatus() {
     RootRunner.Result d = deployIfNeeded();
     if (!d.ok()) {
-      return new ReadResult(StatusParser.parse(""), "준비 파일 배포 실패: " + d.failureDetail());
+      return new ReadResult(StatusParser.parse(""), Lang.f("repo_err_deploy", d.failureDetail()));
     }
     RootRunner.Result r = root.su(Commands.statusScript(), 20);
     StatusParser.Status st = StatusParser.parse(r.stdout);
@@ -144,7 +144,7 @@ public final class CtsRepository {
     if (!st.rootOk) {
       String detail = r.stderr.trim();
       if (detail.length() > 300) detail = detail.substring(detail.length() - 300);
-      return new ReadResult(st, detail.isEmpty() ? "su 권한을 허용하면 상태를 읽을 수 있어요." : detail);
+      return new ReadResult(st, detail.isEmpty() ? Lang.t("repo_su_read_hint") : detail);
     }
     return new ReadResult(st, null);
   }
@@ -155,47 +155,47 @@ public final class CtsRepository {
 
   /** Saves stock values once; never overwrites an existing backup. */
   private ActionResult ensureBackup(StatusParser.Status st) {
-    if (st.backupPresent) return new ActionResult(true, "기존 백업 유지");
+    if (st.backupPresent) return new ActionResult(true, Lang.t("repo_backup_kept"));
     BackupEnv backup = BackupEnv.fromRaw(st.raw, nowIso());
     RootRunner.Result r = root.su(Commands.backupWriteScript(backup), 15);
     if (!r.ok()) {
-      return new ActionResult(false, "초기값 백업에 실패했어요: " + r.failureDetail());
+      return new ActionResult(false, Lang.f("repo_backup_failed", r.failureDetail()));
     }
-    return new ActionResult(true, "초기값 백업 저장");
+    return new ActionResult(true, Lang.t("repo_backup_saved"));
   }
 
   // ---------------------------------------------------------------- one-tap setup
 
   public ActionResult enableGoogle(StatusParser.Status st) {
     if (!st.googleInstalled) {
-      return new ActionResult(false, "Google 앱(com.google.android.googlequicksearchbox)이 설치되어 있지 않아요.");
+      return new ActionResult(false, Lang.t("repo_google_missing"));
     }
     RootRunner.Result r = root.su(Commands.enableGoogleScript(), 15);
-    if (!r.ok()) return new ActionResult(false, "Google 앱 사용 설정 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_google_enable_failed", r.failureDetail()));
     ReadResult after = readStatus();
     if (after.status == null || !after.status.googleUsable()) {
-      return new ActionResult(false, "Google 앱을 사용 설정했지만 상태 확인에 실패했어요.");
+      return new ActionResult(false, Lang.t("repo_google_enable_verify_failed"));
     }
-    return new ActionResult(true, "Google 앱을 사용 설정했어요.");
+    return new ActionResult(true, Lang.t("repo_google_enabled"));
   }
 
   public ActionResult applyAssistant(StatusParser.Status st) {
     if (!st.googleUsable()) {
-      return new ActionResult(false, "Google 앱이 설치되어 있지 않거나 사용 중지 상태예요.");
+      return new ActionResult(false, Lang.t("repo_google_not_usable"));
     }
     ActionResult b = ensureBackup(st);
     if (!b.ok) return b;
     RootRunner.Result r = root.su(Commands.setAssistantScript(), 20);
-    if (!r.ok()) return new ActionResult(false, "설정 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_setting_failed", r.failureDetail()));
     boolean readback =
         Commands.verifySetting(r.stdout, Commands.KEY_ASSISTANT, Commands.GOOGLE_ASSISTANT)
             && Commands.verifySetting(
                 r.stdout, Commands.KEY_VOICE_INTERACTION, Commands.GOOGLE_ASSISTANT);
     ReadResult after = readStatus();
     if (!readback || after.status.assistantState() != StatusParser.ASSIST_GOOGLE) {
-      return new ActionResult(false, "설정을 썼지만 다시 읽은 값이 Google이 아니에요. 다시 시도해 주세요.");
+      return new ActionResult(false, Lang.t("repo_assistant_verify_failed"));
     }
-    return new ActionResult(true, "Google을 기본 디지털 어시스턴트로 설정했어요.");
+    return new ActionResult(true, Lang.t("repo_assistant_set"));
   }
 
   public ActionResult applyScreenContext(StatusParser.Status st, boolean on) {
@@ -203,74 +203,69 @@ public final class CtsRepository {
     if (!b.ok) return b;
     String expected = on ? "1" : "0";
     RootRunner.Result r = root.su(Commands.screenContextScript(on), 20);
-    if (!r.ok()) return new ActionResult(false, "설정 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_setting_failed", r.failureDetail()));
     boolean readback =
         Commands.verifySetting(r.stdout, Commands.KEY_ASSIST_STRUCTURE, expected)
             && Commands.verifySetting(r.stdout, Commands.KEY_ASSIST_SCREENSHOT, expected);
     ReadResult after = readStatus();
     if (!readback || after.status.screenContextOn() != on) {
-      return new ActionResult(false, "설정을 썼지만 다시 읽은 값이 기대와 달라요. 다시 시도해 주세요.");
+      return new ActionResult(false, Lang.t("repo_setting_mismatch"));
     }
-    return new ActionResult(
-        true, on ? "화면 읽기(화면 텍스트·스크린샷 사용)를 켰어요." : "화면 읽기를 껐어요.");
+    return new ActionResult(true, on ? Lang.t("repo_screen_on") : Lang.t("repo_screen_off"));
   }
 
   public ActionResult disableBreeno(StatusParser.Status st) {
     if (st.breenoAbsent()) {
-      return new ActionResult(false, "Breeno 앱(com.heytap.speechassist)이 없어요.");
+      return new ActionResult(false, Lang.t("repo_breeno_missing"));
     }
-    if (st.breenoDisabled()) return new ActionResult(true, "Breeno는 이미 비활성 상태예요.");
+    if (st.breenoDisabled()) return new ActionResult(true, Lang.t("repo_breeno_already_disabled"));
     ActionResult b = ensureBackup(st);
     if (!b.ok) return b;
     RootRunner.Result r = root.su(Commands.breenoDisableScript(), 20);
-    if (!r.ok()) return new ActionResult(false, "Breeno 비활성화 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_breeno_disable_failed", r.failureDetail()));
     ReadResult after = readStatus();
     if (!after.status.breenoDisabled()) {
-      return new ActionResult(false, "명령은 실행됐지만 Breeno가 아직 활성 상태로 보여요.");
+      return new ActionResult(false, Lang.t("repo_breeno_still_active"));
     }
-    return new ActionResult(true, "Breeno를 비활성화했어요. (삭제하지 않아야 하단 바 감지 로그가 남아요.)");
+    return new ActionResult(true, Lang.t("repo_breeno_disabled"));
   }
 
   public ActionResult enableBreeno(StatusParser.Status st) {
     if (st.breenoAbsent()) {
-      return new ActionResult(false, "Breeno 앱이 없어 복원할 수 없어요.");
+      return new ActionResult(false, Lang.t("repo_breeno_cannot_restore"));
     }
-    if (!st.breenoDisabled()) return new ActionResult(true, "Breeno는 이미 활성 상태예요.");
+    if (!st.breenoDisabled()) return new ActionResult(true, Lang.t("repo_breeno_already_enabled"));
     RootRunner.Result r = root.su(Commands.breenoEnableScript(), 20);
-    if (!r.ok()) return new ActionResult(false, "Breeno 복원 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_breeno_restore_failed", r.failureDetail()));
     ReadResult after = readStatus();
     if (!Commands.BREENO_ENABLED.equals(after.status.breenoState)) {
-      return new ActionResult(false, "명령은 실행됐지만 Breeno 상태 확인에 실패했어요.");
+      return new ActionResult(false, Lang.t("repo_breeno_restore_verify_failed"));
     }
-    return new ActionResult(true, "Breeno를 다시 활성화했어요.");
+    return new ActionResult(true, Lang.t("repo_breeno_restored"));
   }
 
   public ActionResult restoreStock(StatusParser.Status st) {
     if (!st.backupPresent) {
-      return new ActionResult(false, "저장된 초기값(backup.env)이 없어 순정 복구를 할 수 없어요.");
+      return new ActionResult(false, Lang.t("repo_restore_no_backup"));
     }
     RootRunner.Result cat = root.su("cat " + RootRunner.q(Commands.BACKUP), 15);
     BackupEnv backup = BackupEnv.parse(cat.stdout);
     if (backup == null) {
-      return new ActionResult(false, "backup.env를 해석하지 못했어요.");
+      return new ActionResult(false, Lang.t("repo_restore_parse_failed"));
     }
     RootRunner.Result r = root.su(Commands.restoreScript(backup), 25);
-    if (!r.ok()) return new ActionResult(false, "순정 복구 실패: " + r.failureDetail());
+    if (!r.ok()) return new ActionResult(false, Lang.f("repo_restore_failed", r.failureDetail()));
     ReadResult after = readStatus();
     if (after.status != null && after.status.matchesBackup(backup)) {
       // Only drop the saved stock values once they read back identical, so a partial restore
       // (failed settings put / pm command, or a timeout) can be retried from backup.env.
       RootRunner.Result rm = root.su(Commands.removeBackupScript(), 10);
       if (!rm.ok()) {
-        return new ActionResult(
-            true, "저장해 둔 순정 값으로 되돌렸어요. (backup.env 정리는 실패했지만 값은 복구됐어요)");
+        return new ActionResult(true, Lang.t("repo_restore_cleanup_failed"));
       }
-      return new ActionResult(true, "저장해 둔 순정 값으로 되돌렸어요.");
+      return new ActionResult(true, Lang.t("repo_restored"));
     }
-    return new ActionResult(
-        false,
-        "복구 명령은 실행됐지만 일부 값이 저장된 초기값과 달라요. backup.env는 그대로 남겨 뒀으니 "
-            + "[순정 복구]를 다시 시도하거나 상태 카드를 확인해 주세요.");
+    return new ActionResult(false, Lang.t("repo_restore_mismatch"));
   }
 
   // ---------------------------------------------------------------- triggers
@@ -307,14 +302,14 @@ public final class CtsRepository {
     List<String> log = new ArrayList<>();
     RootRunner.Result d = deployIfNeeded();
     if (!d.ok()) {
-      log.add("준비 실패 · " + d.failureDetail());
+      log.add(Lang.f("tr_log_prepare_failed", d.failureDetail()));
       return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     if (WarmHelper.isAlive()) {
       String label = TriggerPlan.warmLabel(kind);
       String response = WarmHelper.request(kind, WarmHelper.REQUEST_TIMEOUT_MS);
       if (response == null) {
-        log.add("✗ " + label + " · 무응답 → 1회 재시작 후 재시도");
+        log.add(Lang.f("tr_log_no_response_retry", label));
         if (WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS)) {
           response = WarmHelper.request(kind, WarmHelper.REQUEST_TIMEOUT_MS);
         }
@@ -324,20 +319,18 @@ public final class CtsRepository {
         return new TriggerOutcome(true, TriggerPlan.STEP_WARM, label, log, msSince(startedNs));
       }
       log.add(
-          "✗ "
-              + label
-              + (response == null
-                  ? " · 응답 없음 → 기존 경로"
-                  : " · " + clip(response, 220) + " → 기존 경로"));
+          response == null
+              ? Lang.f("tr_log_no_response_fallback", label)
+              : Lang.f("tr_log_response_fallback", label, clip(response, 220)));
     }
     ReadResult rr = readStatus();
     StatusParser.Status st = rr.status;
     if (!st.rootOk) {
-      log.add("su 권한이 필요해요 · " + (rr.error == null ? "" : rr.error));
+      log.add(Lang.f("tr_log_su_needed", rr.error == null ? "" : rr.error));
       return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     if (!st.googleUsable()) {
-      log.add("Google 앱이 설치되어 있지 않거나 사용 중지 상태예요.");
+      log.add(Lang.t("tr_log_google_unusable"));
       return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     TriggerPlan.Input in =

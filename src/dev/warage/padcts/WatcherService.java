@@ -82,11 +82,15 @@ public final class WatcherService extends Service {
   @Override
   public void onCreate() {
     super.onCreate();
+    Languages.apply(this);
     NotificationManager nm = getSystemService(NotificationManager.class);
-    if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
+    if (nm != null) {
       NotificationChannel ch =
-          new NotificationChannel(CHANNEL, getString(R.string.watch_channel), NotificationManager.IMPORTANCE_LOW);
-      ch.setDescription("Breeno·전원 버튼 로그 감시 상태");
+          new NotificationChannel(
+              CHANNEL,
+              Lang.t("watch_channel_name"),
+              NotificationManager.IMPORTANCE_LOW);
+      ch.setDescription(Lang.t("watch_channel_desc"));
       ch.setShowBadge(false);
       nm.createNotificationChannel(ch);
     }
@@ -99,7 +103,7 @@ public final class WatcherService extends Service {
       stopSelf();
       return START_NOT_STICKY;
     }
-    startForegroundCompat("Breeno 로그 감시 준비 중…");
+    startForegroundCompat(Lang.t("watch_preparing"));
     if (!running) {
       running = true;
       final int gen = ++generation;
@@ -165,7 +169,7 @@ public final class WatcherService extends Service {
                             .redirectErrorStream(true)
                             .start();
                   } catch (IOException e) {
-                    lastError = "su 실행 실패: " + e.getMessage();
+                    lastError = Lang.f("watch_err_su", e.getMessage());
                     return;
                   }
                 }
@@ -188,7 +192,7 @@ public final class WatcherService extends Service {
                 // onStartCommand would then ignore every later start until the process dies.
                 if (!stopping) {
                   String msg = failure.getMessage() == null ? failure.toString() : failure.getMessage();
-                  lastError = "감시 처리 오류: " + msg;
+                  lastError = Lang.f("watch_err_process", msg);
                 }
               } finally {
                 // Report the stop once (finishLoop is a no-op after onDestroy, and a newer watcher
@@ -232,23 +236,21 @@ public final class WatcherService extends Service {
 
   private void handleEvent(LogLineMatcher.Event e) {
     if (e.kind == LogLineMatcher.BAR || e.kind == LogLineMatcher.HOME) {
-      noteEvent(
-          (e.kind == LogLineMatcher.BAR ? "하단 바 길게 누르기" : "홈 버튼 길게 누르기")
-              + " 감지 → 서클 투 서치");
+      noteEvent(Lang.t(e.kind == LogLineMatcher.BAR ? "watch_event_bar" : "watch_event_home"));
       TriggerRunner.trigger(
           this,
           TriggerPlan.KIND_CTS,
-          "감시",
+          Lang.t("source_watch"),
           outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_CTS, outcome)));
     } else if (e.kind == LogLineMatcher.POWER) {
-      noteEvent("전원 버튼 길게 누르기 감지 → 제미나이");
+      noteEvent(Lang.t("watch_event_power"));
       TriggerRunner.trigger(
           this,
           TriggerPlan.KIND_GEMINI,
-          "감시",
+          Lang.t("source_watch"),
           outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_GEMINI, outcome)));
     } else if (e.kind == LogLineMatcher.GOOGLE_DIED) {
-      noteEvent("최근 앱 정리로 Google 종료 감지 (실행하지 않음)");
+      noteEvent(Lang.t("watch_event_google_died"));
       updateNotification(null);
     }
   }
@@ -268,7 +270,10 @@ public final class WatcherService extends Service {
     } else {
       String last =
           getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE).getString(KEY_LAST_EVENT, "");
-      body = last == null || last.isEmpty() ? "하단 바 → CTS · 전원 버튼 길게 → 제미나이" : "마지막: " + last;
+      body =
+          last == null || last.isEmpty()
+              ? Lang.t("watch_notif_idle")
+              : Lang.f("watch_notif_last", last);
     }
     NotificationManager nm = getSystemService(NotificationManager.class);
     if (nm != null) nm.notify(NOTIF_ID, buildNotification(body));
@@ -287,14 +292,14 @@ public final class WatcherService extends Service {
     if (t.length() > 110) t = t.substring(0, 110) + "…";
     return new Notification.Builder(this, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_padcts)
-        .setContentTitle("PadCTS Breeno 로그 감시")
+        .setContentTitle(Lang.t("watch_notif_title"))
         .setContentText(t)
         .setStyle(new Notification.BigTextStyle().bigText(t))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setCategory(Notification.CATEGORY_SERVICE)
         .setContentIntent(content)
-        .addAction(new Notification.Action.Builder(null, "끄기", stopPi).build())
+        .addAction(new Notification.Action.Builder(null, Lang.t("watch_notif_stop"), stopPi).build())
         .build();
   }
 
@@ -384,7 +389,7 @@ public final class WatcherService extends Service {
         .putBoolean(KEY_WATCH_ON, false)
         .putString(
             KEY_LAST_EVENT,
-            err == null ? "감시가 종료됐어요." : "감시가 종료됐어요 · " + err)
+            err == null ? Lang.t("watch_finished") : Lang.f("watch_finished_err", err))
         .apply();
     stopSelf();
   }

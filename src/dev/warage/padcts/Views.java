@@ -195,7 +195,7 @@ final class Views {
       s.setPadding(0, dp(c, 4), 0, 0);
     }
     row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-    if (refresh != null) row.addView(iconButton(c, R.drawable.op_ic_refresh, "상태 새로고침", refresh));
+    if (refresh != null) row.addView(iconButton(c, R.drawable.op_ic_refresh, Lang.t("a11y_refresh"), refresh));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, 0, 0, dp(c, 20));
     page.addView(row, p);
@@ -386,7 +386,7 @@ final class Views {
     row.setClickable(true);
     row.setFocusable(true);
     row.setOnClickListener(v -> onClick.run());
-    row.setContentDescription(label + ", " + value + ", 눌러서 다시 확인");
+    row.setContentDescription(Lang.f("a11y_check_row", label, value));
     TextView name = new TextView(c);
     name.setText(label);
     name.setTextSize(BODY);
@@ -437,7 +437,10 @@ final class Views {
     cell.setClickable(true);
     cell.setFocusable(true);
     cell.setOnClickListener(v -> onClick.run());
-    cell.setContentDescription(label + " 아이콘" + (selected ? ", 선택됨" : ", 눌러서 선택"));
+    cell.setContentDescription(
+        selected
+            ? Lang.f("a11y_icon_selected", label)
+            : Lang.f("a11y_icon_unselected", label));
 
     int px = dp(c, 48);
     FrameLayout box = new FrameLayout(c);
@@ -475,6 +478,64 @@ final class Views {
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
     rp.setMargins(dp(c, 2), 0, dp(c, 2), 0);
     row.addView(cell, rp);
+    return cell;
+  }
+
+  /**
+   * One selectable language cell (v0.2.2): rounded ripple target with a check badge when active.
+   * Labels are self-names (한국어 / English / 中文 / 日本語 / Русский / ไทย) or the localized Auto label.
+   */
+  static LinearLayout langChoiceCell(
+      LinearLayout row, String label, boolean selected, Runnable onClick) {
+    Context c = row.getContext();
+    LinearLayout cell = new LinearLayout(c);
+    cell.setOrientation(LinearLayout.HORIZONTAL);
+    cell.setGravity(Gravity.CENTER);
+    cell.setMinimumHeight(dp(c, 46));
+    cell.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 8));
+    GradientDrawable bg =
+        rounded(c, selected ? color(c, R.color.op_primary_container) : 0x00000000, 14);
+    if (selected) bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    cell.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            bg,
+            rounded(c, 0xffffffff, 14)));
+    cell.setClickable(true);
+    cell.setFocusable(true);
+    cell.setOnClickListener(v -> onClick.run());
+    cell.setContentDescription(
+        selected
+            ? Lang.f("a11y_lang_selected", label)
+            : Lang.f("a11y_lang_unselected", label));
+    if (selected) {
+      ImageView check = new ImageView(c);
+      check.setImageResource(R.drawable.op_ic_check_circle);
+      check.setImageTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
+      check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      LinearLayout.LayoutParams cp =
+          new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
+      cp.setMargins(0, 0, dp(c, 6), 0);
+      cell.addView(check, cp);
+    }
+    TextView name = new TextView(c);
+    name.setText(label);
+    name.setTextSize(BODY);
+    name.setTypeface(medium());
+    name.setSingleLine(true);
+    name.setEllipsize(TextUtils.TruncateAt.END);
+    name.setGravity(Gravity.CENTER);
+    name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text));
+    cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
+    LinearLayout.LayoutParams lp;
+    if (row.getOrientation() == LinearLayout.HORIZONTAL) {
+      lp = new LinearLayout.LayoutParams(0, -2, 1f);
+      lp.setMargins(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
+    } else {
+      lp = new LinearLayout.LayoutParams(-1, -2);
+      lp.setMargins(0, dp(c, 6), 0, 0);
+    }
+    row.addView(cell, lp);
     return cell;
   }
 
@@ -586,13 +647,15 @@ final class Views {
     boolean open = prefs.getBoolean(pref, openByDefault);
     content.setVisibility(open ? View.VISIBLE : View.GONE);
     chevron.setRotation(open ? 180 : 0);
-    row.setContentDescription(title + (open ? ", 펼쳐짐" : ", 접힘"));
+    row.setContentDescription(
+        open ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
     row.setOnClickListener(
         v -> {
           boolean show = content.getVisibility() != View.VISIBLE;
           content.setVisibility(show ? View.VISIBLE : View.GONE);
           chevron.animate().rotation(show ? 180 : 0).setDuration(150).start();
-          row.setContentDescription(title + (show ? ", 펼쳐짐" : ", 접힘"));
+          row.setContentDescription(
+              show ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
           prefs.edit().putBoolean(pref, show).apply();
         });
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);

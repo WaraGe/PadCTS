@@ -82,7 +82,7 @@ adb exec-out screencap -p > "$OUT/ui-home.png"
 # Dump the uiautomator hierarchy while scrolling through every card and aggregate it.
 : > "$OUT/ui-dump-all.txt"
 dump "$OUT/ui-home.xml"
-for i in 1 2 3 4 5 6; do
+for i in 1 2 3 4 5 6 7 8; do
   adb shell input swipe 540 1900 540 600 250
   sleep 1
   dump "$OUT/ui-scroll-$i.xml"
@@ -90,12 +90,30 @@ done
 adb exec-out screencap -p > "$OUT/ui-scrolled.png"
 [ -s "$OUT/ui-scrolled.png" ] || { log "ui-scrolled.png is empty"; exit 1; }
 
-# Korean card text must render cleanly in the hierarchy.
-for text in "지금 상태" "원클릭 설정" "서클 투 서치 테스트" "빠른 설정 타일" "최근 앱에서 숨기기" "앱 아이콘" "Breeno 로그 감시" "정직한 한계"; do
-  if grep -qF "$text" "$OUT/ui-dump-all.txt"; then
-    log "OK: $text"
+# Card text must render cleanly in the hierarchy in BOTH locales the app can start in:
+# the emulator default is en-US (unsupported locales fall back to English) while a Korean
+# device shows Korean. Each pair is "Korean|English" so the smoke run passes with either.
+for pair in \
+  "지금 상태|Current status" \
+  "원클릭 설정|One-tap setup" \
+  "서클 투 서치 테스트|Test Circle to Search" \
+  "빠른 설정 타일|Quick Settings tile" \
+  "최근 앱에서 숨기기|Hide from recents" \
+  "앱 아이콘|App icon" \
+  "Breeno 로그 감시|Breeno log watcher" \
+  "정직한 한계|Honest limits" \
+  "자동 \(기기 언어\)|Auto \(device language\)" \
+  "LANGUAGE" \
+  "한국어" \
+  "English" \
+  "中文" \
+  "日本語" \
+  "Русский" \
+  "ไทย"; do
+  if grep -qE "$pair" "$OUT/ui-dump-all.txt"; then
+    log "OK: $pair"
   else
-    log "MISSING in UI hierarchy: $text"
+    log "MISSING in UI hierarchy: $pair"
     exit 1
   fi
 done

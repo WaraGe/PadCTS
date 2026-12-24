@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<resources>
+  <string name="tile_cts">Circle to Search (CTS)</string>
+  <string name="tile_gemini">Gemini</string>
+  <string name="watch_channel">ตัวเฝ้าดู PadCTS</string>
+  <string name="watch_channel_desc">สถานะตัวเฝ้าดูบันทึก Breeno และปุ่มเปิดปิด</string>
+</resources>

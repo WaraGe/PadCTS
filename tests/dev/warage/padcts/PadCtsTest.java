@@ -80,6 +80,8 @@ public final class PadCtsTest {
       "Unable to start service Intent { act=heytap.intent.action.ACTIVATE_SPEECH_ASSIST cmp=com.heytap.speechassist/.core.SpeechService (has extras) mCallingUid=10123 } U=0: not found";
 
   public static void main(String[] args) throws Exception {
+    // Existing core tests assert Korean text; language-specific behavior is covered in langChoice().
+    Lang.setLanguage("ko");
     quoting();
     validation();
     commands();
@@ -96,6 +98,7 @@ public final class PadCtsTest {
     statusCheck();
     triggerTiming();
     iconChoice();
+    langChoice();
     assetConsistency();
 
     System.out.println();
@@ -1244,7 +1247,7 @@ public final class PadCtsTest {
             && rNoRoot.tone == StatusCheck.Tone.DANGER
             && rNoRoot.message.contains("Shark-en v2.6.1")
             && rNoRoot.message.contains("KernelSU v3.3.1")
-            && rNoRoot.message.equals(StatusCheck.ROOT_GUIDE));
+            && rNoRoot.message.equals(StatusCheck.rootGuide()));
 
     // Notification permission judgement (Android 13+ runtime permission vs pre-33 / settings off).
     ok("notif not granted on API 33",
@@ -1424,7 +1427,7 @@ public final class PadCtsTest {
     Set<String> aliases = new HashSet<>();
     for (IconChoice.Option o : options) {
       ids.append(o.id).append(',');
-      labels.append(o.label).append(',');
+      labels.append(o.label()).append(',');
       aliases.add(o.aliasClassName);
     }
     eq("icon ids in order", "amber,indigo,aurora,titanium,violet,", ids.toString());
@@ -1477,6 +1480,228 @@ public final class PadCtsTest {
         IconChoice.switchNotice("aurora"));
   }
 
+  // ---------------------------------------------------------------- 8g. six languages (v0.2.2)
+
+  private static String placeholders(String s) {
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      if (s.charAt(i) == '{') {
+        int end = s.indexOf('}', i);
+        if (end > i && end - i <= 3) {
+          sb.append(s, i, end + 1).append(',');
+          i = end;
+        }
+      }
+    }
+    return sb.toString();
+  }
+
+  private static String joined(List<String> items) {
+    StringBuilder sb = new StringBuilder();
+    for (String s : items) sb.append(s).append(',');
+    return sb.toString();
+  }
+
+  private static void langChoice() throws Exception {
+    System.out.println("[8g] six-language support (Lang, v0.2.2)");
+    Lang.setLanguage("ko");
+    eq("six supported languages in menu order", "ko,en,zh,ja,ru,th,", joined(Lang.SUPPORTED));
+    eq("self names", "한국어,English,中文,日本語,Русский,ไทย,",
+        Lang.displayName("ko") + "," + Lang.displayName("en") + "," + Lang.displayName("zh")
+            + "," + Lang.displayName("ja") + "," + Lang.displayName("ru") + ","
+            + Lang.displayName("th") + ",");
+
+    // Device locale → language mapping (zh-CN / zh-TW / zh all → zh).
+    eq("ko-KR → ko", "ko", Lang.fromLocale("ko-KR"));
+    eq("ko bare → ko", "ko", Lang.fromLocale("ko"));
+    eq("en-US → en", "en", Lang.fromLocale("en-US"));
+    eq("zh-CN → zh", "zh", Lang.fromLocale("zh-CN"));
+    eq("zh-TW → zh", "zh", Lang.fromLocale("zh-TW"));
+    eq("zh bare → zh", "zh", Lang.fromLocale("zh"));
+    eq("zh-Hans-CN → zh", "zh", Lang.fromLocale("zh-Hans-CN"));
+    eq("zh-Hant-TW → zh", "zh", Lang.fromLocale("zh-Hant-TW"));
+    eq("zh_TW underscore → zh", "zh", Lang.fromLocale("zh_TW"));
+    eq("ja-JP → ja", "ja", Lang.fromLocale("ja-JP"));
+    eq("ru-RU → ru", "ru", Lang.fromLocale("ru-RU"));
+    eq("th-TH → th", "th", Lang.fromLocale("th-TH"));
+    for (String other : new String[] {"fr-FR", "de-DE", "es-ES", "vi-VN", "ar-SA", "", "   ", null}) {
+      eq("unsupported device locale falls back to en: " + other, "en", Lang.fromLocale(other));
+    }
+
+    // Saved choice resolution: a manual choice wins; missing/system/unknown follows the device.
+    eq("resolve(null, ko-KR) → ko", "ko", Lang.resolve((String) null, "ko-KR"));
+    eq("resolve(system, ja-JP) → ja", "ja", Lang.resolve("system", "ja-JP"));
+    eq("resolve(empty, ru-RU) → ru", "ru", Lang.resolve("", "ru-RU"));
+    eq("resolve(manual ko vs en-US) → ko", "ko", Lang.resolve("ko", "en-US"));
+    eq("resolve(manual th vs fr-FR) → th", "th", Lang.resolve("th", "fr-FR"));
+    eq("resolve(manual en vs ko-KR) → en", "en", Lang.resolve("en", "ko-KR"));
+    eq("resolve(manual zh vs ja-JP) → zh", "zh", Lang.resolve("zh", "ja-JP"));
+    eq("resolve(unknown saved vs de-DE) → en", "en", Lang.resolve("garbage", "de-DE"));
+    eq("resolve(unknown saved vs ko-KR) → ko", "ko", Lang.resolve("garbage", "ko-KR"));
+    eq("normalizeChoice trims and lowercases", "zh", Lang.normalizeChoice(" ZH "));
+    eq("normalizeChoice(null) → system", "system", Lang.normalizeChoice(null));
+    eq("normalizeChoice(unsupported) → system", "system", Lang.normalizeChoice("fr"));
+
+    // SharedPreferences manual choice priority through the same ChoiceStore entry point.
+    Lang.ChoiceStore manual = (key, def) -> "ja";
+    eq("prefs manual choice wins over device locale", "ja", Lang.resolve(manual, "ko-KR"));
+    Lang.ChoiceStore auto = (key, def) -> Lang.AUTO;
+    eq("prefs system follows the device locale", "ko", Lang.resolve(auto, "ko-KR"));
+    eq("prefs system + unsupported locale → en", "en", Lang.resolve(auto, "fr-FR"));
+    Lang.ChoiceStore missing = (key, def) -> null;
+    eq("prefs missing value follows the device locale", "th", Lang.resolve(missing, "th-TH"));
+    Lang.ChoiceStore failing = (key, def) -> { throw new IllegalStateException("prefs unavailable"); };
+    eq("prefs read failure falls back to the device locale", "ja", Lang.resolve(failing, "ja-JP"));
+
+    // Translation table completeness: every key in all six languages, no blanks, same placeholders.
+    ok("translation table has at least 290 keys", Lang.keyCount() >= 290);
+    int missingKeys = 0, emptyValues = 0, placeholderMismatch = 0, equalsKey = 0;
+    for (int i = 0; i < Lang.SUPPORTED.size(); i++) {
+      String code = Lang.SUPPORTED.get(i);
+      for (String key : Lang.keys()) {
+        String v = Lang.t(code, key);
+        if (v == null) missingKeys++;
+        else if (v.trim().isEmpty()) emptyValues++;
+        else if (v.equals(key)) equalsKey++;
+        else if (!placeholders(v).equals(placeholders(Lang.t("ko", key)))) placeholderMismatch++;
+      }
+    }
+    eq("missing keys across 6 languages", 0, missingKeys);
+    eq("empty strings across 6 languages", 0, emptyValues);
+    eq("key returned unresolved across 6 languages", 0, equalsKey);
+    eq("placeholder sets match ko in every language", 0, placeholderMismatch);
+
+    // Every language actually differs from Korean for the shared UI text.
+    eq("ko checking", "확인 중…", Lang.t("ko", "checking"));
+    eq("en checking", "Checking…", Lang.t("en", "checking"));
+    eq("zh checking", "检查中…", Lang.t("zh", "checking"));
+    eq("ja checking", "確認中…", Lang.t("ja", "checking"));
+    eq("ru checking", "Проверка…", Lang.t("ru", "checking"));
+    eq("th checking", "กำลังตรวจสอบ…", Lang.t("th", "checking"));
+    for (String code : Lang.SUPPORTED) {
+      if (code.equals("ko")) continue;
+      ok("status title localized for " + code, !Lang.t("ko", "status_title").equals(Lang.t(code, "status_title")));
+      ok("root guide localized for " + code, !Lang.t("ko", "root_guide").equals(Lang.t(code, "root_guide")));
+      ok("honest limits localized for " + code, !Lang.t("ko", "guide_limit_body").equals(Lang.t(code, "guide_limit_body")));
+      ok("icon names localized for " + code, !Lang.t("ko", "icon_amber").equals(Lang.t(code, "icon_amber")));
+    }
+    eq("unknown language code reads English", Lang.t("en", "checking"), Lang.t("fr", "checking"));
+
+    // Active language switching reaches StatusCheck, TriggerPlan, IconChoice and TriggerRunner text.
+    Lang.setLanguage("ja");
+    eq("ja route label", "高速呼び出し", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("ja kind label", "かこって検索", TriggerPlan.kindLabel("cts"));
+    eq("ja headline", "Gemini 呼び出し完了 · 12ms (高速呼び出し)",
+        TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_WARM, 12));
+    eq("ja icon label", "オーロラ", IconChoice.label("aurora"));
+    eq("ja switch notice", "オーロラ アイコンに変更しました。一部のランチャーでは、アイコンの反映に数秒かかることがあります。",
+        IconChoice.switchNotice("aurora"));
+    eq("ja readiness badge", "7/7 準備完了",
+        StatusCheck.readinessBadge(StatusParser.parse(readyStatus()), senv(33, true, true, true, false, true, true)));
+
+    Lang.setLanguage("en");
+    eq("en route label", "Fast call", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("en headline", "Gemini call complete · 12ms (Fast call)",
+        TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_WARM, 12));
+    eq("en failure headline", "Circle to Search failed to run",
+        TriggerPlan.outcomeHeadline("cts", false, null, 0));
+    eq("en icon label", "Aurora", IconChoice.label("aurora"));
+    eq("en switch notice", "Changed to the Aurora icon. Some launchers may take a few seconds to show the new icon.",
+        IconChoice.switchNotice("aurora"));
+    eq("en readiness badge", "7/7 ready",
+        StatusCheck.readinessBadge(StatusParser.parse(readyStatus()), senv(33, true, true, true, false, true, true)));
+
+    Lang.setLanguage("zh");
+    eq("zh route label", "快速调用", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("zh kind label", "即圈即搜", TriggerPlan.kindLabel("cts"));
+    eq("zh icon label", "极光", IconChoice.label("aurora"));
+
+    Lang.setLanguage("ru");
+    eq("ru route label", "Быстрый вызов", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("ru kind label", "Поиск по обводке", TriggerPlan.kindLabel("cts"));
+    eq("ru icon label", "Аврора", IconChoice.label("aurora"));
+
+    Lang.setLanguage("th");
+    eq("th route label", "การเรียกเร็ว", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("th kind label", "Circle to Search", TriggerPlan.kindLabel("cts"));
+    eq("th icon label", "ออโรรา", IconChoice.label("aurora"));
+
+    Lang.setLanguage("ko");
+    eq("ko restored for existing assertions", "빠른 호출", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+
+    // Android wiring + localized resources.
+    String langSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Lang.java")), StandardCharsets.UTF_8);
+    String languagesSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Languages.java")), StandardCharsets.UTF_8);
+    String mainSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    String watcherSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/WatcherService.java")), StandardCharsets.UTF_8);
+    String viewsSrc2 = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")), StandardCharsets.UTF_8);
+    String tileSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/BaseLaunchTile.java")), StandardCharsets.UTF_8);
+    String triggerActivitySrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/TriggerActivity.java")), StandardCharsets.UTF_8);
+    ok("Lang is pure Java (no Android imports)", !langSrc.contains("import android."));
+    ok("Lang is pure Java with no Android, root or component code",
+        !langSrc.contains("import android.")
+            && !langSrc.contains("new RootRunner")
+            && !langSrc.contains("ProcessBuilder")
+            && !langSrc.contains("setComponentEnabledSetting"));
+    ok("Languages reads the ui SharedPreferences + device locale and delegates to Lang.resolve",
+        languagesSrc.contains("c.getSharedPreferences(Lang.PREFS, Context.MODE_PRIVATE)")
+            && languagesSrc.contains("Lang.resolve(")
+            && languagesSrc.contains("Lang.setLanguage(")
+            && languagesSrc.contains("deviceLocale"));
+    ok("MainActivity applies the language in attachBaseContext, onCreate and onConfigurationChanged",
+        mainSrc.contains("protected void attachBaseContext(Context base) {\n    super.attachBaseContext(base);\n    Languages.apply(base);")
+            && mainSrc.contains("super.onCreate(state);\n    Languages.apply(this);")
+            && mainSrc.contains("onConfigurationChanged(Configuration newConfig) {\n    super.onConfigurationChanged(newConfig);\n    Languages.apply(this);"));
+    ok("MainActivity builds the LANGUAGE card: Auto + six self-named languages",
+        mainSrc.contains("buildLanguageCard(page);")
+            && mainSrc.contains("\"LANGUAGE\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
+            && mainSrc.contains("Lang.t(\"lang_auto\")")
+            && mainSrc.contains("Lang.AUTO.equals(saved)")
+            && mainSrc.contains("Lang.displayName(code)")
+            && mainSrc.contains("Lang.SUPPORTED.size()"));
+    ok("language tap saves to SharedPreferences, applies at once, and is guarded while busy/triggering/watchBusy",
+        mainSrc.contains("private void onLanguageChoice(final String choice) {")
+            && mainSrc.contains("if (busy || triggering || watchBusy) return;")
+            && mainSrc.contains("Languages.save(this, normalized);")
+            && mainSrc.contains("Lang.setLanguage(Lang.resolve(normalized, Languages.deviceLocale(this)));")
+            && mainSrc.contains("render();"));
+    ok("Views has the language choice cell with selection/check badge and a11y",
+        viewsSrc2.contains("static LinearLayout langChoiceCell(")
+            && viewsSrc2.contains("Lang.f(\"a11y_lang_selected\", label)")
+            && viewsSrc2.contains("Lang.f(\"a11y_lang_unselected\", label)")
+            && viewsSrc2.contains("R.drawable.op_ic_check_circle"));
+    ok("WatcherService notification text/stop action uses Lang and applies the saved language",
+        watcherSrc.contains("Languages.apply(this);")
+            && watcherSrc.contains("Lang.t(\"watch_channel_name\")")
+            && watcherSrc.contains("Lang.t(\"watch_preparing\")")
+            && watcherSrc.contains("Lang.t(\"watch_notif_title\")")
+            && watcherSrc.contains("Lang.t(\"watch_notif_stop\")")
+            && !watcherSrc.contains("\"끄기\""));
+    ok("Quick Settings tile subtitle and tile source label are localized",
+        tileSrc.contains("Languages.apply(this);") && tileSrc.contains("Lang.t(\"tile_subtitle\")")
+            && triggerActivitySrc.contains("Languages.apply(this);")
+            && triggerActivitySrc.contains("Lang.t(\"source_tile\")"));
+    String stringsDefault = new String(Files.readAllBytes(Paths.get("res/values/strings.xml")), StandardCharsets.UTF_8);
+    ok("default string resources are English (unsupported locale fallback)",
+        stringsDefault.contains("Circle to Search (CTS)") && stringsDefault.contains("Gemini")
+            && !stringsDefault.contains("서클 투 서치"));
+    String stringsKo = new String(Files.readAllBytes(Paths.get("res/values-ko/strings.xml")), StandardCharsets.UTF_8);
+    ok("Korean tile labels live in values-ko",
+        stringsKo.contains("서클 투 서치 (CTS)") && stringsKo.contains("제미나이"));
+    for (String code : new String[] {"zh", "ja", "ru", "th"}) {
+      ok("localized tile labels exist for " + code, fileSize("res/values-" + code + "/strings.xml") > 0);
+    }
+    String langManifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("tile services still use the localized string resources",
+        langManifest.contains("android:label=\"@string/tile_cts\"")
+            && langManifest.contains("android:label=\"@string/tile_gemini\""));
+    String smoke = new String(Files.readAllBytes(Paths.get("ci/emulator-smoke.sh")), StandardCharsets.UTF_8);
+    ok("emulator smoke accepts Korean or English locale text",
+        smoke.contains("지금 상태|Current status")
+            && smoke.contains("앱 아이콘|App icon")
+            && smoke.contains("LANGUAGE"));
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -1503,8 +1728,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.1", manifest.contains("android:versionName=\"0.2.1\""));
-    ok("manifest versionCode 15", manifest.contains("android:versionCode=\"15\""));
+    ok("manifest versionName 0.2.2", manifest.contains("android:versionName=\"0.2.2\""));
+    ok("manifest versionCode 16", manifest.contains("android:versionCode=\"16\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -1577,9 +1802,9 @@ public final class PadCtsTest {
                 > repository.indexOf("matchesBackup(backup)"));
     ok(
         "a partial restore keeps backup.env and reports a problem instead of success",
-        repository.contains("backup.env는 그대로 남겨 뒀으니")
+        repository.contains("Lang.t(\"repo_restore_mismatch\")")
             && !repository.contains("복구 명령을 실행했어요. 일부 값이")
-            && repository.contains("new ActionResult(\n        false,\n        \"복구 명령은 실행됐지만"));
+            && repository.contains("new ActionResult(false, Lang.t(\"repo_restore_mismatch\"))"));
     String main =
         new String(
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
@@ -1597,8 +1822,8 @@ public final class PadCtsTest {
             && main.contains("new CtsRepository(c).stopWatcherProcess();"));
     ok(
         "watch button carries the rendered action: [끄기] stops, [켜기] starts",
-        main.contains("Views.dangerButton(watchRow, \"Breeno 로그 감시 끄기\", () -> onWatchToggle(true))")
-            && main.contains("Views.primaryButton(watchRow, \"Breeno 로그 감시 켜기\", () -> onWatchToggle(false))")
+        main.contains("Views.dangerButton(watchRow, Lang.t(\"watch_stop_btn\"), () -> onWatchToggle(true))")
+            && main.contains("Views.primaryButton(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
             && main.contains("private void onWatchToggle(boolean stop) {"));
     ok(
         "watch toggle no longer re-decides stop/start from the live flag",
@@ -1611,8 +1836,7 @@ public final class PadCtsTest {
             && main.contains("!busy && !triggering && !watchBusy && !statusLoading) refreshStatusQuiet();"));
     ok(
         "su-required callout always keeps the Shark-en guidance next to any error detail",
-        main.contains(
-                "String guide = \"Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요.\";")
+        main.contains("String guide = StatusCheck.rootGuide();")
             && main.contains("statusReadError == null ? guide : guide + \"\\n\" + statusReadError"));
     ok(
         "a start attempt clears stale result/error callouts before validating",
@@ -1621,13 +1845,13 @@ public final class PadCtsTest {
         "footer version is read from the installed package, never a hand-edited literal",
         main.contains("private String versionLabel() {")
             && main.contains("getPackageInfo(getPackageName(), PackageManager.PackageInfoFlags.of(0))")
-            && main.contains("\"PadCTS\"\n            + (ver.isEmpty() ? \"\" : \" \" + ver)")
+            && main.contains("\"PadCTS\" + (ver.isEmpty() ? \"\" : \" \" + ver) + Lang.t(\"footer_credit\")")
             && !main.contains("PadCTS v0."));
     ok(
         "back is blocked while a setup/trigger/watch action is in flight (no overlapping action after reopen)",
         main.contains("public void onBackPressed() {")
             && main.contains(
-                "if (busy || triggering || watchBusy) {\n      Toast.makeText(this, \"작업이 진행 중이에요. 끝날 때까지 기다려 주세요.\", Toast.LENGTH_SHORT).show();\n      return;\n    }\n    super.onBackPressed();"));
+                "if (busy || triggering || watchBusy) {\n      Toast.makeText(this, Lang.t(\"back_busy_toast\"), Toast.LENGTH_SHORT).show();\n      return;\n    }\n    super.onBackPressed();"));
     ok(
         "theme toggle does not recreate the screen while a trigger or watch toggle is in flight",
         main.contains(
@@ -1635,7 +1859,7 @@ public final class PadCtsTest {
     ok(
         "stop action clears watchBusy and reports the error even when root cleanup throws",
         main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")
-            && main.contains("problem = \"감시를 끄는 중 오류: \" + err;")
+            && main.contains("problem = Lang.f(\"error_watch_stop_failed\", err);")
             && main.contains("watchBusy = false;\n                  if (result != null) {"));
     String triggerActivity =
         new String(
@@ -1694,11 +1918,10 @@ public final class PadCtsTest {
     ok(
         "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
         main.contains("buildRecentsCard(page);")
-            && main.contains("Views.cardHeader(card, \"RECENTS\", \"최근 앱에서 숨기기 (기본 꺼짐)\", null);")
-            && main.contains("Views.primaryButton(row, \"최근 앱 숨기기 켜기\", () -> onHideToggle(true));")
-            && main.contains("Views.button(row, \"최근 앱 숨기기 끄기\", () -> onHideToggle(false));")
-            && main.contains(
-                "최근 앱(작업 전환) 화면에서 숨겨 실수로 밀어 끄는 걸 줄여 줍니다. 일부 기기는 백그라운드 유지를 위해 배터리 최적화 제외·자동 실행 허용을 함께 권장합니다."));
+            && main.contains("Views.cardHeader(card, \"RECENTS\", Lang.t(\"recents_title\"), null);")
+            && main.contains("Views.primaryButton(row, Lang.t(\"recents_enable_btn\"), () -> onHideToggle(true));")
+            && main.contains("Views.button(row, Lang.t(\"recents_disable_btn\"), () -> onHideToggle(false));")
+            && main.contains("Views.body(card, Lang.t(\"recents_body\"));"));
     int toggleAt = main.indexOf("private void onHideToggle(boolean enable)");
     int saveAt = toggleAt < 0 ? -1 : main.indexOf("RecentAppsHider.setEnabled(this, enable)", toggleAt);
     int applyAt = toggleAt < 0 ? -1 : main.indexOf("RecentAppsHider.apply(this, enable)", toggleAt);
@@ -1855,32 +2078,33 @@ public final class PadCtsTest {
             && !statusCheckSrc.toLowerCase(Locale.ROOT).contains("zygisk")
             && !statusCheckSrc.contains("system_server"));
     ok("StatusCheck keeps the Shark-en / KernelSU guidance",
-        statusCheckSrc.contains("Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요."));
+        statusCheckSrc.contains("Lang.t(\"root_guide\")") && Lang.t("root_guide").contains("Shark-en v2.6.1")
+            && Lang.t("root_guide").contains("KernelSU v3.3.1"));
     ok("StatusParser parses warm=running from padcts.sh status",
         new String(
                 Files.readAllBytes(Paths.get("src/dev/warage/padcts/StatusParser.java")),
                 StandardCharsets.UTF_8)
             .contains("this.warmRunning = \"running\".equals(raw.get(\"warm\"));"));
     ok("MainActivity builds every STATUS row through the tappable checklist",
-        main.contains("statusCheckRow(card, StatusCheck.ITEM_ROOT, \"임시 루팅 (su)\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_NOTIF, \"알림 권한\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_GOOGLE, \"Google 앱\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, \"기본 어시스턴트\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_SCREEN, \"화면 읽기\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_BREENO, \"Breeno\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_MARKET, \"HeyTap 앱스토어\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WATCH, \"Breeno 로그 감시\", env);")
-            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WARM, \"빠른 호출\", env);"));
+        main.contains("statusCheckRow(card, StatusCheck.ITEM_ROOT, Lang.t(\"item_root\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_NOTIF, Lang.t(\"item_notif\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_GOOGLE, Lang.t(\"item_google\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, Lang.t(\"item_assistant\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_SCREEN, Lang.t(\"item_screen\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_BREENO, Lang.t(\"item_breeno\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_MARKET, Lang.t(\"item_market\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WATCH, Lang.t(\"item_watch\"), env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WARM, Lang.t(\"item_warm\"), env);"));
     ok("MainActivity shows the readiness badge at the top of STATUS",
         main.contains("Views.cardHeaderBadge(")
             && main.contains("StatusCheck.readinessBadge(status, env)")
             && main.contains("StatusCheck.allReady(status, env)")
-            && main.contains("\"점검 중…\""));
+            && main.contains("Lang.t(\"status_checking_badge\")"));
     ok("row tap shows 확인 중… then re-checks through the busy guard",
         main.contains("private void onCheckItem(final String item) {")
             && main.contains("StatusCheck.canTap(busy, watchBusy, triggering, statusLoading, checkingItem != null)")
             && main.contains("checkingItem = item;\n    checkResult = null;\n    render();")
-            && main.contains("String value = checking ? \"확인 중…\" : row.pill;")
+            && main.contains("String value = checking ? Lang.t(\"checking\") : row.pill;")
             && main.contains("checkResult = StatusCheck.evaluate(item, status, checkEnv());"));
     ok("notification row checks the real permission and requests or opens settings",
         main.contains("checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)")
@@ -1904,13 +2128,13 @@ public final class PadCtsTest {
     ok("check result callout uses calloutAction for settings fixes",
         main.contains("Views.calloutAction(")
             && main.contains("private static String checkActionLabel(StatusCheck.Fix fix) {")
-            && main.contains("\"알림 설정 열기\"")
-            && main.contains("\"HeyTap 앱스토어 설정 열기\""));
+            && main.contains("Lang.t(\"fix_open_notification_settings\")")
+            && main.contains("Lang.t(\"fix_open_market_settings\")"));
     ok("trigger result callout shows elapsed ms + route",
         main.contains("triggerHeadline = outcome.headline(kind);")
             && main.contains("triggerSucceeded = outcome.success;")
             && main.contains("triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING")
-            && main.contains("triggerSucceeded ? \"호출 결과\" : \"호출 실패\""));
+            && main.contains("Lang.t(triggerSucceeded ? \"trigger_result_title\" : \"trigger_fail_title\")"));
     String viewsSrc =
         new String(
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")),
@@ -2041,7 +2265,7 @@ public final class PadCtsTest {
                 > launcherIconsSrc.indexOf("if (!chosenEnabled)"));
     ok("LauncherIcons keeps the old icon when enabling the chosen alias fails",
         launcherIconsSrc.contains(
-            "if (enable) {\n          // The chosen alias could not be enabled: keep the previous icon active instead of\n          // disabling it and leaving the app with no launcher entry.\n          return new Result(false, \"아이콘을 바꾸지 못했어요: \" + message(e));"));
+            "if (enable) {\n          // The chosen alias could not be enabled: keep the previous icon active instead of\n          // disabling it and leaving the app with no launcher entry.\n          return new Result(false, Lang.f(\"icon_err_switch\", message(e)));"));
     ok("LauncherIcons syncs drifted alias states only for a saved choice",
         launcherIconsSrc.contains("static void sync(Context c) {")
             && launcherIconsSrc.contains("if (!hasSavedChoice(c)) return;")
@@ -2066,7 +2290,7 @@ public final class PadCtsTest {
                 < main.indexOf("render();\n    refreshStatus();"));
     ok("MainActivity builds the ICON · 앱 아이콘 card with five preview cells",
         main.contains("buildIconCard(page);")
-            && main.contains("\"ICON\",\n        \"앱 아이콘\",")
+            && main.contains("\"ICON\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
             && main.contains("for (final IconChoice.Option option : IconChoice.options())")
             && main.contains("Views.iconChoiceCell(")
             && main.contains("R.drawable.ic_icon_preview_amber")
@@ -2077,8 +2301,8 @@ public final class PadCtsTest {
     ok("MainActivity shows the launcher delay note and the switch callout",
         main.contains("Views.caption(card, IconChoice.launcherDelayNote());")
             && main.contains("iconNotice = IconChoice.switchNotice(chosen);")
-            && main.contains("Views.callout(card, Views.Tone.SUCCESS, \"앱 아이콘을 바꿨어요\", iconNotice)")
-            && main.contains("Views.callout(card, Views.Tone.WARNING, \"아이콘을 바꾸지 못했어요\", iconProblem)"));
+            && main.contains("Views.callout(card, Views.Tone.SUCCESS, Lang.t(\"icon_switched_title\"), iconNotice)")
+            && main.contains("Views.callout(card, Views.Tone.WARNING, Lang.t(\"icon_switch_failed_title\"), iconProblem)"));
     int iconHandlerAt = main.indexOf("private void onIconChoice(final String id) {");
     int guideAt = main.indexOf("// ---------------------------------------------------------------- GUIDE");
     String iconHandler =
@@ -2096,7 +2320,8 @@ public final class PadCtsTest {
         viewsSrc.contains("static LinearLayout iconChoiceCell(")
             && viewsSrc.contains("icon.setClipToOutline(true);")
             && viewsSrc.contains("R.drawable.op_ic_check_circle")
-            && viewsSrc.contains("setContentDescription(label + \" 아이콘\" + (selected ? \", 선택됨\" : \", 눌러서 선택\"))")
+            && viewsSrc.contains("Lang.f(\"a11y_icon_selected\", label)")
+            && viewsSrc.contains("Lang.f(\"a11y_icon_unselected\", label)")
             && viewsSrc.contains("new RippleDrawable("));
   }
 
