@@ -22,6 +22,8 @@ public final class StatusParser {
     public final String marketState;
     public final List<String> googleDisabled;
     public final boolean watcherRunning;
+    /** padcts.sh warm.pid points at a live padcts-warm helper (v0.1.12+). */
+    public final boolean warmRunning;
     public final boolean backupPresent;
     public final Map<String, String> raw;
 
@@ -39,6 +41,7 @@ public final class StatusParser {
       this.marketState = valueOr(raw.get("market_state"), "absent");
       this.googleDisabled = splitCsv(raw.get("google_disabled"));
       this.watcherRunning = "running".equals(raw.get("watcher"));
+      this.warmRunning = "running".equals(raw.get("warm"));
       this.backupPresent = "present".equals(raw.get("backup"));
     }
 

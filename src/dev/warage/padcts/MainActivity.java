@@ -4,16 +4,20 @@ package dev.warage.padcts;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -63,6 +67,15 @@ public final class MainActivity extends Activity {
 
   private boolean watchBusy;
   private boolean firstResume = true;
+
+  // v0.2 — interactive STATUS checklist: which row is re-checking, the result callout of the
+  // last tap, and whether a POST_NOTIFICATIONS dialog belongs to the watch-start flow.
+  private String checkingItem;
+  private StatusCheck.Row checkResult;
+  private boolean notifRequestForWatch;
+  // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
+  private String triggerHeadline;
+  private boolean triggerSucceeded;
 
   // ---------------------------------------------------------------- lifecycle
 
@@ -274,91 +287,49 @@ public final class MainActivity extends Activity {
 
   private void buildStatusCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "STATUS", "지금 상태", null);
-
-    Views.statusRow(
+    StatusCheck.Env env = checkEnv();
+    boolean loading = status == null;
+    boolean allReady = !loading && StatusCheck.allReady(status, env);
+    String badgeText = loading ? "점검 중…" : StatusCheck.readinessBadge(status, env);
+    TextView badge =
+        Views.chip(
+            this,
+            badgeText,
+            allReady ? R.color.op_success : R.color.op_primary,
+            allReady ? R.color.op_success_container : R.color.op_primary_container);
+    Views.cardHeaderBadge(
         card,
-        "임시 루팅 (su)",
-        status == null ? null : status.rootOk,
-        status == null ? "확인 중…" : status.rootOk ? "연결됨" : "권한 필요");
+        "STATUS",
+        badge,
+        "지금 상태",
+        "항목을 누르면 그 항목을 바로 다시 확인하고, 부족하면 고치는 방법을 안내해요.");
 
-    Boolean googleOn = null;
-    String googleLabel = "확인 중…";
-    if (status != null) {
-      if (!status.googleInstalled) {
-        googleOn = false;
-        googleLabel = "설치 안 됨";
-      } else if (!status.googleEnabled) {
-        googleOn = false;
-        googleLabel = "사용 중지됨";
+    statusCheckRow(card, StatusCheck.ITEM_ROOT, "임시 루팅 (su)", env);
+    statusCheckRow(card, StatusCheck.ITEM_NOTIF, "알림 권한", env);
+    statusCheckRow(card, StatusCheck.ITEM_GOOGLE, "Google 앱", env);
+    statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, "기본 어시스턴트", env);
+    statusCheckRow(card, StatusCheck.ITEM_SCREEN, "화면 읽기", env);
+    statusCheckRow(card, StatusCheck.ITEM_BREENO, "Breeno", env);
+    statusCheckRow(card, StatusCheck.ITEM_MARKET, "HeyTap 앱스토어", env);
+    statusCheckRow(card, StatusCheck.ITEM_WATCH, "Breeno 로그 감시", env);
+    statusCheckRow(card, StatusCheck.ITEM_WARM, "빠른 호출", env);
+
+    if (checkResult != null) {
+      Views.Tone tone = viewsTone(checkResult.tone);
+      String actionLabel = checkActionLabel(checkResult.fix);
+      if (actionLabel != null) {
+        final StatusCheck.Fix fix = checkResult.fix;
+        Views.calloutAction(
+            card,
+            tone,
+            checkResult.title,
+            checkResult.message,
+            actionLabel,
+            () -> applySettingsFix(fix));
       } else {
-        googleOn = true;
-        googleLabel = "사용 중";
+        Views.callout(card, tone, checkResult.title, checkResult.message);
       }
     }
-    Views.statusRow(card, "Google 앱", googleOn, googleLabel);
-
-    Boolean assistOn = null;
-    String assistLabel = "확인 중…";
-    if (status != null) {
-      int a = status.assistantState();
-      if (a == StatusParser.ASSIST_GOOGLE) {
-        assistOn = true;
-        assistLabel = "Google";
-      } else if (a == StatusParser.ASSIST_UNSET) {
-        assistOn = null;
-        assistLabel = "미설정";
-      } else {
-        assistOn = false;
-        assistLabel = "다른 앱";
-      }
-    }
-    Views.statusRow(card, "기본 어시스턴트", assistOn, assistLabel);
-
-    Views.statusRow(
-        card,
-        "화면 읽기",
-        status == null ? null : status.screenContextOn(),
-        status == null ? "확인 중…" : status.screenContextOn() ? "켜짐" : "꺼짐");
-
-    Boolean breenoOn = null;
-    String breenoLabel = "확인 중…";
-    if (status != null) {
-      if (status.breenoAbsent()) {
-        breenoOn = null;
-        breenoLabel = "없음";
-      } else if (status.breenoDisabled()) {
-        breenoOn = true;
-        breenoLabel = "비활성";
-      } else {
-        breenoOn = false;
-        breenoLabel = "활성";
-      }
-    }
-    Views.statusRow(card, "Breeno", breenoOn, breenoLabel);
-
-    Boolean marketOn = null;
-    String marketLabel = "확인 중…";
-    if (status != null) {
-      if ("absent".equals(status.marketState)) {
-        marketOn = null;
-        marketLabel = "없음";
-      } else if (status.marketEnabled()) {
-        marketOn = true;
-        marketLabel = "활성";
-      } else {
-        marketOn = false;
-        marketLabel = "비활성";
-      }
-    }
-    Views.statusRow(card, "HeyTap 앱스토어", marketOn, marketLabel);
-
-    boolean watchOn = watcherRunning(status);
-    Views.statusRow(
-        card,
-        "Breeno 로그 감시",
-        status == null ? null : watchOn,
-        status == null ? "확인 중…" : watchOn ? "실행 중" : "꺼짐");
 
     if (statusLoading) Views.caption(card, "상태를 확인하는 중…");
 
@@ -385,6 +356,96 @@ public final class MainActivity extends Activity {
               + "\nSETUP의 [Google 앱 사용 설정] 또는 [순정 복구] 뒤 다시 확인하세요.");
     }
     Views.caption(card, "HeyTap 앱스토어 점검은 읽기 전용이에요. 백그라운드에서 다른 앱을 강제로 끄지 않아요.");
+    Views.caption(card, "각 항목을 누르면 그 항목만 다시 확인해요. 오른쪽 위 새로고침은 전체를 다시 읽어요.");
+  }
+
+  // ---------------------------------------------------------------- STATUS checklist helpers
+
+  /** One tappable STATUS row built from the shared pure-Java rules in {@link StatusCheck}. */
+  private void statusCheckRow(
+      LinearLayout card, String item, String label, StatusCheck.Env env) {
+    boolean checking = item.equals(checkingItem);
+    StatusCheck.Row row = StatusCheck.evaluate(item, status, env);
+    Boolean on = checking ? null : row.on;
+    String value = checking ? "확인 중…" : row.pill;
+    Views.checkRow(card, label, on, value, checking, () -> onCheckItem(item));
+  }
+
+  private StatusCheck.Env checkEnv() {
+    int sdk = Build.VERSION.SDK_INT;
+    boolean perm =
+        sdk < 33
+            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    boolean enabled = notificationsEnabled();
+    boolean asked = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("notif.asked", false);
+    boolean canAsk = false;
+    if (sdk >= 33) {
+      try {
+        canAsk = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
+      } catch (RuntimeException ignored) {
+      }
+    }
+    return new StatusCheck.Env(
+        sdk, perm, enabled, asked, canAsk, WatcherService.running, WarmHelper.isAlive());
+  }
+
+  private boolean notificationsEnabled() {
+    try {
+      NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+      return nm == null || nm.areNotificationsEnabled();
+    } catch (RuntimeException e) {
+      return true;
+    }
+  }
+
+  private static Views.Tone viewsTone(StatusCheck.Tone tone) {
+    switch (tone) {
+      case SUCCESS:
+        return Views.Tone.SUCCESS;
+      case WARNING:
+        return Views.Tone.WARNING;
+      case DANGER:
+        return Views.Tone.DANGER;
+      default:
+        return Views.Tone.INFO;
+    }
+  }
+
+  private static String checkActionLabel(StatusCheck.Fix fix) {
+    if (fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) return "알림 설정 열기";
+    if (fix == StatusCheck.Fix.OPEN_MARKET_DETAILS) return "HeyTap 앱스토어 설정 열기";
+    return null;
+  }
+
+  /** Opens the settings screen a fix maps to (pure-Java action/package mapping in StatusCheck). */
+  private boolean applySettingsFix(StatusCheck.Fix fix) {
+    String action = StatusCheck.settingsAction(fix);
+    String pkg = StatusCheck.settingsPackage(fix);
+    if (action == null || pkg == null) return false;
+    try {
+      Intent i = new Intent(action);
+      if (fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) {
+        i.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+      } else {
+        i.setData(Uri.parse("package:" + pkg));
+      }
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+      return true;
+    } catch (RuntimeException e) {
+      if (fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) {
+        try {
+          Intent fallback = new Intent(StatusCheck.ACTION_APPLICATION_DETAILS);
+          fallback.setData(Uri.parse("package:" + pkg));
+          fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          startActivity(fallback);
+          return true;
+        } catch (RuntimeException ignored) {
+        }
+      }
+      return false;
+    }
   }
 
   // ---------------------------------------------------------------- SETUP
@@ -492,6 +553,13 @@ public final class MainActivity extends Activity {
     boolean canTrigger = !busy && !triggering && rooted && googleUsable;
 
     if (triggering) addBusyRow(card, TriggerRunner.kindLabel(triggeringKind) + " 실행 중…");
+    if (triggerHeadline != null && !triggerHeadline.isEmpty()) {
+      Views.callout(
+          card,
+          triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING,
+          triggerSucceeded ? "호출 결과" : "호출 실패",
+          triggerHeadline);
+    }
     if (triggerOutput != null && !triggerOutput.isEmpty()) {
       Views.output(card, triggerOutput);
     }
@@ -724,7 +792,8 @@ public final class MainActivity extends Activity {
   }
 
   private void onRefreshClick() {
-    if (busy || statusLoading) return;
+    if (busy || statusLoading || checkingItem != null) return;
+    checkResult = null;
     refreshStatus();
   }
 
@@ -820,6 +889,7 @@ public final class MainActivity extends Activity {
     busyText = busyLabel;
     notice = null;
     problem = null;
+    checkResult = null;
     render();
     submitTask(
         () -> {
@@ -866,6 +936,9 @@ public final class MainActivity extends Activity {
     triggering = true;
     triggeringKind = kind;
     triggerOutput = null;
+    triggerHeadline = null;
+    triggerSucceeded = false;
+    checkResult = null;
     render();
     TriggerRunner.trigger(
         this,
@@ -876,6 +949,9 @@ public final class MainActivity extends Activity {
           triggering = false;
           triggeringKind = null;
           triggerOutput = String.join("\n", outcome.log);
+          // v0.2: elapsed ms + route family (빠른 호출 / 기본 호출 / 폴백) in the result callout.
+          triggerHeadline = outcome.headline(kind);
+          triggerSucceeded = outcome.success;
           render();
           refreshStatusQuiet();
         });
@@ -893,6 +969,7 @@ public final class MainActivity extends Activity {
       watchBusy = true;
       notice = null;
       problem = null;
+      checkResult = null;
       render();
       WatcherService.stop(this);
       submitTask(
@@ -927,6 +1004,8 @@ public final class MainActivity extends Activity {
           });
       return;
     }
+    // A tap-check result from the STATUS card is stale once the watch state changes.
+    checkResult = null;
     // A new start attempt clears any result/error callout left by an earlier action.
     notice = null;
     problem = null;
@@ -943,10 +1022,94 @@ public final class MainActivity extends Activity {
     if (Build.VERSION.SDK_INT >= 33
         && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) {
+      notifRequestForWatch = true;
       requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
       return;
     }
     startWatch();
+  }
+
+  /**
+   * Tap on one STATUS row (v0.2): shows "확인 중…" on that row, re-reads the real state and leaves
+   * a result callout. The notification row is a local permission read; every other row goes through
+   * the same single-thread worker as the full refresh. The {@link StatusCheck#canTap} guard keeps a
+   * tap from overlapping a setup/restore script, a trigger plan, a watch toggle, the first status
+   * read or another row's re-check.
+   */
+  private void onCheckItem(final String item) {
+    if (!StatusCheck.canTap(busy, watchBusy, triggering, statusLoading, checkingItem != null)) {
+      return;
+    }
+    checkingItem = item;
+    checkResult = null;
+    render();
+    if (StatusCheck.ITEM_NOTIF.equals(item)) {
+      // Local permission read: hold "확인 중…" for one ripple frame, then request/open settings.
+      postUiDelayed(this::finishNotifCheck, 180);
+      return;
+    }
+    submitTask(
+        () -> {
+          StatusParser.Status stNow = null;
+          String errNow = null;
+          String failure = null;
+          try {
+            CtsRepository.ReadResult rr = new CtsRepository(MainActivity.this).readStatus();
+            stNow = rr.status;
+            errNow = rr.error;
+            cleanOrphanWatcher(MainActivity.this, stNow);
+          } catch (Throwable t) {
+            failure = t.getMessage() == null ? t.toString() : t.getMessage();
+          }
+          final StatusParser.Status stFinal = stNow;
+          final String errFinal = errNow;
+          final String failFinal = failure;
+          postUi(
+              () -> {
+                if (!item.equals(checkingItem)) return;
+                if (stFinal != null) {
+                  status = stFinal;
+                  statusReadError = errFinal;
+                } else if (failFinal != null) {
+                  statusReadError = failFinal;
+                }
+                checkingItem = null;
+                checkResult = StatusCheck.evaluate(item, status, checkEnv());
+                render();
+              });
+        });
+  }
+
+  /**
+   * Result of tapping the 알림 권한 row: if the runtime permission can still be requested, show the
+   * system dialog; otherwise open this app's notification settings screen (ACTION_APP_NOTIFICATION
+   * _SETTINGS, falling back to application details).
+   */
+  private void finishNotifCheck() {
+    if (!StatusCheck.ITEM_NOTIF.equals(checkingItem)) return;
+    StatusCheck.Env env = checkEnv();
+    StatusCheck.Row row = StatusCheck.evaluate(StatusCheck.ITEM_NOTIF, status, env);
+    if (row.fix == StatusCheck.Fix.REQUEST_NOTIFICATIONS) {
+      getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("notif.asked", true).apply();
+      try {
+        requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+        checkingItem = null;
+        checkResult = row;
+        render();
+        return;
+      } catch (RuntimeException e) {
+        // Dialog unavailable: open the notification settings screen instead.
+        row = StatusCheck.notificationSettingsRow(env);
+      }
+    }
+    checkingItem = null;
+    if (row.fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS) {
+      boolean opened = applySettingsFix(StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS);
+      checkResult = opened ? row : StatusCheck.settingsOpenFailed();
+    } else {
+      checkResult = row;
+    }
+    render();
   }
 
   @Override
@@ -954,10 +1117,20 @@ public final class MainActivity extends Activity {
       int requestCode, String[] permissions, int[] grantResults) {
     super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     if (requestCode != REQ_NOTIF) return;
-    if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-      problem = "알림 권한이 없으면 감시 알림이 보이지 않을 수 있어요. 감시는 계속 실행할 수 있습니다.";
+    boolean granted =
+        grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+    if (notifRequestForWatch) {
+      notifRequestForWatch = false;
+      if (!granted) {
+        problem = "알림 권한이 없으면 감시 알림이 보이지 않을 수 있어요. 감시는 계속 실행할 수 있습니다.";
+      }
+      startWatch();
+      return;
     }
-    startWatch();
+    // Requested from the STATUS checklist row: show the outcome there, do not start the watch.
+    checkingItem = null;
+    checkResult = StatusCheck.permissionResult(granted, notificationsEnabled());
+    render();
   }
 
   private void startWatch() {

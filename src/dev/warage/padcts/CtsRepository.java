@@ -48,12 +48,29 @@ public final class CtsRepository {
     public final String viaId;
     public final String viaLabel;
     public final List<String> log;
+    /** Wall time from the start of trigger() to the returned outcome (v0.2). */
+    public final long elapsedMs;
 
     TriggerOutcome(boolean success, String viaId, String viaLabel, List<String> log) {
+      this(success, viaId, viaLabel, log, 0L);
+    }
+
+    TriggerOutcome(boolean success, String viaId, String viaLabel, List<String> log, long elapsedMs) {
       this.success = success;
       this.viaId = viaId;
       this.viaLabel = viaLabel;
       this.log = log;
+      this.elapsedMs = elapsedMs;
+    }
+
+    /** e.g. "제미나이 호출 완료 · 12ms (빠른 호출)" — pure-Java formatting in TriggerPlan. */
+    public String headline(String kind) {
+      return TriggerPlan.outcomeHeadline(kind, success, viaId, elapsedMs);
+    }
+
+    /** "빠른 호출" / "기본 호출" / "폴백", or null when nothing succeeded. */
+    public String pathLabel() {
+      return TriggerPlan.pathLabel(viaId);
     }
   }
 
@@ -286,11 +303,12 @@ public final class CtsRepository {
    * sent once more; on any miss the original one-shot plan below runs unchanged.
    */
   public TriggerOutcome trigger(String kind) {
+    final long startedNs = System.nanoTime();
     List<String> log = new ArrayList<>();
     RootRunner.Result d = deployIfNeeded();
     if (!d.ok()) {
       log.add("준비 실패 · " + d.failureDetail());
-      return new TriggerOutcome(false, null, null, log);
+      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     if (WarmHelper.isAlive()) {
       String label = TriggerPlan.warmLabel(kind);
@@ -303,7 +321,7 @@ public final class CtsRepository {
       }
       if (TriggerPlan.warmAccepted(response)) {
         log.add("✓ " + label + " · " + clip(response, 220));
-        return new TriggerOutcome(true, TriggerPlan.STEP_WARM, label, log);
+        return new TriggerOutcome(true, TriggerPlan.STEP_WARM, label, log, msSince(startedNs));
       }
       log.add(
           "✗ "
@@ -316,11 +334,11 @@ public final class CtsRepository {
     StatusParser.Status st = rr.status;
     if (!st.rootOk) {
       log.add("su 권한이 필요해요 · " + (rr.error == null ? "" : rr.error));
-      return new TriggerOutcome(false, null, null, log);
+      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     if (!st.googleUsable()) {
       log.add("Google 앱이 설치되어 있지 않거나 사용 중지 상태예요.");
-      return new TriggerOutcome(false, null, null, log);
+      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
     }
     TriggerPlan.Input in =
         new TriggerPlan.Input(
@@ -334,10 +352,14 @@ public final class CtsRepository {
       detail = detail.replace('\n', ' ');
       log.add((ok ? "✓ " : "✗ ") + step.label + (detail.isEmpty() ? "" : " · " + detail));
       if (ok) {
-        return new TriggerOutcome(true, step.id, step.label, log);
+        return new TriggerOutcome(true, step.id, step.label, log, msSince(startedNs));
       }
     }
-    return new TriggerOutcome(false, null, null, log);
+    return new TriggerOutcome(false, null, null, log, msSince(startedNs));
+  }
+
+  private static long msSince(long startedNs) {
+    return Math.max(0L, (System.nanoTime() - startedNs) / 1_000_000L);
   }
 
   private static String clip(String s, int max) {

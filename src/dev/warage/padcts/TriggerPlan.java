@@ -153,6 +153,33 @@ public final class TriggerPlan {
         && !response.contains("accepted=false");
   }
 
+  /**
+   * Route family shown next to the elapsed time (v0.2): the resident warm helper ("빠른 호출"),
+   * the one-shot direct call ("기본 호출") or any am start / monkey fallback ("폴백").
+   */
+  public static String pathLabel(String viaId) {
+    if (viaId == null) return null;
+    if (STEP_WARM.equals(viaId)) return "빠른 호출";
+    if (STEP_DIRECT.equals(viaId)) return "기본 호출";
+    return "폴백";
+  }
+
+  /**
+   * One-line result for the trigger callout and the last-trigger summary, e.g.
+   * "제미나이 호출 완료 · 12ms (빠른 호출)". Failures keep the elapsed time when a call was tried.
+   */
+  public static String outcomeHeadline(
+      String kind, boolean success, String viaId, long elapsedMs) {
+    String name = KIND_GEMINI.equals(kind) ? "제미나이" : "서클 투 서치";
+    long ms = Math.max(0L, elapsedMs);
+    if (!success) {
+      return elapsedMs > 0 ? name + " 호출 실패 · " + ms + "ms" : name + " 실행 실패";
+    }
+    String path = pathLabel(viaId);
+    String head = name + " 호출 완료 · " + ms + "ms";
+    return path == null ? head : head + " (" + path + ")";
+  }
+
   /** Label of the warm fast-path step for toasts, logs and the last-trigger summary. */
   public static String warmLabel(String kind) {
     if (KIND_GEMINI.equals(kind)) return "상주 헬퍼 직접 호출 (제미나이)";

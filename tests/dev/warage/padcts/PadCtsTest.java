@@ -93,6 +93,8 @@ public final class PadCtsTest {
     warmProtocol();
     warmDispatcher();
     warmClient();
+    statusCheck();
+    triggerTiming();
     assetConsistency();
 
     System.out.println();
@@ -355,6 +357,8 @@ public final class PadCtsTest {
             + "google_disabled=com.google.android.gms,com.android.vending\n"
             + "watcher=running\n"
             + "watcher_pid=4321\n"
+            + "warm=running\n"
+            + "warm_pid=4322\n"
             + "backup=present\n";
     StatusParser.Status st = StatusParser.parse(sample);
     ok("rootOk", st.rootOk);
@@ -367,6 +371,7 @@ public final class PadCtsTest {
     eq("googleDisabled list", 2, st.googleDisabled.size());
     eq("googleDisabled first", "com.google.android.gms", st.googleDisabled.get(0));
     ok("watcherRunning", st.watcherRunning);
+    ok("warmRunning", st.warmRunning);
     ok("backupPresent", st.backupPresent);
 
     StatusParser.Status other =
@@ -378,6 +383,7 @@ public final class PadCtsTest {
     ok("other assistant blocks direct call", !other.googleMayReceiveAssist());
     ok("screenContext off", !other.screenContextOn());
     ok("no watcher", !other.watcherRunning);
+    ok("no warm", !other.warmRunning);
     ok("no backup", !other.backupPresent);
     ok("empty googleDisabled", other.googleDisabled.isEmpty());
 
@@ -1092,6 +1098,320 @@ public final class PadCtsTest {
     c5.close();
   }
 
+  // ---------------------------------------------------------------- 8d. STATUS checklist (v0.2)
+
+  private static StatusCheck.Env senv(
+      int sdk,
+      boolean perm,
+      boolean enabled,
+      boolean asked,
+      boolean canAsk,
+      boolean watchSvc,
+      boolean warm) {
+    return new StatusCheck.Env(sdk, perm, enabled, asked, canAsk, watchSvc, warm);
+  }
+
+  private static String readyStatus() {
+    return "su=1\n"
+        + "google_installed=1\ngoogle_enabled=1\n"
+        + "assistant="
+        + Commands.GOOGLE_ASSISTANT
+        + "\nvoice_interaction_service="
+        + Commands.GOOGLE_ASSISTANT
+        + "\nassist_structure_enabled=1\nassist_screenshot_enabled=1\n"
+        + "breeno_state=disabled\nmarket_state=enabled\n"
+        + "watcher=running\nwarm=running\nbackup=present\n";
+  }
+
+  private static void statusCheck() {
+    System.out.println("[8d] STATUS checklist / tap re-check / notification permission");
+    StatusCheck.Env readyEnv = senv(33, true, true, true, false, true, true);
+    StatusParser.Status ready = StatusParser.parse(readyStatus());
+    eq("badge all ready", "7/7 준비됨", StatusCheck.readinessBadge(ready, readyEnv));
+    ok("allReady true", StatusCheck.allReady(ready, readyEnv));
+    eq("core item count", 7, StatusCheck.CORE_ITEMS.size());
+    ok("core items are root/notif/google/assistant/screen/breeno/market",
+        StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_ROOT)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_NOTIF)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_GOOGLE)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_ASSISTANT)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_SCREEN)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_BREENO)
+            && StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_MARKET)
+            && !StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_WATCH)
+            && !StatusCheck.CORE_ITEMS.contains(StatusCheck.ITEM_WARM));
+
+    StatusCheck.Row rRoot = StatusCheck.evaluate(StatusCheck.ITEM_ROOT, ready, readyEnv);
+    ok("root ready", Boolean.TRUE.equals(rRoot.on) && "연결됨".equals(rRoot.pill)
+        && rRoot.tone == StatusCheck.Tone.SUCCESS);
+    StatusCheck.Row rNotif = StatusCheck.evaluate(StatusCheck.ITEM_NOTIF, ready, readyEnv);
+    ok("notif ready", Boolean.TRUE.equals(rNotif.on) && "허용됨".equals(rNotif.pill)
+        && rNotif.fix == StatusCheck.Fix.NONE);
+    StatusCheck.Row rGoogle = StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, ready, readyEnv);
+    ok("google ready", Boolean.TRUE.equals(rGoogle.on) && "사용 중".equals(rGoogle.pill));
+    StatusCheck.Row rAssist = StatusCheck.evaluate(StatusCheck.ITEM_ASSISTANT, ready, readyEnv);
+    ok("assistant ready", Boolean.TRUE.equals(rAssist.on) && "Google".equals(rAssist.pill));
+    StatusCheck.Row rScreen = StatusCheck.evaluate(StatusCheck.ITEM_SCREEN, ready, readyEnv);
+    ok("screen ready", Boolean.TRUE.equals(rScreen.on) && "켜짐".equals(rScreen.pill));
+    StatusCheck.Row rBreeno = StatusCheck.evaluate(StatusCheck.ITEM_BREENO, ready, readyEnv);
+    ok("breeno disabled is ready", Boolean.TRUE.equals(rBreeno.on) && "비활성".equals(rBreeno.pill));
+    StatusCheck.Row rMarket = StatusCheck.evaluate(StatusCheck.ITEM_MARKET, ready, readyEnv);
+    ok("market enabled is ready", Boolean.TRUE.equals(rMarket.on) && "활성".equals(rMarket.pill));
+    StatusCheck.Row rWatch = StatusCheck.evaluate(StatusCheck.ITEM_WATCH, ready, readyEnv);
+    ok("watch running", Boolean.TRUE.equals(rWatch.on) && "실행 중".equals(rWatch.pill));
+    StatusCheck.Row rWarm = StatusCheck.evaluate(StatusCheck.ITEM_WARM, ready, readyEnv);
+    ok("warm ready shows 빠른 호출: 대기 중",
+        Boolean.TRUE.equals(rWarm.on)
+            && "대기 중".equals(rWarm.pill)
+            && "빠른 호출: 대기 중".equals(rWarm.title)
+            && rWarm.message.contains("파이프 한 줄"));
+
+    // 5/7: breeno active + market disabled; optional watch/warm do not change the badge.
+    StatusParser.Status five =
+        StatusParser.parse(
+            "su=1\ngoogle_installed=1\ngoogle_enabled=1\nassistant="
+                + Commands.GOOGLE_ASSISTANT
+                + "\nvoice_interaction_service="
+                + Commands.GOOGLE_ASSISTANT
+                + "\nassist_structure_enabled=1\nassist_screenshot_enabled=1\n"
+                + "breeno_state=enabled\nmarket_state=disabled\nwatcher=running\nwarm=running\n");
+    StatusCheck.Env fiveEnv = senv(33, true, true, true, false, true, true);
+    eq("badge 5/7", "5/7 준비됨", StatusCheck.readinessBadge(five, fiveEnv));
+    ok("5/7 is not allReady", !StatusCheck.allReady(five, fiveEnv));
+    StatusCheck.Row rBreeno5 = StatusCheck.evaluate(StatusCheck.ITEM_BREENO, five, fiveEnv);
+    ok("breeno active needs attention with SETUP hint",
+        Boolean.FALSE.equals(rBreeno5.on) && "활성".equals(rBreeno5.pill)
+            && rBreeno5.message.contains("Breeno 비활성화"));
+    StatusCheck.Row rMarket5 = StatusCheck.evaluate(StatusCheck.ITEM_MARKET, five, fiveEnv);
+    ok("market disabled maps to its app details settings",
+        Boolean.FALSE.equals(rMarket5.on)
+            && rMarket5.fix == StatusCheck.Fix.OPEN_MARKET_DETAILS);
+
+    // Broken setup: every non-root core item needs attention.
+    StatusParser.Status broken =
+        StatusParser.parse(
+            "su=1\ngoogle_installed=1\ngoogle_enabled=0\nassistant=null\nvoice_interaction_service=null\n"
+                + "assist_structure_enabled=0\nassist_screenshot_enabled=0\nbreeno_state=enabled\n"
+                + "market_state=disabled\n");
+    StatusCheck.Env brokenEnv = senv(33, false, true, false, false, false, false);
+    eq("badge 1/7", "1/7 준비됨", StatusCheck.readinessBadge(broken, brokenEnv));
+    ok("google disabled row",
+        Boolean.FALSE.equals(StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, broken, brokenEnv).on)
+            && "사용 중지됨"
+                .equals(StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, broken, brokenEnv).pill));
+    ok("google disabled row guides to SETUP",
+        StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, broken, brokenEnv).message.contains("Google 앱 사용 설정"));
+    ok("assistant unset row",
+        StatusCheck.evaluate(StatusCheck.ITEM_ASSISTANT, broken, brokenEnv).on == null
+            && "미설정".equals(StatusCheck.evaluate(StatusCheck.ITEM_ASSISTANT, broken, brokenEnv).pill));
+    ok("assistant unset guides to SETUP",
+        StatusCheck.evaluate(StatusCheck.ITEM_ASSISTANT, broken, brokenEnv).message.contains("Google 기본 어시스턴트로 설정"));
+    ok("screen off row guides to SETUP",
+        Boolean.FALSE.equals(StatusCheck.evaluate(StatusCheck.ITEM_SCREEN, broken, brokenEnv).on)
+            && StatusCheck.evaluate(StatusCheck.ITEM_SCREEN, broken, brokenEnv).message.contains("화면 읽기 켜기"));
+    ok("watch off row guides to TRIGGERS",
+        Boolean.FALSE.equals(StatusCheck.evaluate(StatusCheck.ITEM_WATCH, broken, brokenEnv).on)
+            && StatusCheck.evaluate(StatusCheck.ITEM_WATCH, broken, brokenEnv).message.contains("Breeno 로그 감시 켜기"));
+    ok("warm off row is 꺼짐 and explains watch start",
+        Boolean.FALSE.equals(StatusCheck.evaluate(StatusCheck.ITEM_WARM, broken, brokenEnv).on)
+            && "꺼짐".equals(StatusCheck.evaluate(StatusCheck.ITEM_WARM, broken, brokenEnv).pill)
+            && "빠른 호출: 꺼짐".equals(StatusCheck.evaluate(StatusCheck.ITEM_WARM, broken, brokenEnv).title)
+            && StatusCheck.evaluate(StatusCheck.ITEM_WARM, broken, brokenEnv).message.contains("감시를 켜면"));
+
+    // Watcher pid alone (service not running in this process) is not counted as running.
+    ok("watch pid without service is not running",
+        Boolean.FALSE.equals(
+            StatusCheck.evaluate(
+                    StatusCheck.ITEM_WATCH, ready, senv(33, true, true, true, false, false, true))
+                .on));
+    // Orphan warm pid without our live pipe says 꺼짐 with the cleanup hint.
+    StatusCheck.Row warmOrphan =
+        StatusCheck.evaluate(
+            StatusCheck.ITEM_WARM, ready, senv(33, true, true, true, false, true, false));
+    ok("orphan warm pid is 꺼짐 with cleanup hint",
+        Boolean.FALSE.equals(warmOrphan.on)
+            && "꺼짐".equals(warmOrphan.pill)
+            && warmOrphan.tone == StatusCheck.Tone.WARNING
+            && warmOrphan.message.contains("PID"));
+
+    // su failure keeps the Shark-en / KernelSU guidance.
+    StatusParser.Status noRoot = StatusParser.parse("su=0\ngoogle_installed=1\n");
+    StatusCheck.Row rNoRoot = StatusCheck.evaluate(StatusCheck.ITEM_ROOT, noRoot, readyEnv);
+    ok("root missing row guides Shark-en + KernelSU",
+        Boolean.FALSE.equals(rNoRoot.on)
+            && "권한 필요".equals(rNoRoot.pill)
+            && rNoRoot.tone == StatusCheck.Tone.DANGER
+            && rNoRoot.message.contains("Shark-en v2.6.1")
+            && rNoRoot.message.contains("KernelSU v3.3.1")
+            && rNoRoot.message.equals(StatusCheck.ROOT_GUIDE));
+
+    // Notification permission judgement (Android 13+ runtime permission vs pre-33 / settings off).
+    ok("notif not granted on API 33",
+        !StatusCheck.notificationsOk(senv(33, false, true, false, false, false, false)));
+    ok("notif granted on API 33",
+        StatusCheck.notificationsOk(senv(33, true, true, true, false, false, false)));
+    ok("pre-33 has no runtime notif permission",
+        StatusCheck.notificationsOk(senv(32, false, true, false, false, false, false)));
+    ok("notif off in settings",
+        !StatusCheck.notificationsOk(senv(33, true, false, true, false, false, false)));
+    eq("notif fix asks the dialog first on API 33",
+        StatusCheck.Fix.REQUEST_NOTIFICATIONS,
+        StatusCheck.notificationFix(senv(33, false, true, false, false, false, false)));
+    eq("notif fix asks again while rationale is allowed",
+        StatusCheck.Fix.REQUEST_NOTIFICATIONS,
+        StatusCheck.notificationFix(senv(33, false, true, true, true, false, false)));
+    eq("notif fix opens settings after permanent denial",
+        StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS,
+        StatusCheck.notificationFix(senv(33, false, true, true, false, false, false)));
+    eq("notif fix opens settings before API 33",
+        StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS,
+        StatusCheck.notificationFix(senv(32, false, false, false, false, false, false)));
+    eq("pre-33 notifications on needs nothing",
+        StatusCheck.Fix.NONE,
+        StatusCheck.notificationFix(senv(32, false, true, false, false, false, false)));
+    eq("notif fix opens settings when notifications are off",
+        StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS,
+        StatusCheck.notificationFix(senv(33, true, false, true, false, false, false)));
+    eq("notif fix none when ready",
+        StatusCheck.Fix.NONE,
+        StatusCheck.notificationFix(senv(33, true, true, true, false, false, false)));
+
+    StatusCheck.Row notifAsk =
+        StatusCheck.evaluate(
+            StatusCheck.ITEM_NOTIF, broken, senv(33, false, true, false, false, false, false));
+    ok("notif row not granted asks and maps to request",
+        Boolean.FALSE.equals(notifAsk.on)
+            && "미허용".equals(notifAsk.pill)
+            && notifAsk.fix == StatusCheck.Fix.REQUEST_NOTIFICATIONS
+            && notifAsk.message.contains("[허용]"));
+    StatusCheck.Row notifSettings =
+        StatusCheck.evaluate(
+            StatusCheck.ITEM_NOTIF, broken, senv(33, false, true, true, false, false, false));
+    ok("notif row permanently denied maps to notification settings",
+        notifSettings.fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS
+            && notifSettings.message.contains("알림 설정 화면"));
+    StatusCheck.Row notifOff =
+        StatusCheck.evaluate(
+            StatusCheck.ITEM_NOTIF, broken, senv(33, true, false, true, false, false, false));
+    ok("notif row switched off maps to notification settings",
+        Boolean.FALSE.equals(notifOff.on)
+            && "꺼짐".equals(notifOff.pill)
+            && notifOff.fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS);
+
+    // Intent mapping the activity opens.
+    eq("notification settings action",
+        "android.settings.APP_NOTIFICATION_SETTINGS",
+        StatusCheck.settingsAction(StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS));
+    eq("app details action",
+        "android.settings.APPLICATION_DETAILS_SETTINGS",
+        StatusCheck.settingsAction(StatusCheck.Fix.OPEN_MARKET_DETAILS));
+    ok("request/none have no settings intent",
+        StatusCheck.settingsAction(StatusCheck.Fix.REQUEST_NOTIFICATIONS) == null
+            && StatusCheck.settingsAction(StatusCheck.Fix.NONE) == null);
+    eq("notification settings targets this app",
+        "dev.warage.padcts", StatusCheck.settingsPackage(StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS));
+    eq("market details targets HeyTap market",
+        "com.heytap.market", StatusCheck.settingsPackage(StatusCheck.Fix.OPEN_MARKET_DETAILS));
+    ok("request/none have no package",
+        StatusCheck.settingsPackage(StatusCheck.Fix.REQUEST_NOTIFICATIONS) == null
+            && StatusCheck.settingsPackage(StatusCheck.Fix.NONE) == null);
+
+    // Permission dialog outcome rows.
+    StatusCheck.Row granted = StatusCheck.permissionResult(true, true);
+    ok("permission granted row",
+        Boolean.TRUE.equals(granted.on)
+            && granted.tone == StatusCheck.Tone.SUCCESS
+            && "허용됨".equals(granted.pill)
+            && granted.fix == StatusCheck.Fix.NONE);
+    StatusCheck.Row denied = StatusCheck.permissionResult(false, true);
+    ok("permission denied row",
+        Boolean.FALSE.equals(denied.on)
+            && denied.tone == StatusCheck.Tone.WARNING
+            && "미허용".equals(denied.pill)
+            && denied.fix == StatusCheck.Fix.NONE);
+    StatusCheck.Row grantedOff = StatusCheck.permissionResult(true, false);
+    ok("permission granted but notifications off",
+        grantedOff.fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS
+            && "꺼짐".equals(grantedOff.pill));
+    StatusCheck.Row failed = StatusCheck.settingsOpenFailed();
+    ok("settings open failure gives manual guidance",
+        failed.tone == StatusCheck.Tone.WARNING && failed.message.contains("시스템 설정"));
+    StatusCheck.Row settingsRow =
+        StatusCheck.notificationSettingsRow(senv(33, false, true, false, false, false, false));
+    ok("notificationSettingsRow always maps to settings",
+        settingsRow.fix == StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS
+            && settingsRow.tone == StatusCheck.Tone.WARNING);
+
+    // Tap re-check reflects a fresh status read.
+    StatusParser.Status before =
+        StatusParser.parse("su=1\ngoogle_installed=1\ngoogle_enabled=0\n");
+    StatusParser.Status after =
+        StatusParser.parse("su=1\ngoogle_installed=1\ngoogle_enabled=1\n");
+    ok("re-check updates the tapped row result",
+        Boolean.FALSE.equals(StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, before, readyEnv).on)
+            && Boolean.TRUE.equals(StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, after, readyEnv).on));
+
+    // Unknown status while loading.
+    ok("null status rows are 확인 중…", StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, null, readyEnv).on == null
+        && "확인 중…".equals(StatusCheck.evaluate(StatusCheck.ITEM_GOOGLE, null, readyEnv).pill));
+    ok("null status + warm alive still shows 대기 중",
+        Boolean.TRUE.equals(
+            StatusCheck.evaluate(
+                    StatusCheck.ITEM_WARM, null, senv(33, true, true, true, false, false, true))
+                .on));
+    ok("null status + notif still evaluated from the device",
+        Boolean.FALSE.equals(
+            StatusCheck.evaluate(
+                    StatusCheck.ITEM_NOTIF, null, senv(33, false, true, false, false, false, false))
+                .on));
+    ok("unknown item throws", threw(() -> StatusCheck.evaluate("bogus", ready, readyEnv)));
+
+    // Busy guard: any in-flight action or another row's check blocks the tap.
+    ok("tap allowed when idle", StatusCheck.canTap(false, false, false, false, false));
+    ok("tap blocked by setup busy", !StatusCheck.canTap(true, false, false, false, false));
+    ok("tap blocked by watchBusy", !StatusCheck.canTap(false, true, false, false, false));
+    ok("tap blocked by triggering", !StatusCheck.canTap(false, false, true, false, false));
+    ok("tap blocked by statusLoading", !StatusCheck.canTap(false, false, false, true, false));
+    ok("tap blocked while another row is checking",
+        !StatusCheck.canTap(false, false, false, false, true));
+  }
+
+  // ---------------------------------------------------------------- 8e. trigger timing + route (v0.2)
+
+  private static void triggerTiming() {
+    System.out.println("[8e] trigger elapsed ms + route labels");
+    eq("warm route label", "빠른 호출", TriggerPlan.pathLabel(TriggerPlan.STEP_WARM));
+    eq("direct route label", "기본 호출", TriggerPlan.pathLabel(TriggerPlan.STEP_DIRECT));
+    eq("handoff is fallback", "폴백", TriggerPlan.pathLabel(TriggerPlan.STEP_HANDOFF));
+    eq("voice is fallback", "폴백", TriggerPlan.pathLabel(TriggerPlan.STEP_VOICE));
+    eq("assist is fallback", "폴백", TriggerPlan.pathLabel(TriggerPlan.STEP_ASSIST));
+    eq("bard is fallback", "폴백", TriggerPlan.pathLabel(TriggerPlan.STEP_BARD));
+    eq("search is fallback", "폴백", TriggerPlan.pathLabel(TriggerPlan.STEP_SEARCH));
+    ok("no viaId has no route label", TriggerPlan.pathLabel(null) == null);
+
+    eq("headline example (warm gemini)",
+        "제미나이 호출 완료 · 12ms (빠른 호출)",
+        TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_WARM, 12));
+    eq("headline cts direct",
+        "서클 투 서치 호출 완료 · 143ms (기본 호출)",
+        TriggerPlan.outcomeHeadline("cts", true, TriggerPlan.STEP_DIRECT, 143));
+    eq("headline fallback",
+        "제미나이 호출 완료 · 52ms (폴백)",
+        TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_ASSIST, 52));
+    eq("headline zero ms",
+        "서클 투 서치 호출 완료 · 0ms (폴백)",
+        TriggerPlan.outcomeHeadline("cts", true, TriggerPlan.STEP_HANDOFF, 0));
+    eq("headline failure keeps elapsed",
+        "제미나이 호출 실패 · 120ms",
+        TriggerPlan.outcomeHeadline("gemini", false, null, 120));
+    eq("headline failure without a call",
+        "서클 투 서치 실행 실패",
+        TriggerPlan.outcomeHeadline("cts", false, null, 0));
+    eq("headline clamps negative elapsed",
+        "제미나이 호출 완료 · 0ms (빠른 호출)",
+        TriggerPlan.outcomeHeadline("gemini", true, TriggerPlan.STEP_WARM, -5));
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -1118,8 +1438,14 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.12", manifest.contains("android:versionName=\"0.1.12\""));
-    ok("manifest versionCode 13", manifest.contains("android:versionCode=\"13\""));
+    ok("manifest versionName 0.2", manifest.contains("android:versionName=\"0.2\""));
+    ok("manifest versionCode 14", manifest.contains("android:versionCode=\"14\""));
+    ok("manifest still has exactly the 3 permissions",
+        countOf(manifest, "<uses-permission ") == 3
+            && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
+            && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
+            && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
+            && !manifest.contains("android.permission.WRITE_EXTERNAL_STORAGE"));
     ok(
         "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
         manifest.contains(
@@ -1451,6 +1777,116 @@ public final class PadCtsTest {
         !warmHelper.contains("android.permission") 
             && !warmHelper.contains("system_server") 
             && !warmClient.contains("android."));
+
+    // ---- interactive STATUS checklist + trigger timing (v0.2) ----
+    String statusCheckSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/StatusCheck.java")),
+            StandardCharsets.UTF_8);
+    ok("StatusCheck is pure Java (shared with the desktop JVM tests)",
+        !statusCheckSrc.contains("import android."));
+    ok("StatusCheck introduces no hooks (su-only rule kept)",
+        !statusCheckSrc.toLowerCase(Locale.ROOT).contains("xposed")
+            && !statusCheckSrc.toLowerCase(Locale.ROOT).contains("zygisk")
+            && !statusCheckSrc.contains("system_server"));
+    ok("StatusCheck keeps the Shark-en / KernelSU guidance",
+        statusCheckSrc.contains("Shark-en v2.6.1로 임시 루팅하고 KernelSU v3.3.1에서 PadCTS의 su 요청을 허용하세요."));
+    ok("StatusParser parses warm=running from padcts.sh status",
+        new String(
+                Files.readAllBytes(Paths.get("src/dev/warage/padcts/StatusParser.java")),
+                StandardCharsets.UTF_8)
+            .contains("this.warmRunning = \"running\".equals(raw.get(\"warm\"));"));
+    ok("MainActivity builds every STATUS row through the tappable checklist",
+        main.contains("statusCheckRow(card, StatusCheck.ITEM_ROOT, \"임시 루팅 (su)\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_NOTIF, \"알림 권한\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_GOOGLE, \"Google 앱\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, \"기본 어시스턴트\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_SCREEN, \"화면 읽기\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_BREENO, \"Breeno\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_MARKET, \"HeyTap 앱스토어\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WATCH, \"Breeno 로그 감시\", env);")
+            && main.contains("statusCheckRow(card, StatusCheck.ITEM_WARM, \"빠른 호출\", env);"));
+    ok("MainActivity shows the readiness badge at the top of STATUS",
+        main.contains("Views.cardHeaderBadge(")
+            && main.contains("StatusCheck.readinessBadge(status, env)")
+            && main.contains("StatusCheck.allReady(status, env)")
+            && main.contains("\"점검 중…\""));
+    ok("row tap shows 확인 중… then re-checks through the busy guard",
+        main.contains("private void onCheckItem(final String item) {")
+            && main.contains("StatusCheck.canTap(busy, watchBusy, triggering, statusLoading, checkingItem != null)")
+            && main.contains("checkingItem = item;\n    checkResult = null;\n    render();")
+            && main.contains("String value = checking ? \"확인 중…\" : row.pill;")
+            && main.contains("checkResult = StatusCheck.evaluate(item, status, checkEnv());"));
+    ok("notification row checks the real permission and requests or opens settings",
+        main.contains("checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)")
+            && main.contains("shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)")
+            && main.contains("NotificationManager")
+            && main.contains("areNotificationsEnabled()")
+            && main.contains("postUiDelayed(this::finishNotifCheck, 180);")
+            && main.contains("row.fix == StatusCheck.Fix.REQUEST_NOTIFICATIONS")
+            && main.contains("requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);")
+            && main.contains("applySettingsFix(StatusCheck.Fix.OPEN_NOTIFICATION_SETTINGS)")
+            && main.contains("StatusCheck.settingsOpenFailed()"));
+    ok("settings fix opens the action/package mapped by StatusCheck",
+        main.contains("String action = StatusCheck.settingsAction(fix);")
+            && main.contains("String pkg = StatusCheck.settingsPackage(fix);")
+            && main.contains("i.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);")
+            && main.contains("i.setData(Uri.parse(\"package:\" + pkg));"));
+    ok("watch-start notification request is kept separate from the STATUS row request",
+        main.contains("notifRequestForWatch = true;")
+            && main.contains("if (notifRequestForWatch) {")
+            && main.contains("checkResult = StatusCheck.permissionResult(granted, notificationsEnabled());"));
+    ok("check result callout uses calloutAction for settings fixes",
+        main.contains("Views.calloutAction(")
+            && main.contains("private static String checkActionLabel(StatusCheck.Fix fix) {")
+            && main.contains("\"알림 설정 열기\"")
+            && main.contains("\"HeyTap 앱스토어 설정 열기\""));
+    ok("trigger result callout shows elapsed ms + route",
+        main.contains("triggerHeadline = outcome.headline(kind);")
+            && main.contains("triggerSucceeded = outcome.success;")
+            && main.contains("triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING")
+            && main.contains("triggerSucceeded ? \"호출 결과\" : \"호출 실패\""));
+    String viewsSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")),
+            StandardCharsets.UTF_8);
+    ok("Views has the tappable checklist row with ripple + checking spinner",
+        viewsSrc.contains("static LinearLayout checkRow(")
+            && viewsSrc.contains("new RippleDrawable(")
+            && viewsSrc.contains("ProgressBar")
+            && viewsSrc.contains("row.setOnClickListener(v -> onClick.run());"));
+    ok("Views has the badge header and callout action button",
+        viewsSrc.contains("static void cardHeaderBadge(")
+            && viewsSrc.contains("static LinearLayout calloutAction(")
+            && viewsSrc.contains("cardHeaderBadge(card, \"STATUS\"") == false);
+    ok("STATUS header uses the badge variant from MainActivity",
+        main.contains("Views.cardHeaderBadge(") && main.contains("\"STATUS\","));
+    ok("TriggerRunner records elapsed ms + route in the last-trigger summary and toast",
+        TriggerRunnerSourceContains("TriggerPlan.outcomeHeadline(kind, outcome.success, outcome.viaId, outcome.elapsedMs)")
+            && TriggerRunnerSourceContains("outcome.elapsedMs")
+            && TriggerRunnerSourceContains("TriggerPlan.pathLabel(outcome.viaId)"));
+    ok("CtsRepository measures the real call time into TriggerOutcome.elapsedMs",
+        repository.contains("public final long elapsedMs;")
+            && repository.contains("final long startedNs = System.nanoTime();")
+            && repository.contains("msSince(startedNs)")
+            && repository.contains("public String headline(String kind)"));
+  }
+
+  private static boolean TriggerRunnerSourceContains(String needle) throws IOException {
+    return new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/TriggerRunner.java")),
+            StandardCharsets.UTF_8)
+        .contains(needle);
+  }
+
+  private static int countOf(String haystack, String needle) {
+    int n = 0;
+    int at = 0;
+    while ((at = haystack.indexOf(needle, at)) >= 0) {
+      n++;
+      at += needle.length();
+    }
+    return n;
   }
 
   private static String repeat(String s, int n) {

@@ -77,10 +77,10 @@ public final class TriggerRunner {
   private static void record(
       Context app, String kind, String source, CtsRepository.TriggerOutcome outcome) {
     String time = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+    // v0.2: keep the elapsed time and route family in the last-trigger summary, e.g.
+    // "제미나이 호출 완료 · 12ms (빠른 호출) · 14:31 (앱)".
     String summary =
-        kindLabel(kind)
-            + " · "
-            + (outcome.success ? "✓ " + (outcome.viaLabel == null ? "" : outcome.viaLabel) : "실패")
+        TriggerPlan.outcomeHeadline(kind, outcome.success, outcome.viaId, outcome.elapsedMs)
             + " · "
             + time
             + (source == null ? "" : " (" + source + ")");
@@ -94,7 +94,14 @@ public final class TriggerRunner {
 
   public static String toastText(String kind, CtsRepository.TriggerOutcome outcome) {
     if (outcome.success) {
-      return kindLabel(kind) + " 요청을 전달했어요 · " + outcome.viaLabel;
+      String path = TriggerPlan.pathLabel(outcome.viaId);
+      return kindLabel(kind)
+          + " 요청을 전달했어요 · "
+          + outcome.viaLabel
+          + " · "
+          + Math.max(0L, outcome.elapsedMs)
+          + "ms"
+          + (path == null ? "" : " (" + path + ")");
     }
     String reason = outcome.log.isEmpty() ? "실행하지 못했어요." : outcome.log.get(0);
     if (reason.length() > 80) reason = reason.substring(0, 80) + "…";

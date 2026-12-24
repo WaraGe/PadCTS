@@ -11,8 +11,12 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기. 감시를 켜면 **상주(워밍업) 헬퍼**(`padcts.sh warm`, 단일 `app_process`)가 `IVoiceInteractionManagerService` 바인더를 미리 잡아 두어, 감지 순간 파이프 한 줄로 바로 호출합니다(감시 끄기·세대 교체 시 파이프 EOF + `warm.pid` 검증으로 고아 없이 종료).
 - **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
+- **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
+- **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.1.12** (실기기 검증 전 prerelease · 상주 헬퍼 반응속도 최적화 빌드)
+버전: **v0.2** (실기기 검증 전 prerelease · 인터랙티브 STATUS 권한 체크 + 호출 시간·경로 표시 빌드)
+
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. 이전 `v0.1.12`(versionCode 13) 다음이 `v0.2`(versionCode 14)입니다.
 
 ---
 
@@ -39,9 +43,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | 카드 | 내용 |
 |---|---|
 | Header | `PadCTS` · 다크/라이트 테마 토글 · 상태 새로고침 |
-| STATUS · 지금 상태 | `임시 루팅 (su)` · `Google 앱`(사용 중/사용 중지됨/설치 안 됨) · `기본 어시스턴트`(Google/다른 앱/미설정) · `화면 읽기`(켜짐/꺼짐) · `Breeno`(비활성/활성/없음) · `HeyTap 앱스토어` · `Breeno 로그 감시`(실행 중/꺼짐) |
+| STATUS · 지금 상태 | 상단 **`N/7 준비됨`** 배지 · **탭하면 항목별 즉시 재검사 + 결과 콜아웃 + 고치는 방법 안내** · `임시 루팅 (su)` · `알림 권한`(허용됨/미허용/꺼짐 — 탭으로 권한 요청·알림 설정 이동) · `Google 앱`(사용 중/사용 중지됨/설치 안 됨) · `기본 어시스턴트`(Google/다른 앱/미설정) · `화면 읽기`(켜짐/꺼짐) · `Breeno`(비활성/활성/없음) · `HeyTap 앱스토어` · `Breeno 로그 감시`(실행 중/꺼짐) · `빠른 호출`(대기 중/꺼짐) |
 | SETUP · 원클릭 설정 & 순정 복구 | Google 기본 어시스턴트로 설정 · 화면 읽기 켜기/끄기 · Google 앱 사용 설정(필요할 때만) · Breeno 비활성화/다시 활성화 · 순정 복구 |
-| TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
+| TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그 + **호출 소요 ms·경로 콜아웃**) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
 | RECENTS · 최근 앱에서 숨기기 | 최근 앱 숨기기(켜짐/꺼짐, 기본 꺼짐) · 최근 앱 숨기기 켜기/끄기 · 안내 문구 |
 | GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
 
@@ -115,7 +119,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 492체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 591체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -124,9 +128,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.12.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.12.apk
-zipalign -c 4 PadCTS-0.1.12.apk
+  --out PadCTS-0.2.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.apk
+zipalign -c 4 PadCTS-0.2.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -149,6 +153,16 @@ zipalign -c 4 PadCTS-0.1.12.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2)
+
+- **인터랙티브 STATUS 체크리스트 + 호출 시간/경로 표시 빌드**: `dev.warage.padcts` v0.2 (versionCode 14), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개. (버전 규칙: 뒷자리 10 초과 시 올리고 끝 `.0` 생략 → `v0.1.12` 다음은 `v0.2`)
+- **STATUS 카드 (`StatusCheck.java` · `Views.checkRow` · `MainActivity`)**: 상단에 `N/7 준비됨` 준비 배지(핵심 7항목: 임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어, 선택 사항인 Breeno 로그 감시·빠른 호출은 제외). 9개 행 모두 리플이 있는 탭 가능 행으로 바꾸고, 탭하면 그 행에 스피너와 `확인 중…`을 띄운 뒤 그 항목만 다시 읽어 결과 콜아웃(성공/주의/위험)으로 보여 줍니다. 상태 스크립트에 `warm=running|stopped` 해석(`StatusParser.warmRunning`)을 추가해 **빠른 호출** 행에 `대기 중`/`꺼짐`을 표시합니다.
+- **탭 → 바로 고치기**: `알림 권한`은 `checkSelfPermission(POST_NOTIFICATIONS)`와 `NotificationManager.areNotificationsEnabled()`를 실시간으로 읽어, 미허용이면 탭 한 번으로 시스템 권한 요청(Android 13+, 아직 거부 이력이 없거나 다시 물을 수 있을 때) 또는 이 앱 알림 설정 화면(`ACTION_APP_NOTIFICATION_SETTINGS`, 실패 시 앱 상세 설정)으로 이동합니다. 감시 시작 때의 권한 요청과 STATUS 행의 요청을 `notifRequestForWatch`로 구분해, 행에서 허용해도 감시가 저절로 시작되지 않습니다. `HeyTap 앱스토어`가 비활성이면 앱 설정 열기 버튼(`ACTION_APPLICATION_DETAILS_SETTINGS`)을, su 실패는 Shark-en v2.6.1·KernelSU v3.3.1 안내를, Google 앱·기본 어시스턴트·화면 읽기·Breeno는 SETUP의 해당 버튼 안내를 콜아웃으로 보여 줍니다.
+- **busy 가드 (`StatusCheck.canTap`)**: `busy`(설정/복구) · `watchBusy` · `triggering` · 첫 상태 로딩 · 다른 행 재검사 중에는 탭을 무시해 단일 작업 스레드와 상태가 충돌하지 않습니다.
+- **호출 소요 시간 + 경로 (`CtsRepository.TriggerOutcome.elapsedMs` · `TriggerPlan.outcomeHeadline/pathLabel` · `TriggerRunner`)**: `trigger()` 시작부터 결과까지 `System.nanoTime()`으로 측정해 결과 콜아웃·토스트·마지막 실행 기록에 `제미나이 호출 완료 · 12ms (빠른 호출)`처럼 표시합니다. 경로는 `warm`→`빠른 호출`, `direct`→`기본 호출`, 그 밖의 `am start`/`monkey`→`폴백`입니다.
+- 테스트: JVM 492 → **591체크**(알림 권한 판정·권한 요청/설정 인텐트 매핑·항목별 탭 재검사 결과·busy 가드·빠른 호출 상태 표시·준비 배지 개수·호출 시간/경로 헤드라인·매니페스트 0.2/14 및 권한 정확히 3개 유지), `padcts.sh` 80체크, CI 도우미 38체크 그대로.
+- 알려진 미검증: OPD2515 실기기에서의 탭 재검사·알림 설정 이동·실제 ms 수치(정식 `v1.0.0` 보류 사유)
 
 ## 변경점 (v0.1.12)
 

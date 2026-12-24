@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -209,6 +210,27 @@ final class Views {
     }
   }
 
+  /** Card heading trio with a badge at the right of the overline row (v0.2, e.g. "5/7 준비됨"). */
+  static void cardHeaderBadge(
+      LinearLayout card, String overline, TextView badge, String title, String summary) {
+    Context c = card.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    TextView ov = overline(row, overline);
+    ov.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+    if (badge != null) {
+      LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+      bp.setMargins(dp(c, 8), 0, 0, 0);
+      row.addView(badge, bp);
+    }
+    card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    title(card, title);
+    if (summary != null && !summary.isEmpty()) {
+      TextView s = styled(card, summary, BODY, R.color.op_text_secondary, false);
+      s.setPadding(0, 0, 0, dp(c, 4));
+    }
+  }
+
   // ---- Buttons ----
 
   /** Tonal button for ordinary actions. */
@@ -344,6 +366,53 @@ final class Views {
     return state;
   }
 
+  /**
+   * Tappable checklist row (v0.2): ripple feedback, a small spinner while that row is re-checking,
+   * the state pill and a refresh cue so it reads as "tap to check again".
+   */
+  static LinearLayout checkRow(
+      LinearLayout parent, String label, Boolean on, String value, boolean checking, Runnable onClick) {
+    Context c = parent.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(c, 46));
+    row.setPadding(dp(c, 6), 0, dp(c, 4), 0);
+    row.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            null,
+            rounded(c, 0xffffffff, 12)));
+    row.setClickable(true);
+    row.setFocusable(true);
+    row.setOnClickListener(v -> onClick.run());
+    row.setContentDescription(label + ", " + value + ", 눌러서 다시 확인");
+    TextView name = new TextView(c);
+    name.setText(label);
+    name.setTextSize(BODY);
+    name.setTextColor(color(c, R.color.op_text));
+    if (checking) name.setAlpha(0.6f);
+    LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
+    np.setMargins(0, 0, dp(c, 8), 0);
+    row.addView(name, np);
+    if (checking) {
+      ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+      pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
+      LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
+      pp.setMargins(0, 0, dp(c, 8), 0);
+      row.addView(pb, pp);
+    }
+    row.addView(pill(c, on, value), new LinearLayout.LayoutParams(-2, -2));
+    ImageView cue = icon(c, R.drawable.op_ic_refresh, color(c, R.color.op_text_muted), 16);
+    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
+    cp.setMargins(dp(c, 6), 0, dp(c, 2), 0);
+    cue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    row.addView(cue, cp);
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, dp(c, 1), 0, dp(c, 1));
+    parent.addView(row, rp);
+    return row;
+  }
+
   /** Neutral capsule chip for font facts (format, axes, size). */
   static TextView chip(Context c, String label, int fgRes, int bgRes) {
     TextView t = new TextView(c);
@@ -403,6 +472,24 @@ final class Views {
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, dp(c, 8), 0, dp(c, 8));
     parent.addView(box, p);
+    return box;
+  }
+
+  /** Callout with a tonal action button under its text (e.g. "알림 설정 열기"). */
+  static LinearLayout calloutAction(
+      LinearLayout parent,
+      Tone tone,
+      String title,
+      String text,
+      String actionLabel,
+      Runnable action) {
+    LinearLayout box = callout(parent, tone, title, text);
+    if (actionLabel != null && action != null && box.getChildCount() > 1) {
+      LinearLayout words = (LinearLayout) box.getChildAt(1);
+      Button b = button(words, actionLabel, action);
+      b.setMinHeight(dp(parent.getContext(), 40));
+      b.setMinimumHeight(dp(parent.getContext(), 40));
+    }
     return box;
   }
 
