@@ -17,7 +17,7 @@
 - **交互式 STATUS 检查清单（v0.2）** — `N/7 已就绪` 徽章和 9 个项目（临时 root、通知权限、Google 应用、默认助理、屏幕读取、Breeno、HeyTap 应用商店、Breeno 日志监视、快速调用）。点按某一项只重新检查该项，并显示结果提示与修复方法（权限请求、通知设置、应用详情、Shark-en/KernelSU 指引）。
 - **调用耗时 + 路径（v0.2）** — 结果提示、Toast 和最后运行记录会显示实际调用时间与路径（`快速调用` / `直接调用` / `后备`），例如 `Gemini 调用完成 · 12ms（快速调用）`。
 
-版本：**v0.2.2**（实机验证前的预发布 · 六语言构建）
+版本：**v0.2.3**（实机验证前的预发布 · 六语言切换收尾补丁）
 
 ---
 
@@ -124,7 +124,7 @@ bash build.sh
 
 # 3) 签名（密钥库保存在仓库之外）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.2.apk padcts-unsigned.apk
+  --out PadCTS-0.2.3.apk padcts-unsigned.apk
 apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
 zipalign -c 4 PadCTS-0.2.2.apk
 ```
@@ -132,6 +132,15 @@ zipalign -c 4 PadCTS-0.2.2.apk
 模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 上以 **韩语|English** 成对检查卡片文字，因此在模拟器默认 `en-US` 和韩语区域设置下都能通过。
 
 ---
+
+## 变更（v0.2.3）
+
+- 补丁构建：`dev.warage.padcts` v0.2.3（versionCode 17），minSdk 28，targetSdk 35，权限仍为 3 个 · 零钩子。
+- **STATUS 点按结果提示残留旧语言**：`checkResult` 是已翻译好的 `StatusCheck.Row`，切换语言后仅重新渲染会让该提示保持旧语言 → `onLanguageChoice()` 用 `StatusCheck.evaluate(checkResult.item, status, checkEnv())` 按当前状态与当前语言重新评估同一项目。
+- **运行中的监视通知与渠道名残留旧语言**：新增 `WatcherService.refreshNotification(Context)`，以新语言重新发布常驻通知并刷新渠道名与说明（同一渠道 ID 只更新名称和说明），由 `onLanguageChoice()` 调用。
+- **监视事件记录在显示时翻译**：`KEY_LAST_EVENT` 改为保存 `Lang` 键（`watch_event_bar` / `watch_event_home` / `watch_event_power` / `watch_event_google_died`），通知正文与 `监视记录：…` 说明在显示时用 `Lang.t()` 翻译；旧版本保存的句子会原样显示。
+- **快捷设置磁贴标签跟随应用语言**：`Lang` 新增 `tile_label_cts`、`tile_label_gemini`；`BaseLaunchTile.onStartListening()` 在 API 29+ 调用 `tile.setLabel(Lang.t(labelKey()))`（API 28 仍用资源标签）。
+- 测试：JVM 803 → **815 项**，`padcts.sh` 80 项，CI 助手 38 项。
 
 ## 变更（v0.2.2）
 
@@ -146,7 +155,7 @@ zipalign -c 4 PadCTS-0.2.2.apk
 ### 尚未验证的事项
 
 - **实机行为未确认**：在 `LANGUAGE` 卡片点按后的即时切换、通知/磁贴文字的语言、切换期间保持进行中任务均需在 OPD2515 上确认。
-- **磁贴标签 / 渠道名**：清单中的磁贴标签跟随系统区域设置资源，因此应用内语言与设备语言不同时，磁贴标签按设备语言显示（磁贴副标题、通知正文与停止动作使用应用语言）。
+- **实机上的语言切换**：在 OPD2515 · ColorOS 17 上点按切换语言后，STATUS 点按结果提示、常驻监视通知、渠道名与快捷设置磁贴标签是否立即改为新语言，以及重新发布通知能否保持前台服务通知，仍需实机确认。（API 28 没有 `Tile.setLabel`，磁贴标签继续使用设备区域设置资源。）
 - **模拟器 UI 冒烟**：此环境没有 `/dev/kvm` 无法本地运行（仅验证了脚本与文字）。CI API 34 冒烟同时接受韩语和英语区域设置。
 
 ---

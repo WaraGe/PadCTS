@@ -12,4 +12,9 @@ public final class CtsTileService extends BaseLaunchTile {
   int requestCode() {
     return 4101;
   }
+
+  @Override
+  String labelKey() {
+    return "tile_label_cts";
+  }
 }

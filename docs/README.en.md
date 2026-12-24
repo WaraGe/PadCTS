@@ -17,7 +17,7 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — badge (`N/7 ready`), nine items (temporary root, notification permission, Google app, default assistant, screen reading, Breeno, HeyTap App Market, Breeno log watcher, fast call) that can be tapped to re-check only that item, with a result callout and the fix (permission request, notification settings, app details, Shark-en/KernelSU guidance).
 - **Elapsed time + route (v0.2)** — trigger result callouts, toasts and the last-run record show actual call time and route (`Fast call` / `Direct call` / `Fallback`), e.g. `Gemini call complete · 12ms (Fast call)`.
 
-Version: **v0.2.2** (pre-release before on-device verification · six-language build)
+Version: **v0.2.3** (pre-release before on-device verification · six-language switch follow-up)
 
 ---
 
@@ -124,7 +124,7 @@ bash build.sh
 
 # 3) sign (keystore is kept outside the repository)
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.2.apk padcts-unsigned.apk
+  --out PadCTS-0.2.3.apk padcts-unsigned.apk
 apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
 zipalign -c 4 PadCTS-0.2.2.apk
 ```
@@ -132,6 +132,15 @@ zipalign -c 4 PadCTS-0.2.2.apk
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34 and checks card text as **Korean|English** pairs, so it passes on both the emulator default `en-US` and a Korean locale.
 
 ---
+
+## Changes (v0.2.3)
+
+- Patch build: `dev.warage.padcts` v0.2.3 (versionCode 17), minSdk 28, targetSdk 35, same three permissions · zero hooks.
+- **STATUS tap result callout stayed in the old language**: `checkResult` is a pre-localized `StatusCheck.Row`, so switching the language and re-rendering left only that callout in the previous language → `onLanguageChoice()` re-evaluates the same item with `StatusCheck.evaluate(checkResult.item, status, checkEnv())`.
+- **Running watcher notification and channel name stayed in the old language**: `WatcherService.refreshNotification(Context)` re-posts the standing notification and refreshes the channel name/description in the new language (re-posting the same channel id only updates name and description); called from `onLanguageChoice()`.
+- **Last watcher event is translated at display time**: `KEY_LAST_EVENT` now stores the Lang key (`watch_event_bar` / `watch_event_home` / `watch_event_power` / `watch_event_google_died`); the notification body and the `Watcher log: …` caption resolve it through `Lang.t()`. Text saved by older builds passes through unchanged.
+- **Quick Settings tile label follows the app language**: `Lang` gains `tile_label_cts` and `tile_label_gemini`; `BaseLaunchTile.onStartListening()` calls `tile.setLabel(Lang.t(labelKey()))` on API 29+ (API 28 keeps the resource label).
+- Tests: JVM 803 → **815 checks**, `padcts.sh` 80, CI helper 38.
 
 ## Changes (v0.2.2)
 
@@ -146,7 +155,7 @@ The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34 and checks ca
 ### Known unverified items
 
 - **On-device behavior not yet confirmed**: immediate language switching from the `LANGUAGE` card, notification/tile text in the chosen language, and keeping in-flight work during a switch are all pending OPD2515 verification.
-- **Tile label / channel name**: the manifest tile label follows the system locale resources, so if the in-app language differs from the device locale the tile label follows the device locale (tile subtitle, notification body and stop action use the app language).
+- **Language switch on device**: whether the STATUS tap callout, the standing watcher notification, the channel name and the Quick Settings tile label switch to the new language right after a tap on OPD2515 · ColorOS 17 — and whether re-posting keeps the foreground-service notification intact — is still pending on-device verification. (API 28 has no `Tile.setLabel`, so its tile label keeps the device-locale resource.)
 - **Emulator UI smoke**: cannot run locally here (no `/dev/kvm`); only the script/text checks were run. CI API 34 smoke accepts both Korean and English locales.
 
 ---

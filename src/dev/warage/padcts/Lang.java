@@ -339,6 +339,8 @@ public final class Lang {
 
     // ---- Quick Settings tile ----
     row("tile_subtitle", "누르면 실행", "Tap to run", "点按运行", "タップで実行", "Нажмите для запуска", "แตะเพื่อทำงาน");
+    row("tile_label_cts", "서클 투 서치 (CTS)", "Circle to Search (CTS)", "即圈即搜 (CTS)", "かこって検索 (CTS)", "Поиск по обводке (CTS)", "Circle to Search (CTS)");
+    row("tile_label_gemini", "제미나이", "Gemini", "Gemini", "Gemini", "Gemini", "Gemini");
 
     // ---- CtsRepository / RootRunner details ----
     row("repo_err_no_script", "APK에 padcts.sh가 없어요.", "padcts.sh is missing from the APK.", "APK 中没有 padcts.sh。", "APK に padcts.sh がありません。", "В APK отсутствует padcts.sh.", "ไม่มี padcts.sh ใน APK");

@@ -17,13 +17,21 @@ public abstract class BaseLaunchTile extends TileService {
 
   abstract int requestCode();
 
+  /** Lang key of the tile label shown in the Quick Settings panel (follows the app language). */
+  abstract String labelKey();
+
   @Override
   public void onStartListening() {
     Languages.apply(this);
     Tile tile = getQsTile();
     if (tile == null) return;
     tile.setState(Tile.STATE_INACTIVE);
-    if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(Lang.t("tile_subtitle"));
+    if (Build.VERSION.SDK_INT >= 29) {
+      // The manifest label resource only follows the device locale; set the label from Lang too so
+      // a language picked in the app (v0.2.2) is reflected in the panel on the next open.
+      tile.setLabel(Lang.t(labelKey()));
+      tile.setSubtitle(Lang.t("tile_subtitle"));
+    }
     tile.updateTile();
   }
 

@@ -1681,6 +1681,48 @@ public final class PadCtsTest {
         tileSrc.contains("Languages.apply(this);") && tileSrc.contains("Lang.t(\"tile_subtitle\")")
             && triggerActivitySrc.contains("Languages.apply(this);")
             && triggerActivitySrc.contains("Lang.t(\"source_tile\")"));
+
+    // v0.2.3: LANGUAGE switch also re-localizes the STATUS tap result, the standing watcher
+    // notification/channel and the Quick Settings tile label.
+    String ctsTileSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/CtsTileService.java")),
+            StandardCharsets.UTF_8);
+    String geminiTileSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/GeminiTileService.java")),
+            StandardCharsets.UTF_8);
+    eq("ko tile CTS label", "서클 투 서치 (CTS)", Lang.t("ko", "tile_label_cts"));
+    eq("en tile CTS label", "Circle to Search (CTS)", Lang.t("en", "tile_label_cts"));
+    eq("ja tile CTS label", "かこって検索 (CTS)", Lang.t("ja", "tile_label_cts"));
+    eq("ko tile Gemini label", "제미나이", Lang.t("ko", "tile_label_gemini"));
+    eq("en tile Gemini label", "Gemini", Lang.t("en", "tile_label_gemini"));
+    ok("base tile sets the label from Lang so the app language wins over the device locale",
+        tileSrc.contains("abstract String labelKey();")
+            && tileSrc.contains("tile.setLabel(Lang.t(labelKey()));"));
+    ok("each tile declares its Lang label key",
+        ctsTileSrc.contains("return \"tile_label_cts\";")
+            && geminiTileSrc.contains("return \"tile_label_gemini\";"));
+    ok("watcher stores the event Lang key and resolves it at display time",
+        watcherSrc.contains("noteEvent(e.kind == LogLineMatcher.BAR ? \"watch_event_bar\" : \"watch_event_home\");")
+            && watcherSrc.contains("noteEvent(\"watch_event_power\");")
+            && watcherSrc.contains("noteEvent(\"watch_event_google_died\");")
+            && watcherSrc.contains("Lang.f(\"watch_notif_last\", Lang.t(last))")
+            && mainSrc.contains("Lang.f(\"watch_last_event_caption\", Lang.t(lastEvent))"));
+    ok("watcher exposes a static language refresh for the standing notification and channel",
+        watcherSrc.contains("static void refreshNotification(Context c) {")
+            && watcherSrc.contains("ensureChannel(c);")
+            && watcherSrc.contains("private static void ensureChannel(Context c) {")
+            && watcherSrc.contains("nm.notify(NOTIF_ID, buildNotification(c, idleNotificationBody(c)));"));
+    ok("language choice re-evaluates the STATUS tap result and refreshes the watcher notification",
+        mainSrc.contains("checkResult = StatusCheck.evaluate(checkResult.item, status, checkEnv());")
+            && mainSrc.contains("WatcherService.refreshNotification(this);"));
+    Lang.setLanguage("en");
+    eq("event key resolves to the active language", "Bottom-bar long press detected → Circle to Search",
+        Lang.t("watch_event_bar"));
+    eq("legacy saved event text passes through Lang.t unchanged",
+        "하단 바 길게 누르기 감지 → 서클 투 서치", Lang.t("하단 바 길게 누르기 감지 → 서클 투 서치"));
+    Lang.setLanguage("ko");
     String stringsDefault = new String(Files.readAllBytes(Paths.get("res/values/strings.xml")), StandardCharsets.UTF_8);
     ok("default string resources are English (unsupported locale fallback)",
         stringsDefault.contains("Circle to Search (CTS)") && stringsDefault.contains("Gemini")
@@ -1728,8 +1770,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.2", manifest.contains("android:versionName=\"0.2.2\""));
-    ok("manifest versionCode 16", manifest.contains("android:versionCode=\"16\""));
+    ok("manifest versionName 0.2.3", manifest.contains("android:versionName=\"0.2.3\""));
+    ok("manifest versionCode 17", manifest.contains("android:versionCode=\"17\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

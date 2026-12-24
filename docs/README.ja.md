@@ -17,7 +17,7 @@
 - **インタラクティブ STATUS チェックリスト（v0.2）** — `N/7 準備完了` バッジと9項目（一時 root、通知の権限、Google アプリ、デフォルトのアシスタント、画面読み取り、Breeno、HeyTap アプリストア、Breeno ログ監視、高速呼び出し）。項目をタップするとその項目だけ再確認し、結果コールアウトと直し方（権限リクエスト、通知設定、アプリ詳細、Shark-en/KernelSU 案内）を表示します。
 - **呼び出し時間 + 経路（v0.2）** — 結果コールアウト、トースト、最後の実行記録に実際の呼び出し時間と経路（`高速呼び出し` / `通常呼び出し` / `フォールバック`）を表示します（例: `Gemini 呼び出し完了 · 12ms (高速呼び出し)`）。
 
-バージョン: **v0.2.2**（実機検証前のプレリリース · 6言語対応ビルド）
+バージョン: **v0.2.3**（実機検証前のプレリリース · 6言語切替の仕上げパッチ）
 
 ---
 
@@ -124,7 +124,7 @@ bash build.sh
 
 # 3) 署名（キーストアはリポジトリ外に保管）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.2.apk padcts-unsigned.apk
+  --out PadCTS-0.2.3.apk padcts-unsigned.apk
 apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
 zipalign -c 4 PadCTS-0.2.2.apk
 ```
@@ -132,6 +132,15 @@ zipalign -c 4 PadCTS-0.2.2.apk
 エミュレータ UI スモークテスト（`ci/emulator-smoke.sh`）は API 34 でカード文言を**韓国語|English** のペアで検査するため、エミュレータ既定の `en-US` でも韓国語ロケールでも通ります。
 
 ---
+
+## 変更点（v0.2.3）
+
+- パッチビルド: `dev.warage.padcts` v0.2.3（versionCode 17）、minSdk 28、targetSdk 35、権限3つのまま · フック0。
+- **STATUS タップ結果のコールアウトが前の言語のまま残る問題**: `checkResult` は翻訳済み文字列を持つ `StatusCheck.Row` のため、言語を変えて再描画するだけではそのコールアウトだけ前の言語のままでした → `onLanguageChoice()` で同じ項目を `StatusCheck.evaluate(checkResult.item, status, checkEnv())` により現在の状態・現在の言語で再評価。
+- **実行中の監視通知・チャンネル名が前の言語のまま残る問題**: `WatcherService.refreshNotification(Context)` を追加し、新しい言語で常駐通知を再投稿してチャンネル名・説明も更新（同じチャンネル ID の再呼び出しは名前と説明のみ更新）。`onLanguageChoice()` から呼び出し。
+- **監視イベント記録を表示時に翻訳**: `KEY_LAST_EVENT` に翻訳文ではなく `Lang` キー（`watch_event_bar` / `watch_event_home` / `watch_event_power` / `watch_event_google_died`）を保存し、通知本文と `監視記録: …` キャプションで `Lang.t()` により翻訳。旧版が保存した文章はそのまま表示されます。
+- **クイック設定タイルのラベルがアプリ言語に追従**: `Lang` に `tile_label_cts`・`tile_label_gemini` を追加し、`BaseLaunchTile.onStartListening()` が API 29+ で `tile.setLabel(Lang.t(labelKey()))` を呼び出し（API 28 はリソースラベルのまま）。
+- テスト: JVM 803 → **815チェック**、`padcts.sh` 80、CI ヘルパー 38。
 
 ## 変更点（v0.2.2）
 
@@ -146,7 +155,7 @@ zipalign -c 4 PadCTS-0.2.2.apk
 ### 未検証の事項
 
 - **実機動作は未確認**: `LANGUAGE` カードのタップによる即時切替、通知/タイル文言の言語反映、切替中の進行中タスク維持は OPD2515 での確認が必要です。
-- **タイルラベル / チャンネル名**: マニフェストのタイルラベルはシステムロケールのリソースに従うため、アプリ内の言語と端末言語が異なる場合、タイルラベルは端末言語になります（タイル副題・通知本文・停止アクションはアプリ言語を使用）。
+- **実機での言語切替**: OPD2515 · ColorOS 17 で言語を切り替えた直後に STATUS タップ結果のコールアウト・常駐監視通知・チャンネル名・クイック設定タイルラベルが新しい言語へ切り替わるか、通知の再投稿でフォアグラウンドサービス通知が保たれるかは実機確認前です（API 28 には `Tile.setLabel` がないため、タイルラベルは端末ロケールのリソースのままです）。
 - **エミュレータ UI スモーク**: この環境には `/dev/kvm` がなくローカル実行不可（スクリプト・文言検証のみ）。CI API 34 スモークは韓国語・英語の両ロケールに対応しました。
 
 ---

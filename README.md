@@ -13,14 +13,14 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기. 감시를 켜면 **상주(워밍업) 헬퍼**(`padcts.sh warm`, 단일 `app_process`)가 `IVoiceInteractionManagerService` 바인더를 미리 잡아 두어, 감지 순간 파이프 한 줄로 바로 호출합니다(감시 끄기·세대 교체 시 파이프 EOF + `warm.pid` 검증으로 고아 없이 종료).
 - **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
 - **앱 아이콘 5종 선택 (v0.2.1)** — `ICON · 앱 아이콘` 카드의 미리보기 5종(**앰버**·**인디고**·**오로라**·**티타늄**·**바이올렛**) 중 하나를 누르면 `<activity-alias>` 5개를 `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`으로 전환해 런처 아이콘을 바꿉니다. 선택한 별칭을 먼저 켜고 나머지 4개를 꺼서 아이콘이 사라지는 순간이 없고, 선택값은 `ui` SharedPreferences(`icon`)에 저장됩니다. 전환 중 `MainActivity` 작업(`taskId`)·타일·`TriggerActivity`·감시 서비스는 그대로 유지됩니다.
-- **6개 언어 지원 (v0.2.2)** — 앱 UI 전체를 **한국어·English·中文·日本語·Русский·ไทย** 6개 언어로 제공합니다. `LANGUAGE · 언어` 카드에서 `자동 (기기 언어)` 또는 6개 언어를 각 언어명으로 골라 바로 바꿀 수 있고(`ui` SharedPreferences의 `lang` 키), 자동은 기기 로케일을 따르며 **미지원 언어는 English로 폴백**합니다(`zh-CN`/`zh-TW`는 모두 `zh`). 순수 Java `Lang.java`에 번역 테이블을 중앙화했고, 빠른 설정 타일 라벨·알림·토스트까지 로컬라이즈됩니다. GitHub 문서도 5개 언어 번역을 추가했습니다.
+- **6개 언어 지원 (v0.2.2)** — 앱 UI 전체를 **한국어·English·中文·日本語·Русский·ไทย** 6개 언어로 제공합니다. `LANGUAGE · 언어` 카드에서 `자동 (기기 언어)` 또는 6개 언어를 각 언어명으로 골라 바로 바꿀 수 있고(`ui` SharedPreferences의 `lang` 키), 자동은 기기 로케일을 따르며 **미지원 언어는 English로 폴백**합니다(`zh-CN`/`zh-TW`는 모두 `zh`). 순수 Java `Lang.java`에 번역 테이블을 중앙화했고, 빠른 설정 타일 라벨(v0.2.3부터 앱 언어 반영)·알림·토스트까지 로컬라이즈됩니다. GitHub 문서도 5개 언어 번역을 추가했습니다.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별)에 4종 변형을 더했습니다.
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.2** (실기기 검증 전 prerelease · 6개 언어 지원 빌드)
+버전: **v0.2.3** (실기기 검증 전 prerelease · 6개 언어 전환 마무리 패치)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → **`v0.2.2`(16)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → **`v0.2.3`(17)**.
 
 ---
 
@@ -125,7 +125,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 803체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 815체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -134,9 +134,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.2.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
-zipalign -c 4 PadCTS-0.2.2.apk
+  --out PadCTS-0.2.3.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.3.apk
+zipalign -c 4 PadCTS-0.2.3.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -159,6 +159,16 @@ zipalign -c 4 PadCTS-0.2.2.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.3)
+
+- **6개 언어 전환 마무리** 패치 빌드: `dev.warage.padcts` v0.2.3 (versionCode 17), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **STATUS 탭 결과 콜아웃이 이전 언어로 남던 문제**: `checkResult`(`StatusCheck.Row`)는 이미 번역된 문자열을 담고 있어 언어를 바꿔 `render()`만 하면 이 콜아웃만 옛 언어로 남았음 → `onLanguageChoice()`에서 같은 항목을 `StatusCheck.evaluate(checkResult.item, status, checkEnv())`로 현재 상태·현재 언어로 다시 평가
+- **실행 중 감시 알림·채널 이름이 이전 언어로 남던 문제**: `WatcherService.refreshNotification(Context)` 추가(감시가 실행 중일 때만 알림을 같은 ID로 새 언어로 다시 올리고 `ensureChannel()`로 채널 이름·설명 갱신 — Android는 같은 채널 id 재호출로 이름·설명만 갱신). `onLanguageChoice()`에서 호출
+- **감시 이벤트 기록의 표시 시점 번역**: `KEY_LAST_EVENT`에 번역 문장 대신 `Lang` 키(`watch_event_bar`/`watch_event_home`/`watch_event_power`/`watch_event_google_died`)를 저장하고 알림 본문·`감시 기록: …` 캡션에서 `Lang.t()`로 번역(이전 버전이 저장한 문장은 키가 아니므로 그대로 표시)
+- **빠른 설정 타일 라벨이 앱 언어를 따름**: `Lang`에 `tile_label_cts`·`tile_label_gemini` 추가, `BaseLaunchTile.onStartListening()`이 API 29+에서 `tile.setLabel(Lang.t(labelKey()))`로 부제와 함께 앱 언어로 라벨 설정(API 28은 기존 리소스 라벨)
+- 테스트: JVM 803 → **815체크**(타일 라벨 키·`setLabel` 배선·이벤트 키 저장/표시 시점 번역·`refreshNotification`/`ensureChannel`·`onLanguageChoice` 재평가/알림 갱신·매니페스트 0.2.3/17), `padcts.sh` 80체크, CI 도우미 38체크 그대로
+- 알려진 미검증: OPD2515 실기기에서 언어 전환 직후 콜아웃·알림·채널 이름·타일 라벨 반영 확인
 
 ## 변경점 (v0.2.2)
 

@@ -83,17 +83,38 @@ public final class WatcherService extends Service {
   public void onCreate() {
     super.onCreate();
     Languages.apply(this);
-    NotificationManager nm = getSystemService(NotificationManager.class);
-    if (nm != null) {
-      NotificationChannel ch =
-          new NotificationChannel(
-              CHANNEL,
-              Lang.t("watch_channel_name"),
-              NotificationManager.IMPORTANCE_LOW);
-      ch.setDescription(Lang.t("watch_channel_desc"));
-      ch.setShowBadge(false);
-      nm.createNotificationChannel(ch);
-    }
+    ensureChannel(this);
+  }
+
+  /**
+   * Creates the notification channel, or refreshes its name/description when it already exists.
+   * Re-posting the same channel id only updates name and description on Android (importance and
+   * other user-controlled settings stay untouched), which the platform documents for locale
+   * changes — so the channel shown in system settings follows the app's selected language too.
+   */
+  private static void ensureChannel(Context c) {
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    NotificationChannel ch =
+        new NotificationChannel(
+            CHANNEL, Lang.t("watch_channel_name"), NotificationManager.IMPORTANCE_LOW);
+    ch.setDescription(Lang.t("watch_channel_desc"));
+    ch.setShowBadge(false);
+    nm.createNotificationChannel(ch);
+  }
+
+  /**
+   * Re-posts the standing notification (and the channel name/description) in the current language.
+   * Called from the LANGUAGE card: the running service does not otherwise rebuild its notification
+   * until the next watcher event. No-op while the watcher is not running.
+   */
+  static void refreshNotification(Context c) {
+    if (!running) return;
+    Languages.apply(c);
+    ensureChannel(c);
+    NotificationManager nm = c.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    nm.notify(NOTIF_ID, buildNotification(c, idleNotificationBody(c)));
   }
 
   @Override
@@ -126,7 +147,7 @@ public final class WatcherService extends Service {
   }
 
   private void startForegroundCompat(String text) {
-    Notification n = buildNotification(text);
+    Notification n = buildNotification(this, text);
     if (Build.VERSION.SDK_INT >= 34) {
       startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
     } else {
@@ -236,61 +257,66 @@ public final class WatcherService extends Service {
 
   private void handleEvent(LogLineMatcher.Event e) {
     if (e.kind == LogLineMatcher.BAR || e.kind == LogLineMatcher.HOME) {
-      noteEvent(Lang.t(e.kind == LogLineMatcher.BAR ? "watch_event_bar" : "watch_event_home"));
+      // Store the Lang key, not the translated text: the notification and the TRIGGERS caption
+      // resolve it in whatever language is active, so switching the app language also switches
+      // the "last event" line. (A value saved by an older build is plain text, which Lang.t returns
+      // unchanged because it is not a key.)
+      noteEvent(e.kind == LogLineMatcher.BAR ? "watch_event_bar" : "watch_event_home");
       TriggerRunner.trigger(
           this,
           TriggerPlan.KIND_CTS,
           Lang.t("source_watch"),
           outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_CTS, outcome)));
     } else if (e.kind == LogLineMatcher.POWER) {
-      noteEvent(Lang.t("watch_event_power"));
+      noteEvent("watch_event_power");
       TriggerRunner.trigger(
           this,
           TriggerPlan.KIND_GEMINI,
           Lang.t("source_watch"),
           outcome -> updateNotification(TriggerRunner.toastText(TriggerPlan.KIND_GEMINI, outcome)));
     } else if (e.kind == LogLineMatcher.GOOGLE_DIED) {
-      noteEvent(Lang.t("watch_event_google_died"));
+      noteEvent("watch_event_google_died");
       updateNotification(null);
     }
   }
 
-  private void noteEvent(String text) {
+  private void noteEvent(String key) {
     getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
         .edit()
-        .putString(KEY_LAST_EVENT, text)
+        .putString(KEY_LAST_EVENT, key)
         .apply();
+  }
+
+  /** Body for the idle / last-event state, localized at display time. */
+  private static String idleNotificationBody(Context c) {
+    String last =
+        c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_EVENT, "");
+    return last == null || last.isEmpty()
+        ? Lang.t("watch_notif_idle")
+        : Lang.f("watch_notif_last", Lang.t(last));
   }
 
   private void updateNotification(String text) {
     if (stopping) return;
-    String body;
-    if (text != null && !text.trim().isEmpty()) {
-      body = text;
-    } else {
-      String last =
-          getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE).getString(KEY_LAST_EVENT, "");
-      body =
-          last == null || last.isEmpty()
-              ? Lang.t("watch_notif_idle")
-              : Lang.f("watch_notif_last", last);
-    }
+    String body =
+        (text != null && !text.trim().isEmpty()) ? text : idleNotificationBody(this);
     NotificationManager nm = getSystemService(NotificationManager.class);
-    if (nm != null) nm.notify(NOTIF_ID, buildNotification(body));
+    if (nm != null) nm.notify(NOTIF_ID, buildNotification(this, body));
   }
 
-  private Notification buildNotification(String text) {
-    Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+  private static Notification buildNotification(Context c, String text) {
+    Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     PendingIntent content =
         PendingIntent.getActivity(
-            this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    Intent stop = new Intent(this, WatcherService.class).setAction(ACTION_STOP);
+            c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    Intent stop = new Intent(c, WatcherService.class).setAction(ACTION_STOP);
     PendingIntent stopPi =
         PendingIntent.getService(
-            this, 2, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            c, 2, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     String t = text == null ? "" : text;
     if (t.length() > 110) t = t.substring(0, 110) + "…";
-    return new Notification.Builder(this, CHANNEL)
+    return new Notification.Builder(c, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_padcts)
         .setContentTitle(Lang.t("watch_notif_title"))
         .setContentText(t)

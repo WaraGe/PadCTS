@@ -12,4 +12,9 @@ public final class GeminiTileService extends BaseLaunchTile {
   int requestCode() {
     return 4102;
   }
+
+  @Override
+  String labelKey() {
+    return "tile_label_gemini";
+  }
 }
