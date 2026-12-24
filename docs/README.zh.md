@@ -17,7 +17,7 @@
 - **交互式 STATUS 清单（v0.2）** — `N/7 已就绪` 徽章、9 个可点按行，带结果提示与修复方法。
 - **应用内详细新手指南 + 一键 ADB 脚本（v0.2.9）** — GUIDE 卡片新增一览、与 Ember 的区别、10 个快捷链接按钮、6 步新手教程、常见问题，以及 PC（ADB）PowerShell/CMD 一键命令和复制按钮。`tools/setup-windows.ps1` 会自动安装 ADB（如缺失）和所需 APK、检查 Google 应用、在确认后应用可选的安全 ADB 设置，并输出 PASS/FAIL/SKIP/UNKNOWN 汇总表。
 
-版本：**v0.2.10**（实机验证前的预发布 · Windows 脚本 PowerShell 5.1 修复 + 优先选择稳定版）
+版本：**v0.3**（实机验证前的预发布 · 一键 `irm | iex` BOM 修复、CMD 复制提示、Unix 输入/`--serial` 修复）
 
 ---
 
@@ -76,7 +76,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. 若没有 `adb`，自动下载 Google 官方 `platform-tools-latest-windows.zip` 并解压到 `%LOCALAPPDATA%\PadTools\platform-tools`。
 2. 用 `adb devices` 等待设备连接，遇到 `unauthorized` 时提示在平板上点按 [允许 USB 调试] 弹窗。
 3. 检查 **Google 应用**（`com.google.android.googlequicksearchbox`），缺失时自动在平板上打开 Play 商店（`market://details?id=…`）并等待安装。
-4. 用 GitHub REST API 下载并 `adb install -r` 安装 **KernelSU v3.3.1**（固定标签）、**最新 Shizuku**、**最新 Shark-en**、**最新 PadCTS**（含预发布，`/releases?per_page=5`）。加 `-InstallPadFont` 可同时安装 PadFont。
+4. 用 GitHub REST API 下载并 `adb install -r` 安装 **KernelSU v3.3.1**（固定标签）、**最新 Shizuku**、**最新 Shark-en**、**最新 PadCTS**（含预发布，`/releases?per_page=10`）。加 `-InstallPadFont` 可同时安装 PadFont。
 5. **可选 ADB 设置**（经 Y/N 确认）：Google 助理角色（`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`）+ 屏幕读取（`assist_structure_enabled`、`assist_screenshot_enabled`、`READ_SCREEN_CONTEXT`）、**停用 Breeno**（`pm disable-user --user 0 com.heytap.speechassist` — 不会卸载，只在你需要时）、PadCTS **通知权限**（`POST_NOTIFICATIONS`）与**电池白名单**（`deviceidle whitelist`）。不会更改 ColorOS 系统级优化（`safecenter_system_optimization`）。
 6. 最后输出 **PASS / FAIL / SKIP / UNKNOWN 汇总表**：`ADB · 设备连接 · Google 应用 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 助理角色 · Breeno 已停用 · 通知 / 电池`。
 7. 清理临时文件夹，并提示**必须在平板上亲自点按的 4 个步骤**。
@@ -214,6 +214,12 @@ zipalign -c 4 PadCTS-0.2.10.apk
 模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 运行，以 **韩语|英语** 对检查卡片文本（包括新的指南分区）。
 
 ---
+
+## 变更（v0.3）
+
+- **一键命令 `irm ... | iex` 的 BOM 修复（`tools/setup-windows.ps1` 改为无 BOM 的 UTF-8）**：`Invoke-RestMethod` 会把开头的 UTF-8 BOM 作为 `U+FEFF` 保留在字符串开头，导致 `Invoke-Expression` 解析失败。`raw.githubusercontent.com` 以 `text/plain; charset=utf-8` 返回，因此没有 BOM 也能正确解码六种语言。
+- **CMD 复制提示独立（6 种语言）**：CMD 复制按钮不再显示“已将 PowerShell 命令复制到剪贴板”，改用新键 `guide_ps_copied_cmd_toast`。
+- **`setup-unix.sh` 修复**：缺少 `--lang`/`--serial` 的值时直接报错退出（不再死循环）；通过 `curl | bash -s -- …` 管道执行时提示从 `/dev/tty` 读取，不再吞掉脚本行；`--serial`/`-Serial` 不再回退到其他单台设备；`offline` 设备会给出提示（`device_offline`）。
 
 ## 变更（v0.2.10）
 

@@ -39,6 +39,7 @@ ADB=""
 DEVICE_OK=0
 TMP_ROOT=""
 TMP_CREATED=0
+WAIT_ERR=""
 
 OPT_ASSISTANT="SKIP"
 OPT_ASSISTANT_DETAIL=""
@@ -70,6 +71,7 @@ msg() {
     ko:step_device) printf %s '연결된 Android 기기 확인' ;;
     ko:device_waiting) printf %s '기기를 기다리는 중... 태블릿을 USB로 연결하고 USB 디버깅을 켜세요.' ;;
     ko:device_unauthorized) printf %s '기기를 찾았지만 USB 디버깅이 허용되지 않았어요. 태블릿의 [USB 디버깅을 허용하시겠습니까?] 팝업에서 [허용]을 누르세요.' ;;
+    ko:device_offline) printf %s '기기가 offline 상태예요. USB 케이블을 다시 연결하거나 태블릿에서 USB 디버깅을 껐다 켜 보세요.' ;;
     ko:device_multiple) printf %s '기기가 여러 대 연결되어 있어요 ({0}). -Serial <id> 로 지정하거나 다른 기기를 분리하세요.' ;;
     ko:device_none) printf %s '120초 안에 허용된 기기를 찾지 못했어요.' ;;
     ko:device_using) printf %s '사용 기기: {0}' ;;
@@ -178,6 +180,7 @@ msg() {
     en:step_device) printf %s 'Checking the connected Android device' ;;
     en:device_waiting) printf %s 'Waiting for a device... connect the tablet by USB and turn on USB debugging.' ;;
     en:device_unauthorized) printf %s 'Device found, but USB debugging is not authorized. On the tablet tap [Allow] on the [Allow USB debugging?] popup.' ;;
+    en:device_offline) printf %s 'A device is offline. Reconnect the USB cable or toggle USB debugging on the tablet.' ;;
     en:device_multiple) printf %s 'Multiple devices connected ({0}). Re-run with -Serial <id> or disconnect the others.' ;;
     en:device_none) printf %s 'No authorized device found within 120 seconds.' ;;
     en:device_using) printf %s 'Using device: {0}' ;;
@@ -286,6 +289,7 @@ msg() {
     zh:step_device) printf %s '检查已连接的 Android 设备' ;;
     zh:device_waiting) printf %s '正在等待设备...请用 USB 连接平板并开启 USB 调试。' ;;
     zh:device_unauthorized) printf %s '已找到设备，但 USB 调试尚未授权。请在平板上的[允许 USB 调试吗？]弹窗中点按[允许]。' ;;
+    zh:device_offline) printf %s '设备处于 offline 状态。请重新连接 USB 数据线，或在平板上关闭再打开 USB 调试。' ;;
     zh:device_multiple) printf %s '连接了多台设备（{0}）。请用 -Serial <id> 指定，或断开其他设备。' ;;
     zh:device_none) printf %s '120 秒内未找到已授权的设备。' ;;
     zh:device_using) printf %s '使用设备：{0}' ;;
@@ -394,6 +398,7 @@ msg() {
     ja:step_device) printf %s '接続された Android 端末の確認' ;;
     ja:device_waiting) printf %s '端末を待っています... タブレットを USB でつなぎ USB デバッグをオンにしてください。' ;;
     ja:device_unauthorized) printf %s '端末は見つかりましたが USB デバッグが許可されていません。タブレットの [USB デバッグを許可しますか？] ポップアップで [許可] を押してください。' ;;
+    ja:device_offline) printf %s '端末が offline 状態です。USB ケーブルを差し直すか、タブレットで USB デバッグを入れ直してください。' ;;
     ja:device_multiple) printf %s '複数の端末が接続されています ({0})。-Serial <id> で指定するか、他の端末を外してください。' ;;
     ja:device_none) printf %s '120 秒以内に許可された端末が見つかりませんでした。' ;;
     ja:device_using) printf %s '使用する端末: {0}' ;;
@@ -502,6 +507,7 @@ msg() {
     ru:step_device) printf %s 'Проверка подключённого устройства Android' ;;
     ru:device_waiting) printf %s 'Ожидание устройства... подключите планшет по USB и включите отладку по USB.' ;;
     ru:device_unauthorized) printf %s 'Устройство найдено, но отладка по USB не разрешена. На планшете нажмите [Разрешить] в окне [Разрешить отладку по USB?].' ;;
+    ru:device_offline) printf %s 'Устройство в состоянии offline. Переподключите кабель USB или выключите и снова включите отладку по USB на планшете.' ;;
     ru:device_multiple) printf %s 'Подключено несколько устройств ({0}). Укажите -Serial <id> или отключите остальные.' ;;
     ru:device_none) printf %s 'Разрешённое устройство не найдено за 120 секунд.' ;;
     ru:device_using) printf %s 'Используемое устройство: {0}' ;;
@@ -610,6 +616,7 @@ msg() {
     th:step_device) printf %s 'ตรวจสอบอุปกรณ์ Android ที่เชื่อมต่อ' ;;
     th:device_waiting) printf %s 'กำลังรออุปกรณ์... เชื่อมต่อแท็บเล็ตด้วย USB และเปิดการดีบัก USB' ;;
     th:device_unauthorized) printf %s 'พบอุปกรณ์แล้วแต่ยังไม่อนุญาตการดีบัก USB ให้แตะ [อนุญาต] ในหน้าต่าง [อนุญาตการดีบัก USB?] บนแท็บเล็ต' ;;
+    th:device_offline) printf %s 'อุปกรณ์อยู่ในสถานะ offline ให้เสียบสาย USB ใหม่ หรือปิด-เปิดการดีบัก USB บนแท็บเล็ต' ;;
     th:device_multiple) printf %s 'เชื่อมต่ออุปกรณ์หลายเครื่อง ({0}) กรุณาระบุ -Serial <id> หรือถอดอุปกรณ์อื่นออก' ;;
     th:device_none) printf %s 'ไม่พบอุปกรณ์ที่อนุญาตภายใน 120 วินาที' ;;
     th:device_using) printf %s 'ใช้อุปกรณ์: {0}' ;;
@@ -718,6 +725,22 @@ info() { printf '   %s\n' "$1" >&2; }
 warn() { printf '!  %s\n' "$1" >&2; }
 err() { printf 'X  %s\n' "$1" >&2; }
 
+# Reads one line of user input. When the script itself is piped into bash
+# (curl -fsSL ... | bash -s -- ...), stdin is the script text: a plain `read` would swallow
+# script lines. In that case read from the terminal (/dev/tty); without a terminal return
+# non-zero so the caller uses its default answer. When run as a file (bash tools/setup-unix.sh),
+# stdin is the user's input as usual.
+prompt_input() {
+  local __line=""
+  if [ -z "${BASH_SOURCE[0]:-}" ]; then
+    if { IFS= read -r __line < /dev/tty; } 2>/dev/null; then printf '%s' "$__line"; return 0; fi
+    return 1
+  fi
+  if ! IFS= read -r __line; then return 1; fi
+  printf '%s' "$__line"
+  return 0
+}
+
 cleanup() {
   if [ "$TMP_CREATED" -eq 1 ] && [ -n "$TMP_ROOT" ] && [ -d "$TMP_ROOT" ]; then
     rm -rf "$TMP_ROOT" 2>/dev/null || true
@@ -738,13 +761,21 @@ resolve_lang() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --lang|-l) LANG_ARG="${2:-}"; shift 2 ;;
+    --lang|-l)
+      if [ "$#" -lt 2 ] || [ -z "$2" ] || [ "${2#-}" != "$2" ]; then
+        printf 'Missing value for %s (use --lang ko|en|zh|ja|ru|th)\n' "$1" >&2; exit 2
+      fi
+      LANG_ARG="$2"; shift 2 ;;
     --lang=*) LANG_ARG="${1#--lang=}"; shift ;;
     --install-padfont) INSTALL_PADFONT=1; shift ;;
     --skip-kernelsu) SKIP_KERNELSU=1; shift ;;
     --skip-shizuku) SKIP_SHIZUKU=1; shift ;;
     --skip-shark) SKIP_SHARK=1; shift ;;
-    --serial) SERIAL="${2:-}"; shift 2 ;;
+    --serial)
+      if [ "$#" -lt 2 ] || [ -z "$2" ] || [ "${2#-}" != "$2" ]; then
+        printf 'Missing value for %s (use --serial <adb serial from "adb devices">)\n' "$1" >&2; exit 2
+      fi
+      SERIAL="$2"; shift 2 ;;
     --configure-assistant) CONFIGURE_ASSISTANT=1; shift ;;
     --skip-configure) SKIP_CONFIGURE=1; shift ;;
     --yes|-y) ASSUME_YES=1; shift ;;
@@ -828,14 +859,16 @@ version_name() {
 }
 
 wait_device() {
-  local deadline warned_u warned_w out s st rest unauth count dev d
+  local deadline warned_u warned_w warned_off out s st rest unauth offline count dev
   step step_device
   deadline=$(( $(date +%s) + 120 ))
   warned_u=0
   warned_w=0
+  warned_off=0
   while [ "$(date +%s)" -lt "$deadline" ]; do
     out=$(adb_run devices 2>/dev/null | tr -d '\r') || out=""
     unauth=0
+    offline=0
     dev=""
     count=0
     while IFS=$'\t' read -r s st rest; do
@@ -845,30 +878,39 @@ wait_device() {
         dev="$s"
       elif [ "$st" = "unauthorized" ]; then
         unauth=$((unauth + 1))
+      elif [ "$st" = "offline" ]; then
+        offline=$((offline + 1))
       fi
     done <<EOF
 $out
 EOF
     if [ -n "$SERIAL" ]; then
+      # --serial picks one device: never fall back to a different single device, or every
+      # later `adb -s <SERIAL>` call would fail.
       while IFS=$'\t' read -r s st rest; do
         if [ "$s" = "$SERIAL" ] && [ "$st" = "device" ]; then printf '%s' "$SERIAL"; return 0; fi
       done <<EOF
 $out
 EOF
-    fi
-    if [ "$count" -eq 1 ]; then printf '%s' "$dev"; return 0; fi
-    if [ "$count" -gt 1 ]; then
-      err "$(fmt device_multiple "$(printf '%s' "$out" | awk -F'\t' '$2=="device"{printf "%s ", $1}')")"
-      return 1
+    else
+      if [ "$count" -eq 1 ]; then printf '%s' "$dev"; return 0; fi
+      if [ "$count" -gt 1 ]; then
+        WAIT_ERR="$(fmt device_multiple "$(printf '%s' "$out" | awk -F'\t' '$2=="device"{printf "%s ", $1}')")"
+        err "$WAIT_ERR"
+        return 1
+      fi
     fi
     if [ "$unauth" -gt 0 ]; then
       if [ "$warned_u" -eq 0 ]; then warn "$(msg device_unauthorized)"; warned_u=1; fi
+    elif [ "$offline" -gt 0 ]; then
+      if [ "$warned_off" -eq 0 ]; then warn "$(msg device_offline)"; warned_off=1; fi
     elif [ "$warned_w" -eq 0 ]; then
       info "$(msg device_waiting)"; warned_w=1
     fi
     sleep 3
   done
-  err "$(msg device_none)"
+  WAIT_ERR="$(msg device_none)"
+  err "$WAIT_ERR"
   return 1
 }
 
@@ -882,7 +924,7 @@ ensure_google() {
     warn "$(msg google_missing)"
     adb_run shell am start --user 0 -a android.intent.action.VIEW -d "market://details?id=$GOOGLE_PKG" -p com.android.vending >/dev/null 2>&1 || true
     printf '%s ' "$(msg google_prompt)"
-    if ! read -r _; then sleep 2; fi
+    if ! prompt_input >/dev/null; then sleep 2; fi
     sleep 1
   done
   if pkg_disabled "$GOOGLE_PKG"; then
@@ -975,7 +1017,7 @@ ask_yes_no() {
   local key="$1" def="$2" ans a
   if [ "$ASSUME_YES" -eq 1 ]; then return 0; fi
   printf '%s ' "$(msg "$key")"
-  if ! IFS= read -r ans; then ans=""; fi
+  if ! ans=$(prompt_input); then ans=""; fi
   a=$(printf '%s' "$ans" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')
   if [ -z "$a" ]; then
     if [ "$def" -eq 1 ]; then return 0; else return 1; fi
@@ -989,7 +1031,7 @@ ask_yes_no() {
 
 wait_enter() {
   printf '%s ' "$(msg "$1")"
-  if ! read -r _; then sleep 2; fi
+  if ! prompt_input >/dev/null; then sleep 2; fi
 }
 
 configure_optional() {
@@ -1277,7 +1319,10 @@ else
 fi
 
 if [ -z "$FATAL" ] && [ -n "$ADB" ]; then
-  if picked=$(wait_device); then
+  # wait_device runs in this shell (not $(...)) so it can report why it stopped:
+  # device_multiple or device_none. Only the chosen serial goes to stdout (device.serial).
+  if wait_device > "$TMP_ROOT/device.serial"; then
+    picked=$(cat "$TMP_ROOT/device.serial" 2>/dev/null)
     if [ -z "$SERIAL" ]; then SERIAL="$picked"; fi
     DEVICE_OK=1
     info "$(fmt device_using "$SERIAL")"
@@ -1303,7 +1348,7 @@ if [ -z "$FATAL" ] && [ -n "$ADB" ]; then
     fi
     configure_optional
   else
-    FATAL="$(msg device_none)"
+    FATAL="${WAIT_ERR:-$(msg device_none)}"
   fi
 fi
 

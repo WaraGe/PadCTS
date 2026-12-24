@@ -40,5 +40,8 @@ sh tests/ci-test.sh
 echo "== Running setup script tests =="
 sh tests/setup-scripts-test.sh
 
+echo "== Running setup-unix flow tests (fake adb + real GitHub API fixtures) =="
+sh tests/setup-unix-flow-test.sh
+
 echo ""
 echo "ALL TESTS PASSED"

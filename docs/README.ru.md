@@ -17,7 +17,7 @@
 - **Интерактивный чек-лист STATUS (v0.2)** — значок `N/7 готово`, девять нажимаемых строк с результатом и подсказкой исправления.
 - **Подробное руководство в приложении + скрипт ADB в один клик (v0.2.9)** — в карточке GUIDE теперь есть обзор, отличия от Ember, 10 кнопок-ссылок, пошаговое руководство из 6 шагов, FAQ и команды PowerShell/CMD для ПК (ADB) с кнопками копирования. `tools/setup-windows.ps1` устанавливает ADB (если нет) и нужные APK, проверяет приложение Google, предлагает безопасные настройки ADB и печатает итоговую таблицу PASS/FAIL/SKIP/UNKNOWN.
 
-Версия: **v0.2.10** (пре-релиз до проверки на устройстве · исправление скрипта Windows для PowerShell 5.1 + приоритет стабильных релизов)
+Версия: **v0.3** (пре-релиз до проверки на устройстве · исправлен BOM однострочника `irm | iex`, сообщение о копировании CMD, ввод и `--serial` в Unix-скрипте)
 
 ---
 
@@ -76,7 +76,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. Если `adb` нет, скачивает официальный `platform-tools-latest-windows.zip` Google и распаковывает в `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Ждёт устройство через `adb devices` и при `unauthorized` подсказывает нажать [Разрешить отладку по USB] на планшете.
 3. Проверяет **приложение Google** (`com.google.android.googlequicksearchbox`); если его нет, автоматически открывает Play Store на планшете (`market://details?id=…`) и ждёт установки.
-4. Через GitHub REST API скачивает и устанавливает `adb install -r` **KernelSU v3.3.1** (фиксированный тег), **последний Shizuku**, **последний Shark-en** и **последний PadCTS** (включая пре-релизы, `/releases?per_page=5`). С `-InstallPadFont` ставится и PadFont.
+4. Через GitHub REST API скачивает и устанавливает `adb install -r` **KernelSU v3.3.1** (фиксированный тег), **последний Shizuku**, **последний Shark-en** и **последний PadCTS** (включая пре-релизы, `/releases?per_page=10`). С `-InstallPadFont` ставится и PadFont.
 5. **Необязательные настройки ADB** (с подтверждением Y/N): роль ассистента Google (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + чтение экрана (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **отключение Breeno** (`pm disable-user --user 0 com.heytap.speechassist` — без удаления, только если вы хотите), разрешение **уведомлений** PadCTS (`POST_NOTIFICATIONS`) и **белый список батареи** (`deviceidle whitelist`). Системные настройки оптимизации ColorOS (`safecenter_system_optimization`) не меняются.
 6. Печатает **итоговую таблицу PASS / FAIL / SKIP / UNKNOWN**: `ADB · Подключение устройства · Приложение Google · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Роль ассистента Google · Breeno отключён · Уведомления / батарея`.
 7. Удаляет временную папку и выводит **4 шага, которые нужно нажать на планшете**.
@@ -214,6 +214,12 @@ zipalign -c 4 PadCTS-0.2.10.apk
 UI-смоук на эмуляторе (`ci/emulator-smoke.sh`) запускается на API 34 и проверяет текст карточек парами **корейский|английский**, включая новые разделы руководства.
 
 ---
+
+## Изменения (v0.3)
+
+- **Исправлен BOM для однострочника `irm ... | iex` (`tools/setup-windows.ps1` теперь UTF-8 без BOM)**: `Invoke-RestMethod` оставляет ведущий UTF-8 BOM как `U+FEFF` в начале строки, и `Invoke-Expression` не может разобрать скрипт. `raw.githubusercontent.com` отдаёт `text/plain; charset=utf-8`, поэтому шесть языков корректно декодируются и без BOM.
+- **Отдельное сообщение для копирования CMD (6 языков)**: кнопка CMD больше не пишет «Команда PowerShell скопирована…», используется новый ключ `guide_ps_copied_cmd_toast`.
+- **Исправления `setup-unix.sh`**: отсутствие значения у `--lang`/`--serial` теперь завершает скрипт с ошибкой (без бесконечного цикла); при запуске через `curl | bash -s -- …` ввод читается из `/dev/tty`, чтобы `read` не «съедал» строки скрипта; `--serial`/`-Serial` больше не подставляют другое единственное устройство; для `offline` выводится подсказка (`device_offline`).
 
 ## Изменения (v0.2.10)
 

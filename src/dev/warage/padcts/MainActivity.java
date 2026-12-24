@@ -979,7 +979,7 @@ public final class MainActivity extends Activity {
         Lang.t("guide_ps_copy_btn"),
         () ->
             copyWithToast(
-                GuideLinks.CMD_COMMAND, "guide_ps_copied_toast", "guide_ps_copy_failed"));
+                GuideLinks.CMD_COMMAND, "guide_ps_copied_cmd_toast", "guide_ps_copy_failed"));
     Views.caption(
         card, Lang.f("guide_ps_autolang", GuideLinks.psLangCommand(Lang.language())));
     Views.body(card, Lang.t("guide_ps_optional"));

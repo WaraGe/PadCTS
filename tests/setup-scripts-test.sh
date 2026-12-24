@@ -26,8 +26,10 @@ if command -v python3 >/dev/null 2>&1; then
 import re, sys
 p = sys.argv[1]
 b = open(p, 'rb').read()
-assert b[:3] == b'\xef\xbb\xbf', 'missing UTF-8 BOM'
-t = b[3:].decode('utf-8')
+# No UTF-8 BOM: the documented one-liners use irm <raw url> | iex, and Invoke-RestMethod keeps
+# a leading BOM as U+FEFF at index 0, which makes Invoke-Expression fail to parse the script.
+assert b[:3] != b'\xef\xbb\xbf', 'UTF-8 BOM breaks irm | iex (leading U+FEFF)'
+t = b.decode('utf-8')
 # quote-aware bracket balance (single-quoted PS strings, doubled '' escapes)
 depth = {'{': 0, '(': 0, '[': 0}
 i, n = 0, len(t)
@@ -106,9 +108,15 @@ assert '2>&1' in helper and "$ErrorActionPreference = 'Continue'" in helper, 'In
 assert 'Find-ReleaseApkAsset' in t
 assert 'safecenter_system_optimization' not in t
 assert 'pm uninstall' not in t
+# --Serial must not fall back to a different single device, and offline devices get a hint.
+wd = t[t.index('function Wait-Device {'):t.index('function Ensure-Google {')]
+assert 'if ($Serial) {' in wd and 'if ($devs -contains $Serial) { return $Serial }' in wd, 'Wait-Device must restrict to -Serial'
+assert "elseif ($offline -gt 0)" in wd and "'device_offline'" in wd, 'Wait-Device must warn about offline devices'
+for lang in ['ko', 'en', 'zh', 'ja', 'ru', 'th']:
+    assert blocks[lang].get('device_offline'), 'missing device_offline for ' + lang
 print('ps-static-ok', len(keys), 'keys x', len(langs), 'languages')
 PY
-  then ok "setup-windows.ps1 static checks (BOM, brackets, 6-language table, options, URLs)"; else fail "setup-windows.ps1 static checks"; fi
+  then ok "setup-windows.ps1 static checks (no BOM, brackets, 6-language table, options, URLs, Wait-Device)"; else fail "setup-windows.ps1 static checks"; fi
 else
   fail "python3 not found (needed for the PowerShell static check)"
 fi
@@ -192,9 +200,29 @@ rc, out = pick([rel("x", False, "2026-12-24T00:00:00Z", ["app-unsigned.apk", "ap
 assert rc == 0 and out.endswith("app.apk\tu-app.apk"), (rc, out)
 assert 'adb.exe' not in src, 'setup-unix.sh must not tell macOS/Linux users about adb.exe'
 assert 'releases?per_page=10' in src, 'unix release list must ask for 10 releases'
-print('release-selection-ok')
+# Real api.github.com responses (snapshot taken 2026-12-24 21:35 KST; trimmed to release metadata):
+import os
+fx = os.path.join('tests', 'fixtures', 'github')
+def pick_file(name):
+    with open(os.path.join(fx, name), encoding='utf-8') as fh:
+        return pick(json.load(fh))
+rc, out = pick_file('kernelsu-v3.3.1.json')
+assert rc == 0 and out.startswith('v3.3.1\tKernelSU_v3.3.1_32680-release.apk'), (rc, out)
+rc, out = pick_file('shizuku-list.json')
+assert rc == 0 and out.startswith('v13.6.0\tshizuku-v13.6.0.r1086.2650830c-release.apk'), (rc, out)
+rc, out = pick_file('shark-en-list.json')
+assert rc == 0 and out.startswith('Shark-en_2.6.10\tShark-en_2.6.10.apk'), (rc, out)
+rc, out = pick_file('padcts-list.json')
+assert rc == 0 and out.startswith('v0.2.10\tPadCTS-0.2.10.apk'), (rc, out)
+rc, out = pick_file('padfont-list.json')
+assert rc == 0 and out.startswith('v0.2.5\tPadFont-0.2.5.apk'), (rc, out)
+# The same list in reverse order still picks the newest published_at.
+with open(os.path.join(fx, 'padcts-list.json'), encoding='utf-8') as fh:
+    rc, out = pick(list(reversed(json.load(fh))))
+assert rc == 0 and out.startswith('v0.2.10\tPadCTS-0.2.10.apk'), (rc, out)
+print('release-selection-ok (synthetic + real API fixtures)')
 PY
-  then ok "release selection prefers stable, falls back to prerelease, skips draft/unsigned"; else fail "release selection checks"; fi
+  then ok "release selection prefers stable, falls back to prerelease, skips draft/unsigned (real API fixtures too)"; else fail "release selection checks"; fi
 else
   fail "python3 not found (release selection check)"
 fi

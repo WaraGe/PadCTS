@@ -17,7 +17,7 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 - **インタラクティブ STATUS チェックリスト（v0.2）** — `N/7 準備完了` バッジ、タップできる 9 行、結果コールアウトと直し方。
 - **アプリ内の詳しい初心者ガイド + ワンクリック ADB スクリプト（v0.2.9）** — GUIDE カードに概要、Ember との違い、10 個のショートカットボタン、6 ステップの初心者ガイド、FAQ、PC（ADB）PowerShell/CMD ワンクリックコマンドとコピーボタンを追加。`tools/setup-windows.ps1` は ADB（なければ）と必要な APK をインストールし、Google アプリを確認し、確認のうえ任意の安全な ADB 設定を適用し、PASS/FAIL/SKIP/UNKNOWN の結果表を表示します。
 
-バージョン: **v0.2.10**（実機検証前のプレリリース · Windows スクリプトの PowerShell 5.1 修正 + 安定版リリース優先）
+バージョン: **v0.3**（実機検証前のプレリリース · ワンライナー `irm | iex` の BOM 修正・CMD コピー案内・Unix 入力/`--serial` 修正）
 
 ---
 
@@ -76,7 +76,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. `adb` がなければ Google 公式の `platform-tools-latest-windows.zip` を `%LOCALAPPDATA%\PadTools\platform-tools` にダウンロード・展開します。
 2. `adb devices` で端末の接続を待ち、`unauthorized` ならタブレットの [USB デバッグを許可] ポップアップを案内します。
 3. **Google アプリ**（`com.google.android.googlequicksearchbox`）を確認し、なければタブレットで Play ストア（`market://details?id=…`）を自動で開いてインストールを待ちます。
-4. GitHub REST API で **KernelSU v3.3.1**（タグ固定）· **Shizuku 最新** · **Shark-en 最新** · **PadCTS 最新**（プレリリース含む `/releases?per_page=5`）の APK を取得し `adb install -r` でインストールします。`-InstallPadFont` で PadFont もインストールします。
+4. GitHub REST API で **KernelSU v3.3.1**（タグ固定）· **Shizuku 最新** · **Shark-en 最新** · **PadCTS 最新**（プレリリース含む `/releases?per_page=10`）の APK を取得し `adb install -r` でインストールします。`-InstallPadFont` で PadFont もインストールします。
 5. **任意の ADB 設定**（Y/N 確認後）: Google アシスタントの役割（`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`）+ 画面読み取り（`assist_structure_enabled`、`assist_screenshot_enabled`、`READ_SCREEN_CONTEXT`）、**Breeno 無効化**（`pm disable-user --user 0 com.heytap.speechassist` — アンインストールはせず、希望時のみ）、PadCTS の**通知権限**（`POST_NOTIFICATIONS`）と**バッテリー許可リスト**（`deviceidle whitelist`）。ColorOS のシステム全体の最適化（`safecenter_system_optimization`）は変更しません。
 6. 最後に **PASS / FAIL / SKIP / UNKNOWN のサマリー表**を表示します：`ADB · 端末接続 · Google アプリ · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google アシスタントの役割 · Breeno 無効化 · 通知 / バッテリー`。
 7. 一時フォルダーを整理し、**タブレットで自分で押す 4 ステップ**を案内します。
@@ -214,6 +214,12 @@ zipalign -c 4 PadCTS-0.2.10.apk
 エミュレーター UI スモーク（`ci/emulator-smoke.sh`）は API 34 で動き、カード文言を **韓国語|英語** ペアで確認します（新しいガイド項目も含む）。
 
 ---
+
+## 変更点（v0.3）
+
+- **ワンライナー `irm ... | iex` の BOM 修正（`tools/setup-windows.ps1` を BOM なし UTF-8 に）**：`Invoke-RestMethod` は先頭の UTF-8 BOM を文字列先頭に `U+FEFF` として残し、`Invoke-Expression` がスクリプトを解析できません。`raw.githubusercontent.com` は `text/plain; charset=utf-8` で返すため、BOM がなくても 6 言語は正しくデコードされます。
+- **CMD コピーの案内を分離（6 言語）**：CMD コピーボタンが「PowerShell コマンドをクリップボードにコピーしました」と表示していた問題を、新キー `guide_ps_copied_cmd_toast` に修正しました。
+- **`setup-unix.sh` の修正**：`--lang`/`--serial` の値がない場合は無限ループせずエラー終了します。`curl | bash -s -- …` でスクリプト自体が標準入力のときは `/dev/tty` から入力を読むため、`read` がスクリプト行を消費しません。`--serial`/`-Serial` は別の 1 台にフォールバックせず、`offline` 端末には案内（`device_offline`）を出します。
 
 ## 変更点（v0.2.10）
 

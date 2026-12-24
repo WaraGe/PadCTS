@@ -1,0 +1,192 @@
+[
+ {
+  "tag_name": "exp-20625-90",
+  "name": "Shark-en 2.6.10-op15-k61269-tracebuf-preview (20625) — experimental",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T06:35:28Z",
+  "assets": [
+   {
+    "name": "Shark-en_2.6.10-op15-k61269-tracebuf-preview.apk",
+    "size": 43088765,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/exp-20625-90/Shark-en_2.6.10-op15-k61269-tracebuf-preview.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "Shark-en_2.6.9",
+  "name": "Shark-en_2.6.9",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-23T01:21:06Z",
+  "assets": [
+   {
+    "name": "SHA256SUMS",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.9/SHA256SUMS"
+   },
+   {
+    "name": "Shark-en_2.6.9.apk",
+    "size": 43088001,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.9/Shark-en_2.6.9.apk"
+   },
+   {
+    "name": "Shark-en_2.6.9.apk.sha256.txt",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.9/Shark-en_2.6.9.apk.sha256.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "Shark-en_2.6.10",
+  "name": "Shark-en_2.6.10",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-23T15:38:15Z",
+  "assets": [
+   {
+    "name": "SHA256SUMS",
+    "size": 86,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/SHA256SUMS"
+   },
+   {
+    "name": "Shark-en_2.6.10.apk",
+    "size": 43088305,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/Shark-en_2.6.10.apk"
+   },
+   {
+    "name": "Shark-en_2.6.10.apk.sha256.txt",
+    "size": 86,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/Shark-en_2.6.10.apk.sha256.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "exp-20620-89",
+  "name": "Shark-en 2.6.9-op12-61118-tracekeep-preview (20620) — experimental",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T13:39:27Z",
+  "assets": [
+   {
+    "name": "Shark-en_2.6.9-op12-61118-tracekeep-preview.apk",
+    "size": 43088309,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/exp-20620-89/Shark-en_2.6.9-op12-61118-tracekeep-preview.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "exp-20619-88",
+  "name": "Shark-en 2.6.9-op12-61118-buffix-preview (20619) — experimental",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T13:05:28Z",
+  "assets": [
+   {
+    "name": "Shark-en_2.6.9-op12-61118-buffix-preview.apk",
+    "size": 43087953,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/exp-20619-88/Shark-en_2.6.9-op12-61118-buffix-preview.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "exp-20618-87",
+  "name": "Shark-en 2.6.9-op12-61118-preview (20618) — experimental",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T00:37:54Z",
+  "assets": [
+   {
+    "name": "Shark-en_2.6.9-op12-61118-preview.apk",
+    "size": 43087993,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/exp-20618-87/Shark-en_2.6.9-op12-61118-preview.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "Shark-en_2.6.8",
+  "name": "Shark-en_2.6.8",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-22T21:56:50Z",
+  "assets": [
+   {
+    "name": "SHA256SUMS",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.8/SHA256SUMS"
+   },
+   {
+    "name": "Shark-en_2.6.8.apk",
+    "size": 32812378,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.8/Shark-en_2.6.8.apk"
+   },
+   {
+    "name": "Shark-en_2.6.8.apk.sha256.txt",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.8/Shark-en_2.6.8.apk.sha256.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "Shark-en_2.6.7",
+  "name": "Shark-en_2.6.7",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-22T13:51:11Z",
+  "assets": [
+   {
+    "name": "SHA256SUMS",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.7/SHA256SUMS"
+   },
+   {
+    "name": "Shark-en_2.6.7.apk",
+    "size": 32808478,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.7/Shark-en_2.6.7.apk"
+   },
+   {
+    "name": "Shark-en_2.6.7.apk.sha256.txt",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.7/Shark-en_2.6.7.apk.sha256.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "Shark-en_2.6.6",
+  "name": "Shark-en_2.6.6",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-22T12:39:27Z",
+  "assets": [
+   {
+    "name": "SHA256SUMS",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.6/SHA256SUMS"
+   },
+   {
+    "name": "Shark-en_2.6.6.apk",
+    "size": 32802418,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.6/Shark-en_2.6.6.apk"
+   },
+   {
+    "name": "Shark-en_2.6.6.apk.sha256.txt",
+    "size": 85,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.6/Shark-en_2.6.6.apk.sha256.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "exp-20616-86",
+  "name": "Shark-en 2.6.9-manager-handoff-preview (20616) — experimental",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-22T23:21:44Z",
+  "assets": [
+   {
+    "name": "Shark-en_2.6.9-manager-handoff-preview.apk",
+    "size": 42060225,
+    "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/exp-20616-86/Shark-en_2.6.9-manager-handoff-preview.apk"
+   }
+  ]
+ }
+]

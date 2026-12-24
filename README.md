@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.10** (실기기 검증 전 prerelease · Windows 스크립트 PowerShell 5.1 안정화 + 정식 릴리스 우선 선택 패치)
+버전: **v0.3** (실기기 검증 전 prerelease · 원클릭 `irm | iex` BOM 수정 + CMD 복사 안내·unix 입력/`--serial` 수정)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → **`v0.2.10`(24)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)**.
 
 ---
 
@@ -79,7 +79,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. `adb`가 없으면 Google 공식 `platform-tools-latest-windows.zip`을 `%LOCALAPPDATA%\PadTools\platform-tools`에 자동 다운로드·압축 해제합니다.
 2. `adb devices`로 기기 연결을 기다리고, `unauthorized`면 태블릿의 [USB 디버깅 허용] 팝업을 안내합니다.
 3. **Google 앱**(`com.google.android.googlequicksearchbox`)을 확인하고, 없으면 태블릿에서 Play 스토어(`market://details?id=…`)를 자동으로 열어 설치를 기다립니다.
-4. GitHub REST API로 **KernelSU v3.3.1**(태그 고정) · **Shizuku 최신** · **Shark-en 최신** · **PadCTS 최신**(프리릴리스 포함 `/releases?per_page=5`) APK를 받아 `adb install -r`로 설치합니다. `-InstallPadFont`를 주면 PadFont도 설치합니다.
+4. GitHub REST API로 **KernelSU v3.3.1**(태그 고정) · **Shizuku 최신** · **Shark-en 최신** · **PadCTS 최신**(정식 릴리스 우선, 없으면 프리릴리스 최신 `/releases?per_page=10`) APK를 받아 `adb install -r`로 설치합니다. `-InstallPadFont`를 주면 PadFont도 설치합니다.
 5. **선택형 ADB 설정** — 확인(Y/N)을 거쳐 Google 어시스턴트 역할(`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`)·화면 읽기(`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno 비활성화**(`pm disable-user --user 0 com.heytap.speechassist` — 삭제 금지, 원할 때만), PadCTS **알림 권한**(`POST_NOTIFICATIONS`)·**배터리 화이트리스트**(`deviceidle whitelist`)를 적용합니다. 시스템 전역 최적화(`safecenter_system_optimization`) 설정은 바꾸지 않습니다.
 6. 마지막에 **PASS / FAIL / SKIP / UNKNOWN 요약표**를 출력합니다: `ADB · 기기 연결 · Google 앱 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 어시스턴트 역할 · Breeno 비활성화 · 알림 / 배터리`.
 7. 임시 폴더를 정리하고, **태블릿에서 직접 눌러야 하는 4단계**를 안내합니다.
@@ -255,9 +255,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.10.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
-zipalign -c 4 PadCTS-0.2.10.apk
+  --out PadCTS-0.3.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.3.apk
+zipalign -c 4 PadCTS-0.3.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -280,6 +280,16 @@ zipalign -c 4 PadCTS-0.2.10.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.3)
+
+- **원클릭 한 줄이 PowerShell에서 파싱되지 않던 문제 수정 — `tools/setup-windows.ps1` UTF-8 BOM 제거**: GitHub raw의 `.ps1`에 붙어 있던 UTF-8 BOM(`EF BB BF`)을 `irm https://raw.githubusercontent.com/... | iex`로 받으면 `Invoke-RestMethod`가 문자열 맨 앞에 `U+FEFF`를 그대로 남기고, `Invoke-Expression`이 스크립트를 파싱하지 못합니다(`Unexpected token` / `Unexpected attribute`). raw.githubusercontent.com은 `text/plain; charset=utf-8`로 응답하므로 BOM 없이도 6개 언어가 정상 디코딩됩니다. 파일은 이제 **UTF-8(BOM 없음)**입니다.
+- **CMD 복사 버튼 안내 문구 분리(6개 언어)**: CMD 명령어를 복사했는데 "PowerShell 명령어를 클립보드에 복사했어요"라고 안내하던 토스트를 새 키 `guide_ps_copied_cmd_toast`(명령 프롬프트(CMD) 창에 붙여넣고 Enter)로 분리했습니다.
+- **`setup-unix.sh` 옵션 값 누락 시 무한 루프 수정**: `--lang`/`--serial` 뒤에 값이 없으면 `shift 2`가 실패해 같은 인자를 무한히 다시 처리하던 문제 → 이제 오류 메시지를 출력하고 종료 코드 2로 즉시 끝냅니다(예: `--lang` 다음 값이 다른 옵션이면 오류).
+- **`curl … | bash -s -- …`로 실행할 때 입력 프롬프트가 스크립트 줄을 먹던 문제 수정**: 스크립트가 stdin으로 들어오면(`BASH_SOURCE`가 비어 있음) `read`가 스크립트 본문의 다음 줄을 읽어 그 줄을 건너뛰고 `set -u` 오류로 멈출 수 있었습니다 → 새 `prompt_input` 헬퍼가 이 경우 `/dev/tty`에서 입력을 읽고, 터미널이 없으면 기본값으로 진행합니다(`bash tools/setup-unix.sh` 파일 실행은 기존처럼 stdin을 사용).
+- **`-Serial`/`--serial`이 다른 기기로 폴백하지 않도록 수정 + `offline` 안내**: 지정한 시리얼이 없는데 한 대뿐이라는 이유로 다른 기기를 반환하던 문제(이후 `-s <지정 시리얼>` 명령이 모두 실패) → 지정한 기기가 `device` 상태일 때만 반환하고 아니면 계속 기다립니다. `adb devices`에 `offline` 기기가 보이면 한 번 안내(`device_offline`, 6개 언어)합니다.
+- 테스트: JVM 919 → **924체크**, `setup-scripts-test.sh` 26체크, 신규 **`setup-unix-flow-test.sh` 99체크**(가짜 `adb`·GitHub API 스냅샷·가짜 `curl`/`unzip`/시계로 `setup-unix.sh` 전체 분기 실행), `padcts.sh` 80체크, CI 도우미 38체크.
+- 알려진 미검증: Windows PowerShell 5.1·OPD2515 실기기 실제 실행은 여전히 확인 전(v1.0.0 보류 유지).
 
 ## 변경점 (v0.2.10)
 

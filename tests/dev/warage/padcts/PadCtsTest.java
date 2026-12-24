@@ -1961,20 +1961,20 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest keeps 3 permissions, no INTERNET, 0.2.10/24",
+    ok("manifest keeps 3 permissions, no INTERNET, 0.3/25",
         countOf(manifest, "<uses-permission ") == 3
             && !manifest.contains("android.permission.INTERNET")
-            && manifest.contains("android:versionName=\"0.2.10\"")
-            && manifest.contains("android:versionCode=\"24\""));
+            && manifest.contains("android:versionName=\"0.3\"")
+            && manifest.contains("android:versionCode=\"25\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
-    ok("setup-windows.ps1 is UTF-8 with BOM (Windows PowerShell 5.1 reads non-ASCII correctly)",
+    // No UTF-8 BOM: the documented commands are `irm <raw url> | iex`, and Invoke-RestMethod keeps
+    // a leading BOM as U+FEFF at index 0, which makes Invoke-Expression fail to parse the script.
+    ok("setup-windows.ps1 has no UTF-8 BOM (a leading U+FEFF breaks irm <url> | iex)",
         raw.length > 1000
-            && (raw[0] & 0xff) == 0xEF
-            && (raw[1] & 0xff) == 0xBB
-            && (raw[2] & 0xff) == 0xBF);
-    String ps = new String(raw, 3, raw.length - 3, StandardCharsets.UTF_8);
+            && !((raw[0] & 0xff) == 0xEF && (raw[1] & 0xff) == 0xBB && (raw[2] & 0xff) == 0xBF));
+    String ps = new String(raw, StandardCharsets.UTF_8);
     ok("setup script offers all documented switches",
         ps.contains("[string]$Lang")
             && ps.contains("[switch]$InstallPadFont")
@@ -2149,6 +2149,36 @@ public final class PadCtsTest {
             && sh.contains("published_at")
             && sh.contains("r.get(\"draft\")")
             && !sh.contains("adb.exe"));
+    // v0.3: CMD copy toast is its own message, --serial never falls back to another device,
+    // offline devices get a hint, a piped script (curl | bash) never loses lines to `read`,
+    // and a missing --lang/--serial value is an error instead of an endless option loop.
+    String langSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Lang.java")), StandardCharsets.UTF_8);
+    ok("CMD copy button shows a CMD-specific toast (not the PowerShell wording)",
+        mainSrc.contains("GuideLinks.CMD_COMMAND, \"guide_ps_copied_cmd_toast\"")
+            && langSrc.contains("guide_ps_copied_cmd_toast")
+            && mainSrc.contains("GuideLinks.PS_COMMAND, \"guide_ps_copied_toast\""));
+    ok("setup-windows.ps1 Wait-Device restricts to -Serial and warns about offline devices",
+        ps.contains("if ($Serial) {")
+            && ps.contains("if ($devs -contains $Serial) { return $Serial }")
+            && ps.contains("elseif ($offline -gt 0)")
+            && ps.contains("'device_offline'"));
+    ok("setup-unix.sh reads prompts safely when the script itself is piped to bash",
+        sh.contains("prompt_input()")
+            && sh.contains("BASH_SOURCE[0]")
+            && sh.contains("read -r __line < /dev/tty")
+            && sh.contains("if ! ans=$(prompt_input)")
+            && sh.contains("if ! prompt_input >/dev/null"));
+    ok("setup-unix.sh rejects a missing --lang/--serial value instead of looping forever",
+        sh.contains("Missing value for %s (use --lang ko|en|zh|ja|ru|th)")
+            && sh.contains("Missing value for %s (use --serial")
+            && !sh.contains("--lang|-l) LANG_ARG=\"${2:-}\"; shift 2 ;;")
+            && !sh.contains("--serial) SERIAL=\"${2:-}\"; shift 2 ;;")
+            && sh.contains("--lang|-l)\n") && sh.contains("--serial)\n"));
+    ok("setup-unix.sh --serial never falls back to a different device and warns about offline devices",
+        sh.contains("warned_off")
+            && sh.contains("device_offline")
+            && sh.contains("never fall back to a different single device"));
     ok("setup-unix.sh optional settings confirm Breeno/notifications and never uninstall or change system-wide optimization",
         sh.contains("ask_yes_no opt_ask_breeno")
             && sh.contains("ask_yes_no opt_ask_assistant")
@@ -2166,8 +2196,8 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v0.2.10, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
-          r.contains("v0.2.10")
+      ok("README has v0.3, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
+          r.contains("v0.3")
               && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
               && r.contains(
                   "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
@@ -2189,10 +2219,10 @@ public final class PadCtsTest {
               && r.contains("INTERNET")
               && r.contains("POST_NOTIFICATIONS"));
     }
-    ok("v0.2.10 release notes exist",
-        fileSize("docs/releases/v0.2.10.md") > 200
-            && fileContains("docs/releases/v0.2.10.md", "v0.2.10")
-            && fileContains("docs/releases/v0.2.10.md", "PadCTS-0.2.10.apk"));
+    ok("v0.3 release notes exist",
+        fileSize("docs/releases/v0.3.md") > 200
+            && fileContains("docs/releases/v0.3.md", "v0.3")
+            && fileContains("docs/releases/v0.3.md", "PadCTS-0.3.apk"));
   }
 
   // ---------------------------------------------------------------- 9. asset consistency
@@ -2221,8 +2251,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.10", manifest.contains("android:versionName=\"0.2.10\""));
-    ok("manifest versionCode 24", manifest.contains("android:versionCode=\"24\""));
+    ok("manifest versionName 0.3", manifest.contains("android:versionName=\"0.3\""));
+    ok("manifest versionCode 25", manifest.contains("android:versionCode=\"25\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

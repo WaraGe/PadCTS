@@ -17,7 +17,7 @@
 - **รายการตรวจ STATUS แบบแตะได้ (v0.2)** — ป้าย `N/7 พร้อม`, 9 รายการแตะเพื่อตรวจซ้ำพร้อมคำแนะนำวิธีแก้
 - **คู่มือละเอียดในแอป + สคริปต์ ADB คลิกเดียว (v0.2.9)** — การ์ด GUIDE มีภาพรวม ข้อแตกต่างจาก Ember ปุ่มลิงก์ 10 ปุ่ม คู่มือ 6 ขั้น FAQ และคำสั่ง PowerShell/CMD บน PC (ADB) พร้อมปุ่มคัดลอก `tools/setup-windows.ps1` จะติดตั้ง ADB (หากไม่มี) และ APK ที่ต้องใช้ ตรวจแอป Google เสนอการตั้งค่า ADB ปลอดภัยหลังยืนยัน และแสดงตารางสรุป PASS/FAIL/SKIP/UNKNOWN
 
-เวอร์ชัน: **v0.2.10** (พรีรีลิสต์ก่อนตรวจบนอุปกรณ์จริง · แก้ไขสคริปต์ Windows สำหรับ PowerShell 5.1 + เลือกรีลีสเสถียรก่อน)
+เวอร์ชัน: **v0.3** (พรีรีลิสต์ก่อนตรวจบนอุปกรณ์จริง · แก้ BOM ของคำสั่ง `irm | iex` ข้อความคัดลอก CMD และการรับอินพุต/`--serial` ของ Unix)
 
 ---
 
@@ -76,7 +76,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. หากไม่มี `adb` จะดาวน์โหลด `platform-tools-latest-windows.zip` ทางการของ Google และแตกไฟล์ไปที่ `%LOCALAPPDATA%\PadTools\platform-tools`
 2. รออุปกรณ์ด้วย `adb devices` หากเป็น `unauthorized` จะแนะนำหน้าต่าง [อนุญาตการดีบัก USB] บนแท็บเล็ต
 3. ตรวจสอบ **แอป Google** (`com.google.android.googlequicksearchbox`) หากไม่มีจะเปิด Play Store บนแท็บเล็ต (`market://details?id=…`) ให้อัตโนมัติและรอการติดตั้ง
-4. ใช้ GitHub REST API ดาวน์โหลดและ `adb install -r` **KernelSU v3.3.1** (แท็กที่ล็อก), **Shizuku ล่าสุด**, **Shark-en ล่าสุด**, **PadCTS ล่าสุด** (รวมพรีรีลิสต์ผ่าน `/releases?per_page=5`) ใส่ `-InstallPadFont` เพื่อติดตั้ง PadFont ด้วย
+4. ใช้ GitHub REST API ดาวน์โหลดและ `adb install -r` **KernelSU v3.3.1** (แท็กที่ล็อก), **Shizuku ล่าสุด**, **Shark-en ล่าสุด**, **PadCTS ล่าสุด** (รวมพรีรีลิสต์ผ่าน `/releases?per_page=10`) ใส่ `-InstallPadFont` เพื่อติดตั้ง PadFont ด้วย
 5. **การตั้งค่า ADB แบบเลือกได้** (ถาม Y/N): บทบาทผู้ช่วย Google (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + การอ่านหน้าจอ (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **ปิดใช้งาน Breeno** (`pm disable-user --user 0 com.heytap.speechassist` — ไม่ถอนการติดตั้ง ทำเฉพาะเมื่อต้องการ), สิทธิ์**การแจ้งเตือน** (`POST_NOTIFICATIONS`) และ**ไวต์ลิสต์แบตเตอรี่** (`deviceidle whitelist`) ของ PadCTS สคริปต์ไม่เปลี่ยนการปรับแต่งระดับระบบของ ColorOS (`safecenter_system_optimization`)
 6. แสดง**ตารางสรุป PASS / FAIL / SKIP / UNKNOWN**: `ADB · การเชื่อมต่ออุปกรณ์ · แอป Google · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · บทบาทผู้ช่วย Google · ปิดใช้งาน Breeno · การแจ้งเตือน / แบตเตอรี่`
 7. ลบโฟลเดอร์ชั่วคราวและแสดง **4 ขั้นตอนที่ต้องแตะบนแท็บเล็ตเอง**
@@ -214,6 +214,12 @@ zipalign -c 4 PadCTS-0.2.10.apk
 UI smoke บนอีมูเลเตอร์ (`ci/emulator-smoke.sh`) รันบน API 34 ตรวจข้อความการ์ดเป็นคู่ **เกาหลี|อังกฤษ** รวมส่วนใหม่ของคู่มือ
 
 ---
+
+## การเปลี่ยนแปลง (v0.3)
+
+- **แก้ BOM ของคำสั่ง `irm ... | iex` (`tools/setup-windows.ps1` เป็น UTF-8 ไม่มี BOM)**: `Invoke-RestMethod` เก็บ UTF-8 BOM ไว้เป็น `U+FEFF` ที่ต้นสตริง ทำให้ `Invoke-Expression` แยกวิเคราะห์สคริปต์ไม่ได้ `raw.githubusercontent.com` ส่ง `text/plain; charset=utf-8` จึงถอดรหัสทั้ง 6 ภาษาได้ถูกต้องโดยไม่ต้องมี BOM
+- **แยกข้อความคัดลอก CMD (6 ภาษา)**: ปุ่มคัดลอก CMD ไม่ขึ้นว่า "คัดลอกคำสั่ง PowerShell ไปยังคลิปบอร์ดแล้ว" อีกต่อไป ใช้คีย์ใหม่ `guide_ps_copied_cmd_toast`
+- **แก้ `setup-unix.sh`**: ถ้า `--lang`/`--serial` ไม่มีค่าจะแจ้งข้อผิดพลาดและออกทันที (ไม่วนลูปไม่รู้จบ); เมื่อรันผ่าน `curl | bash -s -- …` จะอ่านอินพุตจาก `/dev/tty` ไม่ให้ `read` กินบรรทัดของสคริปต์; `--serial`/`-Serial` ไม่ถอยไปใช้อุปกรณ์อื่นที่มีเครื่องเดียว และจะแสดงคำแนะนำ (`device_offline`) เมื่ออุปกรณ์ offline
 
 ## การเปลี่ยนแปลง (v0.2.10)
 

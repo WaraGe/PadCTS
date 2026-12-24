@@ -17,7 +17,7 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — `N/7 ready` badge, nine tappable rows with result callout and fix guidance.
 - **Detailed in-app GUIDE + one-click ADB script (v0.2.9)** — the GUIDE card now has an overview, the Ember difference, 10 quick-link buttons, a 6-step beginner guide, FAQ and PC (ADB) PowerShell/CMD one-click commands with copy buttons. `tools/setup-windows.ps1` installs ADB (if missing) and the required APKs, checks the Google app, offers optional safe ADB settings and prints a PASS/FAIL/SKIP/UNKNOWN summary table.
 
-Version: **v0.2.10** (pre-release before on-device verification · Windows script PowerShell 5.1 fix + stable-release preference)
+Version: **v0.3** (pre-release before on-device verification · one-liner `irm | iex` BOM fix, CMD copy toast, Unix input/`--serial` fixes)
 
 ---
 
@@ -76,7 +76,7 @@ What the script does:
 1. If `adb` is missing, downloads Google's official `platform-tools-latest-windows.zip` and extracts it to `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Waits for a device with `adb devices` and explains the [Allow USB debugging] popup when it sees `unauthorized`.
 3. Checks the **Google app** (`com.google.android.googlequicksearchbox`); if missing, opens the Play Store on the tablet (`market://details?id=…`) automatically and waits for the install.
-4. Uses the GitHub REST API to download and `adb install -r` **KernelSU v3.3.1** (pinned tag), **latest Shizuku**, **latest Shark-en** and **latest PadCTS** (prereleases included via `/releases?per_page=5`). Add `-InstallPadFont` to also install PadFont.
+4. Uses the GitHub REST API to download and `adb install -r` **KernelSU v3.3.1** (pinned tag), **latest Shizuku**, **latest Shark-en** and **latest PadCTS** (prereleases included via `/releases?per_page=10`). Add `-InstallPadFont` to also install PadFont.
 5. **Optional ADB settings** (asked with Y/N): Google assistant role (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + screen reading (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno disable** (`pm disable-user --user 0 com.heytap.speechassist` — never uninstalled, only if you want it), PadCTS **notification permission** (`POST_NOTIFICATIONS`) and **battery whitelist** (`deviceidle whitelist`). It never changes ColorOS system-wide optimization (`safecenter_system_optimization`).
 6. Prints a **PASS / FAIL / SKIP / UNKNOWN summary table**: `ADB · Device connection · Google app · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google assistant role · Breeno disabled · Notifications / battery`.
 7. Removes the temporary folder and prints the **4 steps you must tap on the tablet** yourself.
@@ -214,6 +214,12 @@ zipalign -c 4 PadCTS-0.2.10.apk
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34 and checks card text as **Korean|English** pairs, including the new guide sections.
 
 ---
+
+## Changes (v0.3)
+
+- **One-liner `irm ... | iex` BOM fix (`tools/setup-windows.ps1` is now UTF-8 without BOM)**: `Invoke-RestMethod` keeps a leading UTF-8 BOM as `U+FEFF` at the start of the string, so `Invoke-Expression` fails to parse the script. `raw.githubusercontent.com` serves `text/plain; charset=utf-8`, so the six languages decode correctly without the BOM.
+- **CMD copy toast is CMD-specific (6 languages)**: the CMD copy button no longer says "PowerShell command copied…"; it uses the new key `guide_ps_copied_cmd_toast`.
+- **`setup-unix.sh` fixes**: a missing `--lang`/`--serial` value now exits with an error instead of looping forever; prompts read from `/dev/tty` when the script itself is piped to bash (`curl | bash -s -- …`) so `read` no longer swallows script lines; `--serial`/`-Serial` no longer fall back to another single device; offline devices get a hint (`device_offline`).
 
 ## Changes (v0.2.10)
 

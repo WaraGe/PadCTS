@@ -1,0 +1,177 @@
+[
+ {
+  "tag_name": "v13.6.0",
+  "name": "v13.6.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2025-05-25T13:19:47Z",
+  "assets": [
+   {
+    "name": "shizuku-v13.6.0.r1086.2650830c-release.apk",
+    "size": 2571773,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.5.4",
+  "name": "v13.5.4",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2024-03-10T12:56:23Z",
+  "assets": [
+   {
+    "name": "shizuku-v13.5.4.r1049.0e53409-release.apk",
+    "size": 3442426,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.4/shizuku-v13.5.4.r1049.0e53409-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.5.3",
+  "name": "v13.5.3",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-11-26T10:38:07Z",
+  "assets": [
+   {
+    "name": "shizuku-v13.5.3.r1036.fff3f87-release.apk",
+    "size": 3456838,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.3/shizuku-v13.5.3.r1036.fff3f87-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.5.2",
+  "name": "v13.5.2",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-09-24T16:39:00Z",
+  "assets": [
+   {
+    "name": "mapping-13.5.2.r1028.2bbf671.txt",
+    "size": 7273876,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.2/mapping-13.5.2.r1028.2bbf671.txt"
+   },
+   {
+    "name": "shizuku-v13.5.2.r1028.2bbf671-release.apk",
+    "size": 3456842,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.2/shizuku-v13.5.2.r1028.2bbf671-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.5.1",
+  "name": "v13.5.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-08-03T06:12:18Z",
+  "assets": [
+   {
+    "name": "mapping-13.5.1.r1025.ebb2a30.txt",
+    "size": 7273876,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.1/mapping-13.5.1.r1025.ebb2a30.txt"
+   },
+   {
+    "name": "shizuku-v13.5.1.r1025.ebb2a30-release.apk",
+    "size": 3456646,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.1/shizuku-v13.5.1.r1025.ebb2a30-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.5.0",
+  "name": "v13.5.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-07-19T13:40:26Z",
+  "assets": [
+   {
+    "name": "mapping-13.5.0.r1023.5bd7ea7.txt",
+    "size": 7273876,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.0/mapping-13.5.0.r1023.5bd7ea7.txt"
+   },
+   {
+    "name": "shizuku-v13.5.0.r1023.5bd7ea7-release.apk",
+    "size": 3456666,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.5.0/shizuku-v13.5.0.r1023.5bd7ea7-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.3.0",
+  "name": "v13.3.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-04-08T18:44:17Z",
+  "assets": [
+   {
+    "name": "mapping-13.3.0.r993.5392b9d.txt",
+    "size": 7002531,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.3.0/mapping-13.3.0.r993.5392b9d.txt"
+   },
+   {
+    "name": "shizuku-v13.3.0.r993.5392b9d-release.apk",
+    "size": 3439792,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.3.0/shizuku-v13.3.0.r993.5392b9d-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.2.1",
+  "name": "v13.2.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-02-03T13:16:36Z",
+  "assets": [
+   {
+    "name": "mapping-13.2.1.r958.5f9516b.txt",
+    "size": 4799769,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.2.1/mapping-13.2.1.r958.5f9516b.txt"
+   },
+   {
+    "name": "shizuku-v13.2.1.r958.5f9516b-release.apk",
+    "size": 3564509,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.2.1/shizuku-v13.2.1.r958.5f9516b-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.2.0",
+  "name": "v13.2.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-02-02T09:34:19Z",
+  "assets": [
+   {
+    "name": "mapping-13.2.0.r954.f03f071.txt",
+    "size": 4794963,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.2.0/mapping-13.2.0.r954.f03f071.txt"
+   },
+   {
+    "name": "shizuku-v13.2.0.r954.f03f071-release.apk",
+    "size": 3563401,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.2.0/shizuku-v13.2.0.r954.f03f071-release.apk"
+   }
+  ]
+ },
+ {
+  "tag_name": "v13.0.0",
+  "name": "v13.0.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2023-02-01T12:28:48Z",
+  "assets": [
+   {
+    "name": "mapping-13.0.0.r952.27c15f5.txt",
+    "size": 4794963,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.0.0/mapping-13.0.0.r952.27c15f5.txt"
+   },
+   {
+    "name": "shizuku-v13.0.0.r952.27c15f5-release.apk",
+    "size": 3563395,
+    "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.0.0/shizuku-v13.0.0.r952.27c15f5-release.apk"
+   }
+  ]
+ }
+]

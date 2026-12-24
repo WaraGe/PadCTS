@@ -1,0 +1,192 @@
+[
+ {
+  "tag_name": "v0.2.10",
+  "name": "PadCTS v0.2.10 (prerelease)",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T12:26:09Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.10.apk",
+    "size": 1230897,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.10/PadCTS-0.2.10.apk"
+   },
+   {
+    "name": "PadCTS-0.2.10.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.10/PadCTS-0.2.10.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.9",
+  "name": "PadCTS v0.2.9",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T12:00:20Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.9.apk",
+    "size": 1230897,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.9/PadCTS-0.2.9.apk"
+   },
+   {
+    "name": "PadCTS-0.2.9.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.9/PadCTS-0.2.9.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.8",
+  "name": "PadCTS v0.2.8",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T11:20:25Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.8.apk",
+    "size": 1202030,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.8/PadCTS-0.2.8.apk"
+   },
+   {
+    "name": "PadCTS-0.2.8.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.8/PadCTS-0.2.8.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.7",
+  "name": "PadCTS v0.2.7",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T09:49:38Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.7.apk",
+    "size": 1202030,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.7/PadCTS-0.2.7.apk"
+   },
+   {
+    "name": "PadCTS-0.2.7.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.7/PadCTS-0.2.7.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.6",
+  "name": "PadCTS v0.2.6",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T08:17:27Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.6.apk",
+    "size": 1197934,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.6/PadCTS-0.2.6.apk"
+   },
+   {
+    "name": "PadCTS-0.2.6.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.6/PadCTS-0.2.6.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.5",
+  "name": "PadCTS v0.2.5",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T07:42:31Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.5.apk",
+    "size": 1210417,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.5/PadCTS-0.2.5.apk"
+   },
+   {
+    "name": "PadCTS-0.2.5.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.5/PadCTS-0.2.5.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.4",
+  "name": "PadCTS v0.2.4",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T07:20:59Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.4.apk",
+    "size": 1210417,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.4/PadCTS-0.2.4.apk"
+   },
+   {
+    "name": "PadCTS-0.2.4.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.4/PadCTS-0.2.4.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.3",
+  "name": "PadCTS v0.2.3",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T06:50:36Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.3.apk",
+    "size": 1210417,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.3/PadCTS-0.2.3.apk"
+   },
+   {
+    "name": "PadCTS-0.2.3.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.3/PadCTS-0.2.3.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.2",
+  "name": "PadCTS v0.2.2",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T06:18:08Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.2.apk",
+    "size": 1210417,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.2/PadCTS-0.2.2.apk"
+   },
+   {
+    "name": "PadCTS-0.2.2.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.2/PadCTS-0.2.2.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.1",
+  "name": "PadCTS v0.2.1",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T05:53:24Z",
+  "assets": [
+   {
+    "name": "PadCTS-0.2.1.apk",
+    "size": 1165361,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.1/PadCTS-0.2.1.apk"
+   },
+   {
+    "name": "PadCTS-0.2.1.apk.sha256",
+    "size": 83,
+    "browser_download_url": "https://github.com/WaraGe/PadCTS/releases/download/v0.2.1/PadCTS-0.2.1.apk.sha256"
+   }
+  ]
+ }
+]

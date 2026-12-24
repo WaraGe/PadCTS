@@ -1,0 +1,192 @@
+[
+ {
+  "tag_name": "v0.2.5",
+  "name": "PadFont v0.2.5 (prerelease)",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T12:22:39Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.5.apk",
+    "size": 471053,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.5/PadFont-0.2.5.apk"
+   },
+   {
+    "name": "PadFont-0.2.5.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.5/PadFont-0.2.5.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.4",
+  "name": "PadFont v0.2.4 — 앱 안 상세 설명서 · Windows 원클릭 설치",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T11:43:52Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.4.apk",
+    "size": 471053,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.4/PadFont-0.2.4.apk"
+   },
+   {
+    "name": "PadFont-0.2.4.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.4/PadFont-0.2.4.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.3",
+  "name": "PadFont v0.2.3",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T08:17:26Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.3.apk",
+    "size": 438088,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.3/PadFont-0.2.3.apk"
+   },
+   {
+    "name": "PadFont-0.2.3.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.3/PadFont-0.2.3.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.2",
+  "name": "PadFont v0.2.2",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T07:17:07Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.2.apk",
+    "size": 450573,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.2/PadFont-0.2.2.apk"
+   },
+   {
+    "name": "PadFont-0.2.2.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.2/PadFont-0.2.2.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2.1",
+  "name": "PadFont v0.2.1",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T06:50:04Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.1.apk",
+    "size": 450573,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.1/PadFont-0.2.1.apk"
+   },
+   {
+    "name": "PadFont-0.2.1.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2.1/PadFont-0.2.1.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.2",
+  "name": "PadFont v0.2",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T06:19:15Z",
+  "assets": [
+   {
+    "name": "PadFont-0.2.apk",
+    "size": 450573,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2/PadFont-0.2.apk"
+   },
+   {
+    "name": "PadFont-0.2.apk.sha256",
+    "size": 82,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.2/PadFont-0.2.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.1.9",
+  "name": "PadFont v0.1.9",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T05:54:22Z",
+  "assets": [
+   {
+    "name": "PadFont-0.1.9.apk",
+    "size": 401224,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.9/PadFont-0.1.9.apk"
+   },
+   {
+    "name": "PadFont-0.1.9.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.9/PadFont-0.1.9.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.1.8",
+  "name": "PadFont v0.1.8",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-24T05:44:16Z",
+  "assets": [
+   {
+    "name": "PadFont-0.1.8.apk",
+    "size": 547755,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.8/PadFont-0.1.8.apk"
+   },
+   {
+    "name": "PadFont-0.1.8.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.8/PadFont-0.1.8.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.1.7",
+  "name": "PadFont v0.1.7",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T22:01:23Z",
+  "assets": [
+   {
+    "name": "PadFont-0.1.7.apk",
+    "size": 539563,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.7/PadFont-0.1.7.apk"
+   },
+   {
+    "name": "PadFont-0.1.7.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.7/PadFont-0.1.7.apk.sha256"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.1.6",
+  "name": "PadFont v0.1.6",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-23T19:59:15Z",
+  "assets": [
+   {
+    "name": "PadFont-0.1.6.apk",
+    "size": 539563,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.6/PadFont-0.1.6.apk"
+   },
+   {
+    "name": "PadFont-0.1.6.apk.sha256",
+    "size": 84,
+    "browser_download_url": "https://github.com/WaraGe/PadFont/releases/download/v0.1.6/PadFont-0.1.6.apk.sha256"
+   }
+  ]
+ }
+]

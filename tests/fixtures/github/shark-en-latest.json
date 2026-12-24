@@ -1,0 +1,24 @@
+{
+ "tag_name": "Shark-en_2.6.10",
+ "name": "Shark-en_2.6.10",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-12-23T15:38:15Z",
+ "assets": [
+  {
+   "name": "SHA256SUMS",
+   "size": 86,
+   "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/SHA256SUMS"
+  },
+  {
+   "name": "Shark-en_2.6.10.apk",
+   "size": 43088305,
+   "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/Shark-en_2.6.10.apk"
+  },
+  {
+   "name": "Shark-en_2.6.10.apk.sha256.txt",
+   "size": 86,
+   "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/Shark-en_2.6.10/Shark-en_2.6.10.apk.sha256.txt"
+  }
+ ]
+}

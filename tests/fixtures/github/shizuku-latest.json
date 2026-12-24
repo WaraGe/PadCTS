@@ -1,0 +1,14 @@
+{
+ "tag_name": "v13.6.0",
+ "name": "v13.6.0",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2025-05-25T13:19:47Z",
+ "assets": [
+  {
+   "name": "shizuku-v13.6.0.r1086.2650830c-release.apk",
+   "size": 2571773,
+   "browser_download_url": "https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk"
+  }
+ ]
+}

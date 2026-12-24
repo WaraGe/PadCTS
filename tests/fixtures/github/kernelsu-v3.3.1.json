@@ -1,0 +1,149 @@
+{
+ "tag_name": "v3.3.1",
+ "name": "v3.3.1",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-10-12T22:52:06Z",
+ "assets": [
+  {
+   "name": "KernelSU_v3.3.1_32680-release.apk",
+   "size": 13637206,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/KernelSU_v3.3.1_32680-release.apk"
+  },
+  {
+   "name": "ksud-aarch64-apple-darwin",
+   "size": 7643328,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-aarch64-apple-darwin"
+  },
+  {
+   "name": "ksud-aarch64-linux-android",
+   "size": 6402736,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-aarch64-linux-android"
+  },
+  {
+   "name": "ksud-aarch64-unknown-linux-musl",
+   "size": 8079088,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-aarch64-unknown-linux-musl"
+  },
+  {
+   "name": "ksud-riscv64-linux-android",
+   "size": 5931080,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-riscv64-linux-android"
+  },
+  {
+   "name": "ksud-x86_64-apple-darwin",
+   "size": 7685208,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-x86_64-apple-darwin"
+  },
+  {
+   "name": "ksud-x86_64-linux-android",
+   "size": 5804528,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-x86_64-linux-android"
+  },
+  {
+   "name": "ksud-x86_64-pc-windows-gnu.exe",
+   "size": 8043904,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-x86_64-pc-windows-gnu.exe"
+  },
+  {
+   "name": "ksud-x86_64-unknown-linux-musl",
+   "size": 8055080,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksud-x86_64-unknown-linux-musl"
+  },
+  {
+   "name": "ksuinit-aarch64",
+   "size": 603008,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksuinit-aarch64"
+  },
+  {
+   "name": "ksuinit-riscv64",
+   "size": 461264,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksuinit-riscv64"
+  },
+  {
+   "name": "ksuinit-x86_64",
+   "size": 658968,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/ksuinit-x86_64"
+  },
+  {
+   "name": "lkm-aarch64-android12-5.10_kernelsu.ko",
+   "size": 379016,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android12-5.10_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android13-5.10_kernelsu.ko",
+   "size": 368648,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android13-5.10_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android13-5.15_kernelsu.ko",
+   "size": 397792,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android13-5.15_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android14-5.15_kernelsu.ko",
+   "size": 495864,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android14-5.15_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android14-6.1_kernelsu.ko",
+   "size": 413296,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android14-6.1_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android15-6.6_kernelsu.ko",
+   "size": 330664,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android15-6.6_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android16-6.12_kernelsu.ko",
+   "size": 404928,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android16-6.12_kernelsu.ko"
+  },
+  {
+   "name": "lkm-aarch64-android17-6.18_kernelsu.ko",
+   "size": 375328,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-aarch64-android17-6.18_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android12-5.10_kernelsu.ko",
+   "size": 224360,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android12-5.10_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android13-5.10_kernelsu.ko",
+   "size": 227040,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android13-5.10_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android13-5.15_kernelsu.ko",
+   "size": 225976,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android13-5.15_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android14-5.15_kernelsu.ko",
+   "size": 245776,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android14-5.15_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android14-6.1_kernelsu.ko",
+   "size": 259144,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android14-6.1_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android15-6.6_kernelsu.ko",
+   "size": 336504,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android15-6.6_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android16-6.12_kernelsu.ko",
+   "size": 358832,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android16-6.12_kernelsu.ko"
+  },
+  {
+   "name": "lkm-x86_64-android17-6.18_kernelsu.ko",
+   "size": 430504,
+   "browser_download_url": "https://github.com/tiann/KernelSU/releases/download/v3.3.1/lkm-x86_64-android17-6.18_kernelsu.ko"
+  }
+ ]
+}

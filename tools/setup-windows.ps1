@@ -1,4 +1,4 @@
-﻿# PadCTS Windows one-click setup (ADB)
+# PadCTS Windows one-click setup (ADB)
 # Usage (PowerShell 5.1+):
 #   irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 # Usage (Windows CMD):
@@ -75,6 +75,7 @@ $L10N = @{
     'step_device' = '연결된 Android 기기 확인'
     'device_waiting' = '기기를 기다리는 중... 태블릿을 USB로 연결하고 USB 디버깅을 켜세요.'
     'device_unauthorized' = '기기를 찾았지만 USB 디버깅이 허용되지 않았어요. 태블릿의 [USB 디버깅을 허용하시겠습니까?] 팝업에서 [허용]을 누르세요.'
+    'device_offline' = '기기가 offline 상태예요. USB 케이블을 다시 연결하거나 태블릿에서 USB 디버깅을 껐다 켜 보세요.'
     'device_multiple' = '기기가 여러 대 연결되어 있어요 ({0}). -Serial <id> 로 지정하거나 다른 기기를 분리하세요.'
     'device_none' = '120초 안에 허용된 기기를 찾지 못했어요.'
     'device_using' = '사용 기기: {0}'
@@ -180,6 +181,7 @@ $L10N = @{
     'step_device' = 'Checking the connected Android device'
     'device_waiting' = 'Waiting for a device... connect the tablet by USB and turn on USB debugging.'
     'device_unauthorized' = 'Device found, but USB debugging is not authorized. On the tablet tap [Allow] on the [Allow USB debugging?] popup.'
+    'device_offline' = 'A device is offline. Reconnect the USB cable or toggle USB debugging on the tablet.'
     'device_multiple' = 'Multiple devices connected ({0}). Re-run with -Serial <id> or disconnect the others.'
     'device_none' = 'No authorized device found within 120 seconds.'
     'device_using' = 'Using device: {0}'
@@ -285,6 +287,7 @@ $L10N = @{
     'step_device' = '检查已连接的 Android 设备'
     'device_waiting' = '正在等待设备...请用 USB 连接平板并开启 USB 调试。'
     'device_unauthorized' = '已找到设备，但 USB 调试尚未授权。请在平板上的[允许 USB 调试吗？]弹窗中点按[允许]。'
+    'device_offline' = '设备处于 offline 状态。请重新连接 USB 数据线，或在平板上关闭再打开 USB 调试。'
     'device_multiple' = '连接了多台设备（{0}）。请用 -Serial <id> 指定，或断开其他设备。'
     'device_none' = '120 秒内未找到已授权的设备。'
     'device_using' = '使用设备：{0}'
@@ -390,6 +393,7 @@ $L10N = @{
     'step_device' = '接続された Android 端末の確認'
     'device_waiting' = '端末を待っています... タブレットを USB でつなぎ USB デバッグをオンにしてください。'
     'device_unauthorized' = '端末は見つかりましたが USB デバッグが許可されていません。タブレットの [USB デバッグを許可しますか？] ポップアップで [許可] を押してください。'
+    'device_offline' = '端末が offline 状態です。USB ケーブルを差し直すか、タブレットで USB デバッグを入れ直してください。'
     'device_multiple' = '複数の端末が接続されています ({0})。-Serial <id> で指定するか、他の端末を外してください。'
     'device_none' = '120 秒以内に許可された端末が見つかりませんでした。'
     'device_using' = '使用する端末: {0}'
@@ -495,6 +499,7 @@ $L10N = @{
     'step_device' = 'Проверка подключённого устройства Android'
     'device_waiting' = 'Ожидание устройства... подключите планшет по USB и включите отладку по USB.'
     'device_unauthorized' = 'Устройство найдено, но отладка по USB не разрешена. На планшете нажмите [Разрешить] в окне [Разрешить отладку по USB?].'
+    'device_offline' = 'Устройство в состоянии offline. Переподключите кабель USB или выключите и снова включите отладку по USB на планшете.'
     'device_multiple' = 'Подключено несколько устройств ({0}). Укажите -Serial <id> или отключите остальные.'
     'device_none' = 'Разрешённое устройство не найдено за 120 секунд.'
     'device_using' = 'Используемое устройство: {0}'
@@ -600,6 +605,7 @@ $L10N = @{
     'step_device' = 'ตรวจสอบอุปกรณ์ Android ที่เชื่อมต่อ'
     'device_waiting' = 'กำลังรออุปกรณ์... เชื่อมต่อแท็บเล็ตด้วย USB และเปิดการดีบัก USB'
     'device_unauthorized' = 'พบอุปกรณ์แล้วแต่ยังไม่อนุญาตการดีบัก USB ให้แตะ [อนุญาต] ในหน้าต่าง [อนุญาตการดีบัก USB?] บนแท็บเล็ต'
+    'device_offline' = 'อุปกรณ์อยู่ในสถานะ offline ให้เสียบสาย USB ใหม่ หรือปิด-เปิดการดีบัก USB บนแท็บเล็ต'
     'device_multiple' = 'เชื่อมต่ออุปกรณ์หลายเครื่อง ({0}) กรุณาระบุ -Serial <id> หรือถอดอุปกรณ์อื่นออก'
     'device_none' = 'ไม่พบอุปกรณ์ที่อนุญาตภายใน 120 วินาที'
     'device_using' = 'ใช้อุปกรณ์: {0}'
@@ -850,21 +856,31 @@ function Wait-Device {
   $deadline = (Get-Date).AddSeconds(120)
   $warnedUnauth = $false
   $warnedWait = $false
+  $warnedOffline = $false
   while ((Get-Date) -lt $deadline) {
     $r = Invoke-Adb @('devices')
     $devs = @()
     $unauth = 0
+    $offline = 0
     if ($r.Code -eq 0) {
       foreach ($line in ($r.Text -split "`r?`n")) {
         if ($line -match '^\s*(\S+)\s+device\s*$') { $devs += [string]$Matches[1] }
         elseif ($line -match '^\s*(\S+)\s+unauthorized\s*$') { $unauth++ }
+        elseif ($line -match '^\s*(\S+)\s+offline\s*$') { $offline++ }
       }
     }
-    if ($Serial -and ($devs -contains $Serial)) { return $Serial }
-    if ($devs.Count -eq 1) { return $devs[0] }
-    if ($devs.Count -gt 1) { throw (F 'device_multiple' @(($devs -join ', '))) }
+    if ($Serial) {
+      # -Serial picks one device: never fall back to a different single device, or every later
+      # adb -s <Serial> call would fail.
+      if ($devs -contains $Serial) { return $Serial }
+    } else {
+      if ($devs.Count -eq 1) { return $devs[0] }
+      if ($devs.Count -gt 1) { throw (F 'device_multiple' @(($devs -join ', '))) }
+    }
     if ($unauth -gt 0) {
       if (-not $warnedUnauth) { Warn (T 'device_unauthorized'); $warnedUnauth = $true }
+    } elseif ($offline -gt 0) {
+      if (-not $warnedOffline) { Warn (T 'device_offline'); $warnedOffline = $true }
     } elseif (-not $warnedWait) {
       Info (T 'device_waiting')
       $warnedWait = $true
