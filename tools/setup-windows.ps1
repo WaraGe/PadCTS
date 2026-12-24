@@ -939,7 +939,19 @@ function Get-ReleaseApk([string]$repo, [string]$tag) {
   if ($tag) { $url = $ApiBase + '/repos/' + $repo + '/releases/tags/' + $tag }
   else { $url = $ApiBase + '/repos/' + $repo + '/releases?per_page=10' }
   try {
-    $rels = @(Invoke-RestMethod -Uri $url -Headers $Headers -UseBasicParsing -TimeoutSec 30)
+    # Invoke-RestMethod in Windows PowerShell 5.1 can keep JSON arrays wrapped as a single
+    # Object[] inside @(...), hiding .draft/.assets. Parse raw JSON and flatten explicitly.
+    $resp = Invoke-WebRequest -Uri $url -Headers $Headers -UseBasicParsing -TimeoutSec 30
+    $parsed = ConvertFrom-Json -InputObject ([string]$resp.Content)
+    $rels = @()
+    foreach ($item in $parsed) {
+      if ($null -eq $item) { continue }
+      if ($item -is [System.Array]) {
+        foreach ($sub in $item) { if ($null -ne $sub) { $rels += $sub } }
+      } else {
+        $rels += $item
+      }
+    }
   } catch {
     throw (F 'api_failed' @($url, $_.Exception.Message))
   }
