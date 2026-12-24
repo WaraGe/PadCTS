@@ -1765,6 +1765,27 @@ public final class PadCtsTest {
             && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);"));
     ok("theme toggle is the recreate path this offset restore covers",
         mainSrc.contains("ThemePreference.setDark(this, !dark);\n              recreate();"));
+    // v0.2.7: a STATUS tap callout, the trigger result headline and the ICON notice/error are
+    // session state like notice/problem/triggerOutput, but the theme toggle's recreate() dropped
+    // them. A row re-check in flight was dropped too: the theme guard missed checkingItem, so the
+    // recreated instance never saw the result (alive() dropped the old callback) while its su ran on.
+    ok("recreate keeps the STATUS callout item, trigger headline and ICON callout",
+        mainSrc.contains("out.putString(\"checkResultItem\", checkResult == null ? null : checkResult.item);")
+            && mainSrc.contains("out.putString(\"triggerHeadline\", triggerHeadline);")
+            && mainSrc.contains("out.putBoolean(\"triggerSucceeded\", triggerSucceeded);")
+            && mainSrc.contains("out.putString(\"iconNotice\", iconNotice);")
+            && mainSrc.contains("out.putString(\"iconProblem\", iconProblem);")
+            && mainSrc.contains("triggerHeadline = state.getString(\"triggerHeadline\");")
+            && mainSrc.contains("triggerSucceeded = state.getBoolean(\"triggerSucceeded\", false);")
+            && mainSrc.contains("iconNotice = state.getString(\"iconNotice\");")
+            && mainSrc.contains("iconProblem = state.getString(\"iconProblem\");")
+            && mainSrc.contains(
+                "String checkItem = state.getString(\"checkResultItem\");\n      if (isCheckItem(checkItem)) restoredCheckItem = checkItem;"));
+    ok("a restored STATUS callout is re-evaluated against the fresh status in render()",
+        mainSrc.contains(
+                "if (restoredCheckItem != null && status != null) {\n      checkResult = StatusCheck.evaluate(restoredCheckItem, status, checkEnv());\n      restoredCheckItem = null;\n    }")
+            && mainSrc.contains("private static boolean isCheckItem(String item) {")
+            && mainSrc.contains("|| StatusCheck.ITEM_WARM.equals(item);"));
     Lang.setLanguage("en");
     eq("event key resolves to the active language", "Bottom-bar long press detected → Circle to Search",
         Lang.t("watch_event_bar"));
@@ -1822,8 +1843,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.6", manifest.contains("android:versionName=\"0.2.6\""));
-    ok("manifest versionCode 20", manifest.contains("android:versionCode=\"20\""));
+    ok("manifest versionName 0.2.7", manifest.contains("android:versionName=\"0.2.7\""));
+    ok("manifest versionCode 21", manifest.contains("android:versionCode=\"21\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -1947,9 +1968,9 @@ public final class PadCtsTest {
             && main.contains(
                 "if (busy || triggering || watchBusy) {\n      Toast.makeText(this, Lang.t(\"back_busy_toast\"), Toast.LENGTH_SHORT).show();\n      return;\n    }\n    super.onBackPressed();"));
     ok(
-        "theme toggle does not recreate the screen while a trigger or watch toggle is in flight",
+        "theme toggle does not recreate the screen while a trigger, watch toggle or row re-check is in flight",
         main.contains(
-            "if (busy || triggering || watchBusy) return;\n              ThemePreference.setDark(this, !dark);\n              recreate();"));
+            "if (busy || triggering || watchBusy || checkingItem != null) return;\n              ThemePreference.setDark(this, !dark);\n              recreate();"));
     ok(
         "stop action clears watchBusy and reports the error even when root cleanup throws",
         main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")

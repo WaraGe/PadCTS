@@ -79,6 +79,8 @@ public final class MainActivity extends Activity {
   // last tap, and whether a POST_NOTIFICATIONS dialog belongs to the watch-start flow.
   private String checkingItem;
   private StatusCheck.Row checkResult;
+  /** Item of a STATUS callout carried across recreate(); re-evaluated once the fresh status arrives. */
+  private String restoredCheckItem;
   private boolean notifRequestForWatch;
   // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
   private String triggerHeadline;
@@ -120,6 +122,12 @@ public final class MainActivity extends Activity {
       notice = state.getString("notice");
       problem = state.getString("problem");
       triggerOutput = state.getString("triggerOutput");
+      triggerHeadline = state.getString("triggerHeadline");
+      triggerSucceeded = state.getBoolean("triggerSucceeded", false);
+      iconNotice = state.getString("iconNotice");
+      iconProblem = state.getString("iconProblem");
+      String checkItem = state.getString("checkResultItem");
+      if (isCheckItem(checkItem)) restoredCheckItem = checkItem;
       pendingScrollY = state.getInt("scrollY", 0);
     }
     // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
@@ -136,6 +144,11 @@ public final class MainActivity extends Activity {
     out.putString("notice", notice);
     out.putString("problem", problem);
     out.putString("triggerOutput", triggerOutput);
+    out.putString("triggerHeadline", triggerHeadline);
+    out.putBoolean("triggerSucceeded", triggerSucceeded);
+    out.putString("iconNotice", iconNotice);
+    out.putString("iconProblem", iconProblem);
+    out.putString("checkResultItem", checkResult == null ? null : checkResult.item);
     out.putInt("scrollY", currentScrollY());
   }
 
@@ -223,6 +236,12 @@ public final class MainActivity extends Activity {
   private void render() {
     int oldY = currentScrollY();
     pendingScrollY = oldY;
+    // A STATUS tap callout carried across recreate() (theme toggle): re-evaluate its item against
+    // the fresh status in the current language/env instead of leaving the callout missing.
+    if (restoredCheckItem != null && status != null) {
+      checkResult = StatusCheck.evaluate(restoredCheckItem, status, checkEnv());
+      restoredCheckItem = null;
+    }
     styleSystemBars();
     frame.removeAllViews();
 
@@ -292,10 +311,11 @@ public final class MainActivity extends Activity {
             dark ? R.drawable.op_ic_light_mode : R.drawable.op_ic_dark_mode,
             dark ? Lang.t("theme_to_light") : Lang.t("theme_to_dark"),
             () -> {
-              // Recreating mid-trigger or mid-watch-toggle destroys this instance, whose result
-              // callback is then dropped (alive()); the recreated screen starts with
-              // triggering/watchBusy=false and could show stale state or start a second action.
-              if (busy || triggering || watchBusy) return;
+              // Recreating mid-trigger, mid-watch-toggle or mid-row-check destroys this instance,
+              // whose worker result is then dropped (alive()): the recreated screen starts with
+              // triggering/watchBusy=false and checkingItem=null, and the in-flight check is lost
+              // while its su command keeps running. Block until it finishes.
+              if (busy || triggering || watchBusy || checkingItem != null) return;
               ThemePreference.setDark(this, !dark);
               recreate();
             }));
@@ -418,6 +438,19 @@ public final class MainActivity extends Activity {
   }
 
   // ---------------------------------------------------------------- STATUS checklist helpers
+
+  /** True for one of the nine STATUS checklist item ids (guards values restored from a Bundle). */
+  private static boolean isCheckItem(String item) {
+    return StatusCheck.ITEM_ROOT.equals(item)
+        || StatusCheck.ITEM_NOTIF.equals(item)
+        || StatusCheck.ITEM_GOOGLE.equals(item)
+        || StatusCheck.ITEM_ASSISTANT.equals(item)
+        || StatusCheck.ITEM_SCREEN.equals(item)
+        || StatusCheck.ITEM_BREENO.equals(item)
+        || StatusCheck.ITEM_MARKET.equals(item)
+        || StatusCheck.ITEM_WATCH.equals(item)
+        || StatusCheck.ITEM_WARM.equals(item);
+  }
 
   /** One tappable STATUS row built from the shared pure-Java rules in {@link StatusCheck}. */
   private void statusCheckRow(
