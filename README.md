@@ -8,11 +8,11 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **최소 권한** — `INTERNET` · `READ_LOGS` · `WRITE_SECURE_SETTINGS` · 접근성 권한 없음. 선택형 Breeno 로그 감시용 `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` 3개만 요청합니다. 루트는 오직 `su -c` 명령 실행에만 사용해요.
 - **빠른 설정 타일 2종** — `서클 투 서치 (CTS)`, `제미나이`. 누르면 알림 패널이 접힌 뒤 실행됩니다.
 - **원클릭 설정 & 순정 복구** — Google 기본 어시스턴트 지정, 화면 읽기(Assistant can see the screen), Breeno 비활성화/복원, HeyTap 앱스토어 보호 점검. 바꾸기 전 값은 `/data/adb/padcts/backup.env`에 자동 백업합니다.
-- **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
+- **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기. 감시를 켜면 **상주(워밍업) 헬퍼**(`padcts.sh warm`, 단일 `app_process`)가 `IVoiceInteractionManagerService` 바인더를 미리 잡아 두어, 감지 순간 파이프 한 줄로 바로 호출합니다(감시 끄기·세대 교체 시 파이프 EOF + `warm.pid` 검증으로 고아 없이 종료).
 - **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.11** (실기기 검증 전 prerelease · 최근 앱(작업 전환) 숨기기 토글 추가 빌드)
+버전: **v0.1.12** (실기기 검증 전 prerelease · 상주 헬퍼 반응속도 최적화 빌드)
 
 ---
 
@@ -51,15 +51,25 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 
 ```
 /data/adb/padcts/                    ← PadCTS 전용 (Ember의 /data/adb/oppopilot/ 과 분리)
-  padcts.sh                          ← status | trigger | watch | watch-stop (앱 assets에서 배포)
-  trigger-helper.dex                 ← su + app_process로 실행하는 작은 직접 호출 헬퍼
+  padcts.sh                          ← status | trigger | watch | watch-stop | warm | warm-stop | warm-status (앱 assets에서 배포)
+  trigger-helper.dex                 ← su + app_process로 실행하는 작은 직접 호출 헬퍼 (원샷 + 상주 daemon 프로토콜)
   backup.env                         ← 첫 변경 전 순정 값 백업 (0600)
   watch.pid                          ← 로그 감시 프로세스 PID
+  warm.pid                           ← 상주(워밍업) 헬퍼 PID (cmdline 검증 후에만 신뢰·종료)
 ```
 
 ### 1. 서클 투 서치 · 제미나이 트리거 순서
 
 모든 단계는 `su`로 실행하고, 성공(요청 수락)하면 멈춥니다.
+
+**패스트 패스 (v0.1.12)**: 감시가 켜져 있으면 `WarmHelper`가 들고 있는 **상주 헬퍼**(`padcts.sh warm` → `app_process --nice-name=padcts-warm TriggerHelper daemon`, 단일 프로세스)가
+`IVoiceInteractionManagerService` 바인더와 메서드를 미리 캐시해 두었습니다. 트리거 순간 파이프에 한 줄(`gemini`/`cts`)만 쓰면
+캐시된 바인더로 `showSessionFromSession`을 즉시 호출합니다 — `su` 포크 · `app_process` 콜드 스타트 · `status` 스크립트 · 바인더 조회 없음.
+헬퍼가 없거나(감시 꺼짐) 무응답이면 1회 재시작 후 재시도하고, 그래도 안 되면 아래 원샷 경로로 폴백합니다.
+바인더가 `DeadObjectException`을 던지면 헬퍼 안에서 1회 재바인딩·1회 재시도합니다. 원탭 버튼·빠른 설정 타일도 살아 있는 헬퍼를 우선 재사용합니다.
+헬퍼 프로토콜(한 줄 stdin → 한 줄 stdout, 즉시 flush): `gemini` / `cts` / `ping`→`padcts-helper: pong` / `quit`→`padcts-helper: bye`, 빈 줄은 무응답, 그 밖은 usage, stdin EOF면 스스로 종료.
+
+**원샷 콜드 경로 (폴백, v0.1.11과 동일)**:
 
 | 순서 | 서클 투 서치 (CTS) | 제미나이 |
 |---|---|---|
@@ -88,6 +98,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 | `KEYLOG_PhoneWindowManagerExtImpl` `PowerKey: send base.powerPress…` / `onMultiPress … count:2` | 전원 단일/두 번 (중복 제거용) | — |
 | `UserAwareMgr` I `process killed: {pkgName='com.google.android.googlequicksearchbox'…:interactor…}` | 최근 앱 정리로 Google 종료 | 상태 표시만 (실행 안 함) |
 
+- 감시를 켜면 같은 서비스의 `startLoop`가 `WATCH_STOP_LOCK` 안에서 `watch-stop` → (필요 시 배포) → `WarmHelper.start()` → logcat 순으로 시작합니다. 감시 끄기·서비스 종료·세대 교체 시 `WarmHelper.stop()`이 파이프를 닫아 헬퍼가 stdin EOF로 스스로 끝나고, `watch-stop`은 `warm.pid`(`/proc/<pid>/cmdline`이 `padcts-warm` 또는 `padcts.sh warm`인지 확인)도 함께 정리합니다. 앱 프로세스가 죽어도 파이프가 끊겨 고아로 남지 않습니다.
 - 1.5초 디바운스, 2초 신선도, 세션 시작 워터마크, 전원 길게→홈 꼬리 1초 중복 제거 규칙을 순수 Java(`LogLineMatcher.Gate`)로 옮겼습니다.
 - 원본 로그 내용은 저장하거나 외부로 보내지 않으며, 구조화된 이벤트 종류만 다룹니다. 알림의 **[끄기]** 또는 앱 버튼으로 `watch.pid` 프로세스를 즉시 정리합니다.
 - `watch.pid`는 PID만 믿지 않고 `/proc/<pid>/cmdline`이 `logcat`(또는 `padcts.sh watch` 셸)인지 확인한 뒤에만 감시 중으로 보고·종료합니다(PID 재사용 대비). 감시 종료 사유에는 감시 프로세스 자신(`logcat:`·`su:`·`sh:` 등)의 오류만 기록합니다.
@@ -104,7 +115,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 344체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 492체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -113,9 +124,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.11.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.11.apk
-zipalign -c 4 PadCTS-0.1.11.apk
+  --out PadCTS-0.1.12.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.12.apk
+zipalign -c 4 PadCTS-0.1.12.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -138,6 +149,15 @@ zipalign -c 4 PadCTS-0.1.11.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.12)
+
+- 반응속도 최적화 빌드: `dev.warage.padcts` v0.1.12 (versionCode 13), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **상주(워밍업) 루트 헬퍼 (`TriggerHelper daemon` · `HelperProtocol` · `WarmDispatcher`)**: 감시를 켤 때 `padcts.sh warm`으로 `app_process --nice-name=padcts-warm`를 한 번 띄워 `IVoiceInteractionManagerService` 바인더·메서드를 캐시. stdin 한 줄 명령 `gemini`/`cts` → 캐시된 바인더로 `showSessionFromSession` 즉시 호출(응답 한 줄 즉시 flush). `ping`→`pong`, `quit`→`bye` 후 종료, 빈 줄 무응답, 잘못된 명령 usage, EOF 자가 종료. `DeadObjectException`이면 1회 재바인딩+1회 재시도(`reason=dead_binder`), 원샷 `TriggerHelper cts|gemini`는 폴백으로 유지.
+- **앱 패스트 패스 (`WarmClient` · `WarmHelper` · `CtsRepository.trigger`)**: 헬퍼가 살아 있으면 파이프 한 줄로 끝(타임아웃 900ms) — `su` 포크·`app_process` 콜드 스타트·`padcts.sh status`(10여 개 자식 프로세스)·바인더 조회 제거. 무응답/EOF면 연결 폐기 → 1회 재시작(ping 2.5s) 후 1회 재전송, 그래도 안 되면 기존 `padcts.sh trigger`→`am start` 폴백. 원탭 테스트 버튼·빠른 설정 타일도 헬퍼가 살아 있으면 우선 재사용하고 꺼져 있으면 기존 경로.
+- **종료 안전성 (`WatcherService` · `padcts.sh`)**: 감시 시작 시 `WATCH_STOP_LOCK` 안에서 `watch-stop` → 배포 확인 → `WarmHelper.start()` → logcat, 시작 중 `stopping || gen != generation`이면 새 헬퍼 즉시 `stop()`, `onDestroy`에서 `WarmHelper.stop()`(파이프 EOF로 헬퍼 자가 종료). `watch-stop`이 `warm.pid`(=`/proc/<pid>/cmdline`의 `padcts-warm`/`padcts.sh warm` 검증, PID 재사용·유사 이름 프로세스 불신)까지 함께 정리. `padcts.sh`에 `warm`/`warm-stop`/`warm-status`, `status`에 `warm=running|stopped`·`warm_pid` 추가.
+- 테스트: JVM 344 → **492체크**(프로토콜·바인더 캐시·`DeadObjectException` 재바인딩 1회 재시도·`serve` 루프·`WarmClient` 타임아웃/EOF/쓰기 실패·배선 소스 검사·매니페스트 0.1.12/13), `padcts.sh` 53 → **80체크**(warm 데몬·프로토콜·EOF/quit 종료·`watch-stop` 연동·PID 검증·이전 헬퍼 교체), CI 도우미 38체크 그대로.
+- 알려진 미검증: OPD2515 실기기 동작·실제 ms 단축 수치 측정(정식 `v1.0.0` 보류 사유)
 
 ## 변경점 (v0.1.11)
 

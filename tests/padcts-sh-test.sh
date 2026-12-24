@@ -129,7 +129,7 @@ if [ "$rc" -eq 0 ] && [ "$out" = "watcher=stopped" ]; then ok "watch-status stop
 
 echo "[10] watch-stop when not running"
 run watch-stop
-if [ "$rc" -eq 0 ] && [ "$out" = "watch-stopped pid=none" ]; then ok "watch-stop idle"; else fail "watch-stop idle rc=$rc out=$out"; fi
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=none" && contains "$out" "warm-stopped pid=none"; then ok "watch-stop idle (also stops warm)"; else fail "watch-stop idle rc=$rc out=$out"; fi
 
 echo "[11] stale pidfile (dead pid) reads as stopped"
 echo "999999" > "$D/watch.pid"
@@ -174,6 +174,159 @@ if grep -q '/data/adb/padcts' "$SCRIPT" && ! grep -q 'oppopilot' "$SCRIPT" && ! 
 else
   fail "script isolation"
 fi
+
+echo "[14] warm: resident helper daemon protocol, pidfile, warm-status, warm-stop"
+rm -f "$D/warm.pid" "$TMP/warm.in" "$TMP/warm.out"
+mkfifo "$TMP/warm.in"
+sh "$SCRIPT" warm < "$TMP/warm.in" > "$TMP/warm.out" 2>&1 &
+WARM_PID=$!
+exec 9> "$TMP/warm.in"
+i=0
+while [ ! -f "$D/warm.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+if [ -f "$D/warm.pid" ] && [ "$(cat "$D/warm.pid")" = "$WARM_PID" ]; then ok "warm.pid holds the helper pid"; else fail "warm pidfile: $(cat "$D/warm.pid" 2>/dev/null) vs $WARM_PID"; fi
+printf 'ping\n' >&9
+i=0
+while ! grep -q 'padcts-helper: pong' "$TMP/warm.out" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+if grep -q 'padcts-helper: pong' "$TMP/warm.out"; then ok "ping → pong over the pipe"; else fail "ping response: $(cat "$TMP/warm.out")"; fi
+if grep -qF 'APP_PROCESS: [-Djava.class.path=' "$TMP/warm.out" && grep -qF '[--nice-name=padcts-warm]' "$TMP/warm.out" && grep -qF '[dev.warage.padcts.helper.TriggerHelper] [daemon]' "$TMP/warm.out"; then
+  ok "warm launches the helper class in daemon mode under the padcts-warm nice-name"
+else
+  fail "warm app_process args: $(head -n 1 "$TMP/warm.out")"
+fi
+printf 'gemini\ncts\nbogus\n\ncts\n' >&9
+i=0
+while [ "$(grep -c 'padcts-helper:' "$TMP/warm.out")" -lt 5 ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+if grep -qxF 'padcts-helper: kind=gemini flags=7 accepted=true' "$TMP/warm.out" && grep -qxF 'padcts-helper: kind=cts flags=7 accepted=true' "$TMP/warm.out"; then
+  ok "gemini/cts one-line commands answered on the same warm process"
+else
+  fail "warm command responses: $(cat "$TMP/warm.out")"
+fi
+if [ "$(grep -cxF 'padcts-helper: usage: cts|gemini|ping|quit' "$TMP/warm.out")" = "1" ] && [ "$(grep -c 'padcts-helper:' "$TMP/warm.out")" = "5" ]; then
+  ok "invalid command → usage, blank line → no response"
+else
+  fail "warm invalid/blank handling: $(cat "$TMP/warm.out")"
+fi
+sleep 0.2
+run warm-status
+if [ "$rc" -eq 0 ] && contains "$out" "warm=running" && contains "$out" "warm_pid=$WARM_PID"; then ok "warm-status running"; else fail "warm-status rc=$rc out=$out"; fi
+run status
+if contains "$out" "warm=running" && contains "$out" "warm_pid=$WARM_PID"; then ok "status reports warm running"; else fail "status warm lines: $out"; fi
+run warm-stop
+if [ "$rc" -eq 0 ] && contains "$out" "warm-stopped pid=$WARM_PID"; then ok "warm-stop reports pid"; else fail "warm-stop rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$WARM_PID" 2>/dev/null; then fail "warm helper still alive after warm-stop"; kill -9 "$WARM_PID" 2>/dev/null; else ok "warm helper terminated by warm-stop"; fi
+if [ -f "$D/warm.pid" ]; then fail "warm.pid left behind"; else ok "warm.pid removed"; fi
+run warm-status
+if [ "$rc" -eq 0 ] && [ "$out" = "warm=stopped" ]; then ok "warm-status stopped"; else fail "warm-status after stop rc=$rc out=$out"; fi
+exec 9>&-
+
+[ -p "$TMP/warm.in" ] && rm -f "$TMP/warm.in"
+
+echo "[15] warm helper exits on stdin EOF and on quit (no orphan)"
+mkfifo "$TMP/warm.in"
+sh "$SCRIPT" warm < "$TMP/warm.in" > "$TMP/warm.out" 2>&1 &
+WARM_PID2=$!
+exec 9> "$TMP/warm.in"
+i=0
+while [ ! -f "$D/warm.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+sleep 0.2
+exec 9>&-
+i=0
+while kill -0 "$WARM_PID2" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+if kill -0 "$WARM_PID2" 2>/dev/null; then fail "warm helper survived stdin EOF"; kill -9 "$WARM_PID2" 2>/dev/null; else ok "warm helper exits when the app closes the pipe (EOF)"; fi
+run warm-status
+if [ "$out" = "warm=stopped" ]; then ok "stale warm.pid after EOF reads as stopped"; else fail "warm-status after EOF: $out"; fi
+run warm-stop
+if [ "$rc" -eq 0 ] && contains "$out" "warm-stopped pid=$WARM_PID2"; then ok "warm-stop clears the stale pidfile without killing anything else"; else fail "warm-stop stale rc=$rc out=$out"; fi
+rm -f "$TMP/warm.in"
+mkfifo "$TMP/warm.in"
+sh "$SCRIPT" warm < "$TMP/warm.in" > "$TMP/warm.out" 2>&1 &
+WARM_PID3=$!
+exec 9> "$TMP/warm.in"
+i=0
+while [ ! -f "$D/warm.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+printf 'quit\n' >&9
+i=0
+while kill -0 "$WARM_PID3" 2>/dev/null && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+if grep -q 'padcts-helper: bye' "$TMP/warm.out" && ! kill -0 "$WARM_PID3" 2>/dev/null; then ok "quit → bye and the helper exits"; else fail "warm quit: $(cat "$TMP/warm.out")"; kill -9 "$WARM_PID3" 2>/dev/null; fi
+exec 9>&-
+rm -f "$TMP/warm.in" "$TMP/warm.out" "$D/warm.pid"
+
+echo "[16] watch-stop also stops the resident warm helper (watcher owns it)"
+mkfifo "$TMP/warm.in"
+sh "$SCRIPT" warm < "$TMP/warm.in" > "$TMP/warm.out" 2>&1 &
+WARM_PID4=$!
+exec 9> "$TMP/warm.in"
+i=0
+while [ ! -f "$D/warm.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+sh "$SCRIPT" watch > "$TMP/watch.out" 2>&1 &
+WATCH_PID2=$!
+i=0
+while [ ! -f "$D/watch.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+sleep 0.2
+run watch-stop
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=$WATCH_PID2" && contains "$out" "warm-stopped pid=$WARM_PID4"; then
+  ok "watch-stop stops both the watcher and the warm helper"
+else
+  fail "watch-stop both rc=$rc out=$out"
+fi
+sleep 0.3
+if kill -0 "$WARM_PID4" 2>/dev/null; then fail "warm helper orphaned after watch-stop"; kill -9 "$WARM_PID4" 2>/dev/null; else ok "no warm helper orphan after watch-stop"; fi
+if [ -f "$D/warm.pid" ] || [ -f "$D/watch.pid" ]; then fail "pidfiles left behind after watch-stop"; else ok "both pidfiles removed"; fi
+exec 9>&-
+rm -f "$TMP/warm.in" "$TMP/warm.out" "$TMP/watch.out"
+
+echo "[17] warm.pid recycled PID and warm-stop lookalike processes are never trusted or killed"
+sleep 30 &
+OTHER_PID2=$!
+echo "$OTHER_PID2" > "$D/warm.pid"
+run warm-status
+if [ "$out" = "warm=stopped" ]; then ok "live non-helper pid → warm=stopped"; else fail "warm-status non-helper: $out"; fi
+run status
+if printf '%s\n' "$out" | grep -qxF "warm=stopped"; then ok "status live non-helper warm pid → warm=stopped"; else fail "status warm non-helper: $out"; fi
+sh -c 'sleep 30 # padcts.sh warm-stop' &
+LOOKALIKE_PID=$!
+sleep 0.1
+echo "$LOOKALIKE_PID" > "$D/warm.pid"
+run warm-status
+if [ "$out" = "warm=stopped" ]; then ok "a process mentioning 'padcts.sh warm-stop' is not the warm helper"; else fail "warm-status lookalike: $out"; fi
+run warm-stop
+if [ "$rc" -eq 0 ] && contains "$out" "warm-stopped pid=$LOOKALIKE_PID"; then ok "warm-stop clears the stale pidfile"; else fail "warm-stop lookalike rc=$rc out=$out"; fi
+sleep 0.2
+if kill -0 "$OTHER_PID2" 2>/dev/null && kill -0 "$LOOKALIKE_PID" 2>/dev/null; then ok "warm-stop did not kill unrelated live processes"; else fail "warm-stop killed an unrelated process"; fi
+kill "$OTHER_PID2" 2>/dev/null || true
+kill "$LOOKALIKE_PID" 2>/dev/null || true
+wait "$OTHER_PID2" 2>/dev/null || true
+wait "$LOOKALIKE_PID" 2>/dev/null || true
+if [ -f "$D/warm.pid" ]; then fail "stale warm.pid left behind"; else ok "stale warm.pid removed"; fi
+
+echo "[18] warm without the helper dex fails with 3"
+mv "$D/trigger-helper.dex" "$D/helper.bak"
+run warm
+if [ "$rc" -eq 3 ] && contains "$out" "missing"; then ok "warm missing dex → rc 3"; else fail "warm missing dex rc=$rc out=$out"; fi
+mv "$D/helper.bak" "$D/trigger-helper.dex"
+
+echo "[19] warm replaces a live leftover helper instead of leaving two"
+mkfifo "$TMP/warm.in"
+sh "$SCRIPT" warm < "$TMP/warm.in" > "$TMP/warm.out" 2>&1 &
+OLD_WARM=$!
+exec 9> "$TMP/warm.in"
+i=0
+while [ ! -f "$D/warm.pid" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+mkfifo "$TMP/warm2.in"
+sh "$SCRIPT" warm < "$TMP/warm2.in" > "$TMP/warm2.out" 2>&1 &
+NEW_WARM=$!
+exec 8> "$TMP/warm2.in"
+i=0
+while [ "$(cat "$D/warm.pid" 2>/dev/null)" != "$NEW_WARM" ] && [ "$i" -lt 60 ]; do sleep 0.05; i=$((i + 1)); done
+sleep 0.2
+if ! kill -0 "$OLD_WARM" 2>/dev/null; then ok "old warm helper terminated when a new one starts"; else fail "old warm helper $OLD_WARM still alive"; kill -9 "$OLD_WARM" 2>/dev/null; fi
+if [ "$(cat "$D/warm.pid")" = "$NEW_WARM" ] && kill -0 "$NEW_WARM" 2>/dev/null; then ok "warm.pid now names only the new helper"; else fail "warm.pid: $(cat "$D/warm.pid" 2>/dev/null) vs $NEW_WARM"; fi
+exec 9>&- 8>&-
+run warm-stop
+sleep 0.2
+kill -9 "$NEW_WARM" 2>/dev/null || true
+rm -f "$TMP/warm.in" "$TMP/warm.out" "$TMP/warm2.in" "$TMP/warm2.out" "$D/warm.pid"
 
 echo ""
 if [ "$fails" -gt 0 ]; then

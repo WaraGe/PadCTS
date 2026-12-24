@@ -16,8 +16,8 @@ import java.util.List;
  */
 public final class TriggerPlan {
   public static final String KIND_CTS = "cts", KIND_GEMINI = "gemini";
-  public static final String STEP_DIRECT = "direct", STEP_HANDOFF = "handoff", STEP_VOICE = "voice",
-      STEP_ASSIST = "assist", STEP_BARD = "bard", STEP_SEARCH = "search";
+  public static final String STEP_WARM = "warm", STEP_DIRECT = "direct", STEP_HANDOFF = "handoff",
+      STEP_VOICE = "voice", STEP_ASSIST = "assist", STEP_BARD = "bard", STEP_SEARCH = "search";
 
   public static final class Step {
     public final String id;
@@ -140,6 +140,24 @@ public final class TriggerPlan {
             + RootRunner.q(Commands.GOOGLE)
             + NEW_TASK,
         false);
+  }
+
+  /**
+   * Whether a line from the resident (warm) helper means the system accepted the session request.
+   * The same strict check as a one-shot direct step: {@code accepted=true} without any
+   * {@code accepted=false} anywhere on the line.
+   */
+  public static boolean warmAccepted(String response) {
+    return response != null
+        && response.contains("accepted=true")
+        && !response.contains("accepted=false");
+  }
+
+  /** Label of the warm fast-path step for toasts, logs and the last-trigger summary. */
+  public static String warmLabel(String kind) {
+    if (KIND_GEMINI.equals(kind)) return "상주 헬퍼 직접 호출 (제미나이)";
+    if (KIND_CTS.equals(kind)) return "상주 헬퍼 직접 호출 (CTS)";
+    throw new IllegalArgumentException("unknown trigger kind: " + kind);
   }
 
   /** Whether a finished step's shell result means the platform accepted the request. */

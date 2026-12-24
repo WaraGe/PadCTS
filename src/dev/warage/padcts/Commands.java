@@ -15,6 +15,7 @@ public final class Commands {
   public static final String HELPER_DEX = DIR + "/trigger-helper.dex";
   public static final String BACKUP = DIR + "/backup.env";
   public static final String WATCH_PID = DIR + "/watch.pid";
+  public static final String WARM_PID = DIR + "/warm.pid";
 
   public static final String GOOGLE = "com.google.android.googlequicksearchbox";
   public static final String GOOGLE_VOICE_SERVICE =
@@ -274,6 +275,22 @@ public final class Commands {
 
   public static String watchStopScript() {
     return "sh " + RootRunner.q(SCRIPT) + " watch-stop";
+  }
+
+  /**
+   * Starts the resident (warm) root helper daemon. The app holds its stdin/stdout pipes: one line
+   * per press ({@code cts}/{@code gemini}) reaches the cached voice-interaction binder directly.
+   */
+  public static String warmScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " warm";
+  }
+
+  public static String warmStopScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " warm-stop";
+  }
+
+  public static String warmStatusScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " warm-status";
   }
 
   // ---------------------------------------------------------------- output parsing

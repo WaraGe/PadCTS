@@ -278,6 +278,12 @@ public final class CtsRepository {
   /**
    * Runs the ordered fallback plan for {@code cts} or {@code gemini}. Uses su for every step.
    * Caller must already have checked screen state (interactive + unlocked).
+   *
+   * <p>Fast path first: while the warm resident helper is alive (started with the watcher, or by
+   * an earlier retry here) one line on its stdin reaches the cached
+   * {@code IVoiceInteractionManagerService} binder — no su fork, no app_process cold start, no
+   * status script, no binder lookup. A dead/unresponsive helper is restarted once and the line is
+   * sent once more; on any miss the original one-shot plan below runs unchanged.
    */
   public TriggerOutcome trigger(String kind) {
     List<String> log = new ArrayList<>();
@@ -285,6 +291,26 @@ public final class CtsRepository {
     if (!d.ok()) {
       log.add("준비 실패 · " + d.failureDetail());
       return new TriggerOutcome(false, null, null, log);
+    }
+    if (WarmHelper.isAlive()) {
+      String label = TriggerPlan.warmLabel(kind);
+      String response = WarmHelper.request(kind, WarmHelper.REQUEST_TIMEOUT_MS);
+      if (response == null) {
+        log.add("✗ " + label + " · 무응답 → 1회 재시작 후 재시도");
+        if (WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS)) {
+          response = WarmHelper.request(kind, WarmHelper.REQUEST_TIMEOUT_MS);
+        }
+      }
+      if (TriggerPlan.warmAccepted(response)) {
+        log.add("✓ " + label + " · " + clip(response, 220));
+        return new TriggerOutcome(true, TriggerPlan.STEP_WARM, label, log);
+      }
+      log.add(
+          "✗ "
+              + label
+              + (response == null
+                  ? " · 응답 없음 → 기존 경로"
+                  : " · " + clip(response, 220) + " → 기존 경로"));
     }
     ReadResult rr = readStatus();
     StatusParser.Status st = rr.status;
@@ -312,5 +338,11 @@ public final class CtsRepository {
       }
     }
     return new TriggerOutcome(false, null, null, log);
+  }
+
+  private static String clip(String s, int max) {
+    if (s == null) return "";
+    String t = s.replace('\n', ' ').trim();
+    return t.length() > max ? t.substring(0, max) : t;
   }
 }

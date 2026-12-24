@@ -12,6 +12,8 @@ echo "== Compiling pure-Java core =="
 rm -rf build/test-classes
 mkdir -p build/test-classes
 "$JAVAC" -encoding UTF-8 --release 8 -d build/test-classes \
+  helper/dev/warage/padcts/helper/HelperProtocol.java \
+  helper/dev/warage/padcts/helper/WarmDispatcher.java \
   src/dev/warage/padcts/RootRunner.java \
   src/dev/warage/padcts/Commands.java \
   src/dev/warage/padcts/BackupEnv.java \
@@ -19,6 +21,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/LogLineMatcher.java \
   src/dev/warage/padcts/TriggerPlan.java \
   src/dev/warage/padcts/RecentsHide.java \
+  src/dev/warage/padcts/WarmClient.java \
   tests/dev/warage/padcts/PadCtsTest.java
 
 echo "== Running JVM unit tests =="

@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.warage.padcts;
 
+import dev.warage.padcts.helper.HelperProtocol;
+import dev.warage.padcts.helper.WarmDispatcher;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.io.PrintWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
@@ -13,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Desktop JVM tests for PadCTS's pure-Java core: command quoting/validation, backup.env
@@ -77,6 +90,9 @@ public final class PadCtsTest {
     watcherErrors();
     triggerPlan();
     recentsHide();
+    warmProtocol();
+    warmDispatcher();
+    warmClient();
     assetConsistency();
 
     System.out.println();
@@ -209,6 +225,11 @@ public final class PadCtsTest {
     eq("triggerDirectScript cts", "sh '/data/adb/padcts/padcts.sh' trigger cts", Commands.triggerDirectScript("cts"));
     eq("triggerDirectScript gemini", "sh '/data/adb/padcts/padcts.sh' trigger gemini", Commands.triggerDirectScript("gemini"));
     ok("triggerDirectScript rejects unknown", threw(() -> Commands.triggerDirectScript("other")));
+    eq("warmScript", "sh '/data/adb/padcts/padcts.sh' warm", Commands.warmScript());
+    eq("warmStopScript", "sh '/data/adb/padcts/padcts.sh' warm-stop", Commands.warmStopScript());
+    eq("warmStatusScript", "sh '/data/adb/padcts/padcts.sh' warm-status", Commands.warmStatusScript());
+    eq("WARM_PID", "/data/adb/padcts/warm.pid", Commands.WARM_PID);
+    eq("watchStopScript", "sh '/data/adb/padcts/padcts.sh' watch-stop", Commands.watchStopScript());
     String deployScript = Commands.deployScriptScript();
     eq(
         "deployScriptScript stages to .new then renames",
@@ -633,6 +654,21 @@ public final class PadCtsTest {
     ok("outputOk null", TriggerPlan.outputOk(null));
     ok("outputOk does not exist", !TriggerPlan.outputOk("Activity does not exist"));
     ok("outputOk no activities match", !TriggerPlan.outputOk("No activities match this intent"));
+
+    System.out.println("[8b-2] warm fast-path helpers");
+    eq("warm step id", "warm", TriggerPlan.STEP_WARM);
+    ok("warm step id differs from the one-shot direct step", !TriggerPlan.STEP_WARM.equals(TriggerPlan.STEP_DIRECT));
+    eq("warm label gemini", "상주 헬퍼 직접 호출 (제미나이)", TriggerPlan.warmLabel("gemini"));
+    eq("warm label cts", "상주 헬퍼 직접 호출 (CTS)", TriggerPlan.warmLabel("cts"));
+    ok("warm label unknown throws", threw(() -> TriggerPlan.warmLabel("bogus")));
+    ok("warmAccepted true", TriggerPlan.warmAccepted("padcts-helper: kind=gemini flags=7 accepted=true"));
+    ok("warmAccepted false on null", !TriggerPlan.warmAccepted(null));
+    ok("warmAccepted false on empty", !TriggerPlan.warmAccepted(""));
+    ok("warmAccepted false on refusal", !TriggerPlan.warmAccepted("padcts-helper: kind=cts flags=7 accepted=false"));
+    ok("warmAccepted rejects a line carrying accepted=false too", !TriggerPlan.warmAccepted("padcts-helper: accepted=false accepted=true"));
+    ok("warmAccepted false on reason line", !TriggerPlan.warmAccepted("padcts-helper: kind=cts accepted=false reason=dead_binder"));
+    ok("warmAccepted false on error line", !TriggerPlan.warmAccepted("padcts-helper: kind=cts accepted=false error=SecurityException:x"));
+    ok("warmAccepted false on pong/usage", !TriggerPlan.warmAccepted("padcts-helper: pong") && !TriggerPlan.warmAccepted("padcts-helper: usage: cts|gemini|ping|quit"));
   }
 
   private static TriggerPlan.Step find(List<TriggerPlan.Step> steps, String id) {
@@ -727,6 +763,335 @@ public final class PadCtsTest {
     eq("null task list returns empty", 0, RecentsHide.targetTaskIds(null, 7).length);
   }
 
+  // ---------------------------------------------------------------- 8d. warm helper protocol
+
+  private static void warmProtocol() {
+    System.out.println("[8d] warm helper protocol (parse / response lines)");
+    eq("parse gemini", "gemini", HelperProtocol.parse("gemini"));
+    eq("parse cts", "cts", HelperProtocol.parse("cts"));
+    eq("parse ping", "ping", HelperProtocol.parse("ping"));
+    eq("parse quit", "quit", HelperProtocol.parse("quit"));
+    eq("parse trims and strips CR", "cts", HelperProtocol.parse("  cts \r"));
+    eq("parse ignores the old locked token", "gemini", HelperProtocol.parse("gemini locked"));
+    eq("parse blank → null", null, HelperProtocol.parse(""));
+    eq("parse whitespace → null", null, HelperProtocol.parse("   \t "));
+    eq("parse null → null", null, HelperProtocol.parse(null));
+    eq("parse unknown → invalid", "invalid", HelperProtocol.parse("reboot"));
+    eq("parse injection attempt → invalid", "invalid", HelperProtocol.parse("cts; reboot"));
+    eq("parse case-insensitive", "ping", HelperProtocol.parse("PING"));
+    eq("accepted line", "padcts-helper: kind=gemini flags=7 accepted=true", HelperProtocol.accepted("gemini", 7, true));
+    eq("refused line", "padcts-helper: kind=cts flags=7 accepted=false", HelperProtocol.accepted("cts", 7, false));
+    eq("reason line", "padcts-helper: kind=cts accepted=false reason=no_voiceinteraction", HelperProtocol.reason("cts", "no_voiceinteraction"));
+    eq("error line", "padcts-helper: kind=cts accepted=false error=RuntimeException:boom", HelperProtocol.error("cts", "RuntimeException", "boom"));
+    eq("error line without message", "padcts-helper: kind=cts accepted=false error=RuntimeException", HelperProtocol.error("cts", "RuntimeException", ""));
+    eq("error line null message", "padcts-helper: kind=cts accepted=false error=RuntimeException", HelperProtocol.error("cts", "RuntimeException", null));
+    eq("error line sanitizes newlines", "padcts-helper: kind=cts accepted=false error=RuntimeException:a b", HelperProtocol.error("cts", "RuntimeException", "a\nb"));
+    ok("error message capped at 160 chars", HelperProtocol.error("cts", "X", repeat("y", 300)).length() < 220);
+    ok("isAccepted true", HelperProtocol.isAccepted("padcts-helper: kind=cts flags=7 accepted=true"));
+    ok("isAccepted false for refusal", !HelperProtocol.isAccepted("padcts-helper: kind=cts flags=7 accepted=false"));
+    ok("isAccepted false for null", !HelperProtocol.isAccepted(null));
+    ok("isAccepted rejects a line carrying both tokens", !HelperProtocol.isAccepted("padcts-helper: accepted=false accepted=true"));
+    ok("isAccepted false for reason/error", !HelperProtocol.isAccepted(HelperProtocol.reason("cts", "no_manager"))
+        && !HelperProtocol.isAccepted(HelperProtocol.error("cts", "X", "y")));
+    ok("response line detection", HelperProtocol.isResponseLine("padcts-helper: pong")
+        && HelperProtocol.isResponseLine("  padcts-helper: bye")
+        && !HelperProtocol.isResponseLine("APP_PROCESS: x")
+        && !HelperProtocol.isResponseLine(null));
+    eq("pong line", "padcts-helper: pong", HelperProtocol.PONG);
+    eq("usage line", "padcts-helper: usage: cts|gemini|ping|quit", HelperProtocol.USAGE);
+    eq("one-shot usage line", "padcts-helper: usage: cts|gemini", HelperProtocol.USAGE_ONESHOT);
+    eq("bye line", "padcts-helper: bye", HelperProtocol.BYE);
+  }
+
+  // ---------------------------------------------------------------- 8e. warm dispatcher
+
+  /** Test-only exception whose simple name is DeadObjectException (what isDeadBinder looks for). */
+  private static final class DeadObjectException extends Exception {
+    DeadObjectException(String message) {
+      super(message);
+    }
+  }
+
+  private static final class FakeSession implements WarmDispatcher.Session {
+    final List<String> calls = new ArrayList<>();
+    int deadRemaining;
+    boolean permanentlyDead;
+    boolean accepted = true;
+    String errorMessage;
+
+    @Override
+    public boolean show(String kind) throws Exception {
+      calls.add(kind);
+      if (permanentlyDead) throw new DeadObjectException("binder died");
+      if (deadRemaining > 0) {
+        deadRemaining--;
+        throw new DeadObjectException("binder died");
+      }
+      if (errorMessage != null) throw new SecurityException(errorMessage);
+      return accepted;
+    }
+  }
+
+  /** Binder fake: counts binds, can fail binds, and records every session it handed out. */
+  private static final class FakeBinder implements WarmDispatcher.Binder {
+    final List<FakeSession> sessions = new ArrayList<>();
+    final boolean[] failBind = {false};
+    final boolean[] newSessionsDead = {false};
+    String failReason = "no_voiceinteraction";
+    int binds;
+
+    @Override
+    public WarmDispatcher.Session bind() throws Exception {
+      binds++;
+      if (failBind[0]) throw new WarmDispatcher.BindException(failReason);
+      FakeSession s = new FakeSession();
+      s.permanentlyDead = newSessionsDead[0];
+      sessions.add(s);
+      return s;
+    }
+  }
+
+  private static void warmDispatcher() throws Exception {
+    System.out.println("[8e] warm dispatcher: cached binder, DeadObjectException rebind + single retry, loop");
+    FakeBinder b = new FakeBinder();
+    WarmDispatcher d = new WarmDispatcher(b);
+    eq("blank line → no response", null, d.handle(""));
+    eq("whitespace line → no response", null, d.handle("   "));
+    eq("ping → pong", HelperProtocol.PONG, d.handle("ping"));
+    eq("invalid → usage", HelperProtocol.USAGE, d.handle("bogus"));
+    eq("quit → bye", HelperProtocol.BYE, d.handle("quit"));
+    eq("ping/quit/invalid/blank never bind the service", 0, b.binds);
+    eq("gemini accepted response", "padcts-helper: kind=gemini flags=7 accepted=true", d.handle("gemini"));
+    eq("first command binds once", 1, b.binds);
+    eq("session saw gemini", "[gemini]", b.sessions.get(0).calls.toString());
+    eq("cts reuses the cached binder", "padcts-helper: kind=cts flags=7 accepted=true", d.handle("cts"));
+    eq("still only one bind", 1, b.binds);
+    eq("cached session served both commands", "[gemini, cts]", b.sessions.get(0).calls.toString());
+    eq("no rebind so far", 0, d.rebindCount());
+    ok("dispatcher reports bound", d.isBound());
+    eq("locked token still triggers", "padcts-helper: kind=gemini flags=7 accepted=true", d.handle("gemini locked"));
+    eq("cached session served the locked form too", "[gemini, cts, gemini]", b.sessions.get(0).calls.toString());
+
+    // DeadObjectException once → rebind once, retry once, success.
+    FakeBinder b2 = new FakeBinder();
+    WarmDispatcher d2 = new WarmDispatcher(b2);
+    ok("warmUp binds eagerly", d2.warmUp());
+    eq("warmUp bound once", 1, b2.binds);
+    b2.sessions.get(0).deadRemaining = 1;
+    eq("dead binder → rebind once and retry", "padcts-helper: kind=gemini flags=7 accepted=true", d2.handle("gemini"));
+    eq("rebound exactly once", 2, b2.binds);
+    eq("rebind counter", 1, d2.rebindCount());
+    eq("dead session tried once", "[gemini]", b2.sessions.get(0).calls.toString());
+    eq("fresh session tried once", "[gemini]", b2.sessions.get(1).calls.toString());
+    d2.handle("cts");
+    eq("later command uses the fresh cached session (no more binds)", 2, b2.binds);
+    eq("fresh session cached for cts", "[gemini, cts]", b2.sessions.get(1).calls.toString());
+
+    // Persistently dead binder → a single retry only, then reason=dead_binder.
+    FakeBinder b3 = new FakeBinder();
+    WarmDispatcher d3 = new WarmDispatcher(b3);
+    d3.warmUp();
+    b3.sessions.get(0).permanentlyDead = true;
+    b3.newSessionsDead[0] = true;
+    eq("persistent dead binder → reason=dead_binder", "padcts-helper: kind=gemini accepted=false reason=dead_binder", d3.handle("gemini"));
+    eq("single retry: exactly one rebind", 2, b3.binds);
+    eq("initial session tried once", 1, b3.sessions.get(0).calls.size());
+    eq("fresh session tried once (no loop)", 1, b3.sessions.get(1).calls.size());
+
+    // Non-dead exception → no rebind, error line, session kept.
+    FakeBinder b4 = new FakeBinder();
+    WarmDispatcher d4 = new WarmDispatcher(b4);
+    d4.warmUp();
+    b4.sessions.get(0).errorMessage = "Permission Denial";
+    eq("other exception → error line", "padcts-helper: kind=cts accepted=false error=SecurityException:Permission Denial", d4.handle("cts"));
+    eq("no rebind for a non-dead error", 1, b4.binds);
+    ok("session kept after a non-dead error", d4.isBound());
+
+    // System refusal (accepted=false) → no rebind.
+    FakeBinder b5 = new FakeBinder();
+    WarmDispatcher d5 = new WarmDispatcher(b5);
+    d5.warmUp();
+    b5.sessions.get(0).accepted = false;
+    eq("system refusal line", "padcts-helper: kind=cts flags=7 accepted=false", d5.handle("cts"));
+    eq("no rebind on refusal", 1, b5.binds);
+
+    // Bind failure → reason line, not fatal; next command retries the bind.
+    FakeBinder b6 = new FakeBinder();
+    b6.failBind[0] = true;
+    WarmDispatcher d6 = new WarmDispatcher(b6);
+    ok("failed warmUp is non-fatal", !d6.warmUp());
+    eq("bind failure → reason line", "padcts-helper: kind=gemini accepted=false reason=no_voiceinteraction", d6.handle("gemini"));
+    eq("failed bind does not count as bound", 0, d6.bindCount());
+    b6.failBind[0] = false;
+    eq("later bind succeeds on the next command", "padcts-helper: kind=gemini flags=7 accepted=true", d6.handle("gemini"));
+    eq("bind counted once it succeeds", 1, d6.bindCount());
+    b6.failBind[0] = true;
+    b6.failReason = "no_method";
+    FakeBinder b6b = new FakeBinder();
+    b6b.failBind[0] = true;
+    b6b.failReason = "no_method";
+    eq("missing method reason passes through", "padcts-helper: kind=cts accepted=false reason=no_method", new WarmDispatcher(b6b).handle("cts"));
+    eq("cached session does not consult the binder again", "padcts-helper: kind=cts flags=7 accepted=true", d6.handle("cts"));
+
+    // isDeadBinder cause chain.
+    ok("isDeadBinder null", !WarmDispatcher.isDeadBinder(null));
+    ok("isDeadBinder direct", WarmDispatcher.isDeadBinder(new DeadObjectException("x")));
+    ok("isDeadBinder wrapped cause", WarmDispatcher.isDeadBinder(new RuntimeException("wrap", new DeadObjectException("x"))));
+    ok("isDeadBinder DeadBinderException", WarmDispatcher.isDeadBinder(new WarmDispatcher.DeadBinderException("x")));
+    ok("isDeadBinder other", !WarmDispatcher.isDeadBinder(new IllegalStateException("x")));
+
+    // serve(): line loop over reader/writer, quit stops early, EOF ends cleanly.
+    FakeBinder b7 = new FakeBinder();
+    WarmDispatcher d7 = new WarmDispatcher(b7);
+    StringWriter sw = new StringWriter();
+    int rc = d7.serve(new StringReader("ping\n\ngemini\nbogus\ncts\nquit\ngemini\n"), sw);
+    eq("serve returns 0 on quit", 0, rc);
+    eq(
+        "serve output: one flushed line per command, blank silent, quit stops the loop",
+        "padcts-helper: pong\n"
+            + "padcts-helper: kind=gemini flags=7 accepted=true\n"
+            + "padcts-helper: usage: cts|gemini|ping|quit\n"
+            + "padcts-helper: kind=cts flags=7 accepted=true\n"
+            + "padcts-helper: bye\n",
+        sw.toString());
+    eq("serve bound once for both commands", 1, b7.binds);
+    StringWriter sw2 = new StringWriter();
+    int rc2 = d7.serve(new StringReader("gemini\ncts\n"), sw2);
+    eq("serve returns 0 on EOF", 0, rc2);
+    eq(
+        "serve processes lines until EOF",
+        "padcts-helper: kind=gemini flags=7 accepted=true\npadcts-helper: kind=cts flags=7 accepted=true\n",
+        sw2.toString());
+    eq("same cached binder stays across serve calls", 1, b7.binds);
+    StringWriter sw3 = new StringWriter();
+    eq("serve on empty input returns 0", 0, d7.serve(new StringReader(""), sw3));
+    eq("serve on empty input writes nothing", "", sw3.toString());
+  }
+
+  // ---------------------------------------------------------------- 8f. warm client
+
+  private static void warmClient() throws Exception {
+    System.out.println("[8f] warm client: pipe line request, timeout poisons, EOF, write failure");
+    final PipedOutputStream clientToHelper = new PipedOutputStream();
+    final PipedInputStream helperReads = new PipedInputStream(clientToHelper);
+    final PipedOutputStream helperWrites = new PipedOutputStream();
+    final PipedInputStream clientReads = new PipedInputStream(helperWrites);
+    final BufferedReader hIn =
+        new BufferedReader(new InputStreamReader(helperReads, StandardCharsets.UTF_8));
+    final PrintWriter hOut =
+        new PrintWriter(new OutputStreamWriter(helperWrites, StandardCharsets.UTF_8), true);
+    Thread helper =
+        new Thread(
+            () -> {
+              try {
+                hOut.println("su: noisy banner");
+                hOut.println("APP_PROCESS: [--nice-name=padcts-warm]");
+                String line;
+                while ((line = hIn.readLine()) != null) {
+                  if ("slow".equals(line)) continue; // never answers → timeout
+                  if ("ping".equals(line)) hOut.println("padcts-helper: pong");
+                  else if ("gemini".equals(line)) hOut.println("padcts-helper: kind=gemini flags=7 accepted=true");
+                  else if ("cts".equals(line)) hOut.println("padcts-helper: kind=cts flags=7 accepted=true");
+                  else hOut.println("padcts-helper: usage: cts|gemini|ping|quit");
+                }
+              } catch (IOException ignored) {
+              }
+            });
+    helper.setDaemon(true);
+    helper.start();
+    WarmClient client = new WarmClient(clientToHelper, clientReads);
+    ok("client alive after start", client.isAlive());
+    eq("ping round-trip", true, client.ping(2000));
+    eq("gemini response line", "padcts-helper: kind=gemini flags=7 accepted=true", client.request("gemini", 2000));
+    eq("cts response line", "padcts-helper: kind=cts flags=7 accepted=true", client.request("cts", 2000));
+    eq("noise lines skipped, unknown command still answered", "padcts-helper: usage: cts|gemini|ping|quit", client.request("bogus", 2000));
+    ok("still alive and unpoisoned after answered requests", client.isAlive() && !client.isPoisoned());
+    long t0 = System.nanoTime();
+    eq("silent helper → null on timeout", null, client.request("slow", 250));
+    long ms = (System.nanoTime() - t0) / 1_000_000;
+    ok("timeout honoured within 1.5s (took " + ms + "ms)", ms < 1500);
+    ok("client poisoned after timeout", client.isPoisoned() && !client.isAlive());
+    eq("close reason timeout", "timeout", client.closeReason());
+    eq("poisoned client does not accept another request", null, client.request("ping", 200));
+    client.close();
+    client.close(); // idempotent
+    eq("close reason unchanged by close()", "timeout", client.closeReason());
+
+    // Helper stdout closes before any request → client is dead and the next request is null.
+    PipedOutputStream c2h = new PipedOutputStream();
+    PipedInputStream h2 = new PipedInputStream(c2h);
+    PipedOutputStream hw2 = new PipedOutputStream();
+    PipedInputStream c2r = new PipedInputStream(hw2);
+    WarmClient c2 = new WarmClient(c2h, c2r);
+    hw2.close();
+    long deadline = System.currentTimeMillis() + 2000;
+    while (c2.isAlive() && System.currentTimeMillis() < deadline) Thread.sleep(20);
+    ok("client dead after helper EOF", !c2.isAlive());
+    eq("request after helper EOF → null", null, c2.request("gemini", 200));
+    eq("close reason eof", "eof", c2.closeReason());
+    c2.close();
+
+    // Write failure (helper side gone): request returns null and poisons with a write reason.
+    PipedOutputStream c3h = new PipedOutputStream();
+    PipedInputStream h3 = new PipedInputStream(c3h);
+    PipedOutputStream hw3 = new PipedOutputStream();
+    PipedInputStream c3r = new PipedInputStream(hw3);
+    WarmClient c3 = new WarmClient(c3h, c3r);
+    h3.close();
+    eq("write failure → null", null, c3.request("gemini", 500));
+    ok("write failure poisons the client", c3.isPoisoned() && c3.closeReason() != null && c3.closeReason().startsWith("write:"));
+    c3.close();
+
+    // Helper answers ping normally, then dies while a request is outstanding → eof.
+    PipedOutputStream c4h = new PipedOutputStream();
+    PipedInputStream h4 = new PipedInputStream(c4h);
+    PipedOutputStream hw4 = new PipedOutputStream();
+    PipedInputStream c4r = new PipedInputStream(hw4);
+    final PrintWriter h4Out = new PrintWriter(new OutputStreamWriter(hw4, StandardCharsets.UTF_8), true);
+    final BufferedReader h4In = new BufferedReader(new InputStreamReader(h4, StandardCharsets.UTF_8));
+    Thread helper4 =
+        new Thread(
+            () -> {
+              try {
+                String line = h4In.readLine();
+                if (line != null) h4Out.println("padcts-helper: pong");
+                h4Out.close(); // die right after answering
+              } catch (IOException ignored) {
+              }
+            });
+    helper4.setDaemon(true);
+    helper4.start();
+    WarmClient c4 = new WarmClient(c4h, c4r);
+    eq("first request answered", "padcts-helper: pong", c4.request("ping", 2000));
+    deadline = System.currentTimeMillis() + 2000;
+    while (c4.isAlive() && System.currentTimeMillis() < deadline) Thread.sleep(20);
+    eq("request after the helper died mid-session → null", null, c4.request("gemini", 200));
+    ok("dead connection is unusable", !c4.isAlive());
+    c4.close();
+
+    // A helper that closes the pipe without answering → eof while waiting.
+    PipedOutputStream c5h = new PipedOutputStream();
+    PipedInputStream h5 = new PipedInputStream(c5h);
+    PipedOutputStream hw5 = new PipedOutputStream();
+    PipedInputStream c5r = new PipedInputStream(hw5);
+    final BufferedReader h5In = new BufferedReader(new InputStreamReader(h5, StandardCharsets.UTF_8));
+    Thread helper5 =
+        new Thread(
+            () -> {
+              try {
+                h5In.readLine();
+                hw5.close(); // EOF without an answer
+              } catch (IOException ignored) {
+              }
+            });
+    helper5.setDaemon(true);
+    helper5.start();
+    WarmClient c5 = new WarmClient(c5h, c5r);
+    eq("EOF while waiting → null", null, c5.request("gemini", 1500));
+    eq("close reason eof while waiting", "eof", c5.closeReason());
+    c5.close();
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -753,8 +1118,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.11", manifest.contains("android:versionName=\"0.1.11\""));
-    ok("manifest versionCode 12", manifest.contains("android:versionCode=\"12\""));
+    ok("manifest versionName 0.1.12", manifest.contains("android:versionName=\"0.1.12\""));
+    ok("manifest versionCode 13", manifest.contains("android:versionCode=\"13\""));
     ok(
         "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
         manifest.contains(
@@ -958,6 +1323,134 @@ public final class PadCtsTest {
         !hider.toLowerCase(Locale.ROOT).contains("xposed")
             && !hider.toLowerCase(Locale.ROOT).contains("zygisk")
             && !hider.contains("system_server"));
+
+    // ---- warm resident helper (v0.1.12) ----
+    ok(
+        "padcts.sh has the warm / warm-stop / warm-status commands and the daemon invocation",
+        script.contains("warm) cmd_warm ;;") 
+            && script.contains("warm-stop) cmd_warm_stop ;;") 
+            && script.contains("warm-status) cmd_warm_status ;;") 
+            && script.contains("--nice-name=padcts-warm") 
+            && script.contains("\"$HELPER_CLASS\" daemon"));
+    ok(
+        "padcts.sh validates warm.pid by /proc/<pid>/cmdline before trusting or killing it",
+        script.contains("is_warm_pid()") 
+            && script.contains("*padcts-warm*|*padcts.sh\\ warm\\ *") 
+            && script.contains("WARMPID=$D/warm.pid"));
+    ok(
+        "padcts.sh watch-stop stops the resident warm helper too (no orphan)",
+        script.contains("cmd_watch_stop() {") 
+            && script.contains("cmd_warm_stop\n}") 
+            && script.indexOf("cmd_warm_stop\n}") > script.indexOf("cmd_watch_stop() {"));
+    int atWarm = script.indexOf("cmd_warm() {");
+    int atExec = atWarm < 0 ? -1 : script.indexOf("exec app_process", atWarm);
+    int atPid = atWarm < 0 ? -1 : script.indexOf("printf '%s\\n' \"$$\" > \"$WARMPID\"", atWarm);
+    ok("padcts.sh warm writes warm.pid with $$ then execs app_process (same pid)", atWarm >= 0 && atPid > atWarm && atExec > atPid);
+    ok(
+        "padcts.sh warm replaces a live leftover helper recorded in warm.pid first",
+        atWarm >= 0 && script.indexOf("is_warm_pid \"$old\"", atWarm) > atWarm 
+            && script.indexOf("is_warm_pid \"$old\"", atWarm) < atPid);
+    ok("padcts.sh status reports warm=running/stopped", script.contains("printf 'warm=running\\n'") 
+        && script.contains("printf 'warm=stopped\\n'"));
+    ok("padcts.sh trigger (cold one-shot path) is unchanged and still present",
+        script.contains("exec app_process -Djava.class.path=\"$DEX\" /system/bin --nice-name=padcts-trigger \"$HELPER_CLASS\" \"$kind\""));
+
+    String helper =
+        new String(
+            Files.readAllBytes(Paths.get("helper/dev/warage/padcts/helper/TriggerHelper.java")),
+            StandardCharsets.UTF_8);
+    String protocolSrc =
+        new String(
+            Files.readAllBytes(Paths.get("helper/dev/warage/padcts/helper/HelperProtocol.java")),
+            StandardCharsets.UTF_8);
+    String dispatcherSrc =
+        new String(
+            Files.readAllBytes(Paths.get("helper/dev/warage/padcts/helper/WarmDispatcher.java")),
+            StandardCharsets.UTF_8);
+    ok("helper daemon mode: TriggerHelper daemon → WarmDispatcher.serve on stdin/stdout",
+        helper.contains("HelperProtocol.DAEMON.equals(kind)")
+            && helper.contains("dispatcher.warmUp()")
+            && helper.contains("dispatcher.serve(")
+            && helper.contains("System.in")
+            && helper.contains("System.out"));
+    ok("helper one-shot mode is kept as the fallback (same flags, cts entry key, exit codes)",
+        helper.contains("Integer.valueOf(HelperProtocol.FLAGS)")
+            && helper.contains("HelperProtocol.ENTRY_KEY")
+            && helper.contains("return 64;")
+            && helper.contains("return 2;"));
+    ok("helper caches the resolved reflection method across rebinds (ServiceManager lookup only on bind)",
+        helper.contains("private static volatile Method target;") 
+            && helper.contains("private static synchronized void resolveMethod()") 
+            && helper.indexOf("resolveMethod();") > helper.indexOf("serviceBinder()")
+            && helper.contains("asInterface"));
+    ok("helper binder failure reasons are kept (no_voiceinteraction / no_manager / no_method)",
+        helper.contains("\"no_voiceinteraction\"") 
+            && helper.contains("\"no_manager\"") 
+            && helper.contains("\"no_method\""));
+    ok("helper unwraps InvocationTargetException and flags a dead binder for rebinding",
+        helper.contains("catch (InvocationTargetException e)") 
+            && helper.contains("WarmDispatcher.isDeadBinder(cause)") 
+            && helper.contains("new WarmDispatcher.DeadBinderException"));
+    ok("warm dispatcher core is Android-free (pure Java, desktop-tested)",
+        !protocolSrc.contains("import android.") 
+            && !dispatcherSrc.contains("import android.") 
+            && dispatcherSrc.contains("public int serve(Reader in, Writer out)")
+            && dispatcherSrc.contains("rebinds++")
+            && dispatcherSrc.contains("if (!isDeadBinder(first)) throw first;"));
+    ok("warm helper classes introduce no hooks (su-only rule kept)",
+        !(helper + protocolSrc + dispatcherSrc).toLowerCase(Locale.ROOT).contains("xposed")
+            && !(helper + protocolSrc + dispatcherSrc).toLowerCase(Locale.ROOT).contains("zygisk")
+            && !(helper + protocolSrc + dispatcherSrc).contains("system_server"));
+    String warmHelper =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/WarmHelper.java")),
+            StandardCharsets.UTF_8);
+    String warmClient =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/WarmClient.java")),
+            StandardCharsets.UTF_8);
+    ok("WarmHelper starts the resident helper through su with padcts.sh warm and pings it",
+        warmHelper.contains("new ProcessBuilder(\"su\", \"-c\", Commands.warmScript())")
+            && warmHelper.contains("c.ping(pingTimeoutMs)")
+            && warmHelper.contains("private static final Object LOCK = new Object();"));
+    ok("WarmHelper.request closes a dead/timed-out connection and stop() closes the pipe (EOF exits the daemon)",
+        warmHelper.contains("if (client == c) closeLocked();")
+            && warmHelper.contains("public static void stop()")
+            && warmHelper.contains("c.close();")
+            && warmHelper.contains("destroyForcibly()"));
+    ok("WarmHelper keeps the lock off the pipe I/O (stop() from the main thread never waits for a slow ping/request)",
+        warmHelper.indexOf("pong = c.ping(pingTimeoutMs);") > warmHelper.indexOf("client = c;")
+            && warmHelper.indexOf("String response = c.request(kind, timeoutMs);") > 0
+            && warmHelper.contains("if (starting) return false;")
+            && warmHelper.contains("close(c, p);\n      return false;"));
+    ok("WarmClient is pure Java and poisons a timed-out request instead of reusing a late answer",
+        !warmClient.contains("import android.")
+            && warmClient.contains("poison(\"timeout\")")
+            && warmClient.contains("poison(\"eof\")")
+            && warmClient.contains("String PREFIX = \"padcts-helper:\";"));
+    ok("CtsRepository.trigger tries the warm helper first and falls back to the original plan on any miss",
+        repository.indexOf("WarmHelper.isAlive()") > repository.indexOf("public TriggerOutcome trigger(String kind)")
+            && repository.indexOf("WarmHelper.isAlive()") < repository.indexOf("ReadResult rr = readStatus();", repository.indexOf("public TriggerOutcome trigger(String kind)"))
+            && repository.contains("WarmHelper.START_PING_TIMEOUT_MS")
+            && repository.contains("TriggerPlan.STEP_WARM")
+            && repository.contains("if (WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS)) {"));
+    ok("WatcherService starts the warm helper inside WATCH_STOP_LOCK right after watch-stop and before logcat",
+        watcher.indexOf("root.su(Commands.watchStopScript(), 5)") > 0
+            && watcher.indexOf("WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);") > watcher.indexOf("root.su(Commands.watchStopScript(), 5)")
+            && watcher.indexOf("WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);") < watcher.indexOf("new ProcessBuilder(\"su\", \"-c\", Commands.watchScript())") 
+            && watcher.indexOf("synchronized (WATCH_STOP_LOCK)") < watcher.indexOf("WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);"));
+    ok("WatcherService stops the warm helper when the generation was superseded while it started",
+        watcher.contains("if (stopping || gen != generation) {\n                    // Stopped or superseded while the warm helper was starting") 
+            && watcher.contains("WarmHelper.stop();\n                    return;"));
+    ok("WatcherService.onDestroy closes the warm helper (no orphan after stop/destroy/generation change)",
+        watcher.contains("    WarmHelper.stop();\n    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)"));
+    ok("WarmHelper start failure is best-effort (watcher still starts its log loop)",
+        watcher.contains("new CtsRepository(getApplicationContext()).deployIfNeeded();") 
+            && watcher.contains("catch (Throwable ignored) {"));
+    ok("warm helper wiring adds no permissions or hooks to the app",
+        !warmHelper.contains("android.permission") 
+            && !warmHelper.contains("system_server") 
+            && !warmClient.contains("android."));
   }
 
   private static String repeat(String s, int n) {

@@ -3,6 +3,11 @@
 #
 # Deployed by the app to /data/adb/padcts/padcts.sh. Every command runs through `su`.
 # Usage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status
+#               | warm | warm-stop | warm-status
+#
+# `warm` is the resident (warm) helper daemon: the app holds its stdin/stdout pipes and sends one
+# line per press (cts|gemini|ping|quit) to the app_process helper, which keeps the
+# IVoiceInteractionManagerService binder bound instead of paying a cold start on every trigger.
 #
 # PADCTS_DIR exists so the desktop tests can point the script at a temporary directory.
 
@@ -11,6 +16,7 @@ set -eu
 D=${PADCTS_DIR:-/data/adb/padcts}
 DEX=$D/trigger-helper.dex
 PIDFILE=$D/watch.pid
+WARMPID=$D/warm.pid
 HELPER_CLASS=dev.warage.padcts.helper.TriggerHelper
 GOOGLE=com.google.android.googlequicksearchbox
 BREENO=com.heytap.speechassist
@@ -29,6 +35,20 @@ is_watcher_pid() {
   _cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null || true)
   case "$_cmdline" in
     *logcat*|*padcts.sh*watch*) return 0 ;;
+  esac
+  return 1
+}
+
+# Same PID-reuse guard for the resident warm helper: warm.pid is trusted only while its live
+# process is the helper itself — the app_process nice-name after `exec` (padcts-warm), or the
+# `padcts.sh warm` shell just before that exec. "padcts.sh warm-stop"/"warm-status" do not match
+# (the pattern requires a space right after "warm").
+is_warm_pid() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null || return 1
+  _cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null || true)
+  case "$_cmdline" in
+    *padcts-warm*|*padcts.sh\ warm\ *) return 0 ;;
   esac
   return 1
 }
@@ -75,6 +95,17 @@ cmd_status() {
   else
     printf 'watcher=stopped\n'
   fi
+  if [ -f "$WARMPID" ]; then
+    wpid=$(cat "$WARMPID" 2>/dev/null || true)
+    if is_warm_pid "$wpid"; then
+      printf 'warm=running\n'
+      printf 'warm_pid=%s\n' "$wpid"
+    else
+      printf 'warm=stopped\n'
+    fi
+  else
+    printf 'warm=stopped\n'
+  fi
   # An empty or half-written backup.env is not a usable backup (writes are atomic: tmp + mv).
   if [ -s "$D/backup.env" ]; then printf 'backup=present\n'; else printf 'backup=absent\n'; fi
 }
@@ -115,6 +146,52 @@ cmd_watch_stop() {
   else
     printf 'watch-stopped pid=none\n'
   fi
+  # The watcher owns the resident warm helper: stopping the watcher stops it too (no orphan).
+  cmd_warm_stop
+}
+
+# Starts (or replaces) the resident warm helper daemon. `exec` keeps $$ as the pid, so warm.pid
+# names the live daemon (and its /proc cmdline becomes the padcts-warm nice-name) and the app's
+# stdin/stdout pipes connect straight to the helper process.
+cmd_warm() {
+  if [ ! -f "$DEX" ]; then
+    printf 'padcts-helper: missing %s\n' "$DEX" >&2
+    return 3
+  fi
+  if [ -f "$WARMPID" ]; then
+    old=$(cat "$WARMPID" 2>/dev/null || true)
+    if is_warm_pid "$old"; then
+      kill "$old" 2>/dev/null || true
+    fi
+  fi
+  export ANDROID_ROOT="${ANDROID_ROOT:-/system}"
+  export ANDROID_DATA="${ANDROID_DATA:-/data}"
+  printf '%s\n' "$$" > "$WARMPID"
+  exec app_process -Djava.class.path="$DEX" /system/bin --nice-name=padcts-warm "$HELPER_CLASS" daemon
+}
+
+cmd_warm_stop() {
+  if [ -f "$WARMPID" ]; then
+    pid=$(cat "$WARMPID" 2>/dev/null || true)
+    if is_warm_pid "$pid"; then
+      kill "$pid" 2>/dev/null || true
+    fi
+    rm -f "$WARMPID"
+    printf 'warm-stopped pid=%s\n' "${pid:-none}"
+  else
+    printf 'warm-stopped pid=none\n'
+  fi
+}
+
+cmd_warm_status() {
+  if [ -f "$WARMPID" ]; then
+    pid=$(cat "$WARMPID" 2>/dev/null || true)
+    if is_warm_pid "$pid"; then
+      printf 'warm=running\nwarm_pid=%s\n' "$pid"
+      return 0
+    fi
+  fi
+  printf 'warm=stopped\n'
 }
 
 cmd_watch_status() {
@@ -136,8 +213,11 @@ case "$cmd" in
   watch) cmd_watch ;;
   watch-stop) cmd_watch_stop ;;
   watch-status) cmd_watch_status ;;
+  warm) cmd_warm ;;
+  warm-stop) cmd_warm_stop ;;
+  warm-status) cmd_warm_status ;;
   *)
-    printf 'Unknown command: %s\nUsage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status\n' "$cmd" >&2
+    printf 'Unknown command: %s\nUsage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status | warm | warm-stop | warm-status\n' "$cmd" >&2
     exit 2
     ;;
 esac

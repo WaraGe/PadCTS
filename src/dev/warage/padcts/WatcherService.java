@@ -141,8 +141,24 @@ public final class WatcherService extends Service {
                 RootRunner root = new RootRunner();
                 synchronized (WATCH_STOP_LOCK) {
                   if (stopping || gen != generation) return;
-                  root.su(Commands.watchStopScript(), 5); // clear a stale watcher from a previous process
+                  root.su(Commands.watchStopScript(), 5); // clear a stale watcher (and its warm helper)
                   if (stopping || gen != generation) return; // destroyed while the pre-flight su ran
+                  // Warm the resident helper together with the watcher so the first detected
+                  // gesture is one pipe line to a bound voice-interaction service instead of a
+                  // cold su + app_process start. Best effort: a failed start just leaves every
+                  // trigger on the original one-shot plan.
+                  try {
+                    new CtsRepository(getApplicationContext()).deployIfNeeded();
+                  } catch (Throwable ignored) {
+                  }
+                  if (stopping || gen != generation) return;
+                  WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
+                  if (stopping || gen != generation) {
+                    // Stopped or superseded while the warm helper was starting: do not leave it
+                    // behind for a generation that no longer owns the watcher slot.
+                    WarmHelper.stop();
+                    return;
+                  }
                   try {
                     proc =
                         new ProcessBuilder("su", "-c", Commands.watchScript())
@@ -380,6 +396,10 @@ public final class WatcherService extends Service {
     final int gen = ++generation;
     final Process p = proc;
     proc = null;
+    // The watcher owns the resident warm helper: closing its pipe makes the daemon exit on stdin
+    // EOF immediately (no orphan), and the root-side watch-stop below kills warm.pid as a
+    // backstop only while this generation still owns the slot.
+    WarmHelper.stop();
     getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
         .edit()
         .putBoolean(KEY_WATCH_ON, false)

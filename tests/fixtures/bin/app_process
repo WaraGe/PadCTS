@@ -1,10 +1,24 @@
 #!/bin/sh
 # Fake `app_process` for PadCTS shell tests: prints the arguments it received and pretends the
-# trigger helper accepted the request.
+# trigger helper accepted the request. With `daemon` it behaves like the resident warm helper:
+# one-line protocol on stdin/stdout until `quit` or stdin EOF.
 printf 'APP_PROCESS:'
 for a in "$@"; do printf ' [%s]' "$a"; done
 printf '\n'
 case "$*" in
+  *TriggerHelper*daemon*)
+    while IFS= read -r line; do
+      case "$line" in
+        ping) echo "padcts-helper: pong" ;;
+        cts) echo "padcts-helper: kind=cts flags=7 accepted=true" ;;
+        gemini) echo "padcts-helper: kind=gemini flags=7 accepted=true" ;;
+        quit) echo "padcts-helper: bye"; exit 0 ;;
+        '') ;;
+        *) echo "padcts-helper: usage: cts|gemini|ping|quit" ;;
+      esac
+    done
+    exit 0
+    ;;
   *TriggerHelper*cts*)
     echo "padcts-helper: kind=cts flags=7 accepted=true"
     exit 0
