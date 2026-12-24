@@ -9,9 +9,10 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **빠른 설정 타일 2종** — `서클 투 서치 (CTS)`, `제미나이`. 누르면 알림 패널이 접힌 뒤 실행됩니다.
 - **원클릭 설정 & 순정 복구** — Google 기본 어시스턴트 지정, 화면 읽기(Assistant can see the screen), Breeno 비활성화/복원, HeyTap 앱스토어 보호 점검. 바꾸기 전 값은 `/data/adb/padcts/backup.env`에 자동 백업합니다.
 - **선택형 Breeno 로그 감시 (기본 꺼짐)** — `su`로 `logcat -b system`을 읽어 하단 바 길게 누르기·전원 버튼 길게 누르기를 감지해 각각 CTS/제미나이를 실행합니다. **ADB `READ_LOGS` 재승인 불필요**, 알림에서 한 번에 끄기.
+- **최근 앱 숨기기 토글 (기본 꺼짐)** — `RECENTS` 카드에서 PadCTS 화면의 작업을 최근 앱(작업 전환) 목록에서 숨깁니다(`ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents`). 루트·훅 없이 이 화면의 작업에만 적용하고, 타일 트램폴린(`TriggerActivity`) 태스크는 건드리지 않습니다.
 - UI/UX는 Ember의 디자인 시스템(시맨틱 `op_*` 팔레트, **다크 기본 + 라이트 토글**, 둥근 카드 20dp, 상태 필, 콜아웃)을 계승했고, 아이콘은 PadFont와 쌍을 이루는 커스텀 아이콘(옵시디언 타일 + 앰버 끊긴 링 + 4각 별).
 
-버전: **v0.1.10** (실기기 검증 전 prerelease · 진행 중 작업 보호(뒤로가기·테마 재생성) 빌드)
+버전: **v0.1.11** (실기기 검증 전 prerelease · 최근 앱(작업 전환) 숨기기 토글 추가 빌드)
 
 ---
 
@@ -41,6 +42,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | STATUS · 지금 상태 | `임시 루팅 (su)` · `Google 앱`(사용 중/사용 중지됨/설치 안 됨) · `기본 어시스턴트`(Google/다른 앱/미설정) · `화면 읽기`(켜짐/꺼짐) · `Breeno`(비활성/활성/없음) · `HeyTap 앱스토어` · `Breeno 로그 감시`(실행 중/꺼짐) |
 | SETUP · 원클릭 설정 & 순정 복구 | Google 기본 어시스턴트로 설정 · 화면 읽기 켜기/끄기 · Google 앱 사용 설정(필요할 때만) · Breeno 비활성화/다시 활성화 · 순정 복구 |
 | TRIGGERS · 원탭 실행 | 서클 투 서치 테스트 · 제미나이 테스트(단계별 결과 로그) · 빠른 설정 타일 추가 안내 · Breeno 로그 감시 켜기/끄기 |
+| RECENTS · 최근 앱에서 숨기기 | 최근 앱 숨기기(켜짐/꺼짐, 기본 꺼짐) · 최근 앱 숨기기 켜기/끄기 · 안내 문구 |
 | GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
 
 ---
@@ -102,7 +104,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 309체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 344체크 + padcts.sh 53체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -111,9 +113,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.1.10.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.1.10.apk
-zipalign -c 4 PadCTS-0.1.10.apk
+  --out PadCTS-0.1.11.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.1.11.apk
+zipalign -c 4 PadCTS-0.1.11.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -136,6 +138,14 @@ zipalign -c 4 PadCTS-0.1.10.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.1.11)
+
+- 최근 앱 숨기기 토글 추가 빌드: `dev.warage.padcts` v0.1.11 (versionCode 12), minSdk 28, targetSdk 35
+- **최근 앱(작업 전환)에서 숨기기 토글 (기본 꺼짐, `MainActivity`·`RecentAppsHider`·`RecentsHide`)**: `RECENTS` 카드에서 `ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents(boolean)`로 이 화면의 작업을 최근 앱 목록에서 숨기거나 다시 표시. 설정은 `ui` SharedPreferences의 `hide_from_recents` boolean(기본 `false`)에 저장하고, 토글 변경 즉시 + `onCreate()`/`onResume()`에 적용.
+- **본 화면 작업만 대상 / 에지 케이스 방어**: `activity.getTaskId()`와 같은 작업에만 적용해 타일 트램폴린 `TriggerActivity` 태스크(`taskAffinity=""`, 매니페스트 `excludeFromRecents="true"`)를 건드리지 않음(토글을 꺼도 트램폴린이 최근 앱에 나타나지 않음). `getAppTasks()` null/RuntimeException, null `AppTask`, `TaskInfo` 없음, `baseActivity` null(→`baseIntent` 보완), `setExcludeFromRecents`의 `SecurityException`·RuntimeException, 잘못된 타입의 저장값까지 앱이 죽지 않고 카드 안내로 처리. 기존 `onBackPressed()`/테마 전환 가드와 무관하게 동작.
+- 테스트: JVM 309 → **344체크**(저장/복원·기본 OFF·실패 경로, 태스크 선택·TriggerActivity 제외·중복 제거, 적용 시점·토글 저장→적용 순서·안내 문구·매니페스트 0.1.11/12), `padcts.sh` 53체크, CI 도우미 38체크 그대로. `ci/emulator-smoke.sh` 문구 검증에 "최근 앱에서 숨기기" 추가.
+- 알려진 미검증: OPD2515 실기기 동작(정식 `v1.0.0` 보류 사유)
 
 ## 변경점 (v0.1.10)
 

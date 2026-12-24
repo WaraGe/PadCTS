@@ -76,6 +76,7 @@ public final class PadCtsTest {
     gate();
     watcherErrors();
     triggerPlan();
+    recentsHide();
     assetConsistency();
 
     System.out.println();
@@ -643,6 +644,89 @@ public final class PadCtsTest {
     return new RootRunner.Result(true, null, code, false, out, err);
   }
 
+  // ---------------------------------------------------------------- 8c. hide from recents
+
+  /** In-memory stand-in for SharedPreferences (default OFF, save/restore, write failure). */
+  private static final class FakeStore implements RecentsHide.Store {
+    final Map<String, Boolean> values = new LinkedHashMap<>();
+    boolean failReads;
+    boolean failWrites;
+
+    @Override
+    public boolean getBoolean(String key, boolean defaultValue) {
+      if (failReads) throw new ClassCastException("String cannot be cast to Boolean");
+      Boolean v = values.get(key);
+      return v == null ? defaultValue : v;
+    }
+
+    @Override
+    public void putBoolean(String key, boolean value) {
+      if (failWrites) throw new IllegalStateException("disk full");
+      values.put(key, Boolean.valueOf(value));
+    }
+  }
+
+  private static void recentsHide() {
+    System.out.println("[8c] hide from recents preference + task selection");
+    eq("prefs file is the ui file (same as ThemePreference)", "ui", RecentsHide.PREFS);
+    eq("preference key", "hide_from_recents", RecentsHide.KEY_ENABLED);
+
+    FakeStore store = new FakeStore();
+    ok("default is OFF (missing key)", !RecentsHide.isEnabled(store));
+    ok("setEnabled(true) succeeds", RecentsHide.setEnabled(store, true));
+    ok("ON is saved under the hide key", Boolean.TRUE.equals(store.values.get("hide_from_recents")));
+    ok("ON restored", RecentsHide.isEnabled(store));
+    ok("setEnabled(false) succeeds", RecentsHide.setEnabled(store, false));
+    ok("OFF restored", !RecentsHide.isEnabled(store));
+    ok("OFF stored explicitly as false", Boolean.FALSE.equals(store.values.get("hide_from_recents")));
+
+    ok("null store reads as OFF", !RecentsHide.isEnabled(null));
+    ok("null store write reports failure", !RecentsHide.setEnabled(null, true));
+    FakeStore badRead = new FakeStore();
+    badRead.failReads = true;
+    ok("wrongly typed stored value reads as OFF instead of crashing", !RecentsHide.isEnabled(badRead));
+    FakeStore badWrite = new FakeStore();
+    badWrite.failWrites = true;
+    ok("failing write reports false", !RecentsHide.setEnabled(badWrite, true));
+    ok("failing write leaves it OFF", !RecentsHide.isEnabled(badWrite));
+
+    RecentsHide.TaskSnapshot ownMain =
+        new RecentsHide.TaskSnapshot(7, true, RecentsHide.MAIN_ACTIVITY);
+    ok("own MainActivity task is targeted", RecentsHide.shouldApply(ownMain, 7));
+    ok(
+        "own task with unknown baseActivity is still targeted",
+        RecentsHide.shouldApply(new RecentsHide.TaskSnapshot(7, true, null), 7));
+    ok(
+        "other task of this app is skipped (TriggerActivity trampoline)",
+        !RecentsHide.shouldApply(
+            new RecentsHide.TaskSnapshot(8, true, RecentsHide.TRIGGER_ACTIVITY), 7));
+    ok(
+        "TriggerActivity task is skipped even if its id matches",
+        !RecentsHide.shouldApply(
+            new RecentsHide.TaskSnapshot(7, true, RecentsHide.TRIGGER_ACTIVITY), 7));
+    ok(
+        "TriggerActivity short component form is recognised",
+        RecentsHide.isTriggerActivity("dev.warage.padcts/.TriggerActivity")
+            && RecentsHide.isTriggerActivity(".TriggerActivity")
+            && !RecentsHide.isTriggerActivity(RecentsHide.MAIN_ACTIVITY)
+            && !RecentsHide.isTriggerActivity(null));
+    ok(
+        "task whose TaskInfo is gone is skipped",
+        !RecentsHide.shouldApply(new RecentsHide.TaskSnapshot(-1, false, null), 7));
+    ok("null task snapshot is skipped", !RecentsHide.shouldApply(null, 7));
+
+    List<RecentsHide.TaskSnapshot> mixed =
+        Arrays.asList(
+            null,
+            new RecentsHide.TaskSnapshot(8, true, RecentsHide.TRIGGER_ACTIVITY),
+            ownMain,
+            new RecentsHide.TaskSnapshot(-1, false, null),
+            new RecentsHide.TaskSnapshot(7, true, RecentsHide.MAIN_ACTIVITY));
+    eq("only the own task id is returned (deduplicated)", "[7]", Arrays.toString(RecentsHide.targetTaskIds(mixed, 7)));
+    eq("no matching task returns empty", 0, RecentsHide.targetTaskIds(Arrays.asList(new RecentsHide.TaskSnapshot(8, true, RecentsHide.TRIGGER_ACTIVITY)), 7).length);
+    eq("null task list returns empty", 0, RecentsHide.targetTaskIds(null, 7).length);
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -669,8 +753,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.1.10", manifest.contains("android:versionName=\"0.1.10\""));
-    ok("manifest versionCode 11", manifest.contains("android:versionCode=\"11\""));
+    ok("manifest versionName 0.1.11", manifest.contains("android:versionName=\"0.1.11\""));
+    ok("manifest versionCode 12", manifest.contains("android:versionCode=\"12\""));
     ok(
         "MainActivity keeps busy/triggering/watch state across font scale, display size and locale changes",
         manifest.contains(
@@ -681,6 +765,10 @@ public final class PadCtsTest {
     ok("manifest no WRITE_SECURE_SETTINGS", !manifest.contains("android.permission.WRITE_SECURE_SETTINGS"));
     ok("manifest declares both tiles", manifest.contains("CtsTileService") && manifest.contains("GeminiTileService"));
     ok("manifest declares watcher fgs type", manifest.contains("foregroundServiceType=\"specialUse\""));
+    ok(
+        "TriggerActivity stays in its own excluded task (affinity empty, excludeFromRecents)",
+        manifest.contains("android:excludeFromRecents=\"true\"")
+            && manifest.contains("android:taskAffinity=\"\""));
 
     String watcher =
         new String(
@@ -807,6 +895,69 @@ public final class PadCtsTest {
         triggerActivity.contains(
             "state.getBoolean(KEY_FIRED, false)")
             && triggerActivity.contains("fired = true;\n      finish();\n      return;"));
+
+    // ---- hide from recents (v0.1.11) ----
+    String hider =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/RecentAppsHider.java")),
+            StandardCharsets.UTF_8);
+    ok(
+        "hide-from-recents uses ActivityManager.getAppTasks + AppTask.setExcludeFromRecents",
+        hider.contains("am.getAppTasks()")
+            && hider.contains("task.setExcludeFromRecents(hide)")
+            && hider.contains("activity.getTaskId()"));
+    ok(
+        "hide-from-recents only touches the activity's own task (TriggerActivity task untouched)",
+        hider.contains("RecentsHide.shouldApply(snapshot, ownTaskId)")
+            && hider.contains("RecentsHide.TaskSnapshot snapshot =")
+            && !hider.contains("TriggerActivity"));
+    ok(
+        "hide-from-recents guards null task, missing TaskInfo and SecurityException",
+        hider.contains("if (task == null) continue;")
+            && hider.contains("info = task.getTaskInfo();")
+            && hider.contains("catch (RuntimeException ignored)")
+            && hider.contains("catch (SecurityException e)")
+            && hider.contains("new RecentsHide.TaskSnapshot(taskId, info != null, baseActivity)"));
+    ok(
+        "hide-from-recents preference is SharedPreferences-backed, default OFF, no root",
+        hider.contains("c.getSharedPreferences(RecentsHide.PREFS, Context.MODE_PRIVATE)")
+            && hider.contains("return RecentsHide.isEnabled(store(c));")
+            && hider.contains("return RecentsHide.setEnabled(store(c), enabled);")
+            && !hider.contains("RootRunner"));
+    ok(
+        "hide-from-recents reads the boolean with a false default",
+        new String(
+                Files.readAllBytes(Paths.get("src/dev/warage/padcts/RecentsHide.java")),
+                StandardCharsets.UTF_8)
+            .contains("return store.getBoolean(KEY_ENABLED, false);"));
+    ok(
+        "MainActivity applies hide-from-recents in onCreate and every onResume (before firstResume return)",
+        main.contains("    applyRecentsHide(false);\n    render();\n    refreshStatus();")
+            && main.contains(
+                "protected void onResume() {\n    super.onResume();\n    applyRecentsHide(true);\n    if (firstResume) {"));
+    ok(
+        "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
+        main.contains("buildRecentsCard(page);")
+            && main.contains("Views.cardHeader(card, \"RECENTS\", \"최근 앱에서 숨기기 (기본 꺼짐)\", null);")
+            && main.contains("Views.primaryButton(row, \"최근 앱 숨기기 켜기\", () -> onHideToggle(true));")
+            && main.contains("Views.button(row, \"최근 앱 숨기기 끄기\", () -> onHideToggle(false));")
+            && main.contains(
+                "최근 앱(작업 전환) 화면에서 숨겨 실수로 밀어 끄는 걸 줄여 줍니다. 일부 기기는 백그라운드 유지를 위해 배터리 최적화 제외·자동 실행 허용을 함께 권장합니다."));
+    int toggleAt = main.indexOf("private void onHideToggle(boolean enable)");
+    int saveAt = toggleAt < 0 ? -1 : main.indexOf("RecentAppsHider.setEnabled(this, enable)", toggleAt);
+    int applyAt = toggleAt < 0 ? -1 : main.indexOf("RecentAppsHider.apply(this, enable)", toggleAt);
+    ok(
+        "toggle handler saves the choice first, then applies it immediately",
+        toggleAt >= 0 && saveAt > toggleAt && applyAt > saveAt);
+    ok(
+        "TriggerActivity does not touch the task exclusion flag (its manifest exclude stays intact)",
+        !triggerActivity.contains("setExcludeFromRecents")
+            && !triggerActivity.contains("getAppTasks"));
+    ok(
+        "hide-from-recents introduces no hooks (su-only rule kept)",
+        !hider.toLowerCase(Locale.ROOT).contains("xposed")
+            && !hider.toLowerCase(Locale.ROOT).contains("zygisk")
+            && !hider.contains("system_server"));
   }
 
   private static String repeat(String s, int n) {

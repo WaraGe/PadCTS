@@ -18,6 +18,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/StatusParser.java \
   src/dev/warage/padcts/LogLineMatcher.java \
   src/dev/warage/padcts/TriggerPlan.java \
+  src/dev/warage/padcts/RecentsHide.java \
   tests/dev/warage/padcts/PadCtsTest.java
 
 echo "== Running JVM unit tests =="

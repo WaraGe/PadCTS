@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
   private String busyText = "";
   private String notice;
   private String problem;
+  private String recentsProblem;
 
   private boolean triggering;
   private String triggeringKind;
@@ -93,6 +94,7 @@ public final class MainActivity extends Activity {
       problem = state.getString("problem");
       triggerOutput = state.getString("triggerOutput");
     }
+    applyRecentsHide(false);
     render();
     refreshStatus();
   }
@@ -108,6 +110,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    applyRecentsHide(true);
     if (firstResume) {
       firstResume = false;
       return;
@@ -237,6 +240,7 @@ public final class MainActivity extends Activity {
     buildStatusCard(page);
     buildSetupCard(page);
     buildTriggersCard(page);
+    buildRecentsCard(page);
     buildGuideCard(page);
 
     String ver = versionLabel();
@@ -559,6 +563,63 @@ public final class MainActivity extends Activity {
     Views.caption(
         card,
         "감시는 화면이 켜져 있고 잠금이 해제됐을 때만 실행해요. 최근 앱 '모두 닫기'로 Google이 종료되면 첫 호출이 비어 보일 수 있어요.");
+  }
+
+  // ---------------------------------------------------------------- RECENTS
+
+  private void buildRecentsCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "RECENTS", "최근 앱에서 숨기기 (기본 꺼짐)", null);
+
+    final boolean hide = RecentAppsHider.isEnabled(this);
+    Views.statusRow(card, "최근 앱 숨기기", hide, hide ? "켜짐" : "꺼짐");
+    if (recentsProblem != null) {
+      Views.callout(card, Views.Tone.WARNING, "최근 앱 설정을 적용하지 못했어요", recentsProblem);
+    }
+
+    LinearLayout row = Views.actions(card);
+    if (hide) {
+      Views.button(row, "최근 앱 숨기기 끄기", () -> onHideToggle(false));
+    } else {
+      Views.primaryButton(row, "최근 앱 숨기기 켜기", () -> onHideToggle(true));
+    }
+
+    Views.body(
+        card,
+        "최근 앱(작업 전환) 화면에서 숨겨 실수로 밀어 끄는 걸 줄여 줍니다. 일부 기기는 백그라운드 유지를 위해 배터리 최적화 제외·자동 실행 허용을 함께 권장합니다.");
+    Views.caption(
+        card,
+        "켜면 이 화면(PadCTS)의 작업이 최근 앱 목록에서 빠지고, 끄면 다시 나타나요. 최근 앱 표시만 바꾸는 설정이며 백그라운드 종료를 막아 주지는 않아요.");
+  }
+
+  /** Applies the saved "최근 앱에서 숨기기" choice to this screen's task and records any error. */
+  private void applyRecentsHide(boolean rerenderOnChange) {
+    RecentAppsHider.Result result = RecentAppsHider.apply(this);
+    String next = result.error;
+    if (next == null && result.applied == 0 && RecentAppsHider.isEnabled(this)) {
+      next = "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 적용하지 못했어요.";
+    }
+    boolean changed = !TextUtils.equals(next, recentsProblem);
+    recentsProblem = next;
+    if (rerenderOnChange && changed) render();
+  }
+
+  private void onHideToggle(boolean enable) {
+    if (!RecentAppsHider.setEnabled(this, enable)) {
+      recentsProblem = "최근 앱 숨기기 설정을 저장하지 못했어요.";
+      render();
+      return;
+    }
+    RecentAppsHider.Result result = RecentAppsHider.apply(this, enable);
+    String err = result.error;
+    if (err == null && result.applied == 0) {
+      err =
+          enable
+              ? "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 적용하지 못했어요."
+              : "이 화면의 작업을 찾지 못해 최근 앱 숨기기를 해제하지 못했어요.";
+    }
+    recentsProblem = err;
+    render();
   }
 
   // ---------------------------------------------------------------- GUIDE
