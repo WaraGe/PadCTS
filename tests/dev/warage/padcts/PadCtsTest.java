@@ -1961,11 +1961,11 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest keeps 3 permissions, no INTERNET, 0.2.9/23",
+    ok("manifest keeps 3 permissions, no INTERNET, 0.2.10/24",
         countOf(manifest, "<uses-permission ") == 3
             && !manifest.contains("android.permission.INTERNET")
-            && manifest.contains("android:versionName=\"0.2.9\"")
-            && manifest.contains("android:versionCode=\"23\""));
+            && manifest.contains("android:versionName=\"0.2.10\"")
+            && manifest.contains("android:versionCode=\"24\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -1995,7 +1995,7 @@ public final class PadCtsTest {
         ps.contains("'devices'")
             && ps.contains("unauthorized")
             && ps.contains("device_unauthorized"));
-    ok("setup script resolves KernelSU v3.3.1 and latest releases (prereleases included for PadCTS/PadFont)",
+    ok("setup script resolves KernelSU v3.3.1 and latest releases (stable first, prereleases included for PadCTS/PadFont)",
         ps.contains("tiann/KernelSU")
             && ps.contains("'v3.3.1'")
             && ps.contains("RikkaApps/Shizuku")
@@ -2003,8 +2003,22 @@ public final class PadCtsTest {
             && ps.contains("WaraGe/PadCTS")
             && ps.contains("WaraGe/PadFont")
             && ps.contains("/releases/tags/")
-            && ps.contains("/releases?per_page=5")
-            && ps.contains("unsigned"));
+            && ps.contains("/releases?per_page=10")
+            && ps.contains("unsigned")
+            && ps.contains("Find-ReleaseApkAsset")
+            && ps.contains("Sort-Object -Property published_at -Descending"));
+    // v0.2.10: stable releases win over newer experimental prereleases (Shark-en), and
+    // PowerShell 5.1 must not terminate when adb writes to stderr under 2>&1 + EAP=Stop.
+    ok("setup script prefers stable over prerelease and skips drafts",
+        ps.contains("-not $_.draft") && ps.contains("-not $_.prerelease"));
+    int stderrRedirectLines = 0;
+    for (String line : ps.split("\n")) {
+      if (!line.trim().startsWith("#") && line.contains("2>&1")) stderrRedirectLines++;
+    }
+    ok("setup script relaxes ErrorActionPreference inside Invoke-Adb only (PowerShell 5.1 stderr)",
+        ps.contains("$ErrorActionPreference = 'Continue'")
+            && ps.contains("ErrorRecord")
+            && stderrRedirectLines == 1);
     ok("setup script installs APKs with adb install -r and explains signature mismatch",
         ps.contains("'install', '-r'")
             && ps.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
@@ -2122,13 +2136,19 @@ public final class PadCtsTest {
     ok("setup-unix.sh checks Google, opens the Play Store, installs APKs and prints the summary",
         sh.contains("market://details?id=")
             && sh.contains("com.android.vending")
-            && sh.contains("releases?per_page=5")
+            && sh.contains("releases?per_page=10")
             && sh.contains("releases/tags/")
             && sh.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
             && sh.contains("show_summary")
             && sh.contains("printf '[%s] %s - %s\\n'")
             && sh.contains("item_breeno")
             && sh.contains("item_notif"));
+    ok("setup-unix.sh picks stable releases first and falls back to the newest prerelease",
+        sh.contains("not r.get(\"prerelease\")")
+            && sh.contains("r.get(\"prerelease\")")
+            && sh.contains("published_at")
+            && sh.contains("r.get(\"draft\")")
+            && !sh.contains("adb.exe"));
     ok("setup-unix.sh optional settings confirm Breeno/notifications and never uninstall or change system-wide optimization",
         sh.contains("ask_yes_no opt_ask_breeno")
             && sh.contains("ask_yes_no opt_ask_assistant")
@@ -2146,8 +2166,8 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v0.2.9, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
-          r.contains("v0.2.9")
+      ok("README has v0.2.10, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
+          r.contains("v0.2.10")
               && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
               && r.contains(
                   "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
@@ -2169,10 +2189,10 @@ public final class PadCtsTest {
               && r.contains("INTERNET")
               && r.contains("POST_NOTIFICATIONS"));
     }
-    ok("v0.2.9 release notes exist",
-        fileSize("docs/releases/v0.2.9.md") > 200
-            && fileContains("docs/releases/v0.2.9.md", "v0.2.9")
-            && fileContains("docs/releases/v0.2.9.md", "PadCTS-0.2.9.apk"));
+    ok("v0.2.10 release notes exist",
+        fileSize("docs/releases/v0.2.10.md") > 200
+            && fileContains("docs/releases/v0.2.10.md", "v0.2.10")
+            && fileContains("docs/releases/v0.2.10.md", "PadCTS-0.2.10.apk"));
   }
 
   // ---------------------------------------------------------------- 9. asset consistency
@@ -2201,8 +2221,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.9", manifest.contains("android:versionName=\"0.2.9\""));
-    ok("manifest versionCode 23", manifest.contains("android:versionCode=\"23\""));
+    ok("manifest versionName 0.2.10", manifest.contains("android:versionName=\"0.2.10\""));
+    ok("manifest versionCode 24", manifest.contains("android:versionCode=\"24\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

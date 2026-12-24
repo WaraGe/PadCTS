@@ -741,8 +741,22 @@ function Wait-Enter([string]$key) {
 function Invoke-Adb {
   param([string[]]$CmdArgs)
   $all = @($Script:AdbPrefix) + $CmdArgs
-  $out = & $Script:AdbPath @all 2>&1
-  return [PSCustomObject]@{ Code = $LASTEXITCODE; Text = (($out | Out-String).Trim()) }
+  # Windows PowerShell 5.1 wraps a native command's stderr in ErrorRecords when it is redirected
+  # with 2>&1, and under $ErrorActionPreference = 'Stop' the first stderr line ends the script
+  # (adb writes its daemon-start and install-failure messages to stderr). Relax the preference
+  # for this call only (function scope) and flatten the records back to plain text.
+  $ErrorActionPreference = 'Continue'
+  $raw = @(& $Script:AdbPath @all 2>&1)
+  $code = $LASTEXITCODE
+  $lines = @()
+  foreach ($item in $raw) {
+    if ($item -is [System.Management.Automation.ErrorRecord]) {
+      $lines += [string]$item.Exception.Message
+    } else {
+      $lines += [string]$item
+    }
+  }
+  return [PSCustomObject]@{ Code = $code; Text = (($lines -join "`n").Trim()) }
 }
 
 function Test-Installed([string]$pkg) {
@@ -885,17 +899,15 @@ function Ensure-Google {
   return $true
 }
 
-function Get-ReleaseApk([string]$repo, [string]$tag) {
-  $url = ''
-  if ($tag) { $url = $ApiBase + '/repos/' + $repo + '/releases/tags/' + $tag }
-  else { $url = $ApiBase + '/repos/' + $repo + '/releases?per_page=5' }
-  try {
-    $rels = @(Invoke-RestMethod -Uri $url -Headers $Headers -UseBasicParsing -TimeoutSec 30)
-  } catch {
-    throw (F 'api_failed' @($url, $_.Exception.Message))
-  }
-  foreach ($r in $rels) {
-    if (-not $r -or -not $r.assets) { continue }
+function Find-ReleaseApkAsset([object[]]$releases) {
+  # Prefer a published stable release (prerelease = false), newest first by published_at; only
+  # fall back to prereleases when the repository publishes nothing but prereleases (WaraGe/PadCTS,
+  # WaraGe/PadFont). Without this the newest experimental prerelease wins by list order — e.g.
+  # Shark-en's "exp-…-preview" build instead of the stable Shark-en release.
+  $usable = @($releases | Where-Object { $_ -and (-not $_.draft) -and $_.assets })
+  $ordered = @($usable | Where-Object { -not $_.prerelease } | Sort-Object -Property published_at -Descending)
+  $ordered += @($usable | Where-Object { $_.prerelease } | Sort-Object -Property published_at -Descending)
+  foreach ($r in $ordered) {
     foreach ($a in @($r.assets)) {
       $n = [string]$a.name
       if ($n -match '(?i)\.apk$' -and $n -notmatch '(?i)unsigned') {
@@ -903,6 +915,20 @@ function Get-ReleaseApk([string]$repo, [string]$tag) {
       }
     }
   }
+  return $null
+}
+
+function Get-ReleaseApk([string]$repo, [string]$tag) {
+  $url = ''
+  if ($tag) { $url = $ApiBase + '/repos/' + $repo + '/releases/tags/' + $tag }
+  else { $url = $ApiBase + '/repos/' + $repo + '/releases?per_page=10' }
+  try {
+    $rels = @(Invoke-RestMethod -Uri $url -Headers $Headers -UseBasicParsing -TimeoutSec 30)
+  } catch {
+    throw (F 'api_failed' @($url, $_.Exception.Message))
+  }
+  $hit = Find-ReleaseApkAsset $rels
+  if ($hit) { return $hit }
   $which = 'latest'
   if ($tag) { $which = $tag }
   throw (F 'no_apk' @($repo, $which))

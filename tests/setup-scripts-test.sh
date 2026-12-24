@@ -87,13 +87,23 @@ for lang in langs:
 for lang in langs[1:]:
     assert any(ord(ch) > 127 for v in blocks[lang].values() for ch in v), 'no non-ASCII for ' + lang
 required = ['Get-UICulture', 'TwoLetterISOLanguageName', 'platform-tools-latest-windows.zip',
-            'market://details?id=', 'com.android.vending', 'releases?per_page=5', 'releases/tags/',
+            'market://details?id=', 'com.android.vending', 'releases?per_page=10', 'releases/tags/',
             'add-role-holder', 'android.app.role.ASSISTANT', 'disable-user', 'com.heytap.speechassist',
             'POST_NOTIFICATIONS', 'deviceidle', 'INSTALL_FAILED_UPDATE_INCOMPATIBLE', 'Format-Table',
             'item_adb', 'item_device', 'item_google', 'item_kernelsu', 'item_shizuku', 'item_sharken',
-            'item_padcts', 'item_assistant', 'item_breeno', 'item_notif', 'Ask-YesNo', 'DryRun']
+            'item_padcts', 'item_assistant', 'item_breeno', 'item_notif', 'Ask-YesNo', 'DryRun',
+            'Find-ReleaseApkAsset', 'Sort-Object -Property published_at -Descending', 'prerelease',
+            "$ErrorActionPreference = 'Continue'", 'ErrorRecord']
 for needle in required:
     assert needle in t, 'missing: ' + needle
+# PowerShell 5.1 turns redirected native stderr into terminating errors under EAP=Stop:
+# only Invoke-Adb may use 2>&1 in code, and it must relax the preference locally first.
+code_lines = [ln for ln in t.split('\n') if not ln.lstrip().startswith('#')]
+hits = sum(ln.count('2>&1') for ln in code_lines)
+assert hits == 1, '2>&1 must only appear inside Invoke-Adb (%d found)' % hits
+helper = t[t.index('function Invoke-Adb {'):t.index('function Test-Installed')]
+assert '2>&1' in helper and "$ErrorActionPreference = 'Continue'" in helper, 'Invoke-Adb must relax EAP around adb'
+assert 'Find-ReleaseApkAsset' in t
 assert 'safecenter_system_optimization' not in t
 assert 'pm uninstall' not in t
 print('ps-static-ok', len(keys), 'keys x', len(langs), 'languages')
@@ -141,6 +151,52 @@ if command -v bash >/dev/null 2>&1; then
   if printf '%s' "$out" | grep -qF "PadFont"; then ok "--install-padfont shows PadFont in the plan"; else fail "--install-padfont missing from the plan"; fi
   out=$(env -u LC_ALL -u LANGUAGE -u LANG bash "$SH" --dry-run --lang en --skip-kernelsu --skip-shizuku --skip-shark 2>&1 || true)
   if printf '%s' "$out" | grep -qF "Download and install: PadCTS"; then ok "skip flags remove skipped apps from the plan"; else fail "skip flags did not change the plan"; fi
+fi
+
+echo "[3] release selection (stable preferred, prerelease fallback)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 - "$SH" <<'PY'
+import json, re, subprocess, sys
+src = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r"release_apk\(\) \{.*?python3 -c '\n(.*?)\n'\n\}", src, re.S)
+assert m, 'release_apk python block not found'
+prog = m.group(1)
+def pick(payload):
+    p = subprocess.run(['python3', '-c', prog], input=json.dumps(payload), capture_output=True, text=True)
+    return p.returncode, p.stdout.strip()
+def rel(tag, pre, pub, assets, draft=False):
+    return {"tag_name": tag, "prerelease": pre, "draft": draft, "published_at": pub,
+            "assets": [{"name": n, "browser_download_url": "u-" + n} for n in assets]}
+# Shark-en: the newest release is an experimental prerelease preview; stable 2.6.10 must win.
+shark = [
+    rel("exp-20625-90", True, "2026-12-24T06:35:28Z", ["Shark-en_2.6.10-op15-k61269-tracebuf-preview.apk"]),
+    rel("Shark-en_2.6.9", False, "2026-12-23T01:21:06Z", ["SHA256SUMS", "Shark-en_2.6.9.apk"]),
+    rel("Shark-en_2.6.10", False, "2026-12-23T15:38:15Z", ["SHA256SUMS", "Shark-en_2.6.10.apk.sha256.txt", "Shark-en_2.6.10.apk"]),
+]
+rc, out = pick(shark)
+assert rc == 0 and out.endswith("Shark-en_2.6.10.apk\tu-Shark-en_2.6.10.apk"), (rc, out)
+# PadCTS: only prereleases are published -> the newest prerelease by published_at.
+padcts = [
+    rel("v0.2.8", True, "2026-12-24T11:20:25Z", ["PadCTS-0.2.8.apk"]),
+    rel("v0.2.9", True, "2026-12-24T12:00:20Z", ["PadCTS-0.2.9.apk"]),
+]
+rc, out = pick(padcts)
+assert rc == 0 and out.startswith("v0.2.9\tPadCTS-0.2.9.apk"), (rc, out)
+# Pinned tag arrives as a single release object.
+rc, out = pick(rel("v3.3.1", False, "2026-12-01T00:00:00Z", ["KernelSU_v3.3.1_32680-release.apk"]))
+assert rc == 0 and out.endswith("KernelSU_v3.3.1_32680-release.apk\tu-KernelSU_v3.3.1_32680-release.apk"), (rc, out)
+# Draft releases and unsigned assets are skipped.
+rc, out = pick([rel("v9", False, "2026-12-25T00:00:00Z", ["PadCTS-9.apk"], draft=True)] + padcts)
+assert rc == 0 and out.startswith("v0.2.9\t"), (rc, out)
+rc, out = pick([rel("x", False, "2026-12-24T00:00:00Z", ["app-unsigned.apk", "app.apk"])])
+assert rc == 0 and out.endswith("app.apk\tu-app.apk"), (rc, out)
+assert 'adb.exe' not in src, 'setup-unix.sh must not tell macOS/Linux users about adb.exe'
+assert 'releases?per_page=10' in src, 'unix release list must ask for 10 releases'
+print('release-selection-ok')
+PY
+  then ok "release selection prefers stable, falls back to prerelease, skips draft/unsigned"; else fail "release selection checks"; fi
+else
+  fail "python3 not found (release selection check)"
 fi
 
 echo ""

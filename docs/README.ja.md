@@ -17,7 +17,7 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 - **インタラクティブ STATUS チェックリスト（v0.2）** — `N/7 準備完了` バッジ、タップできる 9 行、結果コールアウトと直し方。
 - **アプリ内の詳しい初心者ガイド + ワンクリック ADB スクリプト（v0.2.9）** — GUIDE カードに概要、Ember との違い、10 個のショートカットボタン、6 ステップの初心者ガイド、FAQ、PC（ADB）PowerShell/CMD ワンクリックコマンドとコピーボタンを追加。`tools/setup-windows.ps1` は ADB（なければ）と必要な APK をインストールし、Google アプリを確認し、確認のうえ任意の安全な ADB 設定を適用し、PASS/FAIL/SKIP/UNKNOWN の結果表を表示します。
 
-バージョン: **v0.2.9**（実機検証前のプレリリース · 初心者向け詳しい説明書 + ショートカットボタン + ワンクリック ADB スクリプト）
+バージョン: **v0.2.10**（実機検証前のプレリリース · Windows スクリプトの PowerShell 5.1 修正 + 安定版リリース優先）
 
 ---
 
@@ -206,14 +206,22 @@ bash build.sh
 
 # 3) 署名（キーストアはリポジトリ外に保管）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
-zipalign -c 4 PadCTS-0.2.9.apk
+  --out PadCTS-0.2.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
+zipalign -c 4 PadCTS-0.2.10.apk
 ```
 
 エミュレーター UI スモーク（`ci/emulator-smoke.sh`）は API 34 で動き、カード文言を **韓国語|英語** ペアで確認します（新しいガイド項目も含む）。
 
 ---
+
+## 変更点（v0.2.10）
+
+- **Windows セットアップスクリプトが PowerShell 5.1 で途中終了する問題を修正（`tools/setup-windows.ps1`）**：`$ErrorActionPreference = 'Stop'` のまま `adb ... 2>&1` で stderr をリダイレクトすると、Windows PowerShell 5.1 はネイティブコマンドの stderr を ErrorRecord に変換し、最初の行でスクリプトを終了します（`adb` はデーモン起動・インストール失敗のメッセージを stderr に出します）。`Invoke-Adb` が adb 呼び出しの周囲だけ（関数スコープ）で `$ErrorActionPreference` を `'Continue'` に下げ、`ErrorRecord` を元のテキストに戻して返します。PowerShell 7.2+ は影響を受けません。
+- **Shark-en は実験用プレリリースではなく正式版をインストール（`setup-windows.ps1`·`setup-unix.sh`）**：`/releases?per_page=10` の一覧から `draft` を除き、**`prerelease = false` の正式版を `published_at` の新しい順に優先**します。プレリリースしかないリポジトリ（PadCTS · PadFont）は最新のプレリリースにフォールバックします。以前は一覧先頭の実験ビルド `Shark-en_2.6.10-op15-…-preview` が選ばれていました。
+- **Unix スクリプト整理（`tools/setup-unix.sh`）**：macOS/Linux 向けのメッセージを `adb.exe` → `adb` に修正し、開始前に `curl`·`python3` を確認。
+- テスト: JVM 916 → **919 チェック**、`setup-scripts-test.sh` 25 → **26 チェック**。
+- 未検証: OPD2515 · Windows 実機での実行は引き続き未確認（v1.0.0 は保留）。
 
 ## 変更点（v0.2.9）
 

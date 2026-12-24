@@ -17,7 +17,7 @@
 - **รายการตรวจ STATUS แบบแตะได้ (v0.2)** — ป้าย `N/7 พร้อม`, 9 รายการแตะเพื่อตรวจซ้ำพร้อมคำแนะนำวิธีแก้
 - **คู่มือละเอียดในแอป + สคริปต์ ADB คลิกเดียว (v0.2.9)** — การ์ด GUIDE มีภาพรวม ข้อแตกต่างจาก Ember ปุ่มลิงก์ 10 ปุ่ม คู่มือ 6 ขั้น FAQ และคำสั่ง PowerShell/CMD บน PC (ADB) พร้อมปุ่มคัดลอก `tools/setup-windows.ps1` จะติดตั้ง ADB (หากไม่มี) และ APK ที่ต้องใช้ ตรวจแอป Google เสนอการตั้งค่า ADB ปลอดภัยหลังยืนยัน และแสดงตารางสรุป PASS/FAIL/SKIP/UNKNOWN
 
-เวอร์ชัน: **v0.2.9** (พรีรีลิสต์ก่อนตรวจบนอุปกรณ์จริง · คู่มือละเอียดสำหรับมือใหม่ + ปุ่มลิงก์ + สคริปต์ ADB คลิกเดียว)
+เวอร์ชัน: **v0.2.10** (พรีรีลิสต์ก่อนตรวจบนอุปกรณ์จริง · แก้ไขสคริปต์ Windows สำหรับ PowerShell 5.1 + เลือกรีลีสเสถียรก่อน)
 
 ---
 
@@ -206,14 +206,22 @@ bash build.sh
 
 # 3) ลงลายเซ็น (คีย์สโตร์เก็บไว้นอกรีโป)
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
-zipalign -c 4 PadCTS-0.2.9.apk
+  --out PadCTS-0.2.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
+zipalign -c 4 PadCTS-0.2.10.apk
 ```
 
 UI smoke บนอีมูเลเตอร์ (`ci/emulator-smoke.sh`) รันบน API 34 ตรวจข้อความการ์ดเป็นคู่ **เกาหลี|อังกฤษ** รวมส่วนใหม่ของคู่มือ
 
 ---
+
+## การเปลี่ยนแปลง (v0.2.10)
+
+- **แก้สคริปต์ติดตั้ง Windows ที่หยุดกลางคันบน PowerShell 5.1 (`tools/setup-windows.ps1`)**: เมื่อใช้ `$ErrorActionPreference = 'Stop'` แล้วรีไดเรกต์ stderr ด้วย `adb ... 2>&1` Windows PowerShell 5.1 จะเปลี่ยน stderr ของคำสั่งเนทีฟเป็น ErrorRecord และเลิกสคริปต์ที่บรรทัดแรก (`adb` พิมพ์ข้อความเริ่มดีมอนและข้อความติดตั้งล้มเหลวออกทาง stderr) ตอนนี้ `Invoke-Adb` ลด `$ErrorActionPreference` เป็น `'Continue'` เฉพาะรอบการเรียก adb (ขอบเขตฟังก์ชัน) และแปลง `ErrorRecord` กลับเป็นข้อความธรรมดา PowerShell 7.2+ ไม่ได้รับผลกระทบ
+- **ติดตั้ง Shark-en เป็นรุ่นเสถียรแทนพรีรีลิสต์ทดลอง (`setup-windows.ps1`·`setup-unix.sh`)**: รายการ `/releases?per_page=10` จะข้าม `draft` และ**เลือกรุ่นเสถียร (`prerelease = false`) ก่อน เรียงตาม `published_at` ใหม่สุด**; รีโปที่มีแต่พรีรีลิสต์ (PadCTS · PadFont) จะใช้พรีรีลิสต์ล่าสุดแทน ก่อนหน้านี้เลือกบิลด์ทดลอง `Shark-en_2.6.10-op15-…-preview` ที่อยู่รายการแรก
+- **ปรับปรุงสคริปต์ Unix (`tools/setup-unix.sh`)**: ข้อความเปลี่ยน `adb.exe` → `adb` (macOS/Linux) และตรวจ `curl`·`python3` ก่อนเริ่ม
+- ทดสอบ: JVM 916 → **919 เช็ก**, `setup-scripts-test.sh` 25 → **26 เช็ก**
+- ยังไม่ได้ตรวจบนอุปกรณ์จริง: การรันจริงบน OPD2515 · Windows ยังคงรออยู่ (v1.0.0 ยังชะลอไว้)
 
 ## การเปลี่ยนแปลง (v0.2.9)
 

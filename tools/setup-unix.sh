@@ -66,7 +66,7 @@ msg() {
     ko:adb_extract) printf %s 'platform-tools 압축 해제: {0}' ;;
     ko:adb_download_failed) printf %s 'platform-tools를 내려받지 못했어요: {0}' ;;
     ko:adb_extract_failed) printf %s 'platform-tools 압축을 풀지 못했어요: {0}' ;;
-    ko:adb_still_missing) printf %s '압축을 풀었는데도 adb.exe를 찾지 못했어요.' ;;
+    ko:adb_still_missing) printf %s '압축을 풀었는데도 adb를 찾지 못했어요.' ;;
     ko:step_device) printf %s '연결된 Android 기기 확인' ;;
     ko:device_waiting) printf %s '기기를 기다리는 중... 태블릿을 USB로 연결하고 USB 디버깅을 켜세요.' ;;
     ko:device_unauthorized) printf %s '기기를 찾았지만 USB 디버깅이 허용되지 않았어요. 태블릿의 [USB 디버깅을 허용하시겠습니까?] 팝업에서 [허용]을 누르세요.' ;;
@@ -174,7 +174,7 @@ msg() {
     en:adb_extract) printf %s 'Extracting platform-tools to {0}' ;;
     en:adb_download_failed) printf %s 'Could not download platform-tools: {0}' ;;
     en:adb_extract_failed) printf %s 'Could not extract platform-tools: {0}' ;;
-    en:adb_still_missing) printf %s 'adb.exe was not found after extracting the archive.' ;;
+    en:adb_still_missing) printf %s 'adb was not found after extracting the archive.' ;;
     en:step_device) printf %s 'Checking the connected Android device' ;;
     en:device_waiting) printf %s 'Waiting for a device... connect the tablet by USB and turn on USB debugging.' ;;
     en:device_unauthorized) printf %s 'Device found, but USB debugging is not authorized. On the tablet tap [Allow] on the [Allow USB debugging?] popup.' ;;
@@ -282,7 +282,7 @@ msg() {
     zh:adb_extract) printf %s '正在解压 platform-tools 到 {0}' ;;
     zh:adb_download_failed) printf %s '无法下载 platform-tools：{0}' ;;
     zh:adb_extract_failed) printf %s '无法解压 platform-tools：{0}' ;;
-    zh:adb_still_missing) printf %s '解压后仍未找到 adb.exe。' ;;
+    zh:adb_still_missing) printf %s '解压后仍未找到 adb。' ;;
     zh:step_device) printf %s '检查已连接的 Android 设备' ;;
     zh:device_waiting) printf %s '正在等待设备...请用 USB 连接平板并开启 USB 调试。' ;;
     zh:device_unauthorized) printf %s '已找到设备，但 USB 调试尚未授权。请在平板上的[允许 USB 调试吗？]弹窗中点按[允许]。' ;;
@@ -390,7 +390,7 @@ msg() {
     ja:adb_extract) printf %s 'platform-tools を展開: {0}' ;;
     ja:adb_download_failed) printf %s 'platform-tools をダウンロードできませんでした: {0}' ;;
     ja:adb_extract_failed) printf %s 'platform-tools を展開できませんでした: {0}' ;;
-    ja:adb_still_missing) printf %s '展開後も adb.exe が見つかりませんでした。' ;;
+    ja:adb_still_missing) printf %s '展開後も adb が見つかりませんでした。' ;;
     ja:step_device) printf %s '接続された Android 端末の確認' ;;
     ja:device_waiting) printf %s '端末を待っています... タブレットを USB でつなぎ USB デバッグをオンにしてください。' ;;
     ja:device_unauthorized) printf %s '端末は見つかりましたが USB デバッグが許可されていません。タブレットの [USB デバッグを許可しますか？] ポップアップで [許可] を押してください。' ;;
@@ -498,7 +498,7 @@ msg() {
     ru:adb_extract) printf %s 'Распаковка platform-tools в {0}' ;;
     ru:adb_download_failed) printf %s 'Не удалось скачать platform-tools: {0}' ;;
     ru:adb_extract_failed) printf %s 'Не удалось распаковать platform-tools: {0}' ;;
-    ru:adb_still_missing) printf %s 'После распаковки adb.exe не найден.' ;;
+    ru:adb_still_missing) printf %s 'После распаковки adb не найден.' ;;
     ru:step_device) printf %s 'Проверка подключённого устройства Android' ;;
     ru:device_waiting) printf %s 'Ожидание устройства... подключите планшет по USB и включите отладку по USB.' ;;
     ru:device_unauthorized) printf %s 'Устройство найдено, но отладка по USB не разрешена. На планшете нажмите [Разрешить] в окне [Разрешить отладку по USB?].' ;;
@@ -606,7 +606,7 @@ msg() {
     th:adb_extract) printf %s 'กำลังแตกไฟล์ platform-tools ไปที่ {0}' ;;
     th:adb_download_failed) printf %s 'ดาวน์โหลด platform-tools ไม่สำเร็จ: {0}' ;;
     th:adb_extract_failed) printf %s 'แตกไฟล์ platform-tools ไม่สำเร็จ: {0}' ;;
-    th:adb_still_missing) printf %s 'แตกไฟล์แล้วแต่ยังไม่พบ adb.exe' ;;
+    th:adb_still_missing) printf %s 'แตกไฟล์แล้วแต่ยังไม่พบ adb' ;;
     th:step_device) printf %s 'ตรวจสอบอุปกรณ์ Android ที่เชื่อมต่อ' ;;
     th:device_waiting) printf %s 'กำลังรออุปกรณ์... เชื่อมต่อแท็บเล็ตด้วย USB และเปิดการดีบัก USB' ;;
     th:device_unauthorized) printf %s 'พบอุปกรณ์แล้วแต่ยังไม่อนุญาตการดีบัก USB ให้แตะ [อนุญาต] ในหน้าต่าง [อนุญาตการดีบัก USB?] บนแท็บเล็ต' ;;
@@ -903,7 +903,7 @@ release_apk() {
   if [ -n "$tag" ]; then
     url="$API_BASE/repos/$repo/releases/tags/$tag"
   else
-    url="$API_BASE/repos/$repo/releases?per_page=5"
+    url="$API_BASE/repos/$repo/releases?per_page=10"
   fi
   if ! json=$(api_json "$url"); then return 2; fi
   printf '%s' "$json" | python3 -c '
@@ -913,15 +913,29 @@ try:
 except Exception:
     sys.exit(2)
 rels = data if isinstance(data, list) else [data]
-for r in rels:
-    if not isinstance(r, dict):
-        continue
+
+def apk_of(r):
+    if not isinstance(r, dict) or r.get("draft"):
+        return None
     for a in (r.get("assets") or []):
         n = str(a.get("name") or "")
         low = n.lower()
         if low.endswith(".apk") and "unsigned" not in low and a.get("browser_download_url"):
-            sys.stdout.write("%s\t%s\t%s" % (r.get("tag_name") or "", n, a.get("browser_download_url")))
-            sys.exit(0)
+            return n, a.get("browser_download_url")
+    return None
+
+usable = [r for r in rels if apk_of(r)]
+# Stable releases first, newest by published_at; prerelease-only repositories
+# (WaraGe/PadCTS, WaraGe/PadFont) fall back to the newest prerelease. Otherwise the
+# newest experimental prerelease (e.g. Shark-en "exp-...-preview") would be installed.
+stable = sorted([r for r in usable if not r.get("prerelease")],
+                key=lambda r: str(r.get("published_at") or ""), reverse=True)
+pre = sorted([r for r in usable if r.get("prerelease")],
+             key=lambda r: str(r.get("published_at") or ""), reverse=True)
+for r in stable + pre:
+    n, u = apk_of(r)
+    sys.stdout.write("%s\t%s\t%s" % (r.get("tag_name") or "", n, u))
+    sys.exit(0)
 sys.exit(3)
 '
 }
@@ -1239,6 +1253,15 @@ if [ "$DRY_RUN" -eq 1 ]; then
   info "$(msg dryrun_6)"
   exit 0
 fi
+
+# Both are needed to read the GitHub release API (unzip is only needed when platform-tools
+# has to be downloaded, checked in install_platform_tools).
+for tool in curl python3; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    err "$(msg adb_need_tools)"
+    exit 1
+  fi
+done
 
 TMP_ROOT=$(mktemp -d 2>/dev/null) || TMP_ROOT="${TMPDIR:-/tmp}/padcts-setup-$$"
 mkdir -p "$TMP_ROOT" 2>/dev/null || true

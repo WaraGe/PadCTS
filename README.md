@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.9** (실기기 검증 전 prerelease · 초보자 상세 설명서 + 준비물 링크 버튼 + 원클릭 ADB 스크립트)
+버전: **v0.2.10** (실기기 검증 전 prerelease · Windows 스크립트 PowerShell 5.1 안정화 + 정식 릴리스 우선 선택 패치)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → **`v0.2.9`(23)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → **`v0.2.10`(24)**.
 
 ---
 
@@ -246,7 +246,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 916체크 + padcts.sh 80체크 + CI 도우미 38체크 + 스크립트 검사 25체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 919체크 + padcts.sh 80체크 + CI 도우미 38체크 + 스크립트 검사 26체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -255,9 +255,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
-zipalign -c 4 PadCTS-0.2.9.apk
+  --out PadCTS-0.2.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
+zipalign -c 4 PadCTS-0.2.10.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -280,6 +280,14 @@ zipalign -c 4 PadCTS-0.2.9.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.10)
+
+- **Windows PowerShell 5.1에서 설치 스크립트가 중간에 멈추던 문제 수정 (`tools/setup-windows.ps1`)** — `$ErrorActionPreference = 'Stop'` 아래에서 `adb ... 2>&1`로 stderr를 리다이렉트하면 Windows PowerShell 5.1이 네이티브 명령 stderr를 ErrorRecord로 바꿔 첫 줄에서 스크립트를 종료합니다(`adb`는 데몬 시작·설치 실패 메시지를 stderr로 출력). `Invoke-Adb`가 adb 호출 주변에서만(함수 스코프) `$ErrorActionPreference`를 `'Continue'`로 낮추고 `ErrorRecord`를 원문 텍스트로 펼쳐 `Code`·`Text`로 돌려줍니다. PowerShell 7.2+는 영향 없습니다.
+- **Shark-en에 실험용 프리릴리스 대신 정식 릴리스를 설치 (`setup-windows.ps1`·`setup-unix.sh`)** — GitHub `/releases?per_page=10` 목록에서 `draft`를 건너뛰고 **정식 릴리스(`prerelease = false`)를 먼저, `published_at` 최신순**으로 고릅니다. 정식 릴리스가 없는 저장소(PadCTS·PadFont — 프리릴리스만 게시)는 프리릴리스 중 최신을 고릅니다. 이전에는 목록 첫 줄이 최신 실험 빌드(`Shark-en_2.6.10-op15-…-preview`)여서 그것이 설치됐습니다.
+- **Unix 스크립트 정리 (`tools/setup-unix.sh`)** — 메시지의 `adb.exe` → `adb`(macOS/Linux), 시작 시 `curl`·`python3` 사전 확인.
+- 테스트: JVM 916 → **919체크**(정식 우선 선택·draft 제외, `Invoke-Adb` 로컬 Continue·`ErrorRecord`, unix 안정 우선 선택), `setup-scripts-test.sh` 25 → **26체크**(가짜 릴리스 JSON으로 Shark-en 정식 선택·PadCTS 프리릴리스 폴백·태그·draft·unsigned 검증).
+- 알려진 미검증: OPD2515·Windows 실기기에서의 실제 실행은 여전히 확인 전입니다(v1.0.0 보류 유지).
 
 ## 변경점 (v0.2.9)
 

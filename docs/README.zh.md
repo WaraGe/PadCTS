@@ -17,7 +17,7 @@
 - **交互式 STATUS 清单（v0.2）** — `N/7 已就绪` 徽章、9 个可点按行，带结果提示与修复方法。
 - **应用内详细新手指南 + 一键 ADB 脚本（v0.2.9）** — GUIDE 卡片新增一览、与 Ember 的区别、10 个快捷链接按钮、6 步新手教程、常见问题，以及 PC（ADB）PowerShell/CMD 一键命令和复制按钮。`tools/setup-windows.ps1` 会自动安装 ADB（如缺失）和所需 APK、检查 Google 应用、在确认后应用可选的安全 ADB 设置，并输出 PASS/FAIL/SKIP/UNKNOWN 汇总表。
 
-版本：**v0.2.9**（实机验证前的预发布 · 新手详细指南 + 快捷链接按钮 + 一键 ADB 脚本）
+版本：**v0.2.10**（实机验证前的预发布 · Windows 脚本 PowerShell 5.1 修复 + 优先选择稳定版）
 
 ---
 
@@ -206,14 +206,22 @@ bash build.sh
 
 # 3) 签名（密钥库保存在仓库之外）
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
-zipalign -c 4 PadCTS-0.2.9.apk
+  --out PadCTS-0.2.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
+zipalign -c 4 PadCTS-0.2.10.apk
 ```
 
 模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 运行，以 **韩语|英语** 对检查卡片文本（包括新的指南分区）。
 
 ---
+
+## 变更（v0.2.10）
+
+- **修复 Windows 安装脚本在 PowerShell 5.1 中中途退出（`tools/setup-windows.ps1`）**：在 `$ErrorActionPreference = 'Stop'` 下用 `adb ... 2>&1` 重定向 stderr 时，Windows PowerShell 5.1 会把原生命令的 stderr 变成 ErrorRecord 并在第一行终止脚本（`adb` 的守护进程启动、安装失败消息都输出到 stderr）。`Invoke-Adb` 仅在 adb 调用前后（函数作用域）把 `$ErrorActionPreference` 降为 `'Continue'`，并把 `ErrorRecord` 还原为原文文本。PowerShell 7.2+ 不受影响。
+- **Shark-en 改为安装正式版而不是实验性预发布（`setup-windows.ps1`·`setup-unix.sh`）**：`/releases?per_page=10` 列表跳过 `draft`，**优先 `prerelease = false` 的正式版，并按 `published_at` 由新到旧**选择；只有预发布的仓库（PadCTS · PadFont）回退到最新预发布。此前会选中列表第一项的实验构建 `Shark-en_2.6.10-op15-…-preview`。
+- **Unix 脚本整理（`tools/setup-unix.sh`）**：macOS/Linux 提示由 `adb.exe` 改为 `adb`，启动前检查 `curl`·`python3`。
+- 测试：JVM 916 → **919 项检查**，`setup-scripts-test.sh` 25 → **26 项检查**。
+- 已知未验证：OPD2515 · Windows 实机实际运行仍需确认（v1.0.0 继续保留）。
 
 ## 变更（v0.2.9）
 

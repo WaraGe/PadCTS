@@ -17,7 +17,7 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — `N/7 ready` badge, nine tappable rows with result callout and fix guidance.
 - **Detailed in-app GUIDE + one-click ADB script (v0.2.9)** — the GUIDE card now has an overview, the Ember difference, 10 quick-link buttons, a 6-step beginner guide, FAQ and PC (ADB) PowerShell/CMD one-click commands with copy buttons. `tools/setup-windows.ps1` installs ADB (if missing) and the required APKs, checks the Google app, offers optional safe ADB settings and prints a PASS/FAIL/SKIP/UNKNOWN summary table.
 
-Version: **v0.2.9** (pre-release before on-device verification · beginner's detailed guide + quick-link buttons + one-click ADB script)
+Version: **v0.2.10** (pre-release before on-device verification · Windows script PowerShell 5.1 fix + stable-release preference)
 
 ---
 
@@ -206,14 +206,22 @@ bash build.sh
 
 # 3) sign (keystore is kept outside the repository)
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.9.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
-zipalign -c 4 PadCTS-0.2.9.apk
+  --out PadCTS-0.2.10.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.10.apk
+zipalign -c 4 PadCTS-0.2.10.apk
 ```
 
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34 and checks card text as **Korean|English** pairs, including the new guide sections.
 
 ---
+
+## Changes (v0.2.10)
+
+- **Windows setup script no longer aborts on PowerShell 5.1 (`tools/setup-windows.ps1`)**: under `$ErrorActionPreference = 'Stop'`, redirecting stderr with `adb ... 2>&1` turns each stderr line into an ErrorRecord and terminates the script on Windows PowerShell 5.1 (`adb` writes daemon-start and install-failure messages to stderr). `Invoke-Adb` now relaxes `$ErrorActionPreference` to `'Continue'` only around the adb call (function scope) and flattens each `ErrorRecord` back to its plain text. PowerShell 7.2+ was never affected.
+- **Stable Shark-en instead of an experimental prerelease (`setup-windows.ps1`·`setup-unix.sh`)**: the `/releases?per_page=10` list skips `draft` and **prefers stable releases (`prerelease = false`), newest `published_at` first**; repositories that publish only prereleases (PadCTS · PadFont) fall back to the newest prerelease. Before this, the first list entry — an experimental `Shark-en_2.6.10-op15-…-preview` build — was installed.
+- **Unix script cleanup (`tools/setup-unix.sh`)**: messages say `adb` (not `adb.exe`) on macOS/Linux, and `curl`/`python3` are checked before starting.
+- Tests: JVM 916 → **919 checks** (stable-first release pick and draft skip, local `Continue` + `ErrorRecord` in `Invoke-Adb`, Unix stable preference), `setup-scripts-test.sh` 25 → **26 checks** (fixture release JSON: Shark-en stable pick, PadCTS prerelease fallback, pinned tag, draft, unsigned).
+- Known unverified: an actual run on OPD2515 · Windows is still pending (v1.0.0 remains on hold).
 
 ## Changes (v0.2.9)
 
