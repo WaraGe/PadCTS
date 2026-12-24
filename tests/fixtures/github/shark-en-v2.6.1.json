@@ -1,0 +1,14 @@
+{
+ "tag_name": "v2.6.1",
+ "name": "Shark-en 2.6.1",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-12-11T22:34:27Z",
+ "assets": [
+  {
+   "name": "Shark-en_2.6.1.apk",
+   "size": 23371733,
+   "browser_download_url": "https://github.com/kpgc10kai/Shark-en/releases/download/v2.6.1/Shark-en_2.6.1.apk"
+  }
+ ]
+}

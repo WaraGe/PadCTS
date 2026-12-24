@@ -46,7 +46,7 @@ Version: **v0.3.2** (pre-release before on-device verification · static check t
 | Google app | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | Install and sign in. CTS and Gemini are launched through it. |
 | Shizuku | ✅ | [GitHub latest](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Needed by Shark-en to gain root. |
 | KernelSU | ✅ | [v3.3.1 pinned](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **Do not update to v3.3.2+** (kernel LKM mismatch can break Soft Reboot) |
-| Shark-en (temporary root) | ✅ | [Latest](https://github.com/kpgc10kai/Shark-en/releases/latest) | Version verified in the DCInside guide: v2.6.1 |
+| Shark-en (temporary root) | ✅ | [v2.6.1 pinned](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | Version verified in the DCInside guide: **v2.6.1 (pinned)** — 2.6.10 stalls at the tablet install step |
 | PadCTS | ✅ | [Latest release](https://github.com/WaraGe/PadCTS/releases/latest) | This app |
 | PadFont (companion app) | Optional | [Latest](https://github.com/WaraGe/PadFont/releases/latest) | For changing the system font |
 | OPD2515_CST | Optional | [GitHub](https://github.com/JngVedere/OPD2515_CST) | Non-root alternative |
@@ -76,9 +76,9 @@ What the script does:
 1. If `adb` is missing, downloads Google's official `platform-tools-latest-windows.zip` and extracts it to `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Waits for a device with `adb devices` and explains the [Allow USB debugging] popup when it sees `unauthorized`.
 3. Checks the **Google app** (`com.google.android.googlequicksearchbox`); if missing, opens the Play Store on the tablet (`market://details?id=…`) automatically and waits for the install.
-4. Uses the GitHub REST API to download and `adb install -r` **KernelSU v3.3.1** (pinned tag), **latest Shizuku**, **latest Shark-en** and **latest PadCTS** (prereleases included via `/releases?per_page=10`). Add `-InstallPadFont` to also install PadFont.
+4. Uses the GitHub REST API to download and `adb install -r` **KernelSU v3.3.1** (pinned tag), **latest Shizuku**, **Shark-en v2.6.1** (pinned tag) and **latest PadCTS** (prereleases included via `/releases?per_page=10`). Right before installing it prints a one-line note to pass any ColorOS security warning or slide verification on the tablet screen. Add `-InstallPadFont` to also install PadFont.
 5. **Optional ADB settings** (asked with Y/N): Google assistant role (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + screen reading (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno disable** (`pm disable-user --user 0 com.heytap.speechassist` — never uninstalled, only if you want it), PadCTS **notification permission** (`POST_NOTIFICATIONS`) and **battery whitelist** (`deviceidle whitelist`). It never changes ColorOS system-wide optimization (`safecenter_system_optimization`).
-6. Prints a **PASS / FAIL / SKIP / UNKNOWN summary table**: `ADB · Device connection · Google app · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google assistant role · Breeno disabled · Notifications / battery`.
+6. Prints a **PASS / FAIL / SKIP / UNKNOWN summary table**: `ADB · Device connection · Google app · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google assistant role · Breeno disabled · Notifications / battery`.
 7. Removes the temporary folder and prints the **4 steps you must tap on the tablet** yourself.
 
 **Output language**: auto-detects the PC display language (`(Get-UICulture).TwoLetterISOLanguageName`) and speaks **한국어 · English · 中文 · 日本語 · Русский · ไทย** (anything else falls back to English). To force a language:
@@ -106,7 +106,7 @@ What the script does:
 Settings → About tablet → tap Build number 7 times to enable Developer options, then turn on USB debugging (or Wireless debugging). Install the Google app and sign in.
 
 ### Step 2 · Install the apps
-Install Shizuku, KernelSU v3.3.1, Shark-en (latest) and PadCTS. If a ColorOS security warning or slide verification appears, just pass it. **Do not install Zygisk Next · Vector · Ember.**
+Install Shizuku, KernelSU v3.3.1, Shark-en v2.6.1 and PadCTS. If a ColorOS security warning or slide verification appears, pass it on the tablet screen. **Do not install Zygisk Next · Vector · Ember.**
 
 ### Step 3 · Temporary root (Shark-en → KernelSU)
 Start Shizuku, confirm Shark-en shows Shizuku connected (authorized), choose KernelSU as the Root manager and tap **[One-click root]**. When the log shows `DONE` and KernelSU manager is active, you are done. If it fails, **do not tap repeatedly in the same boot**: restart the tablet and try once more.

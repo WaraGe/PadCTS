@@ -187,6 +187,7 @@ case "$url" in
     case "$path" in
       /repos/tiann/KernelSU/releases/tags/v3.3.1) f="$FAKE_API/kernelsu-v3.3.1.json" ;;
       /repos/RikkaApps/Shizuku/releases*) f="$FAKE_API/shizuku-list.json" ;;
+      /repos/kpgc10kai/Shark-en/releases/tags/v2.6.1) f="$FAKE_API/shark-en-v2.6.1.json" ;;
       /repos/kpgc10kai/Shark-en/releases*) f="$FAKE_API/shark-en-list.json" ;;
       /repos/WaraGe/PadFont/releases*) f="$FAKE_API/padfont-list.json" ;;
       /repos/WaraGe/PadCTS/releases*) f="$FAKE_API/padcts-list.json" ;;
@@ -295,7 +296,7 @@ happy_state() { # google, KernelSU 3.3.1, Shizuku, Shark-en, PadCTS installed; a
   add_pkg dev.warage.padcts
   set_ver me.weishu.kernelsu 3.3.1
   set_ver moe.shizuku.privileged.api 13.6.0
-  set_ver com.shark.kty 2.6.10
+  set_ver com.shark.kty 2.6.1
   set_ver dev.warage.padcts 0.2.10
   printf 'com.google.android.googlequicksearchbox\n' > "$ST/role.txt"
 }
@@ -321,12 +322,15 @@ has "downloads platform-tools into XDG_DATA_HOME/PadTools" "$OUT" "ADB not found
 has "uses the extracted adb" "$OUT" "Using device: R3CT123456"
 file_has "KernelSU v3.3.1 tag APK installed" "$ST/install.log" "KernelSU_v3.3.1_32680-release.apk"
 file_has "Shizuku latest stable APK installed" "$ST/install.log" "shizuku-v13.6.0.r1086.2650830c-release.apk"
-file_has "Shark-en stable 2.6.10 installed (not the exp preview)" "$ST/install.log" "Shark-en_2.6.10.apk"
+file_has "Shark-en v2.6.1 tag APK installed (pinned, not 2.6.10)" "$ST/install.log" "Shark-en_2.6.1.apk"
+file_lacks "Shark-en 2.6.10 APK never downloaded" "$ST/downloads.log" "Shark-en_2.6.10"
 file_lacks "experimental preview APK never downloaded" "$ST/downloads.log" "preview"
+file_has "Shark-en resolved through /releases/tags/v2.6.1" "$ST/curl.log" "/repos/kpgc10kai/Shark-en/releases/tags/v2.6.1"
+has "ColorOS security/slide note printed before install" "$OUT" "If a ColorOS security warning or slide verification appears on the tablet screen during install, pass it on the screen."
 file_has "PadCTS latest APK installed" "$ST/install.log" "PadCTS-0.2.10.apk"
 has "shows the Google app OK" "$OUT" "The Google app is installed."
 has "KernelSU 3.3.1 PASS row" "$OUT" "[PASS] KernelSU v3.3.1 - version 3.3.1"
-has "Shark-en PASS row" "$OUT" "[PASS] Shark-en - version 2.6.10"
+has "Shark-en v2.6.1 PASS row" "$OUT" "[PASS] Shark-en v2.6.1 - version 2.6.1"
 has "all automated checks passed" "$OUT" "All automated checks passed."
 [ -x "$ST/xdg/PadTools/platform-tools/adb" ] && ok "extracted adb exists and is executable" || fail "extracted adb missing"
 hasnt "no Play Store open when the Google app is present" "$ST/am.log" "market://"
@@ -429,6 +433,17 @@ happy_state
 sed -i 's/^me.weishu.kernelsu=.*/me.weishu.kernelsu=3.3.10/' "$ST/versions.txt"
 OUT=$(run_sh --lang en --skip-configure)
 has "flags KernelSU 3.3.10 (not 3.3.1)" "$OUT" "[FAIL] KernelSU v3.3.1 - installed 3.3.10, expected 3.3.1"
+
+echo "[11d] Shark-en 2.6.10 already installed -> downgrade note, summary guides to 2.6.1"
+new_state s11d
+happy_state
+sed -i 's/^com.shark.kty=.*/com.shark.kty=2.6.10/' "$ST/versions.txt"
+printf 'INSTALL_FAILED_VERSION_DOWNGRADE\n' > "$ST/fail_Shark-en"
+OUT=$(run_sh --lang en --skip-configure)
+has "downgrade is explained as a skipped install" "$OUT" "A newer Shark-en v2.6.1 is already installed, so this install was skipped. The existing version stays (run adb uninstall com.shark.kty first and rerun if you want v2.6.1)."
+has "summary flags Shark-en 2.6.10 against the required 2.6.1" "$OUT" "[FAIL] Shark-en v2.6.1 - installed 2.6.10, expected 2.6.1"
+file_has "PadCTS still installs after the Shark-en downgrade skip" "$ST/install.log" "PadCTS-0.2.10.apk"
+has "run completes with the summary table (not aborted)" "$OUT" "Automated checks: PASS"
 
 echo "[12] adb install failures"
 new_state s12

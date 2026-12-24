@@ -6,7 +6,7 @@
 # Options:
 #   -Lang ko|en|zh|ja|ru|th   output language (default: PC UI locale, unsupported -> en)
 #   -InstallPadFont           also install PadFont
-#   -SkipKernelSU / -SkipShizuku / -SkipShark
+#   -SkipKernelSU / -SkipShizuku / -SkipShark (Shark-en is pinned to v2.6.1)
 #   -Serial <adb serial>      pick one device when several are connected
 #   -ConfigureAssistant       run the optional ADB settings without the first question
 #   -SkipConfigure            skip the optional ADB settings entirely
@@ -95,6 +95,8 @@ $L10N = @{
     'install_ok' = '{0} 설치 완료.'
     'install_failed' = '{0} 설치 실패: {1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE ({0}): 이미 설치된 앱의 서명이 달라요. 태블릿에서 기존 앱을 삭제(adb uninstall {0})한 뒤 스크립트를 다시 실행하세요. 그 앱의 데이터는 지워집니다.'
+    'install_coloros_note' = '설치 중 ColorOS 보안 경고나 슬라이드 인증이 태블릿 화면에 뜨면 화면에서 통과해 주세요.'
+    'install_downgrade' = '이미 더 높은 버전의 {0}이(가) 설치되어 있어 이번에는 설치하지 않고 건너뛰었어요. 기존에 설치된 버전을 유지합니다(필요하면 adb uninstall {1} 후 다시 실행하세요).'
     'app_skipped' = '{0} 건너뜀 (-{1}).'
     'step_optional' = '선택 ADB 설정'
     'opt_ask_all' = '안전하고 되돌리기 쉬운 ADB 설정을 지금 적용할까요? (Google 어시스턴트 역할+화면 읽기, Breeno 비활성화, PadCTS 알림·배터리 화이트리스트) [y/N]'
@@ -121,7 +123,7 @@ $L10N = @{
     'item_google' = 'Google 앱'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'Google 어시스턴트 역할'
     'item_breeno' = 'Breeno 비활성화'
@@ -201,6 +203,8 @@ $L10N = @{
     'install_ok' = 'Installed {0}.'
     'install_failed' = 'Install failed for {0}: {1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE ({0}): the installed app has a different signature. Uninstall it (adb uninstall {0}) and run the script again. Its data will be removed.'
+    'install_coloros_note' = 'If a ColorOS security warning or slide verification appears on the tablet screen during install, pass it on the screen.'
+    'install_downgrade' = 'A newer {0} is already installed, so this install was skipped. The existing version stays (run adb uninstall {1} first and rerun if you want v2.6.1).'
     'app_skipped' = 'Skipping {0} (-{1}).'
     'step_optional' = 'Optional ADB settings'
     'opt_ask_all' = 'Apply optional safe ADB settings now? (Google assistant role + screen reading, Breeno disable, PadCTS notification/battery whitelist) [y/N]'
@@ -227,7 +231,7 @@ $L10N = @{
     'item_google' = 'Google app'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'Google assistant role'
     'item_breeno' = 'Breeno disabled'
@@ -307,6 +311,8 @@ $L10N = @{
     'install_ok' = '{0} 安装完成。'
     'install_failed' = '{0} 安装失败：{1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE（{0}）：已安装的应用签名不同。请在平板上卸载旧应用（adb uninstall {0}）后再次运行脚本。该应用的数据会被清除。'
+    'install_coloros_note' = '安装过程中平板屏幕出现 ColorOS 安全警告或滑动验证时，请在屏幕上直接通过。'
+    'install_downgrade' = '平板上已安装更高版本的 {0}，因此跳过本次安装，保留现有版本（如需 v2.6.1，请先 adb uninstall {1} 后重新运行）。'
     'app_skipped' = '跳过 {0}（-{1}）。'
     'step_optional' = '可选的 ADB 设置'
     'opt_ask_all' = '现在应用可选的安全 ADB 设置吗？（Google 助理角色 + 屏幕读取、停用 Breeno、PadCTS 通知/电池白名单）[y/N]'
@@ -333,7 +339,7 @@ $L10N = @{
     'item_google' = 'Google 应用'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'Google 助理角色'
     'item_breeno' = 'Breeno 已停用'
@@ -413,6 +419,8 @@ $L10N = @{
     'install_ok' = '{0} をインストールしました。'
     'install_failed' = '{0} のインストールに失敗: {1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE ({0}): 既存アプリの署名が異なります。タブレットで既存アプリをアンインストール (adb uninstall {0}) してから再実行してください。そのアプリのデータは消えます。'
+    'install_coloros_note' = 'インストール中にタブレット画面へ ColorOS のセキュリティ警告やスライド認証が出たら、画面でそのまま通してください。'
+    'install_downgrade' = 'より新しい {0} がすでにインストールされているため、今回はインストールせずスキップしました。既存のバージョンをそのまま使います（v2.6.1 にするには先に adb uninstall {1} してから再実行してください）。'
     'app_skipped' = '{0} をスキップ (-{1})。'
     'step_optional' = '任意の ADB 設定'
     'opt_ask_all' = '安全で元に戻しやすい ADB 設定を今適用しますか？ (Google アシスタントの役割 + 画面読み取り、Breeno 無効化、PadCTS の通知・バッテリー許可リスト) [y/N]'
@@ -439,7 +447,7 @@ $L10N = @{
     'item_google' = 'Google アプリ'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'Google アシスタントの役割'
     'item_breeno' = 'Breeno 無効化'
@@ -519,6 +527,8 @@ $L10N = @{
     'install_ok' = '{0} установлено.'
     'install_failed' = 'Не удалось установить {0}: {1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE ({0}): у установленного приложения другая подпись. Удалите его (adb uninstall {0}) и запустите скрипт снова. Данные приложения будут удалены.'
+    'install_coloros_note' = 'Если во время установки на экране планшета появится предупреждение безопасности ColorOS или проверка слайдером, пройдите её прямо на экране.'
+    'install_downgrade' = 'На планшете уже установлена более новая версия {0}, поэтому установка пропущена и текущая версия сохранена (если нужна v2.6.1 — сначала adb uninstall {1}, затем запустите скрипт снова).'
     'app_skipped' = 'Пропуск {0} (-{1}).'
     'step_optional' = 'Необязательные настройки ADB'
     'opt_ask_all' = 'Применить сейчас необязательные безопасные настройки ADB? (роль ассистента Google + чтение экрана, отключение Breeno, уведомления/белый список батареи PadCTS) [y/N]'
@@ -545,7 +555,7 @@ $L10N = @{
     'item_google' = 'Приложение Google'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'Роль ассистента Google'
     'item_breeno' = 'Breeno отключён'
@@ -625,6 +635,8 @@ $L10N = @{
     'install_ok' = 'ติดตั้ง {0} เสร็จแล้ว'
     'install_failed' = 'ติดตั้ง {0} ไม่สำเร็จ: {1}'
     'install_incompatible' = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE ({0}): แอปที่ติดตั้งอยู่มีลายเซ็นไม่ตรงกัน กรุณาถอนการติดตั้ง (adb uninstall {0}) แล้วรันสคริปต์อีกครั้ง ข้อมูลของแอปนั้นจะถูกลบ'
+    'install_coloros_note' = 'ระหว่างติดตั้ง หากหน้าจอแท็บเล็ตแสดงคำเตือนความปลอดภัยของ ColorOS หรือการยืนยันแบบเลื่อน ให้กดผ่านบนหน้าจอได้เลย'
+    'install_downgrade' = 'มี {0} เวอร์ชันใหม่กว่าติดตั้งอยู่แล้ว จึงข้ามการติดตั้งครั้งนี้และใช้เวอร์ชันเดิมต่อ (หากต้องการ v2.6.1 ให้รัน adb uninstall {1} แล้วรันสคริปต์อีกครั้ง)'
     'app_skipped' = 'ข้าม {0} (-{1})'
     'step_optional' = 'การตั้งค่า ADB แบบเลือกได้'
     'opt_ask_all' = 'ใช้การตั้งค่า ADB ที่ปลอดภัยและย้อนกลับได้ตอนนี้ไหม (บทบาทผู้ช่วย Google + การอ่านหน้าจอ, ปิดใช้งาน Breeno, การแจ้งเตือน/ไวต์ลิสต์แบตเตอรี่ของ PadCTS) [y/N]'
@@ -651,7 +663,7 @@ $L10N = @{
     'item_google' = 'แอป Google'
     'item_kernelsu' = 'KernelSU v3.3.1'
     'item_shizuku' = 'Shizuku'
-    'item_sharken' = 'Shark-en'
+    'item_sharken' = 'Shark-en v2.6.1'
     'item_padcts' = 'PadCTS'
     'item_assistant' = 'บทบาทผู้ช่วย Google'
     'item_breeno' = 'ปิดใช้งาน Breeno'
@@ -969,7 +981,9 @@ function Install-Apk([string]$apkPath, [string]$label, [string]$pkg) {
     Info (F 'install_ok' @($label))
     return $true
   }
-  if ($r.Text -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
+  if ($r.Text -match 'INSTALL_FAILED_VERSION_DOWNGRADE') {
+    Warn (F 'install_downgrade' @($label, $pkg))
+  } elseif ($r.Text -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
     Err (F 'install_incompatible' @($pkg))
   } else {
     Err (F 'install_failed' @($label, $r.Text))
@@ -1125,7 +1139,7 @@ function Build-Summary {
 
   $rows += App-Row 'item_kernelsu' ([bool]$SkipKernelSU) 'SkipKernelSU' $KernelSuPkg '(?<![0-9])3\.3\.1(?![0-9])' '3.3.1'
   $rows += App-Row 'item_shizuku' ([bool]$SkipShizuku) 'SkipShizuku' $ShizukuPkg '' ''
-  $rows += App-Row 'item_sharken' ([bool]$SkipShark) 'SkipShark' $SharkEnPkg '' ''
+  $rows += App-Row 'item_sharken' ([bool]$SkipShark) 'SkipShark' $SharkEnPkg '(?<![0-9])2\.6\.1(?![0-9])' '2.6.1'
   $rows += App-Row 'item_padcts' $false '' $PadCtsPkg '' ''
 
   if ($Script:Opt.assistant -eq 'SKIP') {
@@ -1232,7 +1246,7 @@ if ($DryRun) {
   $labels = @()
   if (-not $SkipKernelSU) { $labels += 'KernelSU v3.3.1' }
   if (-not $SkipShizuku) { $labels += 'Shizuku' }
-  if (-not $SkipShark) { $labels += 'Shark-en' }
+  if (-not $SkipShark) { $labels += 'Shark-en v2.6.1' }
   $labels += 'PadCTS'
   if ($InstallPadFont) { $labels += 'PadFont' }
   Info (F 'dryrun_4' @(($labels -join ', ')))
@@ -1265,6 +1279,8 @@ if ($DryRun) {
 
     $googleOk = Ensure-Google
 
+    Info (T 'install_coloros_note')
+
     if ($SkipKernelSU) {
       Info (F 'app_skipped' @('KernelSU v3.3.1', 'SkipKernelSU'))
     } else {
@@ -1276,9 +1292,9 @@ if ($DryRun) {
       Install-FromRelease 'Shizuku' 'RikkaApps/Shizuku' '' $ShizukuPkg 'shizuku'
     }
     if ($SkipShark) {
-      Info (F 'app_skipped' @('Shark-en', 'SkipShark'))
+      Info (F 'app_skipped' @('Shark-en v2.6.1', 'SkipShark'))
     } else {
-      Install-FromRelease 'Shark-en' 'kpgc10kai/Shark-en' '' $SharkEnPkg 'sharken'
+      Install-FromRelease 'Shark-en v2.6.1' 'kpgc10kai/Shark-en' 'v2.6.1' $SharkEnPkg 'sharken'
     }
     Install-FromRelease 'PadCTS' 'WaraGe/PadCTS' '' $PadCtsPkg 'padcts'
     if ($InstallPadFont) {

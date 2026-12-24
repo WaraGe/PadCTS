@@ -36,8 +36,8 @@ public final class GuideLinks {
       "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api";
   /** KernelSU manager pinned to v3.3.1 (v3.3.2+ can break soft reboot with an LKM mismatch). */
   public static final String KERNELSU_331 = "https://github.com/tiann/KernelSU/releases/tag/v3.3.1";
-  /** Shark-en temporary root (latest release; the DCInside guide used v2.6.1). */
-  public static final String SHARKEN_LATEST = "https://github.com/kpgc10kai/Shark-en/releases/latest";
+  /** Shark-en temporary root pinned to v2.6.1 (the version verified in the DCInside guide; 2.6.10 stalls on install). */
+  public static final String SHARKEN_261 = "https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1";
   /** Companion PadFont app. */
   public static final String PADFONT_LATEST = "https://github.com/WaraGe/PadFont/releases/latest";
   /** Non-root alternative observed on OPD2515. */
@@ -93,7 +93,7 @@ public final class GuideLinks {
               new Link("shizuku_github", "guide_link_shizuku_github", SHIZUKU_GITHUB),
               new Link("shizuku_play", "guide_link_shizuku_play", SHIZUKU_PLAY),
               new Link("kernelsu", "guide_link_kernelsu", KERNELSU_331),
-              new Link("sharken", "guide_link_sharken", SHARKEN_LATEST),
+              new Link("sharken", "guide_link_sharken", SHARKEN_261),
               new Link("padfont", "guide_link_padfont", PADFONT_LATEST),
               new Link("opd2515", "guide_link_opd2515", OPD2515_CST),
               new Link("dcinside", "guide_link_dcinside", DCINSIDE_GUIDE),

@@ -46,7 +46,7 @@
 | แอป Google | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | ติดตั้งและลงชื่อเข้าใช้ CTS และ Gemini ถูกเรียกผ่านแอปนี้ |
 | Shizuku | ✅ | [GitHub ล่าสุด](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en ต้องใช้ตอนทำ root |
 | KernelSU | ✅ | [v3.3.1 ล็อกเวอร์ชัน](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **อย่าอัปเดตเป็น v3.3.2 ขึ้นไป** (LKM เคอร์เนลไม่ตรงอาจทำให้ Soft Reboot ใช้ไม่ได้) |
-| Shark-en (root ชั่วคราว) | ✅ | [ล่าสุด](https://github.com/kpgc10kai/Shark-en/releases/latest) | เวอร์ชันที่ยืนยันในคู่มือ DCInside: v2.6.1 |
+| Shark-en (root ชั่วคราว) | ✅ | [v2.6.1 ล็อก](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | เวอร์ชันที่ยืนยันในคู่มือ DCInside: **v2.6.1 (ล็อกเวอร์ชัน)** — v2.6.10 ติดตอนติดตั้งบนแท็บเล็ต |
 | PadCTS | ✅ | [รีลิสต์ล่าสุด](https://github.com/WaraGe/PadCTS/releases/latest) | แอปนี้ |
 | PadFont (แอปคู่หู) | ไม่บังคับ | [ล่าสุด](https://github.com/WaraGe/PadFont/releases/latest) | เมื่อต้องการเปลี่ยนฟอนต์ระบบ |
 | OPD2515_CST | ไม่บังคับ | [GitHub](https://github.com/JngVedere/OPD2515_CST) | ทางเลือกที่ไม่ต้อง root |
@@ -76,9 +76,9 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. หากไม่มี `adb` จะดาวน์โหลด `platform-tools-latest-windows.zip` ทางการของ Google และแตกไฟล์ไปที่ `%LOCALAPPDATA%\PadTools\platform-tools`
 2. รออุปกรณ์ด้วย `adb devices` หากเป็น `unauthorized` จะแนะนำหน้าต่าง [อนุญาตการดีบัก USB] บนแท็บเล็ต
 3. ตรวจสอบ **แอป Google** (`com.google.android.googlequicksearchbox`) หากไม่มีจะเปิด Play Store บนแท็บเล็ต (`market://details?id=…`) ให้อัตโนมัติและรอการติดตั้ง
-4. ใช้ GitHub REST API ดาวน์โหลดและ `adb install -r` **KernelSU v3.3.1** (แท็กที่ล็อก), **Shizuku ล่าสุด**, **Shark-en ล่าสุด**, **PadCTS ล่าสุด** (รวมพรีรีลิสต์ผ่าน `/releases?per_page=10`) ใส่ `-InstallPadFont` เพื่อติดตั้ง PadFont ด้วย
+4. ใช้ GitHub REST API ดาวน์โหลดและ `adb install -r` **KernelSU v3.3.1** (แท็กที่ล็อก), **Shizuku ล่าสุด**, **Shark-en v2.6.1** (แท็กที่ล็อก), **PadCTS ล่าสุด** (รวมพรีรีลิสต์ผ่าน `/releases?per_page=10`) ก่อนติดตั้งจะแสดงข้อความ 1 บรรทัดให้กดผ่านคำเตือนความปลอดภัยของ ColorOS หรือการยืนยันแบบเลื่อนบนหน้าจอแท็บเล็ต ใส่ `-InstallPadFont` เพื่อติดตั้ง PadFont ด้วย
 5. **การตั้งค่า ADB แบบเลือกได้** (ถาม Y/N): บทบาทผู้ช่วย Google (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + การอ่านหน้าจอ (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **ปิดใช้งาน Breeno** (`pm disable-user --user 0 com.heytap.speechassist` — ไม่ถอนการติดตั้ง ทำเฉพาะเมื่อต้องการ), สิทธิ์**การแจ้งเตือน** (`POST_NOTIFICATIONS`) และ**ไวต์ลิสต์แบตเตอรี่** (`deviceidle whitelist`) ของ PadCTS สคริปต์ไม่เปลี่ยนการปรับแต่งระดับระบบของ ColorOS (`safecenter_system_optimization`)
-6. แสดง**ตารางสรุป PASS / FAIL / SKIP / UNKNOWN**: `ADB · การเชื่อมต่ออุปกรณ์ · แอป Google · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · บทบาทผู้ช่วย Google · ปิดใช้งาน Breeno · การแจ้งเตือน / แบตเตอรี่`
+6. แสดง**ตารางสรุป PASS / FAIL / SKIP / UNKNOWN**: `ADB · การเชื่อมต่ออุปกรณ์ · แอป Google · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · บทบาทผู้ช่วย Google · ปิดใช้งาน Breeno · การแจ้งเตือน / แบตเตอรี่`
 7. ลบโฟลเดอร์ชั่วคราวและแสดง **4 ขั้นตอนที่ต้องแตะบนแท็บเล็ตเอง**
 
 **ภาษาที่แสดง**: ตรวจภาษาของ PC (`(Get-UICulture).TwoLetterISOLanguageName`) โดยอัตโนมัติและแสดงเป็น **한국어 · English · 中文 · 日本語 · Русский · ไทย** (ภาษาอื่นใช้ English) หากต้องการล็อกภาษา:
@@ -106,7 +106,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 การตั้งค่า → เกี่ยวกับแท็บเล็ต → แตะหมายเลขบิลด์ 7 ครั้งเพื่อเปิดตัวเลือกนักพัฒนา จากนั้นเปิดการดีบัก USB (หรือการดีบักไร้สาย) ติดตั้งแอป Google และลงชื่อเข้าใช้
 
 ### ขั้นที่ 2 · ติดตั้งแอป
-ติดตั้ง Shizuku, KernelSU v3.3.1, Shark-en (ล่าสุด) และ PadCTS หากมีคำเตือนความปลอดภัยของ ColorOS หรือการยืนยันแบบเลื่อน ให้ผ่านไปตามปกติ **ไม่ต้องติดตั้ง Zygisk Next · Vector · Ember**
+ติดตั้ง Shizuku, KernelSU v3.3.1, Shark-en v2.6.1 และ PadCTS หากหน้าจอแท็บเล็ตแสดงคำเตือนความปลอดภัยของ ColorOS หรือการยืนยันแบบเลื่อน ให้กดผ่านบนหน้าจอได้เลย **ไม่ต้องติดตั้ง Zygisk Next · Vector · Ember**
 
 ### ขั้นที่ 3 · root ชั่วคราว (Shark-en → KernelSU)
 เปิด Shizuku ตรวจใน Shark-en ว่าเชื่อมต่อ Shizuku (authorized) แล้วเลือก Root manager เป็น KernelSU และแตะ **[One-click root]** เมื่อบันทึกขึ้น `DONE` และตัวจัดการ KernelSU ใช้งานได้ก็เสร็จ หากล้มเหลว **อย่ากดซ้ำในการบูตเดียวกัน** ให้รีบูตแล้วลองใหม่อีกครั้งเดียว

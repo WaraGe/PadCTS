@@ -49,7 +49,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | Google 앱 | ✅ | [Play 스토어](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | 설치 후 로그인. CTS·제미나이가 이 앱을 통해 호출됩니다. |
 | Shizuku | ✅ | [GitHub 최신](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play 스토어](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en이 루트를 잡을 때 필요합니다. |
 | KernelSU | ✅ | [v3.3.1 고정](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **v3.3.2 이상으로 업데이트 금지** (커널 LKM 버전 불일치로 소프트 리부팅 문제) |
-| Shark-en (임시 루팅) | ✅ | [최신](https://github.com/kpgc10kai/Shark-en/releases/latest) | 디시 원문 확인 버전 v2.6.1 |
+| Shark-en (임시 루팅) | ✅ | [v2.6.1 고정](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | 디시 원문 확인 버전 **v2.6.1 고정** — v2.6.10은 일부 태블릿 설치 단계에서 멈춤 |
 | PadCTS | ✅ | [최신 릴리스](https://github.com/WaraGe/PadCTS/releases/latest) | 이 앱 |
 | PadFont (짝꿍 앱) | 선택 | [최신](https://github.com/WaraGe/PadFont/releases/latest) | 폰트 변경이 필요할 때 |
 | OPD2515_CST | 선택 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | 루팅 없이 쓰고 싶을 때 비루팅 대안 |
@@ -79,9 +79,9 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. `adb`가 없으면 Google 공식 `platform-tools-latest-windows.zip`을 `%LOCALAPPDATA%\PadTools\platform-tools`에 자동 다운로드·압축 해제합니다.
 2. `adb devices`로 기기 연결을 기다리고, `unauthorized`면 태블릿의 [USB 디버깅 허용] 팝업을 안내합니다.
 3. **Google 앱**(`com.google.android.googlequicksearchbox`)을 확인하고, 없으면 태블릿에서 Play 스토어(`market://details?id=…`)를 자동으로 열어 설치를 기다립니다.
-4. GitHub REST API로 **KernelSU v3.3.1**(태그 고정) · **Shizuku 최신** · **Shark-en 최신** · **PadCTS 최신**(정식 릴리스 우선, 없으면 프리릴리스 최신 `/releases?per_page=10`) APK를 받아 `adb install -r`로 설치합니다. `-InstallPadFont`를 주면 PadFont도 설치합니다.
+4. GitHub REST API로 **KernelSU v3.3.1**(태그 고정) · **Shizuku 최신** · **Shark-en v2.6.1**(태그 고정) · **PadCTS 최신**(정식 릴리스 우선, 없으면 프리릴리스 최신 `/releases?per_page=10`) APK를 받아 `adb install -r`로 설치합니다. 설치 직전에 ColorOS 보안 경고나 슬라이드 인증이 태블릿 화면에 뜨면 그대로 통과하라는 안내를 1줄 출력합니다. `-InstallPadFont`를 주면 PadFont도 설치합니다.
 5. **선택형 ADB 설정** — 확인(Y/N)을 거쳐 Google 어시스턴트 역할(`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`)·화면 읽기(`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno 비활성화**(`pm disable-user --user 0 com.heytap.speechassist` — 삭제 금지, 원할 때만), PadCTS **알림 권한**(`POST_NOTIFICATIONS`)·**배터리 화이트리스트**(`deviceidle whitelist`)를 적용합니다. 시스템 전역 최적화(`safecenter_system_optimization`) 설정은 바꾸지 않습니다.
-6. 마지막에 **PASS / FAIL / SKIP / UNKNOWN 요약표**를 출력합니다: `ADB · 기기 연결 · Google 앱 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 어시스턴트 역할 · Breeno 비활성화 · 알림 / 배터리`.
+6. 마지막에 **PASS / FAIL / SKIP / UNKNOWN 요약표**를 출력합니다: `ADB · 기기 연결 · Google 앱 · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google 어시스턴트 역할 · Breeno 비활성화 · 알림 / 배터리`.
 7. 임시 폴더를 정리하고, **태블릿에서 직접 눌러야 하는 4단계**를 안내합니다.
 
 **출력 언어**: 기본은 PC 표시 언어(`(Get-UICulture).TwoLetterISOLanguageName`)를 자동 감지해 **한국어 · English · 中文 · 日本語 · Русский · ไทย**로 안내합니다(그 외 언어는 English). 언어를 고정하려면:
@@ -109,7 +109,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 설정 → 태블릿 정보 → 빌드 번호를 7번 탭해 개발자 옵션을 켜고, 개발자 옵션에서 USB 디버깅(또는 무선 디버깅)을 켭니다. Google 앱을 설치하고 로그인해 둡니다.
 
 ### 2단계 · 앱 설치
-Shizuku, KernelSU v3.3.1, Shark-en(최신), PadCTS를 설치합니다. ColorOS 보안 경고나 슬라이드 인증이 뜨면 그대로 통과합니다. **Zygisk Next · Vector · Ember는 설치하지 않습니다.**
+Shizuku, KernelSU v3.3.1, Shark-en v2.6.1, PadCTS를 설치합니다. ColorOS 보안 경고나 슬라이드 인증이 태블릿 화면에 뜨면 화면에서 그대로 통과해 주세요. **Zygisk Next · Vector · Ember는 설치하지 않습니다.**
 
 ### 3단계 · 임시 루팅 (Shark-en → KernelSU)
 Shizuku를 켜고 Shark-en에서 Shizuku 연결(authorized)을 확인한 뒤 Root manager를 KernelSU로 고르고 **[One-click root]** 를 누릅니다. 로그에 `DONE`이 뜨고 KernelSU 매니저가 활성화되면 끝입니다. 실패하면 **같은 부팅에서 연타하지 말고**, 재부팅 후 한 번만 다시 시도하세요.

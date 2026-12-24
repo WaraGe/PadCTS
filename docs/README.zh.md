@@ -46,7 +46,7 @@
 | Google 应用 | ✅ | [Play 商店](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | 安装并登录。CTS 与 Gemini 通过它调用。 |
 | Shizuku | ✅ | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play 商店](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en 获取 root 时需要。 |
 | KernelSU | ✅ | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **不要更新到 v3.3.2 以上**（内核 LKM 版本不匹配可能导致软重启失效） |
-| Shark-en（临时 root） | ✅ | [最新](https://github.com/kpgc10kai/Shark-en/releases/latest) | DCInside 原帖确认版本：v2.6.1 |
+| Shark-en（临时 root） | ✅ | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | DCInside 原帖确认版本：**v2.6.1（固定）** — v2.6.10 会在平板安装步骤卡住 |
 | PadCTS | ✅ | [最新发布](https://github.com/WaraGe/PadCTS/releases/latest) | 本应用 |
 | PadFont（配套应用） | 可选 | [最新](https://github.com/WaraGe/PadFont/releases/latest) | 需要更改系统字体时 |
 | OPD2515_CST | 可选 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | 免 root 的替代方案 |
@@ -76,9 +76,9 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. 若没有 `adb`，自动下载 Google 官方 `platform-tools-latest-windows.zip` 并解压到 `%LOCALAPPDATA%\PadTools\platform-tools`。
 2. 用 `adb devices` 等待设备连接，遇到 `unauthorized` 时提示在平板上点按 [允许 USB 调试] 弹窗。
 3. 检查 **Google 应用**（`com.google.android.googlequicksearchbox`），缺失时自动在平板上打开 Play 商店（`market://details?id=…`）并等待安装。
-4. 用 GitHub REST API 下载并 `adb install -r` 安装 **KernelSU v3.3.1**（固定标签）、**最新 Shizuku**、**最新 Shark-en**、**最新 PadCTS**（含预发布，`/releases?per_page=10`）。加 `-InstallPadFont` 可同时安装 PadFont。
+4. 用 GitHub REST API 下载并 `adb install -r` 安装 **KernelSU v3.3.1**（固定标签）、**最新 Shizuku**、**Shark-en v2.6.1**（固定标签）、**最新 PadCTS**（含预发布，`/releases?per_page=10`）。安装前会输出一行提示：平板屏幕出现 ColorOS 安全警告或滑动验证时，请在屏幕上直接通过。加 `-InstallPadFont` 可同时安装 PadFont。
 5. **可选 ADB 设置**（经 Y/N 确认）：Google 助理角色（`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`）+ 屏幕读取（`assist_structure_enabled`、`assist_screenshot_enabled`、`READ_SCREEN_CONTEXT`）、**停用 Breeno**（`pm disable-user --user 0 com.heytap.speechassist` — 不会卸载，只在你需要时）、PadCTS **通知权限**（`POST_NOTIFICATIONS`）与**电池白名单**（`deviceidle whitelist`）。不会更改 ColorOS 系统级优化（`safecenter_system_optimization`）。
-6. 最后输出 **PASS / FAIL / SKIP / UNKNOWN 汇总表**：`ADB · 设备连接 · Google 应用 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 助理角色 · Breeno 已停用 · 通知 / 电池`。
+6. 最后输出 **PASS / FAIL / SKIP / UNKNOWN 汇总表**：`ADB · 设备连接 · Google 应用 · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google 助理角色 · Breeno 已停用 · 通知 / 电池`。
 7. 清理临时文件夹，并提示**必须在平板上亲自点按的 4 个步骤**。
 
 **输出语言**：自动检测 PC 显示语言（`(Get-UICulture).TwoLetterISOLanguageName`），以 **한국어 · English · 中文 · 日本語 · Русский · ไทย** 显示（其他语言回退为 English）。要固定语言：
@@ -106,7 +106,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 设置 → 关于平板 → 连点版本号 7 次开启开发者选项，打开 USB 调试（或无线调试）。安装 Google 应用并登录。
 
 ### 第 2 步 · 安装应用
-安装 Shizuku、KernelSU v3.3.1、Shark-en（最新）、PadCTS。若出现 ColorOS 安全警告或滑动验证，直接通过即可。**不要安装 Zygisk Next · Vector · Ember。**
+安装 Shizuku、KernelSU v3.3.1、Shark-en v2.6.1、PadCTS。若平板屏幕出现 ColorOS 安全警告或滑动验证，请在屏幕上直接通过。**不要安装 Zygisk Next · Vector · Ember。**
 
 ### 第 3 步 · 临时 root（Shark-en → KernelSU）
 启动 Shizuku，在 Shark-en 中确认 Shizuku 连接（authorized），把 Root manager 选为 KernelSU 并点按 **[One-click root]**。日志出现 `DONE` 且 KernelSU 管理器激活即完成。若失败，**不要在同一次启动中反复点按**，重启后只再试一次。

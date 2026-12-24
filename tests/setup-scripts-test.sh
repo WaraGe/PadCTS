@@ -103,7 +103,9 @@ required = ['Get-UICulture', 'TwoLetterISOLanguageName', 'platform-tools-latest-
             'item_adb', 'item_device', 'item_google', 'item_kernelsu', 'item_shizuku', 'item_sharken',
             'item_padcts', 'item_assistant', 'item_breeno', 'item_notif', 'Ask-YesNo', 'DryRun',
             'Find-ReleaseApkAsset', 'Sort-Object -Property published_at -Descending', 'prerelease',
-            "$ErrorActionPreference = 'Continue'", 'ErrorRecord']
+            "$ErrorActionPreference = 'Continue'", 'ErrorRecord', 'install_coloros_note', 'install_downgrade',
+            "Install-FromRelease 'Shark-en v2.6.1' 'kpgc10kai/Shark-en' 'v2.6.1'",
+            "App-Row 'item_sharken' ([bool]$SkipShark) 'SkipShark' $SharkEnPkg '(?<![0-9])2\\.6\\.1(?![0-9])' '2.6.1'"]
 for needle in required:
     assert needle in t, 'missing: ' + needle
 # PowerShell 5.1 turns redirected native stderr into terminating errors under EAP=Stop:
@@ -116,6 +118,23 @@ assert '2>&1' in helper and "$ErrorActionPreference = 'Continue'" in helper, 'In
 assert 'Find-ReleaseApkAsset' in t
 assert 'safecenter_system_optimization' not in t
 assert 'pm uninstall' not in t
+# Shark-en is pinned to the DCInside-guide version v2.6.1 (2.6.10 stalls at the tablet install step).
+for lang in langs:
+    assert blocks[lang].get('item_sharken') == 'Shark-en v2.6.1', 'item_sharken label for ' + lang
+    assert blocks[lang].get('install_coloros_note'), 'ColorOS notice for ' + lang
+    assert blocks[lang].get('install_downgrade'), 'downgrade notice for ' + lang
+assert "Install-FromRelease 'Shark-en v2.6.1' 'kpgc10kai/Shark-en' 'v2.6.1'" in t
+assert 'App-Row \'item_sharken\' ([bool]$SkipShark) \'SkipShark\' $SharkEnPkg \'(?<![0-9])2\\.6\\.1(?![0-9])\' \'2.6.1\'' in t
+assert "Install-FromRelease 'Shark-en' 'kpgc10kai/Shark-en' ''" not in t
+assert 'INSTALL_FAILED_VERSION_DOWNGRADE' in t
+# setup-unix.sh pins Shark-en the same way and prints the same notices.
+assert 'install_app "Shark-en v2.6.1" "kpgc10kai/Shark-en" "v2.6.1"' in sh_t
+assert 'app_row item_sharken "$SKIP_SHARK" "skip-shark" "$SHARKEN_PKG" \'(^|[^0-9])2\\.6\\.1($|[^0-9])\' \'2.6.1\'' in sh_t
+assert 'install_app "Shark-en" "kpgc10kai/Shark-en" ""' not in sh_t
+assert 'install_coloros_note' in sh_t and 'install_downgrade' in sh_t
+assert 'INSTALL_FAILED_VERSION_DOWNGRADE' in sh_t
+for lang in langs:
+    assert 'item_sharken) printf %s \'Shark-en v2.6.1\'' in sh_t, 'unix item_sharken label for ' + lang
 # --Serial must not fall back to a different single device, and offline devices get a hint.
 wd = t[t.index('function Wait-Device {'):t.index('function Ensure-Google {')]
 assert 'if ($Serial) {' in wd and 'if ($devs -contains $Serial) { return $Serial }' in wd, 'Wait-Device must restrict to -Serial'
@@ -183,7 +202,8 @@ def pick(payload):
 def rel(tag, pre, pub, assets, draft=False):
     return {"tag_name": tag, "prerelease": pre, "draft": draft, "published_at": pub,
             "assets": [{"name": n, "browser_download_url": "u-" + n} for n in assets]}
-# Shark-en: the newest release is an experimental prerelease preview; stable 2.6.10 must win.
+# Unpinned list logic (used for repos without a fixed tag): stable releases win over an
+# experimental prerelease preview. Shark-en itself is now fetched by the pinned tag v2.6.1.
 shark = [
     rel("exp-20625-90", True, "2026-12-24T06:35:28Z", ["Shark-en_2.6.10-op15-k61269-tracebuf-preview.apk"]),
     rel("Shark-en_2.6.9", False, "2026-12-23T01:21:06Z", ["SHA256SUMS", "Shark-en_2.6.9.apk"]),
@@ -220,6 +240,8 @@ rc, out = pick_file('shizuku-list.json')
 assert rc == 0 and out.startswith('v13.6.0\tshizuku-v13.6.0.r1086.2650830c-release.apk'), (rc, out)
 rc, out = pick_file('shark-en-list.json')
 assert rc == 0 and out.startswith('Shark-en_2.6.10\tShark-en_2.6.10.apk'), (rc, out)
+rc, out = pick_file('shark-en-v2.6.1.json')
+assert rc == 0 and out.startswith('v2.6.1\tShark-en_2.6.1.apk'), (rc, out)
 rc, out = pick_file('padcts-list.json')
 assert rc == 0 and out.startswith('v0.2.10\tPadCTS-0.2.10.apk'), (rc, out)
 rc, out = pick_file('padfont-list.json')

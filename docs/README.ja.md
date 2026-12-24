@@ -46,7 +46,7 @@ OPPO Pad Mini（OPD2515 · ColorOS 17）で**一時 root（`su`）だけでか�
 | Google アプリ | ✅ | [Play ストア](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | インストールしてログイン。CTS・Gemini はこのアプリを通して呼び出されます。 |
 | Shizuku | ✅ | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play ストア](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en が root を取るときに必要です。 |
 | KernelSU | ✅ | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **v3.3.2 以上へ更新しない**（カーネル LKM の不一致でソフトリブートが効かなくなることがある） |
-| Shark-en（一時 root） | ✅ | [最新](https://github.com/kpgc10kai/Shark-en/releases/latest) | ディシィ原典の確認バージョン v2.6.1 |
+| Shark-en（一時 root） | ✅ | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | ディシィ原典の確認バージョン **v2.6.1（固定）** — v2.6.10 はタブレットのインストールで止まります |
 | PadCTS | ✅ | [最新リリース](https://github.com/WaraGe/PadCTS/releases/latest) | このアプリ |
 | PadFont（相棒アプリ） | 任意 | [最新](https://github.com/WaraGe/PadFont/releases/latest) | フォント変更が必要なとき |
 | OPD2515_CST | 任意 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | root なしの代替案 |
@@ -76,9 +76,9 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. `adb` がなければ Google 公式の `platform-tools-latest-windows.zip` を `%LOCALAPPDATA%\PadTools\platform-tools` にダウンロード・展開します。
 2. `adb devices` で端末の接続を待ち、`unauthorized` ならタブレットの [USB デバッグを許可] ポップアップを案内します。
 3. **Google アプリ**（`com.google.android.googlequicksearchbox`）を確認し、なければタブレットで Play ストア（`market://details?id=…`）を自動で開いてインストールを待ちます。
-4. GitHub REST API で **KernelSU v3.3.1**（タグ固定）· **Shizuku 最新** · **Shark-en 最新** · **PadCTS 最新**（プレリリース含む `/releases?per_page=10`）の APK を取得し `adb install -r` でインストールします。`-InstallPadFont` で PadFont もインストールします。
+4. GitHub REST API で **KernelSU v3.3.1**（タグ固定）· **Shizuku 最新** · **Shark-en v2.6.1**（タグ固定）· **PadCTS 最新**（プレリリース含む `/releases?per_page=10`）の APK を取得し `adb install -r` でインストールします。インストール直前に、タブレット画面に ColorOS のセキュリティ警告やスライド認証が出たら画面でそのまま通すよう 1 行案内します。`-InstallPadFont` で PadFont もインストールします。
 5. **任意の ADB 設定**（Y/N 確認後）: Google アシスタントの役割（`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`）+ 画面読み取り（`assist_structure_enabled`、`assist_screenshot_enabled`、`READ_SCREEN_CONTEXT`）、**Breeno 無効化**（`pm disable-user --user 0 com.heytap.speechassist` — アンインストールはせず、希望時のみ）、PadCTS の**通知権限**（`POST_NOTIFICATIONS`）と**バッテリー許可リスト**（`deviceidle whitelist`）。ColorOS のシステム全体の最適化（`safecenter_system_optimization`）は変更しません。
-6. 最後に **PASS / FAIL / SKIP / UNKNOWN のサマリー表**を表示します：`ADB · 端末接続 · Google アプリ · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google アシスタントの役割 · Breeno 無効化 · 通知 / バッテリー`。
+6. 最後に **PASS / FAIL / SKIP / UNKNOWN のサマリー表**を表示します：`ADB · 端末接続 · Google アプリ · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google アシスタントの役割 · Breeno 無効化 · 通知 / バッテリー`。
 7. 一時フォルダーを整理し、**タブレットで自分で押す 4 ステップ**を案内します。
 
 **出力言語**: PC の表示言語（`(Get-UICulture).TwoLetterISOLanguageName`）を自動判定して **한국어 · English · 中文 · 日本語 · Русский · ไทย** で案内します（それ以外は English）。固定するには：
@@ -106,7 +106,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 設定 → タブレット情報 → ビルド番号を 7 回タップして開発者向けオプションを有効にし、USB デバッグ（またはワイヤレスデバッグ）をオンにします。Google アプリをインストールしてログインしておきます。
 
 ### ステップ 2 · アプリのインストール
-Shizuku、KernelSU v3.3.1、Shark-en（最新）、PadCTS をインストールします。ColorOS のセキュリティ警告やスライド認証が出たらそのまま通します。**Zygisk Next・Vector・Ember はインストールしません。**
+Shizuku、KernelSU v3.3.1、Shark-en v2.6.1、PadCTS をインストールします。タブレット画面に ColorOS のセキュリティ警告やスライド認証が出たら画面でそのまま通してください。**Zygisk Next・Vector・Ember はインストールしません。**
 
 ### ステップ 3 · 一時 root（Shark-en → KernelSU）
 Shizuku を起動し、Shark-en で Shizuku 接続（authorized）を確認して Root manager を KernelSU にし、**[One-click root]** を押します。ログに `DONE` が出て KernelSU マネージャーが有効になれば完了です。失敗したら**同じ起動で連打せず**、再起動してから一度だけやり直してください。

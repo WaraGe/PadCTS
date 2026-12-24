@@ -1851,8 +1851,8 @@ public final class PadCtsTest {
         GuideLinks.SHIZUKU_PLAY);
     eq("guide kernelsu pinned url",
         "https://github.com/tiann/KernelSU/releases/tag/v3.3.1", GuideLinks.KERNELSU_331);
-    eq("guide shark-en latest url",
-        "https://github.com/kpgc10kai/Shark-en/releases/latest", GuideLinks.SHARKEN_LATEST);
+    eq("guide shark-en v2.6.1 pinned url",
+        "https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1", GuideLinks.SHARKEN_261);
     eq("guide padfont latest url",
         "https://github.com/WaraGe/PadFont/releases/latest", GuideLinks.PADFONT_LATEST);
     eq("guide non-root alternative url",
@@ -1884,6 +1884,13 @@ public final class PadCtsTest {
     eq("guide lang example unsupported falls back to en",
         "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang en",
         GuideLinks.psLangCommand("fr"));
+    ok("guide shark-en link label names Shark-en v2.6.1 in all six languages",
+        Lang.t("ko", "guide_link_sharken").contains("Shark-en v2.6.1")
+            && Lang.t("en", "guide_link_sharken").contains("Shark-en v2.6.1")
+            && Lang.t("zh", "guide_link_sharken").contains("Shark-en v2.6.1")
+            && Lang.t("ja", "guide_link_sharken").contains("Shark-en v2.6.1")
+            && Lang.t("ru", "guide_link_sharken").contains("Shark-en v2.6.1")
+            && Lang.t("th", "guide_link_sharken").contains("Shark-en v2.6.1"));
     ok("guide link whitelist rejects non-web urls",
         !GuideLinks.isWebUrl("javascript:alert(1)")
             && !GuideLinks.isWebUrl("file:///x")
@@ -2169,6 +2176,23 @@ public final class PadCtsTest {
             && sh.contains("app_row item_kernelsu \"$SKIP_KERNELSU\" \"skip-kernelsu\" \"$KERNELSU_PKG\" '(^|[^0-9])3\\.3\\.1($|[^0-9])' '3.3.1'")
             && !ps.contains("$KernelSuPkg '3\\.3\\.1'")
             && !sh.contains("\"$KERNELSU_PKG\" '3\\.3\\.1'"));
+    // v0.3.3: Shark-en is pinned to the DCInside-guide version v2.6.1 (2.6.10 stalls at the
+    // tablet install step), the summary row checks 2.6.1, and the scripts print the ColorOS
+    // security-warning/slide-verification note plus a graceful note when a newer build is installed.
+    ok("setup scripts pin Shark-en to v2.6.1, check the version and guide on mismatch",
+        ps.contains("Install-FromRelease 'Shark-en v2.6.1' 'kpgc10kai/Shark-en' 'v2.6.1'")
+            && ps.contains("App-Row 'item_sharken' ([bool]$SkipShark) 'SkipShark' $SharkEnPkg '(?<![0-9])2\\.6\\.1(?![0-9])' '2.6.1'")
+            && ps.contains("'item_sharken' = 'Shark-en v2.6.1'")
+            && ps.contains("install_coloros_note")
+            && ps.contains("install_downgrade")
+            && ps.contains("INSTALL_FAILED_VERSION_DOWNGRADE")
+            && !ps.contains("Install-FromRelease 'Shark-en' 'kpgc10kai/Shark-en' ''")
+            && sh.contains("install_app \"Shark-en v2.6.1\" \"kpgc10kai/Shark-en\" \"v2.6.1\"")
+            && sh.contains("app_row item_sharken \"$SKIP_SHARK\" \"skip-shark\" \"$SHARKEN_PKG\" '(^|[^0-9])2\\.6\\.1($|[^0-9])' '2.6.1'")
+            && sh.contains("install_coloros_note")
+            && sh.contains("install_downgrade")
+            && sh.contains("INSTALL_FAILED_VERSION_DOWNGRADE")
+            && !sh.contains("install_app \"Shark-en\" \"kpgc10kai/Shark-en\" \"\""));
     ok("setup-unix.sh reads prompts safely when the script itself is piped to bash",
         sh.contains("prompt_input()")
             && sh.contains("BASH_SOURCE[0]")
@@ -2211,7 +2235,7 @@ public final class PadCtsTest {
               && r.contains("tools/setup-unix.sh")
               && r.contains("https://dl.google.com/android/repository/platform-tools-latest-windows.zip")
               && r.contains("https://github.com/tiann/KernelSU/releases/tag/v3.3.1")
-              && r.contains("https://github.com/kpgc10kai/Shark-en/releases/latest")
+              && r.contains("https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1")
               && r.contains("https://github.com/RikkaApps/Shizuku/releases/latest")
               && r.contains("https://github.com/WaraGe/PadFont/releases/latest")
               && r.contains("https://github.com/JngVedere/OPD2515_CST")

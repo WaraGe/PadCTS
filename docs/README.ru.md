@@ -46,7 +46,7 @@
 | Приложение Google | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | Установите и войдите. CTS и Gemini запускаются через него. |
 | Shizuku | ✅ | [GitHub последний](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Нужен Shark-en для получения root. |
 | KernelSU | ✅ | [v3.3.1 фиксированная](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **Не обновляйте до v3.3.2+** (несовпадение LKM ядра может сломать Soft Reboot) |
-| Shark-en (временный root) | ✅ | [Последний](https://github.com/kpgc10kai/Shark-en/releases/latest) | Версия из гайда DCInside: v2.6.1 |
+| Shark-en (временный root) | ✅ | [v2.6.1 закреплена](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | Версия из гайда DCInside: **v2.6.1 (закреплена)** — на 2.6.10 установка на планшете застревает |
 | PadCTS | ✅ | [Последний релиз](https://github.com/WaraGe/PadCTS/releases/latest) | Это приложение |
 | PadFont (парное приложение) | Необязательно | [Последний](https://github.com/WaraGe/PadFont/releases/latest) | Для смены системного шрифта |
 | OPD2515_CST | Необязательно | [GitHub](https://github.com/JngVedere/OPD2515_CST) | Альтернатива без root |
@@ -76,9 +76,9 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 1. Если `adb` нет, скачивает официальный `platform-tools-latest-windows.zip` Google и распаковывает в `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Ждёт устройство через `adb devices` и при `unauthorized` подсказывает нажать [Разрешить отладку по USB] на планшете.
 3. Проверяет **приложение Google** (`com.google.android.googlequicksearchbox`); если его нет, автоматически открывает Play Store на планшете (`market://details?id=…`) и ждёт установки.
-4. Через GitHub REST API скачивает и устанавливает `adb install -r` **KernelSU v3.3.1** (фиксированный тег), **последний Shizuku**, **последний Shark-en** и **последний PadCTS** (включая пре-релизы, `/releases?per_page=10`). С `-InstallPadFont` ставится и PadFont.
+4. Через GitHub REST API скачивает и устанавливает `adb install -r` **KernelSU v3.3.1** (фиксированный тег), **последний Shizuku**, **Shark-en v2.6.1** (фиксированный тег) и **последний PadCTS** (включая пре-релизы, `/releases?per_page=10`). Перед установкой выводит строку-напоминание: предупреждение безопасности ColorOS или проверку слайдером на экране планшета нужно пройти прямо на экране. С `-InstallPadFont` ставится и PadFont.
 5. **Необязательные настройки ADB** (с подтверждением Y/N): роль ассистента Google (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + чтение экрана (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **отключение Breeno** (`pm disable-user --user 0 com.heytap.speechassist` — без удаления, только если вы хотите), разрешение **уведомлений** PadCTS (`POST_NOTIFICATIONS`) и **белый список батареи** (`deviceidle whitelist`). Системные настройки оптимизации ColorOS (`safecenter_system_optimization`) не меняются.
-6. Печатает **итоговую таблицу PASS / FAIL / SKIP / UNKNOWN**: `ADB · Подключение устройства · Приложение Google · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Роль ассистента Google · Breeno отключён · Уведомления / батарея`.
+6. Печатает **итоговую таблицу PASS / FAIL / SKIP / UNKNOWN**: `ADB · Подключение устройства · Приложение Google · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Роль ассистента Google · Breeno отключён · Уведомления / батарея`.
 7. Удаляет временную папку и выводит **4 шага, которые нужно нажать на планшете**.
 
 **Язык вывода**: автоматически определяется по языку интерфейса ПК (`(Get-UICulture).TwoLetterISOLanguageName`), поддерживаются **한국어 · English · 中文 · 日本語 · Русский · ไทย** (для остальных — English). Чтобы задать язык:
@@ -106,7 +106,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 Настройки → О планшете → 7 раз нажмите «Номер сборки», чтобы включить «Для разработчиков», затем включите отладку по USB (или по беспроводной сети). Установите приложение Google и войдите в аккаунт.
 
 ### Шаг 2 · Установка приложений
-Установите Shizuku, KernelSU v3.3.1, Shark-en (последний) и PadCTS. Если появится предупреждение безопасности ColorOS или проверка слайдером, просто пройдите её. **Не устанавливайте Zygisk Next · Vector · Ember.**
+Установите Shizuku, KernelSU v3.3.1, Shark-en v2.6.1 и PadCTS. Если на экране планшета появится предупреждение безопасности ColorOS или проверка слайдером, пройдите её прямо на экране. **Не устанавливайте Zygisk Next · Vector · Ember.**
 
 ### Шаг 3 · Временный root (Shark-en → KernelSU)
 Запустите Shizuku, убедитесь, что Shark-en показывает Shizuku подключён (authorized), выберите Root manager — KernelSU и нажмите **[One-click root]**. Когда в журнале появится `DONE` и менеджер KernelSU станет активным, готово. При неудаче **не нажимайте подряд в той же загрузке**: перезагрузите планшет и попробуйте ещё раз один раз.
