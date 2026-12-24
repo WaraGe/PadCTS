@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.4** (실기기 검증 전 prerelease · 6개 언어 전환 잔여 수정 패치)
+버전: **v0.2.5** (실기기 검증 전 prerelease · 테마 전환 시 스크롤 위치 유지 패치)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → **`v0.2.4`(18)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → **`v0.2.5`(19)**.
 
 ---
 
@@ -125,7 +125,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 820체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 823체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -134,9 +134,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.4.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.4.apk
-zipalign -c 4 PadCTS-0.2.4.apk
+  --out PadCTS-0.2.5.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.5.apk
+zipalign -c 4 PadCTS-0.2.5.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -159,6 +159,13 @@ zipalign -c 4 PadCTS-0.2.4.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.5)
+
+- **테마 전환 시 스크롤 위치 유지** 패치 빌드: `dev.warage.padcts` v0.2.5 (versionCode 19), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **테마 버튼(`recreate()`) 뒤 스크롤이 맨 위로 돌아가던 문제**: `onCreate()` → 첫 `render()` 직후 `refreshStatus()`가 두 번째 `render()`를 동기 실행해 아직 레이아웃 전(높이 0)인 첫 `ScrollView`의 `getScrollY()`(0)를 읽었고 저장·복원 코드도 없었음 → `currentScrollY()`(레이아웃된 `ScrollView`는 라이브 오프셋, 그 전에는 `pendingScrollY`), `onSaveInstanceState`/상태 복원의 `scrollY`, `render()`의 `pendingScrollY = oldY` 유지와 `target == scroll` 가드(오래된 `post`가 새 `ScrollView`를 옮기지 않음) 추가 — PadFont v0.2.2와 같은 방식
+- 테스트: JVM 820 → **823체크**(`currentScrollY()` 분기·`scrollY` 저장/복원·`render()` `pendingScrollY = oldY`·`target == scroll` 가드·테마 `recreate()` 경로·매니페스트 0.2.5/19), `padcts.sh` 80체크, CI 도우미 38체크 그대로
+- 알려진 미검증: OPD2515 실기기에서 테마 전환 뒤 스크롤 위치 유지·최대치 보정 확인
 
 ## 변경점 (v0.2.4)
 

@@ -1738,6 +1738,22 @@ public final class PadCtsTest {
             && mainSrc.contains("if (!before.equals(Lang.language())) relocalize();")
             && mainSrc.contains("private void relocalize() {")
             && mainSrc.contains("Lang.setLanguage(Lang.resolve(normalized, Languages.deviceLocale(this)));\n    relocalize();"));
+    // v0.2.5: the theme toggle calls recreate(); onCreate() renders and then refreshStatus() renders
+    // again before the first ScrollView is ever laid out, so the offset must be saved/restored like
+    // PadFont v0.2.2 or the screen jumps back to the top after switching the theme.
+    ok("scroll position survives recreate (theme toggle) instead of jumping to top",
+        mainSrc.contains("out.putInt(\"scrollY\", currentScrollY());")
+            && mainSrc.contains("pendingScrollY = state.getInt(\"scrollY\", 0);")
+            && mainSrc.contains("private int currentScrollY() {")
+            && mainSrc.contains("if (scroll != null && scroll.getHeight() > 0) return scroll.getScrollY();")
+            && mainSrc.contains("return pendingScrollY;"));
+    ok("render() keeps the restored offset across onCreate's second render before layout and drops a stale posted scrollTo",
+        mainSrc.contains("  private void render() {\n    int oldY = currentScrollY();\n    pendingScrollY = oldY;")
+            && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);")
+            && !mainSrc.contains("pendingScrollY = 0;")
+            && !mainSrc.contains("scroll.post(() -> scroll.scrollTo(0, oldY));"));
+    ok("theme toggle is the recreate path this offset restore covers",
+        mainSrc.contains("ThemePreference.setDark(this, !dark);\n              recreate();"));
     Lang.setLanguage("en");
     eq("event key resolves to the active language", "Bottom-bar long press detected → Circle to Search",
         Lang.t("watch_event_bar"));
@@ -1795,8 +1811,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.4", manifest.contains("android:versionName=\"0.2.4\""));
-    ok("manifest versionCode 18", manifest.contains("android:versionCode=\"18\""));
+    ok("manifest versionName 0.2.5", manifest.contains("android:versionName=\"0.2.5\""));
+    ok("manifest versionCode 19", manifest.contains("android:versionCode=\"19\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
