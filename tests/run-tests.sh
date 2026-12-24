@@ -24,6 +24,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/WarmClient.java \
   src/dev/warage/padcts/StatusCheck.java \
   src/dev/warage/padcts/IconChoice.java \
+  src/dev/warage/padcts/GuideLinks.java \
   src/dev/warage/padcts/Lang.java \
   tests/dev/warage/padcts/PadCtsTest.java
 
@@ -35,6 +36,9 @@ sh tests/padcts-sh-test.sh
 
 echo "== Running CI helper tests =="
 sh tests/ci-test.sh
+
+echo "== Running setup script tests =="
+sh tests/setup-scripts-test.sh
 
 echo ""
 echo "ALL TESTS PASSED"

@@ -4,163 +4,235 @@
 
 <img src="icon.png" width="108" align="right" alt="ไอคอน PadCTS" style="border-radius:24px;">
 
-แอป Android ขนาดเล็กที่ **เปิด Circle to Search และ Gemini บน OPPO Pad Mini (OPD2515 · ColorOS 17) ด้วย root ชั่วคราว (`su`) เท่านั้น**
+แอป Android น้ำหนักเบาที่เรียก **Circle to Search และ Gemini บน OPPO Pad Mini (OPD2515 · ColorOS 17) ด้วย root ชั่วคราว (`su`) เท่านั้น**
 
-- **ไม่มี Xposed, Vector, Zygisk หรือฮุกตัวเรียกใช้** — ฮุกภายใน `system_server` (Vector/Zygisk) ทำให้แท็บเล็ตนี้รีบูตแบบซอฟต์ด้วย `oplus.fg` `DeadObjectException` PadCTS ตัดโค้ดกลุ่มนั้นออกทั้งหมด
-- **สิทธิ์น้อยที่สุด** — ไม่มี `INTERNET`, `READ_LOGS`, `WRITE_SECURE_SETTINGS` หรือสิทธิ์การช่วยการเข้าถึง ใช้เพียง 3 สิทธิ์สำหรับตัวเฝ้าดูบันทึก Breeno ที่เลือกได้: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` root ใช้เฉพาะการรันคำสั่ง `su -c`
-- **ไทล์การตั้งค่าด่วน 2 แบบ** — `Circle to Search (CTS)` และ `Gemini` เมื่อแตะ แผงจะยุบก่อนแล้วจึงเรียกใช้
-- **ตั้งค่าในคลิกเดียวและคืนค่าต้นฉบับ** — ตั้ง Google เป็นผู้ช่วยเริ่มต้น เปิด/ปิดการอ่านหน้าจอ (Assistant can see the screen) ปิด/เปิด Breeno อีกครั้ง และตรวจสอบ HeyTap App Market แบบอ่านอย่างเดียว ค่าเดิมจะถูกสำรองไปที่ `/data/adb/padcts/backup.env` ก่อนเปลี่ยนแปลงครั้งแรก
-- **ตัวเฝ้าดูบันทึก Breeno (ไม่บังคับ · ปิดโดยค่าเริ่มต้น)** — อ่าน `logcat -b system` ผ่าน `su` และตรวจจับการกดแถบด้านล่างค้าง (เมื่อ Breeno ปิดใช้งาน) และการกดปุ่มเปิดปิดค้าง เพื่อเรียก CTS / Gemini **ไม่ต้องอนุมัติ ADB `READ_LOGS` ซ้ำ** ปิดได้ทันทีจากการแจ้งเตือน เมื่อเปิดตัวเฝ้าดู **ตัวช่วยอุ่นเครื่องที่ทำงานอยู่** (`padcts.sh warm`, `app_process` เดียว) จะถือ binder ของ `IVoiceInteractionManagerService` ไว้ล่วงหน้า จึงเรียกได้ด้วยข้อความเดียวในไปป์เมื่อตรวจพบ (ปิดอย่างสะอาดด้วย EOF ของไปป์ + ตรวจ `warm.pid` เมื่อหยุดหรือเปลี่ยนรุ่น)
-- **สลับซ่อนจากแอปล่าสุด (ปิดโดยค่าเริ่มต้น)** — ซ่อนเฉพาะงานของหน้านี้ด้วย `ActivityManager.getAppTasks()` → `AppTask.setExcludeFromRecents` ไม่ใช้ root หรือฮุก และไม่แตะงานของตัวกระโดดไทล์ (`TriggerActivity`)
-- **ไอคอนแอป 5 แบบให้เลือก (v0.2.1)** — แตะ **อำพัน, คราม, ออโรรา, ไทเทเนียม, ม่วง** ใน카드 `ICON` แล้ว PadCTS จะสลับ `<activity-alias>` ทั้ง 5 ด้วย `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)` เปิดนามแฝงที่เลือกก่อนแล้วปิดอีก 4 ตัว และบันทึกตัวเลือกใน `ui` SharedPreferences (`icon`)
-- **6 ภาษา (v0.2.2)** — UI ทั้งหมดรองรับ **한국어 · English · 中文 · 日本語 · Русский · ไทย** การ์ด `LANGUAGE · 언어` มี `อัตโนมัติ (ภาษาของอุปกรณ์)` และแต่ละภาษาด้วยชื่อภาษาของตนเอง อัตโนมัติจะตามภาษาของอุปกรณ์ `zh-CN`/`zh-TW`/`zh` จับคู่เป็นภาษาจีน และ**ภาษาที่ไม่รองรับทั้งหมดจะแสดงเป็น English** เมื่อแตะจะบันทึกใน SharedPreferences และมีผลทันที โดยมีตัวกัน `busy`/`triggering`/`watchBusy`
-- **รายการตรวจ STATUS แบบโต้ตอบ (v0.2)** — ป้าย `พร้อม N/7` และ 9 รายการ (root ชั่วคราว, สิทธิ์การแจ้งเตือน, แอป Google, ผู้ช่วยเริ่มต้น, การอ่านหน้าจอ, Breeno, HeyTap App Market, ตัวเฝ้าดูบันทึก Breeno, การเรียกเร็ว) แตะรายการเพื่อตรวจเฉพาะรายการนั้น แสดงผลลัพธ์และวิธีแก้ (ขอสิทธิ์, การตั้งค่าการแจ้งเตือน, ข้อมูลแอป, คำแนะนำ Shark-en/KernelSU)
-- **เวลาเรียก + เส้นทาง (v0.2)** — ผลลัพธ์ ทอสต์ และบันทึกล่าสุดแสดงเวลาเรียกจริงและเส้นทาง (`การเรียกเร็ว` / `การเรียกปกติ` / `สำรอง`) เช่น `เรียก Gemini สำเร็จ · 12ms (การเรียกเร็ว)`
+- **ไม่มี Xposed, Vector, Zygisk หรือฮุกตัวเรียกใช้** — ฮุกใน `system_server` (Vector/Zygisk) ทำให้แท็บเล็ตนี้เกิด crash `oplus.fg` `DeadObjectException` และรีบูตแบบซอฟต์รีบูต PadCTS ตัดโค้ดกลุ่มนั้นออกทั้งหมด
+- **สิทธิ์น้อยที่สุด** — ไม่มี `INTERNET`, `READ_LOGS`, `WRITE_SECURE_SETTINGS` หรือสิทธิ์การเข้าถึง ขอเพียง 3 สิทธิ์สำหรับตัวเฝ้าดูบันทึก Breeno (ไม่บังคับ): `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` และใช้ root เฉพาะสั่ง `su -c` เท่านั้น
+- **ไทล์การตั้งค่าด่วน 2 แบบ** — `Circle to Search (CTS)` และ `Gemini` แตะแล้วแผงจะยุบก่อนแล้วจึงเรียกใช้
+- **ตั้งค่าคลิกเดียวและคืนค่าต้นฉบับ** — ตั้ง Google เป็นผู้ช่วยเริ่มต้น เปิด/ปิดการอ่านหน้าจอ (Assistant can see the screen) ปิด/เปิด Breeno ตรวจ HeyTap App Market แบบอ่านอย่างเดียว ค่าเดิมจะถูกสำรองไว้ที่ `/data/adb/padcts/backup.env` ก่อนเปลี่ยนครั้งแรก
+- **ตัวเฝ้าดูบันทึก Breeno (ไม่บังคับ ปิดโดยค่าเริ่มต้น)** — อ่าน `logcat -b system` ผ่าน `su` เพื่อตรวจจับการกดแถบด้านล่างค้าง (ต้องปิด Breeno) และการกดปุ่มเปิดปิดค้าง แล้วเรียก CTS / Gemini ขณะเปิดตัวเฝ้าดู **ตัวช่วยอุ่นเครื่องที่ทำงานอยู่** จะผูก `IVoiceInteractionManagerService` ไว้ล่วงหน้า
+- **สวิตช์ซ่อนจากแอปล่าสุด (ปิดโดยค่าเริ่มต้น)** — ซ่อนเฉพาะงานของหน้านี้ ไม่ต้องใช้ root หรือฮุก
+- **ไอคอนแอป 5 แบบ (v0.2.1)** — Amber, Indigo, Aurora, Titanium, Violet ผ่าน `<activity-alias>` และ `DONT_KILL_APP`
+- **6 ภาษา (v0.2.2)** — 한국어 · English · 中文 · 日本語 · Русский · ไทย ตามภาษาของอุปกรณ์อัตโนมัติ (`zh-CN`/`zh-TW` → จีน) ภาษาอื่นใช้ English
+- **รายการตรวจ STATUS แบบแตะได้ (v0.2)** — ป้าย `N/7 พร้อม`, 9 รายการแตะเพื่อตรวจซ้ำพร้อมคำแนะนำวิธีแก้
+- **คู่มือละเอียดในแอป + สคริปต์ ADB คลิกเดียว (v0.2.9)** — การ์ด GUIDE มีภาพรวม ข้อแตกต่างจาก Ember ปุ่มลิงก์ 10 ปุ่ม คู่มือ 6 ขั้น FAQ และคำสั่ง PowerShell/CMD บน PC (ADB) พร้อมปุ่มคัดลอก `tools/setup-windows.ps1` จะติดตั้ง ADB (หากไม่มี) และ APK ที่ต้องใช้ ตรวจแอป Google เสนอการตั้งค่า ADB ปลอดภัยหลังยืนยัน และแสดงตารางสรุป PASS/FAIL/SKIP/UNKNOWN
 
-เวอร์ชัน: **v0.2.8** (พรีรีลิสก่อนตรวจสอบบนอุปกรณ์จริง · คงข้อความแจ้งเมื่อสลับธีมซ้ำ + แก้การตัดสินการหยุดตัวเฝ้าดูซ้ำ)
+เวอร์ชัน: **v0.2.9** (พรีรีลิสต์ก่อนตรวจบนอุปกรณ์จริง · คู่มือละเอียดสำหรับมือใหม่ + ปุ่มลิงก์ + สคริปต์ ADB คลิกเดียว)
+
+---
+
+## ต่างจาก Ember หรือ OPD2515_CST อย่างไร?
+
+| | **PadCTS (แอปนี้)** | Ember (+ Zygisk Next · Vector) | OPD2515_CST (ไม่ต้อง root) |
+|---|---|---|---|
+| ต้องใช้ root ชั่วคราว | ✅ Shark-en + KernelSU v3.3.1 | ✅ Shark-en + KernelSU v3.3.1 | ❌ ไม่ต้อง |
+| ฮุก system_server / ตัวเรียกใช้ | **❌ ไม่มี (0 ฮุก)** | ✅ Zygisk Next · Vector · ฮุกตัวเรียกใช้ Ember | ❌ ไม่มี (การดีบักไร้สาย + การเข้าถึง) |
+| กดแถบด้านล่างค้าง | ตรวจจับจากบันทึก Breeno (ต้องปิด Breeno) | ฮุกตัวเรียกใช้ดักโดยตรง | บริการการเข้าถึง |
+| กดปุ่มเปิดปิดค้าง | ตรวจจับจากบันทึกปุ่มเปิดปิด | ฮุกตัวเรียกใช้ | บริการการเข้าถึง |
+| ความเสี่ยง crash | ต่ำ (ใช้ `su` เท่านั้น 0 ฮุก) | บนแท็บเล็ตนี้ทำให้ system_server DeadObjectException รีบูตแบบซอฟต์ | ต่ำ |
+| การเรียก CTS / Gemini | `su` → เรียก showSessionFromSession โดยตรง + ตัวช่วยอุ่นเครื่องที่ทำงานอยู่ | ฮุก + Vector | การดีบักไร้สาย + การเข้าถึง |
+| สิทธิ์ที่ใช้ | 3 (การแจ้งเตือน / foreground service) · ไม่มี `INTERNET` | หลายอย่าง + โมดูล | การเข้าถึง การแจ้งเตือน ฯลฯ |
+
+> Ember ใส่ Zygisk Next · Vector · ฮุกตัวเรียกใช้ Ember ลงใน `system_server` และตัวเรียกใช้เพื่อดักการกดแถบด้านล่างค้าง แต่บนแท็บเล็ตนี้วิธีนั้นทำให้เกิด `system_server DeadObjectException (oplus.fg)` และรีบูตแบบซอฟต์รีบูต **PadCTS ตัดโค้ดกลุ่มนั้นออกทั้งหมด แล้วใช้ `su` (KernelSU) กับการตรวจจับบันทึก Breeno/ปุ่มเปิดปิดอย่างปลอดภัยเพื่อเรียก CTS และ Gemini โดยตรง** จึงลดความกังวลเรื่องฮุกตัวเรียกใช้พังได้มาก
+>
+> **ไม่ต้องใช้ Zygisk Next · Vector · Ember ฮุกเลย** ข้ามขั้นตอนเหล่านั้นในคู่มือ DCInside ต้นฉบับสำหรับ PadCTS ได้
+
+---
+
+## สิ่งที่ต้องเตรียม (ลิงก์ทางการ)
+
+| รายการ | จำเป็น | ดาวน์โหลด / ลิงก์ | หมายเหตุ |
+|---|---|---|---|
+| แอป Google | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | ติดตั้งและลงชื่อเข้าใช้ CTS และ Gemini ถูกเรียกผ่านแอปนี้ |
+| Shizuku | ✅ | [GitHub ล่าสุด](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en ต้องใช้ตอนทำ root |
+| KernelSU | ✅ | [v3.3.1 ล็อกเวอร์ชัน](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **อย่าอัปเดตเป็น v3.3.2 ขึ้นไป** (LKM เคอร์เนลไม่ตรงอาจทำให้ Soft Reboot ใช้ไม่ได้) |
+| Shark-en (root ชั่วคราว) | ✅ | [ล่าสุด](https://github.com/kpgc10kai/Shark-en/releases/latest) | เวอร์ชันที่ยืนยันในคู่มือ DCInside: v2.6.1 |
+| PadCTS | ✅ | [รีลิสต์ล่าสุด](https://github.com/WaraGe/PadCTS/releases/latest) | แอปนี้ |
+| PadFont (แอปคู่หู) | ไม่บังคับ | [ล่าสุด](https://github.com/WaraGe/PadFont/releases/latest) | เมื่อต้องการเปลี่ยนฟอนต์ระบบ |
+| OPD2515_CST | ไม่บังคับ | [GitHub](https://github.com/JngVedere/OPD2515_CST) | ทางเลือกที่ไม่ต้อง root |
+| คู่มือต้นฉบับ | — | [คู่มือ DCInside](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB | เมื่อใช้ PC | [platform-tools ทางการของ Google](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | สคริปต์คลิกเดียวจะดาวน์โหลดให้เอง |
+
+---
+
+## ติดตั้งใน 1 นาที: ADB คลิกเดียวบน PC (Windows)
+
+เชื่อมต่อแท็บเล็ตกับ PC **ผ่าน USB** เปิด **การดีบัก USB** แล้วรันคำสั่งหนึ่งบรรทัดด้านล่าง
+
+**PowerShell 5.1+ (แนะนำ)**
+
+```powershell
+irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
+```
+
+**พรอมต์คำสั่ง Windows (CMD)**
+
+```cmd
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
+```
+
+สิ่งที่สคริปต์ทำ:
+
+1. หากไม่มี `adb` จะดาวน์โหลด `platform-tools-latest-windows.zip` ทางการของ Google และแตกไฟล์ไปที่ `%LOCALAPPDATA%\PadTools\platform-tools`
+2. รออุปกรณ์ด้วย `adb devices` หากเป็น `unauthorized` จะแนะนำหน้าต่าง [อนุญาตการดีบัก USB] บนแท็บเล็ต
+3. ตรวจสอบ **แอป Google** (`com.google.android.googlequicksearchbox`) หากไม่มีจะเปิด Play Store บนแท็บเล็ต (`market://details?id=…`) ให้อัตโนมัติและรอการติดตั้ง
+4. ใช้ GitHub REST API ดาวน์โหลดและ `adb install -r` **KernelSU v3.3.1** (แท็กที่ล็อก), **Shizuku ล่าสุด**, **Shark-en ล่าสุด**, **PadCTS ล่าสุด** (รวมพรีรีลิสต์ผ่าน `/releases?per_page=5`) ใส่ `-InstallPadFont` เพื่อติดตั้ง PadFont ด้วย
+5. **การตั้งค่า ADB แบบเลือกได้** (ถาม Y/N): บทบาทผู้ช่วย Google (`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + การอ่านหน้าจอ (`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **ปิดใช้งาน Breeno** (`pm disable-user --user 0 com.heytap.speechassist` — ไม่ถอนการติดตั้ง ทำเฉพาะเมื่อต้องการ), สิทธิ์**การแจ้งเตือน** (`POST_NOTIFICATIONS`) และ**ไวต์ลิสต์แบตเตอรี่** (`deviceidle whitelist`) ของ PadCTS สคริปต์ไม่เปลี่ยนการปรับแต่งระดับระบบของ ColorOS (`safecenter_system_optimization`)
+6. แสดง**ตารางสรุป PASS / FAIL / SKIP / UNKNOWN**: `ADB · การเชื่อมต่ออุปกรณ์ · แอป Google · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · บทบาทผู้ช่วย Google · ปิดใช้งาน Breeno · การแจ้งเตือน / แบตเตอรี่`
+7. ลบโฟลเดอร์ชั่วคราวและแสดง **4 ขั้นตอนที่ต้องแตะบนแท็บเล็ตเอง**
+
+**ภาษาที่แสดง**: ตรวจภาษาของ PC (`(Get-UICulture).TwoLetterISOLanguageName`) โดยอัตโนมัติและแสดงเป็น **한국어 · English · 中文 · 日本語 · Русский · ไทย** (ภาษาอื่นใช้ English) หากต้องการล็อกภาษา:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang th
+```
+
+**ตัวเลือก**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant` (ข้ามคำถามแรกเข้าสู่การตั้งค่าแบบเลือกได้) · `-SkipConfigure` · `-Yes` · `-DryRun` (แสดงแผนโดยไม่ดาวน์โหลดหรือติดตั้ง)
+
+> ⚠️ **ด้วยความปลอดภัยของ Android หน้าต่างอนุญาตการดีบัก USB การเริ่ม Shizuku การกด [One-click root] ใน Shark-en และการอนุญาตซูเปอร์ยูสเซอร์ของ KernelSU ต้องแตะบนแท็บเล็ตเอง** สคริปต์ช่วยอัตโนมัติเพียงการติดตั้งแอปและการตั้งค่า ADB ปลอดภัยที่คุณยืนยัน
+> หากพบลายเซ็นขัดกัน (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) ให้ถอนการติดตั้งแอปเดิม (`adb uninstall <แพ็กเกจ>`) แล้วรันใหม่ ข้อมูลของแอปนั้นจะถูกลบ
+
+### สคริปต์ Unix (macOS/Linux) แบบง่าย
+
+`tools/setup-unix.sh` (ต้องมี curl, unzip, python3) ทำงานลำดับเดียวกันจากเทอร์มินัล: `bash tools/setup-unix.sh --lang th`
+
+---
+
+## ติดตั้งเอง — ทำตามทีละขั้นบนแท็บเล็ต
+
+> มือใหม่ก็ทำตามลำดับได้ เนื้อหาเดียวกันอยู่ในการ์ด **GUIDE · คู่มือละเอียดสำหรับมือใหม่** ในแอป และปุ่มลิงก์จะเปิดหน้าทางการในเบราว์เซอร์
+
+### ขั้นที่ 1 · เตรียมพร้อม
+การตั้งค่า → เกี่ยวกับแท็บเล็ต → แตะหมายเลขบิลด์ 7 ครั้งเพื่อเปิดตัวเลือกนักพัฒนา จากนั้นเปิดการดีบัก USB (หรือการดีบักไร้สาย) ติดตั้งแอป Google และลงชื่อเข้าใช้
+
+### ขั้นที่ 2 · ติดตั้งแอป
+ติดตั้ง Shizuku, KernelSU v3.3.1, Shark-en (ล่าสุด) และ PadCTS หากมีคำเตือนความปลอดภัยของ ColorOS หรือการยืนยันแบบเลื่อน ให้ผ่านไปตามปกติ **ไม่ต้องติดตั้ง Zygisk Next · Vector · Ember**
+
+### ขั้นที่ 3 · root ชั่วคราว (Shark-en → KernelSU)
+เปิด Shizuku ตรวจใน Shark-en ว่าเชื่อมต่อ Shizuku (authorized) แล้วเลือก Root manager เป็น KernelSU และแตะ **[One-click root]** เมื่อบันทึกขึ้น `DONE` และตัวจัดการ KernelSU ใช้งานได้ก็เสร็จ หากล้มเหลว **อย่ากดซ้ำในการบูตเดียวกัน** ให้รีบูตแล้วลองใหม่อีกครั้งเดียว
+
+### ขั้นที่ 4 · อนุญาต PadCTS เป็นซูเปอร์ยูสเซอร์
+อนุญาต PadCTS ในแท็บ **[ซูเปอร์ยูสเซอร์]** ของตัวจัดการ KernelSU เมื่อการ์ด STATUS ของ PadCTS แสดง `root ชั่วคราว (su)` เป็น**อนุญาตแล้ว** ก็พร้อมใช้งาน
+
+### ขั้นที่ 5 · ตั้งค่าและทดสอบ PadCTS
+ใน SETUP กด **[ตั้ง Google เป็นผู้ช่วยเริ่มต้น]** และ **[เปิดการอ่านหน้าจอ]** แล้วอนุญาตการแจ้งเตือน หากจะใช้การกดแถบด้านล่างและปุ่มเปิดปิดค้าง ให้กด **[ปิดใช้งาน Breeno]** แล้วเปิด **ตัวเฝ้าดูบันทึก Breeno** ใน TRIGGERS (ไม่บังคับ) ทดสอบด้วย **[ทดสอบ Circle to Search]**, **[ทดสอบ Gemini]** และไทล์การตั้งค่าด่วน ('Circle to Search (CTS)', 'Gemini')
+
+### ขั้นที่ 6 · หลังรีบูตเต็มรูปแบบ
+root ชั่วคราวจะหลุดเมื่อรีบูตเต็มรูปแบบ แอปและการตั้งค่ายังอยู่ครบ เพียงทำ root ชั่วคราวด้วย Shark-en อีกครั้งและอนุญาต PadCTS ใน KernelSU ก็ใช้ต่อได้ทันที เมื่อเปลี่ยนการตั้งค่าให้ใช้ **Soft Reboot** แทนการรีบูตปกติ
+
+---
+
+## คำถามที่พบบ่อย · ข้อควรระวัง
+
+- **อย่าอัปเดต KernelSU เป็น v3.3.2 ขึ้นไป** เวอร์ชัน LKM ของเคอร์เนลอาจไม่ตรงและ Soft Reboot อาจไม่ทำงาน แนะนำให้ใช้ v3.3.1 ต่อไป
+- **การที่ Breeno ถูกปิดใช้งานเป็นเรื่องปกติ** ต้องปิดใช้งาน Breeno เพื่อให้ยังมีบันทึกสำหรับตรวจจับการกดแถบด้านล่างค้าง อย่าถอนการติดตั้ง ให้ปิดใช้งานเท่านั้น
+- **การรีบูตเต็มรูปแบบจะปิดทั้ง root และตัวเฝ้าดูบันทึก** ให้ทำ root ชั่วคราวด้วย Shark-en อีกครั้ง เปิด PadCTS แล้วเปิดตัวเฝ้าดูบันทึก Breeno ใหม่
+- **ซ่อนจากแอปล่าสุด** — เปิดสวิตช์ในการ์ด RECENTS มีผลเฉพาะงานของหน้านี้ ไทล์ยังทำงานตามเดิม
+- **ไม่อยากใช้ root?** ดูทางเลือกที่ไม่ต้อง root [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST)
+- **หากเปิดแอปเฝ้าดูอื่น (เช่น OpdCTS) พร้อมกัน** การทำงานเดียวกันอาจถูกเรียกสองครั้ง ให้เปิดเพียงตัวเดียว
+- **ตัวเฝ้าดูและไทล์ทำงานได้เฉพาะเมื่อหน้าจอเปิดและปลดล็อกแล้ว**
+- **หากตัวเฝ้าดูหยุดในเบื้องหลัง** ให้ตรวจสอบการปรับแบตเตอรี่/เปิดอัตโนมัติของ PadCTS บนแท็บเล็ต สคริปต์คลิกเดียวไม่เปลี่ยนการตั้งค่าการปรับแต่งระดับระบบของ ColorOS
+
+---
+
+## สิทธิ์ · ความปลอดภัย
+
+- ขอเพียง **3 สิทธิ์**: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`
+- **ไม่มีสิทธิ์ `INTERNET`** ลิงก์และปุ่มดาวน์โหลดใน GUIDE เปิดเบราว์เซอร์ภายนอกด้วย `Intent.ACTION_VIEW` เท่านั้น แอปไม่ดาวน์โหลดเอง และไม่มี `READ_LOGS`, `WRITE_SECURE_SETTINGS` หรือสิทธิ์การเข้าถึง
+- **ใช้ `su` เท่านั้น · 0 ฮุก** ไม่ใช้ Xposed, Vector, Zygisk หรือฮุกตัวเรียกใช้เลย ใช้ root เฉพาะสั่ง `su -c`
+- ไม่บันทึกหรือส่งเนื้อหาบันทึกใด ๆ ออกไป ประมวลผลเฉพาะชนิดเหตุการณ์แบบมีโครงสร้าง
+
+---
+
+## ใช้ร่วมกับ PadFont
+
+แอปนี้จับคู่กับ [PadFont](https://github.com/WaraGe/PadFont/releases/latest): ฟอนต์ใช้ PadFont ส่วน Circle to Search และ Gemini ใช้ PadCTS บน `su` เดียวกัน (KernelSU v3.3.1) ใส่ `-InstallPadFont` ในสคริปต์คลิกเดียวเพื่อติดตั้ง PadFont ด้วย
 
 ---
 
 ## ข้อจำกัดตามจริง
 
-> **หากไม่มีฮุก Vector ระบบจะไม่อนุญาตให้ดักจับการกดแถบ gesture ด้านล่างค้างและปุ่มเปิดปิดฮาร์ดแวร์ PadCTS จึงใช้ไทล์การตั้งค่าด่วน การแตะครั้งเดียว และตัวเฝ้าดูบันทึก Breeno แทนอย่างปลอดภัย**
+> **หากไม่มีฮุก Vector ระบบจะไม่อนุญาตให้ดักการกดแถบ gesture ด้านล่างค้างและปุ่มเปิดปิดฮาร์ดแวร์ จึงใช้ไทล์การตั้งค่าด่วน การแตะครั้งเดียว และตัวเฝ้าดูบันทึก Breeno แทนอย่างปลอดภัย**
 
-- ฮุก "กดแถบ gesture ค้าง" / "ดักจับปุ่มเปิดปิด" จริงต้องให้ Vector/Zygisk ทำงานใน `system_server` / `com.android.launcher` PadCTS ไม่ใช้วิธีนั้น
-- แทนที่ด้วย 3 เส้นทางปลอดภัย: (1) ไทล์การตั้งค่าด่วน, (2) ปุ่มทดสอบในแอป, (3) ตัวเฝ้าดูบันทึกผ่าน `su` (รูปแบบบันทึกระบบที่เหลือเมื่อ Breeno ปิดใช้งาน)
-- 🔴 **บิลด์นี้ยังไม่ได้ตรวจสอบบนอุปกรณ์ OPD2515 · ColorOS 17 จริง** การเรียกโดยตรง (`showSessionFromSession`) และรูปแบบบันทึกอ้างอิงจากสิ่งที่ [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) สังเกตบน OPD2515 พฤติกรรมจริงในแอปนี้ต้องตรวจสอบบนอุปกรณ์
+- ฮุก "กดแถบ gesture ค้าง" / "ดักปุ่มเปิดปิดฮาร์ดแวร์" จริงต้องให้ Vector/Zygisk ทำงานใน `system_server` / `com.android.launcher` ซึ่ง PadCTS ไม่ใช้วิธีนั้น
+- แทนด้วย 3 เส้นทางปลอดภัย: (1) ไทล์การตั้งค่าด่วน (2) ปุ่มทดสอบในแอป (3) ตัวเฝ้าดูบันทึกผ่าน `su` (รูปแบบบันทึกระบบที่เหลืออยู่ขณะปิด Breeno)
+- 🔴 **บิลด์นี้ยังไม่ได้ตรวจสอบบนอุปกรณ์ OPD2515 · ColorOS 17 จริง** การเรียกโดยตรง (`showSessionFromSession`) และรูปแบบบันทึกอ้างอิงจากการสังเกตของ [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) บน OPD2515 พฤติกรรมจริงในแอปนี้ต้องตรวจสอบบนอุปกรณ์
 
 ---
 
-## วิธีใช้ (3 ขั้นตอน)
-
-1. ทำ root ชั่วคราวด้วย **Shark-en v2.6.1** และอนุญาตคำขอ `su` ของ PadCTS ใน **KernelSU v3.3.1**
-2. ใน **SETUP** กด **[ตั้ง Google เป็นผู้ช่วยเริ่มต้น]** → **[เปิดการอ่านหน้าจอ]** หากจะใช้ตัวเฝ้าดูบันทึก ให้กด **[ปิดใช้งาน Breeno]** ด้วย (ค่าเดิมจะสำรองอัตโนมัติ)
-3. ใน **TRIGGERS** ทดสอบ **[ทดสอบ Circle to Search]** และ **[ทดสอบ Gemini]** แล้วเพิ่มไทล์ **'Circle to Search (CTS)'** และ **'Gemini'** ในการแก้ไขแผงการแจ้งเตือน
-
-> ⚠️ ตัวเฝ้าดูและไทล์ทำงานเฉพาะเมื่อหน้าจอเปิดและปลดล็อกแล้ว (บนหน้าจอล็อกจะขอบปลดล็อกก่อน)
-
-### โครงสร้างหน้าจอ
+## โครงสร้างหน้าจอ
 
 | การ์ด | เนื้อหา |
 |---|---|
 | Header | `PadCTS` · สลับธีมมืด/สว่าง · รีเฟรชสถานะ |
-| STATUS · สถานะปัจจุบัน | ป้าย `พร้อม N/7` · แตะรายการเพื่อตรวจซ้ำทันที + ผลลัพธ์ + วิธีแก้ |
-| SETUP · ตั้งค่าในคลิกเดียวและคืนค่าต้นฉบับ | ตั้ง Google เป็นผู้ช่วยเริ่มต้น · เปิด/ปิดการอ่านหน้าจอ · เปิดใช้งานแอป Google (เมื่อจำเป็น) · ปิด/เปิด Breeno · คืนค่าต้นฉบับ |
-| TRIGGERS · เรียกใช้แตะครั้งเดียว | ทดสอบ Circle to Search · ทดสอบ Gemini (บันทึกทีละขั้น + **เวลา/เส้นทาง**) · คำแนะนำไทล์ · เปิด/ปิดตัวเฝ้าดูบันทึก Breeno |
-| RECENTS · ซ่อนจากแอปล่าสุด | สวิตช์ซ่อนจากแอปล่าสุด (ปิดโดยค่าเริ่มต้น) · คำแนะนำ |
-| ICON · ไอคอนแอป | ตัวอย่าง 5 แบบ (อำพัน·คราม·ออโรรา·ไทเทเนียม·ม่วง) · กรอบ/เครื่องหมายถูกของที่เลือก · หมายเหตุการหน่วงของตัวเรียกใช้ |
-| LANGUAGE · ภาษา | อัตโนมัติ (ภาษาของอุปกรณ์) · 한국어 · English · 中文 · 日本語 · Русский · ไทย — แตะเพื่อบันทึกและมีผลทันที |
-| GUIDE | 3 ขั้นตอน root ชั่วคราว Shark-en · ข้อจำกัดตามจริง · คำเตือนก่อนตรวจสอบ · หัวข้อ "เรื่องน่ารู้" แบบยุบได้ |
+| STATUS · สถานะปัจจุบัน | ป้าย `N/7 พร้อม` · แตะเพื่อตรวจซ้ำรายการ + ผลลัพธ์ + วิธีแก้ · root ชั่วคราว (su) · สิทธิ์การแจ้งเตือน · แอป Google · ผู้ช่วยเริ่มต้น · การอ่านหน้าจอ · Breeno · HeyTap App Market · ตัวเฝ้าดูบันทึก Breeno · การเรียกเร็ว |
+| SETUP · ตั้งค่าคลิกเดียวและคืนค่าต้นฉบับ | ตั้ง Google เป็นผู้ช่วยเริ่มต้น · เปิด/ปิดการอ่านหน้าจอ · เปิดใช้งานแอป Google (เมื่อจำเป็น) · ปิด/เปิด Breeno · คืนค่าต้นฉบับ |
+| TRIGGERS · เรียกใช้แตะครั้งเดียว | ทดสอบ Circle to Search · ทดสอบ Gemini (บันทึกทีละขั้น + **ms/เส้นทาง**) · คำอธิบายไทล์ · เปิด/ปิดตัวเฝ้าดูบันทึก Breeno |
+| RECENTS · ซ่อนจากแอปล่าสุด | สวิตช์ซ่อนจากแอปล่าสุด (ปิดโดยค่าเริ่มต้น) · คำอธิบาย |
+| ICON · ไอคอนแอป | ตัวอย่าง 5 แบบ (Amber·Indigo·Aurora·Titanium·Violet) · ขอบ/เครื่องหมายถูกเมื่อเลือก · หมายเหตุการหน่วงของตัวเรียกใช้ |
+| LANGUAGE · ภาษา | อัตโนมัติ (ภาษาของอุปกรณ์) · 한국어 · English · 中文 · 日本語 · Русский · ไทย — แตะแล้วบันทึกและมีผลทันที |
+| GUIDE · คู่มือละเอียดสำหรับมือใหม่ | ภาพรวม · ข้อแตกต่างหลักจาก Ember · ปุ่มลิงก์ 10 ปุ่ม (เปิดในเบราว์เซอร์) · คู่มือ 6 ขั้น · FAQ 8 ข้อ · คำสั่ง PC (ADB) PowerShell/CMD + ปุ่มคัดลอก · ข้อจำกัดตามจริง · บิลด์ก่อนตรวจอุปกรณ์จริง · "เรื่องน่ารู้" แบบพับเก็บ |
 
 ---
 
-## หลักการทำงาน
+## วิธีการทำงาน
 
 ```
-/data/adb/padcts/                    ← สำหรับ PadCTS เท่านั้น
+/data/adb/padcts/                    ← เฉพาะ PadCTS
   padcts.sh                          ← status | trigger | watch | watch-stop | warm | warm-stop | warm-status (ติดตั้งจาก assets ของ APK)
-  trigger-helper.dex                 ← ตัวช่วยเรียกโดยตรงขนาดเล็กที่รันด้วย su + app_process (แบบครั้งเดียว + โปรโตคอล daemon ที่ทำงานอยู่)
-  backup.env                         ← ค่าเดิมก่อนเปลี่ยนแปลงครั้งแรก (0600)
-  watch.pid                          ← PID ของโปรเซสตัวเฝ้าดูบันทึก
+  trigger-helper.dex                 ← ตัวช่วยเรียกโดยตรงที่รันด้วย su + app_process (ครั้งเดียว + โพรโทคอลดีมอน)
+  backup.env                         ← ค่าเดิมที่บันทึกก่อนเปลี่ยนครั้งแรก (0600)
+  watch.pid                          ← PID ของตัวเฝ้าดูบันทึก
   warm.pid                           ← PID ของตัวช่วยอุ่นเครื่องที่ทำงานอยู่ (เชื่อถือ/ปิดเฉพาะหลังตรวจ cmdline)
 ```
 
-### 1. ลำดับเรียก Circle to Search / Gemini
-
-ทุกขั้นตอนรันผ่าน `su` และหยุดเมื่อคำขอแรกถูกยอมรับ
-
-**เส้นทางเร็ว (v0.1.12)**: เมื่อเปิดตัวเฝ้าดู **ตัวช่วยที่ทำงานอยู่** ใน `WarmHelper` (`padcts.sh warm` → `app_process --nice-name=padcts-warm TriggerHelper daemon`) ได้แคช binder และเมธอดของ `IVoiceInteractionManagerService` ไว้แล้ว เมื่อเรียกใช้เพียงเขียนหนึ่งบรรทัด (`gemini`/`cts`) ลงไปป์ ก็เรียก `showSessionFromSession` ทันทีผ่าน binder ที่แคชไว้ — ไม่มี fork `su`, ไม่มีคอลด์สตาร์ท `app_process`, ไม่มีสคริปต์ `status`, ไม่ค้นหา binder หากไม่มีตัวช่วย (ตัวเฝ้าดูปิด) หรือไม่ตอบสนอง จะรีสตาร์ทหนึ่งครั้งแล้วลองใหม่ หากยังไม่ได้จะถอยไปใช้เส้นทางครั้งเดียวด้านล่าง หากเจอ `DeadObjectException` ตัวช่วยจะผูก binder ใหม่หนึ่งครั้งแล้วลองอีกครั้ง ปุ่มแตะครั้งเดียวและไทล์ก็ใช้ตัวช่วยที่ยังทำงานอยู่ก่อนเช่นกัน
-
-**เส้นทางครั้งเดียวแบบเย็น (สำรอง เหมือน v0.1.11)**:
-
-| ลำดับ | Circle to Search (CTS) | Gemini |
-|---|---|---|
-| 1 | `padcts.sh trigger cts` → ตัวช่วย `app_process` เรียก `IVoiceInteractionManagerService.showSessionFromSession(null, {omni.entry_point=1, invocation_time_ms}, 7)` | `padcts.sh trigger gemini` → เรียกแบบเดียวกันโดยไม่มีอาร์กิวเมนต์ CTS |
-| 2 | `am start -n …AssistantHandoffActivity` (Activity Google handoff) | `am start -a ….action.CLASSIC_GSA_VOICE_SEARCH -p com.google.android.googlequicksearchbox` |
-| 3 | `am start -a android.intent.action.ASSIST` | `am start -a android.intent.action.ASSIST` |
-| 4 | `am start -a android.search.action.GLOBAL_SEARCH -p com.google.android.googlequicksearchbox` | `am start` แอป Gemini (`com.google.android.apps.bard` หากติดตั้ง) |
-| 5 | — | `am start -a android.search.action.GLOBAL_SEARCH -p com.google.android.googlequicksearchbox` |
-
-- `flags=7`, `omni.entry_point=1` และอินเทนต์ handoff/ค้นหาด้วยเสียง/ค้นหาทั่วไป อ้างอิงจากการสังเกตของ `JngVedere/OPD2515_CST` บน OPD2515
-- **ดีปลิงก์ Lens / Search Live ปิดตัวเองบน ROM นี้** จึงตัดออกจากเส้นทางสำรองโดยตั้งใจ
-- การเรียกโดยตรงรันใน `app_process` ของ root (uid 0) เพื่อเลี่ยงข้อจำกัด hidden API ของแอป (ไม่ใช่ Xposed/Zygisk) หากระบบปฏิเสธจะไปยังเส้นทางสำรองถัดไปทันที
-
-### 2. ตัวเฝ้าดูบันทึก Breeno (ไม่บังคับ · ปิดโดยค่าเริ่มต้น)
-
-```
-su -c "sh /data/adb/padcts/padcts.sh watch"
-  → logcat -b system -T 1 -v threadtime -s ActivityManager:W KEYLOG_SinglePowerKeyMonitor:V KEYLOG_PhoneWindowManagerExtImpl:V UserAwareMgr:I
-```
-
-| บันทึก | ตรวจพบ | ทำงาน |
-|---|---|---|
-| `ActivityManager` W `Unable to start service Intent { …ACTIVATE_SPEECH_ASSIST… } … mCallingUid=<UID SystemUI/ตัวเรียกใช้> } U=0: not found` | กดแถบ gesture ด้านล่างค้าง (ต้องปิด Breeno) | Circle to Search |
-| บรรทัดเดียวกัน `mCallingUid=1000` | กดปุ่ม Home ค้าง (3 ปุ่ม) | Circle to Search (หางจากการกดปุ่มเปิดปิดค้างจะถูกละเว้นในหน้าต่าง 1 วินาที) |
-| `KEYLOG_SinglePowerKeyMonitor` `PowerKey:onLongPress` | กดปุ่มเปิดปิดค้าง | Gemini |
-| `KEYLOG_PhoneWindowManagerExtImpl` `PowerKey: send base.powerPress…` / `onMultiPress … count:2` | กดปุ่มเปิดปิดครั้งเดียว/สองครั้ง (ใช้ตัดซ้ำเท่านั้น) | — |
-| `UserAwareMgr` I `process killed: {pkgName='com.google.android.googlequicksearchbox'…` | Google หยุดลงจากการล้างแอปล่าสุด | แสดงสถานะเท่านั้น (ไม่เรียกใช้) |
-
-- เนื้อหาบันทึกดิบจะไม่ถูกบันทึกหรือส่งออกไปที่ใด ประมวลผลเฉพาะประเภทอีเวนต์ที่มีโครงสร้าง ปุ่ม **[ปิด]** ในการแจ้งเตือนหรือปุ่มในแอปจะล้างโปรเซส `watch.pid` ทันที
-- `watch.pid` จะถือว่ากำลังทำงานหรือถูกปิดเฉพาะหลังตรวจ `/proc/<pid>/cmdline` ว่าเป็น `logcat` (หรือเชลล์ `padcts.sh watch`) เพื่อป้องกันการนำ PID กลับมาใช้ซ้ำ
-
-### 3. สำรอง · คืนค่าต้นฉบับ
-
-- ก่อนเปลี่ยนแปลงครั้งแรก จะบันทึก `assistant`, `voice_interaction_service`, `assist_structure_enabled`, `assist_screenshot_enabled`, `breeno_state` ลง `backup.env` (0600 รูปแบบ single-quote) เขียนผ่าน `backup.env.tmp` → `mv -f` แบบอะตอมมิก และไม่เขียนทับสำรองเดิม
-- **[คืนค่าต้นฉบับ]** จะลบค่าที่เป็น `null` และคืนค่าอื่น แล้วอ่านสถานะซ้ำและลบ `backup.env` **เฉพาะเมื่อทุกค่าตรงกัน** หากคืนค่าได้บางส่วนหรือหมดเวลาจะเก็บสำรองไว้ให้ลองใหม่ได้
+- **เส้นทางเร็ว (v0.1.12)**: ขณะเปิดตัวเฝ้าดู ตัวช่วยที่ทำงานอยู่ได้ผูก binder `IVoiceInteractionManagerService` ไว้แล้ว เขียนหนึ่งบรรทัด (`gemini`/`cts`) ลงไปป์ก็เรียก `showSessionFromSession` ได้ทันที หากไม่มีตัวช่วยหรือไม่ตอบสนอง จะรีสตาร์ทหนึ่งครั้งแล้วลองใหม่ จากนั้นจึงใช้เส้นทางครั้งเดียว `padcts.sh trigger` → `am start`
+- ข้อมูลการเรียกโดยตรง (`flags=7`, `omni.entry_point=1`, อินเทนต์ handoff/ค้นหาด้วยเสียง/ค้นหาทั่วไป) อ้างอิงจากการสังเกต OPD2515 ของ `JngVedere/OPD2515_CST` ดีปลิงก์ Lens / Search Live ปิดตัวเองบน ROM นี้จึงตัดออก
+- **สำรอง · คืนค่าต้นฉบับ**: ก่อนเปลี่ยนครั้งแรกจะบันทึกค่าเดิมลง `backup.env` (0600 แทนที่แบบอะตอมด้วย `.tmp` → `mv -f`) `[คืนค่าต้นฉบับ]` จะอ่านสถานะใหม่และลบ `backup.env` เฉพาะเมื่อทุกค่าตรงกัน หากคืนค่าได้บางส่วนจะเก็บสำรองไว้ให้ลองใหม่
 
 ---
 
 ## บิลด์และทดสอบ
 
-ต้องการเพียง Android SDK (`platforms;android-35`, `build-tools;35.0.0`) และ JDK 17 ไม่มีดีเพนเดนซี Gradle
+ใช้เพียง Android SDK (`platforms;android-35`, `build-tools;35.0.0`) และ JDK 17 ไม่มีดีเพนเดนซี Gradle
 
 ```bash
-# 1) ทดสอบ: JVM 803 รายการ + padcts.sh 80 + ตัวช่วย CI 38
+# 1) ทดสอบ: JVM + padcts.sh 80 รายการ + ตัวช่วย CI 38 รายการ
 sh tests/run-tests.sh
 
-# 2) บิลด์ APK → padcts-unsigned.apk (บิลด์ helper dex และฝังเป็น assets/padcts/trigger-helper.dex)
+# 2) บิลด์ APK → padcts-unsigned.apk (บิลด์ dex ของตัวช่วยและฝังใน assets/padcts/trigger-helper.dex)
 export ANDROID_HOME=/path/to/android-sdk
 bash build.sh
 
-# 3) ลงนาม (เก็บ keystore ไว้นอกรีโป)
+# 3) ลงลายเซ็น (คีย์สโตร์เก็บไว้นอกรีโป)
 apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.3.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.2.apk
-zipalign -c 4 PadCTS-0.2.2.apk
+  --out PadCTS-0.2.9.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
+zipalign -c 4 PadCTS-0.2.9.apk
 ```
 
-สคริปต์ทดสอบ UI บนอีมูเลเตอร์ (`ci/emulator-smoke.sh`) รันบน API 34 และตรวจข้อความการ์ดเป็นคู่ **เกาหลี|English** จึงผ่านทั้งภาษาเริ่มต้นของอีมูเลเตอร์ (`en-US`) และภาษาเกาหลี
+UI smoke บนอีมูเลเตอร์ (`ci/emulator-smoke.sh`) รันบน API 34 ตรวจข้อความการ์ดเป็นคู่ **เกาหลี|อังกฤษ** รวมส่วนใหม่ของคู่มือ
 
 ---
 
-## การเปลี่ยนแปลง (v0.2.3)
+## การเปลี่ยนแปลง (v0.2.9)
 
-- บิลด์แพตช์: `dev.warage.padcts` v0.2.3 (versionCode 17), minSdk 28, targetSdk 35, สิทธิ์คงเดิม 3 รายการ · ไม่มีฮุก
-- **ข้อความผลการแตะ STATUS ค้างเป็นภาษาเดิม**: `checkResult` เป็น `StatusCheck.Row` ที่แปลข้อความไว้แล้ว จึงเหลือเพียงข้อความนี้ที่ค้างภาษาเดิมเมื่อเปลี่ยนภาษาแล้ววาดใหม่ → `onLanguageChoice()` ประเมินรายการเดิมใหม่ด้วย `StatusCheck.evaluate(checkResult.item, status, checkEnv())`
-- **การแจ้งเตือนตัวเฝ้าดูที่ทำงานอยู่และชื่อช่องค้างภาษาเดิม**: เพิ่ม `WatcherService.refreshNotification(Context)` โพสต์การแจ้งเตือนซ้ำเป็นภาษาใหม่และอัปเดตชื่อ/คำอธิบายช่อง (เรียกซ้ำด้วย id ช่องเดิมจะอัปเดตเฉพาะชื่อและคำอธิบาย) เรียกจาก `onLanguageChoice()`
-- **บันทึกเหตุการณ์ตัวเฝ้าดูแปลตอนแสดง**: `KEY_LAST_EVENT` เก็บคีย์ `Lang` (`watch_event_bar` / `watch_event_home` / `watch_event_power` / `watch_event_google_died`) และเนื้อหาการแจ้งเตือนกับคำอธิบาย `บันทึกตัวเฝ้าดู: …` แปลด้วย `Lang.t()` ข้อความที่เวอร์ชันเก่าบันทึกไว้จะแสดงตามเดิม
-- **ป้ายไทล์การตั้งค่าด่วนตามภาษาแอป**: เพิ่ม `tile_label_cts` และ `tile_label_gemini` ใน `Lang`; `BaseLaunchTile.onStartListening()` เรียก `tile.setLabel(Lang.t(labelKey()))` บน API 29+ (API 28 ใช้ป้ายจากทรัพยากรเหมือนเดิม)
-- ทดสอบ: JVM 803 → **815 รายการ**, `padcts.sh` 80, ตัวช่วย CI 38
+- บิลด์คู่มือละเอียดสำหรับมือใหม่ + ADB คลิกเดียว: `dev.warage.padcts` v0.2.9 (versionCode 23), minSdk 28, targetSdk 35, สิทธิ์ 3 อย่างเดิม · ใช้ `su` เท่านั้น · 0 ฮุก · ไม่มี `INTERNET`
+- **ปรับปรุงการ์ด GUIDE ใหม่** (`MainActivity.buildGuideCard`, 6 ภาษา): ภาพรวม · ข้อแตกต่างหลักจาก Ember · กล่อง "ไม่ต้องใช้ Zygisk Next · Vector · Ember ฮุก" · **ปุ่มลิงก์ 10 ปุ่ม** (แอป Google, Shizuku GitHub/Play, KernelSU v3.3.1, Shark-en, PadFont, OPD2515_CST, คู่มือ DCInside, GitHub README, รีลิสต์ PadCTS ล่าสุด) · **คู่มือ 6 ขั้น** · **FAQ 8 ข้อ** · **คำสั่ง PowerShell + Windows CMD + ปุ่มคัดลอก 2 ปุ่ม** · คำอธิบายการตรวจภาษาอัตโนมัติพร้อมตัวอย่าง `-Lang` · ข้อจำกัดตามจริง
+- **ลิงก์เปิดในเบราว์เซอร์ภายนอก** (`GuideLinks.java`, Java ล้วน): `Intent.ACTION_VIEW` และเมื่อ `ActivityNotFoundException` ฯลฯ จะคัดลอก URL ไปคลิปบอร์ดพร้อมโทสต์ **ไม่เพิ่มสิทธิ์ `INTERNET`**
+- **`tools/setup-windows.ps1`** (UTF-8 BOM, PowerShell 5.1+): ดาวน์โหลด platform-tools ทางการหากไม่มี `adb` · รออุปกรณ์ที่อนุญาต · **ตรวจแอป Google และเปิด Play Store อัตโนมัติ** (`market://details?id=…`) · ใช้ GitHub REST API ติดตั้ง KernelSU v3.3.1 (ล็อกแท็ก), Shizuku ล่าสุด, Shark-en ล่าสุด, PadCTS ล่าสุด (รวมพรีรีลิสต์) · แนะนำเมื่อ `INSTALL_FAILED_UPDATE_INCOMPATIBLE` · **การตั้งค่า ADB แบบเลือกได้พร้อมยืนยัน Y/N** (บทบาทผู้ช่วย การอ่านหน้าจอ ปิด Breeno ด้วย `pm disable-user`, `POST_NOTIFICATIONS` + ไวต์ลิสต์แบตเตอรี่ของ PadCTS; ไม่ถอน Breeno และไม่เปลี่ยนการปรับแต่งระดับระบบ) · **ตารางสรุป PASS/FAIL/SKIP/UNKNOWN 10 รายการ** · **แสดง 6 ภาษา** (`-Lang` หรือตรวจภาษาของ PC อัตโนมัติ ภาษาอื่นใช้ English) · `-InstallPadFont`, `-SkipKernelSU`, `-SkipShizuku`, `-SkipShark`, `-Serial`, `-ConfigureAssistant`, `-SkipConfigure`, `-Yes`, `-DryRun`
+- **`tools/setup-unix.sh`**: ลำดับเดียวกันสำหรับ macOS/Linux แสดง 6 ภาษา
+- **เขียน README ใหม่ 6 ภาษา**: ตารางเปรียบเทียบ Ember/OPD2515_CST, ตารางสิ่งที่ต้องเตรียม, คำสั่ง PowerShell/CMD, ขั้นตอนติดตั้งเอง, FAQ, PadFont และสิทธิ์/ความปลอดภัย
+- การทดสอบ: JVM 832 → เพิ่มการตรวจคีย์คู่มือ, `GuideLinks`, การผูกใน `MainActivity`, สคริปต์ (BOM, ตัวเลือก, URL, 6 ภาษา, สมดุลวงเล็บ) และ README ทั้ง 6 ไฟล์
 
-## การเปลี่ยนแปลง (v0.2.2)
+### สิ่งที่ยังไม่ได้ตรวจสอบ
 
-- **บิลด์รองรับ 6 ภาษา**: `dev.warage.padcts` v0.2.2 (versionCode 16), minSdk 28, targetSdk 35, สิทธิ์คงเดิม 3 รายการ · ไม่มีฮุก
-- **`Lang.java` แบบ Java ล้วน**: ตารางแปล `ko`/`en`/`zh`/`ja`/`ru`/`th` (300 กว่าคีย์) พร้อมการตรวจอัตโนมัติและลำดับความสำคัญของการเลือกเอง หากไม่มีค่าที่บันทึกหรือเป็น `system` จะตามภาษาของอุปกรณ์ (`ko`/`en`/`zh` รวม `zh-CN`·`zh-TW`/`ja`/`ru`/`th`) และ**ภาษาอื่นทั้งหมด (`fr`, `de`, `es`, `vi`, `ar` …) จะถอยเป็น English** `Languages.java` อ่าน `ui` SharedPreferences (`lang`) และภาษาของอุปกรณ์
-- **การ์ด `LANGUAGE · 언어`**: `อัตโนมัติ (ภาษาของอุปกรณ์)` + `한국어`/`English`/`中文`/`日本語`/`Русский`/`ไทย` แสดงด้วยชื่อภาษาของตนเอง แตะเพื่อบันทึกและ `render()` ทันที (ไม่สร้าง Activity ใหม่) พร้อมตัวกัน `busy`/`triggering`/`watchBusy`
-- **แปลข้อความ UI ทั้งหมด**: MainActivity, StatusCheck, TriggerPlan/TriggerRunner, IconChoice/LauncherIcons, CtsRepository/RootRunner/RecentAppsHider, การแจ้งเตือน/ปุ่ม ปิด ของ WatcherService, คำบรรยายไทล์/ทอสต์, คำอธิบายการช่วยการเข้าถึง คีย์ที่ขาด 0 · ข้อความว่าง 0
-- **ทรัพยากรป้ายไทล์**: ค่าเริ่มต้น `res/values/strings.xml` เป็นภาษาอังกฤษ และเพิ่มคำแปลป้ายไทล์และชื่อช่องใน `values-ko`/`values-zh`/`values-ja`/`values-ru`/`values-th`
-- **เอกสาร GitHub**: แถบภาษาในส่วนบนของ README เกาหลี + เอกสารแปลอังกฤษ จีน ญี่ปุ่น รัสเซีย ไทย
-- ทดสอบ: JVM 693 → **803 รายการ**, `padcts.sh` 80, ตัวช่วย CI 38 สคริปต์ทดสอบอีมูเลเตอร์จับข้อความเกาหลีหรืออังกฤษได้ทั้งคู่ และตรวจการ์ด `LANGUAGE` กับชื่อภาษา 6 แบบ
-
-### ยังไม่ได้ตรวจสอบ
-
-- **ยังไม่ยืนยันพฤติกรรมบนอุปกรณ์จริง**: การเปลี่ยนภาษาทันทีจากการ์ด `LANGUAGE`, ภาษาของข้อความการแจ้งเตือน/ไทล์ และการคงงานที่กำลังทำระหว่างเปลี่ยนภาษา ล้วนต้องตรวจสอบบน OPD2515
-- **การเปลี่ยนภาษาบนอุปกรณ์จริง**: ต้องตรวจสอบบน OPD2515 · ColorOS 17 ว่าหลังแตะการ์ด `LANGUAGE` แล้ว ข้อความผลการแตะ STATUS การแจ้งเตือนตัวเฝ้าดูที่ค้างอยู่ ชื่อช่อง และป้ายไทล์เปลี่ยนเป็นภาษาใหม่ทันทีหรือไม่ และการโพสต์การแจ้งเตือนซ้ำยังคงเป็นการแจ้งเตือนบริการ foreground หรือไม่ (API 28 ไม่มี `Tile.setLabel` ป้ายไทล์จึงตามทรัพยากรภาษาของอุปกรณ์)
-- **สโมก UI บนอีมูเลเตอร์**: สภาพแวดล้อมนี้ไม่มี `/dev/kvm` จึงรันในเครื่องไม่ได้ (ตรวจเฉพาะสคริปต์และข้อความ) CI API 34 รองรับทั้งภาษาเกาหลีและอังกฤษ
+- บน OPD2515 · PC Windows จริง: ปุ่มลิงก์ GUIDE และการเปิดเบราว์เซอร์ การคัดลอกไปคลิปบอร์ด การรัน `setup-windows.ps1` จริง (ติดตั้ง ADB, APK, การตั้งค่าแบบเลือกได้, ตารางสรุป) ยังรอตรวจสอบ
+- UI smoke บนอีมูเลเตอร์ไม่สามารถรันในสภาพแวดล้อมนี้ (ไม่มี `/dev/kvm`) จึงรันเฉพาะการตรวจ shell/แบบสถิต
 
 ---
 
 ## สัญญาอนุญาต
 
-GPL-3.0-only ดูประกาศบุคคลที่สามที่ [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
-ระบบดีไซน์ UI ได้แรงบันดาลใจจาก [`wolfdate25/ember`](https://github.com/wolfdate25/ember) ข้อมูลทริกเกอร์และบันทึกจาก [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST)
+GPL-3.0-only ดูประกาศบุคคลที่สามได้ที่ [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
+ระบบออกแบบ UI ได้แรงบันดาลใจจาก [`wolfdate25/ember`](https://github.com/wolfdate25/ember) และข้อเท็จจริงเรื่องทริกเกอร์/บันทึกมาจาก [`JngVedere/OPD2515_CST`](https://github.com/JngVedere/OPD2515_CST) (สคริปต์ `scripts/adb_setup.ps1` ของที่นั้นเป็นแรงบันดาลใจให้การตั้งค่า ADB แบบเลือกได้และตารางสรุป)

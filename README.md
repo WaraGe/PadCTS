@@ -18,9 +18,138 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.8** (실기기 검증 전 prerelease · 테마 재전환 중 콜아웃 유지 + 감시 종료 재시도 판정 패치)
+버전: **v0.2.9** (실기기 검증 전 prerelease · 초보자 상세 설명서 + 준비물 링크 버튼 + 원클릭 ADB 스크립트)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → **`v0.2.8`(22)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → **`v0.2.9`(23)**.
+
+---
+
+## Ember · OPD2515_CST와 뭐가 다른가요?
+
+| | **PadCTS (이 앱)** | Ember (+ Zygisk Next · Vector) | OPD2515_CST (비루팅 대안) |
+|---|---|---|---|
+| 임시 루팅 필요 | ✅ Shark-en + KernelSU v3.3.1 | ✅ Shark-en + KernelSU v3.3.1 | ❌ 불필요 |
+| system_server · 런처 훅 | **❌ 없음 (훅 0개)** | ✅ Zygisk Next · Vector · Ember 런처 훅 | ❌ 없음 (무선 디버깅·접근성) |
+| 하단 바 길게 누르기 | Breeno 로그 감지 (Breeno 비활성화 필요) | 런처 훅으로 직접 가로채기 | 접근성 서비스 |
+| 전원 버튼 길게 누르기 | 전원 로그 감지 | 런처 훅 | 접근성 서비스 |
+| 크래시 위험 | 낮음 (`su` 전용, 훅 0개) | 이 태블릿에서 `system_server DeadObjectException` 소프트 리부팅 크래시 발생 | 낮음 |
+| CTS · 제미나이 호출 | `su` → `showSessionFromSession` 직접 호출 + 상주 워밍업 헬퍼 | 훅 + Vector | 무선 디버깅·접근성 |
+| 필요한 권한 | 3개 (알림·포그라운드 서비스) · `INTERNET` 없음 | 다수 + 모듈 | 접근성·알림 등 |
+
+> Ember는 Zygisk Next · Vector · Ember 런처 훅을 `system_server`와 런처에 주입해 하단 바 길게 누르기를 가로채지만, 이 태블릿에서는 그 방식이 `system_server DeadObjectException(oplus.fg)` 소프트 리부팅 크래시를 일으켰습니다. **PadCTS는 그 계열 코드를 전부 빼고 `su`(KernelSU)와 안전한 Breeno/전원 버튼 로그 감지만으로 CTS와 제미나이를 직접 호출합니다.** 그래서 Ember 런처 훅 크래시 걱정을 줄일 수 있어요.
+>
+> **Zygisk Next · Vector · Ember 훅은 절대 필요 없습니다.** 디시 원문 가이드의 해당 설치 단계는 PadCTS에서 건너뜁니다.
+
+---
+
+## 준비물 (공식 링크)
+
+| 준비물 | 필수 | 다운로드 / 링크 | 메모 |
+|---|---|---|---|
+| Google 앱 | ✅ | [Play 스토어](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | 설치 후 로그인. CTS·제미나이가 이 앱을 통해 호출됩니다. |
+| Shizuku | ✅ | [GitHub 최신](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play 스토어](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en이 루트를 잡을 때 필요합니다. |
+| KernelSU | ✅ | [v3.3.1 고정](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **v3.3.2 이상으로 업데이트 금지** (커널 LKM 버전 불일치로 소프트 리부팅 문제) |
+| Shark-en (임시 루팅) | ✅ | [최신](https://github.com/kpgc10kai/Shark-en/releases/latest) | 디시 원문 확인 버전 v2.6.1 |
+| PadCTS | ✅ | [최신 릴리스](https://github.com/WaraGe/PadCTS/releases/latest) | 이 앱 |
+| PadFont (짝꿍 앱) | 선택 | [최신](https://github.com/WaraGe/PadFont/releases/latest) | 폰트 변경이 필요할 때 |
+| OPD2515_CST | 선택 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | 루팅 없이 쓰고 싶을 때 비루팅 대안 |
+| 참고 글 | — | [디시 원문 가이드](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN 기준 |
+| Windows ADB | PC 설치 시 | [Google 공식 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | 원클릭 스크립트가 자동으로 받아 줍니다. |
+
+---
+
+## 1분 설치: PC 원클릭 ADB (Windows)
+
+태블릿을 **USB로 PC에 연결**하고 **USB 디버깅**을 켠 뒤, 아래 한 줄을 실행하세요.
+
+**PowerShell 5.1+ (권장)**
+
+```powershell
+irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
+```
+
+**Windows 명령 프롬프트 (CMD)**
+
+```cmd
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
+```
+
+스크립트가 하는 일:
+
+1. `adb`가 없으면 Google 공식 `platform-tools-latest-windows.zip`을 `%LOCALAPPDATA%\PadTools\platform-tools`에 자동 다운로드·압축 해제합니다.
+2. `adb devices`로 기기 연결을 기다리고, `unauthorized`면 태블릿의 [USB 디버깅 허용] 팝업을 안내합니다.
+3. **Google 앱**(`com.google.android.googlequicksearchbox`)을 확인하고, 없으면 태블릿에서 Play 스토어(`market://details?id=…`)를 자동으로 열어 설치를 기다립니다.
+4. GitHub REST API로 **KernelSU v3.3.1**(태그 고정) · **Shizuku 최신** · **Shark-en 최신** · **PadCTS 최신**(프리릴리스 포함 `/releases?per_page=5`) APK를 받아 `adb install -r`로 설치합니다. `-InstallPadFont`를 주면 PadFont도 설치합니다.
+5. **선택형 ADB 설정** — 확인(Y/N)을 거쳐 Google 어시스턴트 역할(`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`)·화면 읽기(`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno 비활성화**(`pm disable-user --user 0 com.heytap.speechassist` — 삭제 금지, 원할 때만), PadCTS **알림 권한**(`POST_NOTIFICATIONS`)·**배터리 화이트리스트**(`deviceidle whitelist`)를 적용합니다. 시스템 전역 최적화(`safecenter_system_optimization`) 설정은 바꾸지 않습니다.
+6. 마지막에 **PASS / FAIL / SKIP / UNKNOWN 요약표**를 출력합니다: `ADB · 기기 연결 · Google 앱 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 어시스턴트 역할 · Breeno 비활성화 · 알림 / 배터리`.
+7. 임시 폴더를 정리하고, **태블릿에서 직접 눌러야 하는 4단계**를 안내합니다.
+
+**출력 언어**: 기본은 PC 표시 언어(`(Get-UICulture).TwoLetterISOLanguageName`)를 자동 감지해 **한국어 · English · 中文 · 日本語 · Русский · ไทย**로 안내합니다(그 외 언어는 English). 언어를 고정하려면:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang ko
+```
+
+**옵션**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant`(첫 확인 없이 선택 설정 진행) · `-SkipConfigure` · `-Yes` · `-DryRun`(다운로드·설치 없이 계획만 출력)
+
+> ⚠️ **Android 보안상 USB 디버깅 허용 팝업, Shizuku 시작, Shark-en [One-click root], KernelSU 슈퍼유저 허용은 반드시 태블릿에서 직접 눌러야 합니다.** 스크립트는 앱 설치와 확인을 거친 안전한 ADB 설정까지만 자동으로 해 줍니다.
+> 서명 충돌(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`)이 나면 기존 앱을 삭제(`adb uninstall <패키지>`)한 뒤 다시 실행하세요. 그 앱의 데이터는 지워집니다.
+
+### 간단한 Unix(macOS/Linux) 스크립트
+
+`tools/setup-unix.sh`(curl·unzip·python3 필요)를 쓰면 터미널에서 같은 흐름을 실행할 수 있어요. 예: `bash tools/setup-unix.sh --lang ko` (또는 `curl -fsSL https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-unix.sh | bash -s -- --lang ko`)
+
+---
+
+## 수동 설치 — 태블릿에서 따라 하기
+
+> 처음 보는 분도 이 순서대로 하면 됩니다. 앱 안 **GUIDE · 초보자 상세 설명서** 카드에도 같은 내용이 있고, 준비물 버튼을 누르면 브라우저로 공식 페이지가 열립니다.
+
+### 1단계 · 준비
+설정 → 태블릿 정보 → 빌드 번호를 7번 탭해 개발자 옵션을 켜고, 개발자 옵션에서 USB 디버깅(또는 무선 디버깅)을 켭니다. Google 앱을 설치하고 로그인해 둡니다.
+
+### 2단계 · 앱 설치
+Shizuku, KernelSU v3.3.1, Shark-en(최신), PadCTS를 설치합니다. ColorOS 보안 경고나 슬라이드 인증이 뜨면 그대로 통과합니다. **Zygisk Next · Vector · Ember는 설치하지 않습니다.**
+
+### 3단계 · 임시 루팅 (Shark-en → KernelSU)
+Shizuku를 켜고 Shark-en에서 Shizuku 연결(authorized)을 확인한 뒤 Root manager를 KernelSU로 고르고 **[One-click root]** 를 누릅니다. 로그에 `DONE`이 뜨고 KernelSU 매니저가 활성화되면 끝입니다. 실패하면 **같은 부팅에서 연타하지 말고**, 재부팅 후 한 번만 다시 시도하세요.
+
+### 4단계 · PadCTS 슈퍼유저 허용
+KernelSU 매니저의 **[슈퍼유저]** 탭에서 PadCTS를 허용합니다. PadCTS STATUS 카드에서 `임시 루팅 (su)`가 **허용됨**으로 바뀌면 준비된 거예요.
+
+### 5단계 · PadCTS 설정과 동작 확인
+SETUP에서 **[Google 기본 어시스턴트로 설정]** 과 **[화면 읽기 켜기]** 를 누르고 알림 권한을 허용합니다. 하단 바·전원 버튼 길게 누르기를 쓰려면 **[Breeno 비활성화]** 후 TRIGGERS에서 **Breeno 로그 감시**를 켭니다(선택). TRIGGERS의 **[서클 투 서치 테스트]** · **[제미나이 테스트]** 와 알림 패널의 빠른 설정 타일('서클 투 서치 (CTS)', '제미나이')로 동작을 확인하세요.
+
+### 6단계 · 완전 재부팅 후 다시 켜기
+임시 루팅이라 완전 재부팅하면 루트가 풀립니다. 앱과 설정은 그대로 남으니 Shark-en으로 임시 루팅만 다시 잡고 KernelSU에서 PadCTS를 허용하면 바로 다시 쓸 수 있습니다. 설정을 바꿀 때는 일반 재부팅 대신 **소프트 리부팅(Soft Reboot)** 을 쓰세요.
+
+---
+
+## 주의사항 · FAQ
+
+- **KernelSU를 v3.3.2 이상으로 업데이트하지 마세요.** 커널 LKM 버전이 어긋나 소프트 리부팅이 안 될 수 있어 v3.3.1을 유지하는 걸 권장합니다.
+- **Breeno가 꺼지는 건 정상이에요.** 하단 바 길게 누르기 감지 로그를 남기려면 Breeno를 비활성화해야 합니다. 삭제하지 말고 비활성화만 하세요.
+- **완전 재부팅되면 루트와 로그 감시가 모두 꺼져요.** Shark-en으로 임시 루팅을 다시 잡고 PadCTS를 열어 Breeno 로그 감시를 다시 켜면 됩니다.
+- **최근 앱에서 숨기기** — RECENTS 카드의 토글을 켜세요. 이 화면 작업에만 적용되고 타일 동작은 그대로 유지돼요.
+- **루팅 없이 쓰고 싶다면** 비루팅 대안 [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST)를 참고하세요.
+- **다른 감시 앱(OpdCTS 등)과 동시에 켜면** 같은 동작이 두 번 실행될 수 있어요. 감시 앱은 하나만 켜세요.
+- **감시·타일 실행은 화면이 켜져 있고 잠금이 해제된 상태에서만 동작해요.**
+- **백그라운드에서 감시가 멈추면** 태블릿에서 PadCTS의 배터리 최적화·자동 실행을 확인하세요. 원클릭 스크립트는 ColorOS 시스템 전역 최적화 설정을 바꾸지 않습니다.
+
+---
+
+## 권한 · 보안
+
+- **권한 3개만** 요청합니다: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`.
+- **`INTERNET` 권한 없음.** 앱 안 GUIDE의 링크·다운로드 버튼은 `Intent.ACTION_VIEW`로 외부 브라우저를 열 뿐, 앱이 직접 내려받지 않습니다. `READ_LOGS` · `WRITE_SECURE_SETTINGS` · 접근성 권한도 없습니다.
+- **`su` 전용 · 훅 0개.** Xposed · Vector · Zygisk · 런처 훅을 전혀 쓰지 않습니다. 루트는 `su -c` 명령 실행에만 사용합니다.
+- 어떤 로그 내용도 저장하거나 외부로 보내지 않습니다. 구조화된 이벤트 종류만 다룹니다.
+
+---
+
+## PadFont와 함께 쓰기
+
+이 앱은 [PadFont](https://github.com/WaraGe/PadFont/releases/latest)와 짝을 이룹니다. 같은 `su`(KernelSU v3.3.1) 위에서 폰트는 PadFont, 서클 투 서치·제미나이는 PadCTS로 나눠 씁니다. 원클릭 스크립트에 `-InstallPadFont`를 주면 PadFont까지 함께 설치합니다.
 
 ---
 
@@ -34,15 +163,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 
 ---
 
-## 사용법 (3단계)
-
-1. **Shark-en v2.6.1**로 임시 루팅하고 **KernelSU v3.3.1**에서 PadCTS의 `su` 요청을 허용합니다.
-2. PadCTS의 **SETUP**에서 **[Google 기본 어시스턴트로 설정]** → **[화면 읽기 켜기]**를 누릅니다. 로그 감시를 쓸 거면 **[Breeno 비활성화]**도 누르세요(초기값 자동 백업).
-3. **TRIGGERS**에서 [서클 투 서치 테스트]·[제미나이 테스트]를 확인하고, 알림 패널 편집(연필)에서 **'서클 투 서치 (CTS)'**와 **'제미나이'** 타일을 끌어다 놓습니다.
-
-> ⚠️ 감시·타일 실행은 화면이 켜져 있고 잠금이 해제된 상태에서만 동작합니다(잠금 화면에서는 해제를 먼저 요청).
-
-### 화면 구성
+## 화면 구성
 
 | 카드 | 내용 |
 |---|---|
@@ -53,7 +174,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 | RECENTS · 최근 앱에서 숨기기 | 최근 앱 숨기기(켜짐/꺼짐, 기본 꺼짐) · 최근 앱 숨기기 켜기/끄기 · 안내 문구 |
 | ICON · 앱 아이콘 (v0.2.1) | 미리보기 5종(앰버·인디고·오로라·티타늄·바이올렛) 선택 · 선택됨 테두리/체크 배지 · 반영 지연 안내 |
 | LANGUAGE · 언어 (v0.2.2) | `자동 (기기 언어)` · `한국어` · `English` · `中文` · `日本語` · `Русский` · `ไทย` — 탭 즉시 저장·적용(진행 중 작업 가드) |
-| GUIDE | Shark-en 임시 루팅 3단계 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
+| GUIDE | **초보자 상세 설명서**: 한눈에 보기 · Ember와의 핵심 차이 · 준비물 바로가기 버튼 10개(브라우저로 열기) · 단계별 가이드 6단계 · FAQ 8개 · PC(ADB) PowerShell/CMD 원클릭 명령어 + 복사 버튼 · 정직한 한계 · 실기기 검증 전 안내 · 접이식 "알아두면 좋은 점" |
 
 ---
 
@@ -125,7 +246,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 832체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 916체크 + padcts.sh 80체크 + CI 도우미 38체크 + 스크립트 검사 25체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -134,9 +255,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.8.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.8.apk
-zipalign -c 4 PadCTS-0.2.8.apk
+  --out PadCTS-0.2.9.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.9.apk
+zipalign -c 4 PadCTS-0.2.9.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -159,6 +280,20 @@ zipalign -c 4 PadCTS-0.2.8.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.9)
+
+- **초보자 상세 설명서 + 원클릭 ADB** 빌드: `dev.warage.padcts` v0.2.9 (versionCode 23), minSdk 28, targetSdk 35, 권한 3개 그대로 · `su` 전용 · 훅 0개 · `INTERNET` 없음
+- **앱 안 GUIDE 카드 전면 개편 (`MainActivity.buildGuideCard`)**: 한눈에 보기 · Ember와의 핵심 차이(훅 크래시 없는 이유) · `Zygisk Next · Vector · Ember 훅은 필요 없어요` 콜아웃 · **준비물 바로가기 버튼 10개**(Google 앱, Shizuku GitHub/Play, KernelSU v3.3.1, Shark-en, PadFont, OPD2515_CST, 디시 원문, GitHub README, PadCTS 최신 릴리스) · 단계별 초보자 가이드 6단계 · FAQ/주의사항 8개 · **PC(ADB) PowerShell 원클릭 명령어 + Windows CMD 명령어 + 복사 버튼 2개** · 언어 자동 감지 안내(`-Lang` 고정 예) · 정직한 한계. 모든 문구는 기존 6개 언어(`ko`/`en`/`zh`/`ja`/`ru`/`th`)로 번역했습니다.
+- **링크·다운로드 버튼은 외부 브라우저로 엽니다 (`GuideLinks.java`, 순수 Java)**: `Intent.ACTION_VIEW`로 열고 `ActivityNotFoundException` 등 실패 시 URL을 클립보드에 복사 + 토스트(`guide_link_unavailable_toast`). **권한 3개 유지, `INTERNET` 권한 추가 없음** — 앱이 직접 내려받지 않고 브라우저에서 다운로드 페이지를 열어 줍니다.
+- **Windows 원클릭 스크립트 (`tools/setup-windows.ps1`, UTF-8 BOM, PowerShell 5.1+)**: `irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex` (또는 CMD에서 `powershell -NoProfile -Command "irm … | iex"`). ADB가 없으면 Google 공식 `platform-tools-latest-windows.zip`을 `%LOCALAPPDATA%\PadTools\platform-tools`에 자동 설치 → `adb devices`로 기기 연결 대기(`unauthorized` 안내) → **Google 앱 확인, 없으면 태블릿에서 Play 스토어(`market://details?id=…`) 자동 열기** → GitHub REST API로 KernelSU v3.3.1(태그 고정) · Shizuku 최신 · Shark-en 최신 · PadCTS 최신(프리릴리스 포함 `/releases?per_page=5`) APK 다운로드·`adb install -r` → `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 안내.
+- **선택형 ADB 설정(Y/N 확인)**: Google 어시스턴트 역할(`cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.googlequicksearchbox`) + 화면 읽기(`assist_structure_enabled`, `assist_screenshot_enabled`, `READ_SCREEN_CONTEXT`), **Breeno 비활성화**(`pm disable-user --user 0 com.heytap.speechassist` — 삭제하지 않음, 원할 때만), PadCTS `POST_NOTIFICATIONS`·배터리 화이트리스트(`deviceidle whitelist`). `-ConfigureAssistant`·`-SkipConfigure`·`-Yes` 지원. 시스템 전역 최적화(`safecenter_system_optimization`)는 변경하지 않습니다.
+- **최종 요약표**: `ADB · 기기 연결 · Google 앱 · KernelSU v3.3.1 · Shizuku · Shark-en · PadCTS · Google 어시스턴트 역할 · Breeno 비활성화 · 알림/배터리`를 **PASS / FAIL / SKIP / UNKNOWN**으로 출력. 옵션 `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-DryRun`.
+- **스크립트 6개 언어 출력**: 실행 시 PC 표시 언어(`(Get-UICulture).TwoLetterISOLanguageName`)를 자동 감지해 한국어·English·中文·日本語·Русский·ไทย로 안내, 그 외는 English. `-Lang ko` 등으로 고정 가능. PowerShell 5.1에서 한글·중문·일문·러시아어·타국어가 깨지지 않도록 파일은 **UTF-8 with BOM**.
+- **간단한 Unix 스크립트 (`tools/setup-unix.sh`)**: macOS/Linux용 같은 흐름(`--lang ko`, `--dry-run` 등), 6개 언어 출력.
+- **README 전면 개편(6개 언어)**: 처음 보는 사람도 따라 할 수 있게 Ember·OPD2515_CST 비교표, 공식 링크 준비물 표, PowerShell·CMD 원클릭 명령어, 수동 6단계, FAQ, PadFont 연동, 권한 3개·훅 0개 보안 안내.
+- 테스트: JVM 832 → **916체크**(가이드 키 6개 언어·`GuideLinks` URL/명령어·`MainActivity` 배선·`setup-windows.ps1` 옵션/URL/다국어/BOM/괄호 균형·README 6개 언어 검증 추가), `padcts.sh` 80체크, CI 도우미 38체크.
+- 알려진 미검증: OPD2515 · Windows 실기기에서 GUIDE 버튼·브라우저 열기·클립보드 복사·`setup-windows.ps1` 실제 실행(ADB 설치·앱 설치·선택 설정·요약표)은 확인 전입니다.
 
 ## 변경점 (v0.2.8)
 

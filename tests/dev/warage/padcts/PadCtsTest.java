@@ -99,6 +99,7 @@ public final class PadCtsTest {
     triggerTiming();
     iconChoice();
     langChoice();
+    guideCard();
     assetConsistency();
 
     System.out.println();
@@ -1834,6 +1835,346 @@ public final class PadCtsTest {
             && smoke.contains("LANGUAGE"));
   }
 
+  // ---------------------------------------------------------------- 8i. detailed guide (v0.2.9)
+
+  private static void guideCard() throws Exception {
+    System.out.println("[8i] detailed in-app guide + one-click ADB scripts (v0.2.9)");
+
+    // Verified official URLs only (no invented links).
+    eq("guide google url",
+        "https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox",
+        GuideLinks.GOOGLE_APP);
+    eq("guide shizuku github url",
+        "https://github.com/RikkaApps/Shizuku/releases/latest", GuideLinks.SHIZUKU_GITHUB);
+    eq("guide shizuku play url",
+        "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api",
+        GuideLinks.SHIZUKU_PLAY);
+    eq("guide kernelsu pinned url",
+        "https://github.com/tiann/KernelSU/releases/tag/v3.3.1", GuideLinks.KERNELSU_331);
+    eq("guide shark-en latest url",
+        "https://github.com/kpgc10kai/Shark-en/releases/latest", GuideLinks.SHARKEN_LATEST);
+    eq("guide padfont latest url",
+        "https://github.com/WaraGe/PadFont/releases/latest", GuideLinks.PADFONT_LATEST);
+    eq("guide non-root alternative url",
+        "https://github.com/JngVedere/OPD2515_CST", GuideLinks.OPD2515_CST);
+    eq("guide dcinside url",
+        "https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504",
+        GuideLinks.DCINSIDE_GUIDE);
+    eq("guide readme url", "https://github.com/WaraGe/PadCTS#readme", GuideLinks.README);
+    eq("guide releases url",
+        "https://github.com/WaraGe/PadCTS/releases/latest", GuideLinks.PADCTS_RELEASES);
+    eq("guide adb zip url",
+        "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+        GuideLinks.ADB_WINDOWS_ZIP);
+    eq("guide setup script raw url",
+        "https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1",
+        GuideLinks.SETUP_SCRIPT_RAW);
+    eq("guide powershell one-liner",
+        "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex",
+        GuideLinks.PS_COMMAND);
+    eq("guide cmd one-liner",
+        "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"",
+        GuideLinks.CMD_COMMAND);
+    eq("guide lang example ko",
+        "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang ko",
+        GuideLinks.psLangCommand("ko"));
+    eq("guide lang example zh-TW normalizes to zh",
+        "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang zh",
+        GuideLinks.psLangCommand("zh-TW"));
+    eq("guide lang example unsupported falls back to en",
+        "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang en",
+        GuideLinks.psLangCommand("fr"));
+    ok("guide link whitelist rejects non-web urls",
+        !GuideLinks.isWebUrl("javascript:alert(1)")
+            && !GuideLinks.isWebUrl("file:///x")
+            && !GuideLinks.isWebUrl("http://")
+            && !GuideLinks.isWebUrl("https://a b")
+            && !GuideLinks.isWebUrl(null)
+            && GuideLinks.isWebUrl(GuideLinks.GOOGLE_APP));
+
+    eq("guide quick links count", 10, GuideLinks.quickLinks().size());
+    int badUrl = 0, dupId = 0;
+    java.util.HashSet<String> ids = new java.util.HashSet<>();
+    for (GuideLinks.Link l : GuideLinks.quickLinks()) {
+      if (!GuideLinks.isWebUrl(l.url)) badUrl++;
+      if (!ids.add(l.id)) dupId++;
+      ok("guide link label localized: " + l.id,
+          Lang.t("ko", l.labelKey) != null
+              && !Lang.t("ko", l.labelKey).equals(Lang.t("en", l.labelKey)));
+    }
+    eq("all guide quick links are https", 0, badUrl);
+    eq("guide quick link ids are unique", 0, dupId);
+
+    // Every new guide key is translated in all six languages.
+    for (String k : new String[] {"guide_summary", "guide_glance_body", "guide_diff_body",
+        "guide_nohook_body", "guide_links_body", "guide_p1_body", "guide_p2_body", "guide_p3_body",
+        "guide_p4_body", "guide_p5_body", "guide_p6_body", "guide_faq_1", "guide_faq_8",
+        "guide_ps_body", "guide_ps_honest", "guide_ps_optional", "guide_ps_summary",
+        "guide_ps_autolang", "guide_ps_options"}) {
+      boolean differs = true;
+      for (String code : Lang.SUPPORTED) {
+        if (code.equals("ko")) continue;
+        if (Lang.t("ko", k).equals(Lang.t(code, k))) differs = false;
+      }
+      ok("guide key localized in all six languages: " + k, differs);
+    }
+
+    // MainActivity wiring: external browser links, clipboard copy buttons, no INTERNET.
+    String mainSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
+            StandardCharsets.UTF_8);
+    String linksSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/GuideLinks.java")),
+            StandardCharsets.UTF_8);
+    String manifest =
+        new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("GuideLinks is pure Java (shared with JVM tests)", !linksSrc.contains("import android."));
+    ok("detailed GUIDE card builds overview, links, steps, FAQ and PC section",
+        mainSrc.contains("Lang.t(\"guide_glance_title\")")
+            && mainSrc.contains("Lang.t(\"guide_diff_title\")")
+            && mainSrc.contains("Lang.t(\"guide_nohook_title\")")
+            && mainSrc.contains("GuideLinks.quickLinks()")
+            && mainSrc.contains("openGuideLink(link)")
+            && mainSrc.contains("guideStep(card, \"guide_p1_title\", \"guide_p1_body\")")
+            && mainSrc.contains("guideStep(card, \"guide_p2_title\", \"guide_p2_body\")")
+            && mainSrc.contains("guideStep(card, \"guide_p3_title\", \"guide_p3_body\")")
+            && mainSrc.contains("guideStep(card, \"guide_p4_title\", \"guide_p4_body\")")
+            && mainSrc.contains("guideStep(card, \"guide_p5_title\", \"guide_p5_body\")")
+            && mainSrc.contains("guideStep(card, \"guide_p6_title\", \"guide_p6_body\")")
+            && mainSrc.contains("Lang.t(\"guide_faq_\" + i)")
+            && mainSrc.contains("guide_ps_honest")
+            && mainSrc.contains("guide_limit_title"));
+    ok("quick links open in the external browser, with clipboard fallback on failure",
+        mainSrc.contains("new Intent(Intent.ACTION_VIEW, Uri.parse(link.url))")
+            && mainSrc.contains("openGuideLink")
+            && mainSrc.contains("catch (RuntimeException e)")
+            && mainSrc.contains("copyToClipboard(link.url)")
+            && mainSrc.contains("guide_link_unavailable_toast"));
+    ok("PC setup commands are shown with copy buttons",
+        mainSrc.contains("Views.output(card, GuideLinks.PS_COMMAND);")
+            && mainSrc.contains("Views.output(card, GuideLinks.CMD_COMMAND);")
+            && mainSrc.contains("copyWithToast(\n                GuideLinks.PS_COMMAND")
+            && mainSrc.contains("copyWithToast(\n                GuideLinks.CMD_COMMAND")
+            && mainSrc.contains("ClipboardManager")
+            && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
+    ok("guide language note uses the -Lang example for the current language",
+        mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
+    ok("manifest keeps 3 permissions, no INTERNET, 0.2.9/23",
+        countOf(manifest, "<uses-permission ") == 3
+            && !manifest.contains("android.permission.INTERNET")
+            && manifest.contains("android:versionName=\"0.2.9\"")
+            && manifest.contains("android:versionCode=\"23\""));
+
+    // tools/setup-windows.ps1
+    byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
+    ok("setup-windows.ps1 is UTF-8 with BOM (Windows PowerShell 5.1 reads non-ASCII correctly)",
+        raw.length > 1000
+            && (raw[0] & 0xff) == 0xEF
+            && (raw[1] & 0xff) == 0xBB
+            && (raw[2] & 0xff) == 0xBF);
+    String ps = new String(raw, 3, raw.length - 3, StandardCharsets.UTF_8);
+    ok("setup script offers all documented switches",
+        ps.contains("[string]$Lang")
+            && ps.contains("[switch]$InstallPadFont")
+            && ps.contains("[switch]$SkipKernelSU")
+            && ps.contains("[switch]$SkipShizuku")
+            && ps.contains("[switch]$SkipShark")
+            && ps.contains("[switch]$DryRun")
+            && ps.contains("[switch]$ConfigureAssistant")
+            && ps.contains("[switch]$SkipConfigure")
+            && ps.contains("[switch]$Yes")
+            && ps.contains("[string]$Serial"));
+    ok("setup script downloads official platform-tools when adb is missing",
+        ps.contains("https://dl.google.com/android/repository/platform-tools-latest-windows.zip")
+            && ps.contains("Expand-Archive")
+            && ps.contains("PadTools\\platform-tools")
+            && ps.contains("C:\\platform-tools"));
+    ok("setup script waits for an authorized device and explains the popup",
+        ps.contains("'devices'")
+            && ps.contains("unauthorized")
+            && ps.contains("device_unauthorized"));
+    ok("setup script resolves KernelSU v3.3.1 and latest releases (prereleases included for PadCTS/PadFont)",
+        ps.contains("tiann/KernelSU")
+            && ps.contains("'v3.3.1'")
+            && ps.contains("RikkaApps/Shizuku")
+            && ps.contains("kpgc10kai/Shark-en")
+            && ps.contains("WaraGe/PadCTS")
+            && ps.contains("WaraGe/PadFont")
+            && ps.contains("/releases/tags/")
+            && ps.contains("/releases?per_page=5")
+            && ps.contains("unsigned"));
+    ok("setup script installs APKs with adb install -r and explains signature mismatch",
+        ps.contains("'install', '-r'")
+            && ps.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"));
+    ok("setup script checks the Google app and opens the Play Store when missing",
+        ps.contains("com.google.android.googlequicksearchbox")
+            && ps.contains("market://details?id=")
+            && ps.contains("com.android.vending")
+            && ps.contains("android.intent.action.VIEW"));
+    ok("optional ADB settings cover assistant role, Breeno disable (disable-user only) and notifications/battery",
+        ps.contains("'cmd', 'role', 'add-role-holder'")
+            && ps.contains("android.app.role.ASSISTANT")
+            && ps.contains("'disable-user'")
+            && ps.contains("com.heytap.speechassist")
+            && ps.contains("'grant'")
+            && ps.contains("POST_NOTIFICATIONS")
+            && ps.contains("deviceidle")
+            && ps.contains("whitelist"));
+    ok("optional settings are confirmed (Y/N) and never uninstall or change system-wide optimization",
+        ps.contains("Ask-YesNo")
+            && ps.contains("opt_ask_breeno")
+            && ps.contains("opt_ask_assistant")
+            && ps.contains("opt_ask_notif")
+            && !ps.contains("safecenter_system_optimization")
+            && !ps.contains("pm uninstall")
+            && !ps.contains("'uninstall'"));
+    ok("setup script prints PASS/FAIL/SKIP/UNKNOWN summary rows for all 10 items",
+        ps.contains("'PASS'")
+            && ps.contains("'FAIL'")
+            && ps.contains("'SKIP'")
+            && ps.contains("'UNKNOWN'")
+            && ps.contains("item_adb")
+            && ps.contains("item_device")
+            && ps.contains("item_google")
+            && ps.contains("item_kernelsu")
+            && ps.contains("item_shizuku")
+            && ps.contains("item_sharken")
+            && ps.contains("item_padcts")
+            && ps.contains("item_assistant")
+            && ps.contains("item_breeno")
+            && ps.contains("item_notif")
+            && ps.contains("Format-Table"));
+    ok("setup script detects the PC locale and falls back to English",
+        ps.contains("Get-UICulture")
+            && ps.contains("TwoLetterISOLanguageName")
+            && ps.contains("$PSUICulture")
+            && ps.contains("$Script:LangCode = 'en'"));
+    ok("setup script has all six output languages (ko/en/zh/ja/ru/th)",
+        ps.contains("$L10N = @{")
+            && ps.contains("'ko' = @{")
+            && ps.contains("'en' = @{")
+            && ps.contains("'zh' = @{")
+            && ps.contains("'ja' = @{")
+            && ps.contains("'ru' = @{")
+            && ps.contains("'th' = @{")
+            && ps.contains("'PadCTS Windows 원클릭 설치 (ADB)'")
+            && ps.contains("'PadCTS Windows one-click setup (ADB)'")
+            && ps.contains("'PadCTS Windows 一键安装（ADB）'")
+            && ps.contains("'PadCTS Windows ワンクリック導入 (ADB)'")
+            && ps.contains("'설치 요약'")
+            && ps.contains("'Setup summary'")
+            && ps.contains("'安装汇总'")
+            && ps.contains("'セットアップ結果'")
+            && ps.contains("'Итоги настройки'")
+            && ps.contains("'สรุปการตั้งค่า'"));
+    int braces = 0, parens = 0;
+    for (int k = 0; k < ps.length(); k++) {
+      char ch = ps.charAt(k);
+      if (ch == '{') braces++;
+      else if (ch == '}') braces--;
+      else if (ch == '(') parens++;
+      else if (ch == ')') parens--;
+    }
+    eq("setup-windows.ps1 braces balanced", 0, braces);
+    eq("setup-windows.ps1 parens balanced", 0, parens);
+    ok("setup-windows.ps1 never calls exit (it runs inside the caller's PowerShell via iex)",
+        !ps.contains("\nexit "));
+
+    // tools/setup-unix.sh
+    String sh =
+        new String(Files.readAllBytes(Paths.get("tools/setup-unix.sh")), StandardCharsets.UTF_8);
+    ok("setup-unix.sh is a bash script with all documented options",
+        sh.startsWith("#!/usr/bin/env bash")
+            && sh.contains("--lang")
+            && sh.contains("--install-padfont")
+            && sh.contains("--skip-kernelsu")
+            && sh.contains("--skip-shizuku")
+            && sh.contains("--skip-shark")
+            && sh.contains("--serial")
+            && sh.contains("--configure-assistant")
+            && sh.contains("--skip-configure")
+            && sh.contains("--yes")
+            && sh.contains("--dry-run"));
+    ok("setup-unix.sh has all six languages in its message table",
+        sh.contains("ko:title)")
+            && sh.contains("en:title)")
+            && sh.contains("zh:title)")
+            && sh.contains("ja:title)")
+            && sh.contains("ru:title)")
+            && sh.contains("th:title)")
+            && sh.contains("'드라이런: 아무것도 다운로드하거나 설치하지 않습니다.'")
+            && sh.contains("'Dry run: nothing will be downloaded or installed.'")
+            && sh.contains("'试运行：不会下载或安装任何内容。'")
+            && sh.contains("'ドライラン: 何もダウンロード・インストールしません。'")
+            && sh.contains("'Пробный запуск: ничего не скачивается и не устанавливается.'")
+            && sh.contains("'ทดลองรัน: จะไม่ดาวน์โหลดหรือติดตั้งอะไร'"));
+    ok("setup-unix.sh detects LC_ALL/LANG and falls back to English",
+        sh.contains("LC_ALL")
+            && sh.contains("LANG")
+            && sh.contains("resolve_lang")
+            && sh.contains("LANG_CODE=\"en\""));
+    ok("setup-unix.sh downloads official platform-tools for Linux and macOS",
+        sh.contains("platform-tools-latest-linux.zip")
+            && sh.contains("platform-tools-latest-darwin.zip")
+            && sh.contains("unzip"));
+    ok("setup-unix.sh checks Google, opens the Play Store, installs APKs and prints the summary",
+        sh.contains("market://details?id=")
+            && sh.contains("com.android.vending")
+            && sh.contains("releases?per_page=5")
+            && sh.contains("releases/tags/")
+            && sh.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
+            && sh.contains("show_summary")
+            && sh.contains("printf '[%s] %s - %s\\n'")
+            && sh.contains("item_breeno")
+            && sh.contains("item_notif"));
+    ok("setup-unix.sh optional settings confirm Breeno/notifications and never uninstall or change system-wide optimization",
+        sh.contains("ask_yes_no opt_ask_breeno")
+            && sh.contains("ask_yes_no opt_ask_assistant")
+            && sh.contains("ask_yes_no opt_ask_notif")
+            && sh.contains("pm disable-user --user 0")
+            && sh.contains("add-role-holder")
+            && sh.contains("deviceidle whitelist")
+            && !sh.contains("safecenter_system_optimization")
+            && !sh.contains("pm uninstall"));
+
+    // READMEs in all six languages carry the one-click commands and official links.
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    for (String path : readmes) {
+      String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+      ok("README has v0.2.9, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
+          r.contains("v0.2.9")
+              && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
+              && r.contains(
+                  "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
+              && r.contains("-Lang")
+              && r.contains("tools/setup-unix.sh")
+              && r.contains("https://dl.google.com/android/repository/platform-tools-latest-windows.zip")
+              && r.contains("https://github.com/tiann/KernelSU/releases/tag/v3.3.1")
+              && r.contains("https://github.com/kpgc10kai/Shark-en/releases/latest")
+              && r.contains("https://github.com/RikkaApps/Shizuku/releases/latest")
+              && r.contains("https://github.com/WaraGe/PadFont/releases/latest")
+              && r.contains("https://github.com/JngVedere/OPD2515_CST")
+              && r.contains("https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504")
+              && r.contains("https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox")
+              && r.contains("Ember")
+              && r.contains("PASS")
+              && r.contains("FAIL")
+              && r.contains("SKIP")
+              && r.contains("UNKNOWN")
+              && r.contains("INTERNET")
+              && r.contains("POST_NOTIFICATIONS"));
+    }
+    ok("v0.2.9 release notes exist",
+        fileSize("docs/releases/v0.2.9.md") > 200
+            && fileContains("docs/releases/v0.2.9.md", "v0.2.9")
+            && fileContains("docs/releases/v0.2.9.md", "PadCTS-0.2.9.apk"));
+  }
+
   // ---------------------------------------------------------------- 9. asset consistency
 
   private static void assetConsistency() throws Exception {
@@ -1860,8 +2201,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.8", manifest.contains("android:versionName=\"0.2.8\""));
-    ok("manifest versionCode 22", manifest.contains("android:versionCode=\"22\""));
+    ok("manifest versionName 0.2.9", manifest.contains("android:versionName=\"0.2.9\""));
+    ok("manifest versionCode 23", manifest.contains("android:versionCode=\"23\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

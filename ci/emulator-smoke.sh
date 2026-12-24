@@ -82,7 +82,7 @@ adb exec-out screencap -p > "$OUT/ui-home.png"
 # Dump the uiautomator hierarchy while scrolling through every card and aggregate it.
 : > "$OUT/ui-dump-all.txt"
 dump "$OUT/ui-home.xml"
-for i in 1 2 3 4 5 6 7 8; do
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   adb shell input swipe 540 1900 540 600 250
   sleep 1
   dump "$OUT/ui-scroll-$i.xml"
@@ -101,6 +101,10 @@ for pair in \
   "최근 앱에서 숨기기|Hide from recents" \
   "앱 아이콘|App icon" \
   "Breeno 로그 감시|Breeno log watcher" \
+  "한눈에 보기|At a glance" \
+  "단계별 초보자 가이드|Step-by-step guide for beginners" \
+  "자주 묻는 질문|FAQ" \
+  "PowerShell" \
   "정직한 한계|Honest limits" \
   "자동 \(기기 언어\)|Auto \(device language\)" \
   "LANGUAGE" \

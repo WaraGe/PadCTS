@@ -5,6 +5,8 @@ package dev.warage.padcts;
 import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -915,12 +917,75 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- GUIDE
 
+  /**
+   * Detailed beginner guide (v0.2.9): overview and the Ember difference, quick links to every
+   * required app (opened in the external browser — PadCTS keeps its 3 permissions and no INTERNET),
+   * a 6-step guide, FAQ, the PC (ADB) one-click PowerShell/CMD commands with copy buttons, and the
+   * honest limits.
+   */
   private void buildGuideCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "GUIDE", Lang.t("guide_title"), null);
-    Views.body(card, Lang.t("guide_step1"));
-    Views.body(card, Lang.t("guide_step2"));
-    Views.body(card, Lang.t("guide_step3"));
+    Views.cardHeader(card, "GUIDE", Lang.t("guide_title"), Lang.t("guide_summary"));
+
+    Views.heading(card, Lang.t("guide_glance_title"));
+    Views.body(card, Lang.t("guide_glance_body"));
+    Views.heading(card, Lang.t("guide_diff_title"));
+    Views.body(card, Lang.t("guide_diff_body"));
+    Views.callout(
+        card, Views.Tone.SUCCESS, Lang.t("guide_nohook_title"), Lang.t("guide_nohook_body"));
+
+    Views.divider(card);
+    Views.heading(card, Lang.t("guide_links_title"));
+    Views.body(card, Lang.t("guide_links_body"));
+    java.util.List<GuideLinks.Link> links = GuideLinks.quickLinks();
+    for (int i = 0; i < links.size(); i += 2) {
+      LinearLayout linkRow = Views.actions(card);
+      for (int j = i; j < i + 2 && j < links.size(); j++) {
+        final GuideLinks.Link link = links.get(j);
+        Views.button(linkRow, Lang.t(link.labelKey), () -> openGuideLink(link));
+      }
+    }
+
+    Views.divider(card);
+    Views.heading(card, Lang.t("guide_steps_title"));
+    guideStep(card, "guide_p1_title", "guide_p1_body");
+    guideStep(card, "guide_p2_title", "guide_p2_body");
+    guideStep(card, "guide_p3_title", "guide_p3_body");
+    guideStep(card, "guide_p4_title", "guide_p4_body");
+    guideStep(card, "guide_p5_title", "guide_p5_body");
+    guideStep(card, "guide_p6_title", "guide_p6_body");
+
+    Views.divider(card);
+    Views.heading(card, Lang.t("guide_faq_title"));
+    for (int i = 1; i <= 8; i++) Views.caption(card, Lang.t("guide_faq_" + i));
+
+    Views.divider(card);
+    Views.heading(card, Lang.t("guide_ps_title"));
+    Views.body(card, Lang.t("guide_ps_body"));
+    Views.caption(card, Lang.t("guide_ps_cmd_ps"));
+    Views.output(card, GuideLinks.PS_COMMAND);
+    LinearLayout psCopyRow = Views.actions(card);
+    Views.button(
+        psCopyRow,
+        Lang.t("guide_ps_copy_btn"),
+        () ->
+            copyWithToast(
+                GuideLinks.PS_COMMAND, "guide_ps_copied_toast", "guide_ps_copy_failed"));
+    Views.caption(card, Lang.t("guide_ps_cmd_cmd"));
+    Views.output(card, GuideLinks.CMD_COMMAND);
+    LinearLayout cmdCopyRow = Views.actions(card);
+    Views.button(
+        cmdCopyRow,
+        Lang.t("guide_ps_copy_btn"),
+        () ->
+            copyWithToast(
+                GuideLinks.CMD_COMMAND, "guide_ps_copied_toast", "guide_ps_copy_failed"));
+    Views.caption(
+        card, Lang.f("guide_ps_autolang", GuideLinks.psLangCommand(Lang.language())));
+    Views.body(card, Lang.t("guide_ps_optional"));
+    Views.body(card, Lang.t("guide_ps_summary"));
+    Views.body(card, Lang.t("guide_ps_options"));
+    Views.callout(card, Views.Tone.WARNING, null, Lang.t("guide_ps_honest"));
 
     Views.callout(
         card, Views.Tone.WARNING, Lang.t("guide_limit_title"), Lang.t("guide_limit_body"));
@@ -938,6 +1003,48 @@ public final class MainActivity extends Activity {
     Views.caption(more, Lang.t("guide_notes_4"));
     Views.caption(more, Lang.t("guide_notes_5"));
     Views.caption(more, Lang.t("guide_notes_6"));
+  }
+
+  /** One numbered step of the detailed guide: a bold heading followed by its explanation. */
+  private void guideStep(LinearLayout card, String titleKey, String bodyKey) {
+    Views.heading(card, Lang.t(titleKey));
+    Views.body(card, Lang.t(bodyKey));
+  }
+
+  /**
+   * Opens one quick-link URL in the external browser (Intent.ACTION_VIEW). PadCTS keeps its three
+   * permissions and has no INTERNET, so nothing is downloaded inside the app. If no browser can
+   * handle the URL, the address is copied to the clipboard and a toast explains it.
+   */
+  private void openGuideLink(final GuideLinks.Link link) {
+    if (!GuideLinks.isWebUrl(link.url)) return;
+    try {
+      Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(link.url));
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+    } catch (RuntimeException e) {
+      // ActivityNotFoundException (no browser) or a SecurityException on some ROMs.
+      copyToClipboard(link.url);
+      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+    }
+  }
+
+  /** Copies plain text (a guide URL or the PowerShell command) to the system clipboard. */
+  private boolean copyToClipboard(String text) {
+    try {
+      ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+      if (cm == null) return false;
+      cm.setPrimaryClip(ClipData.newPlainText("PadCTS", text));
+      return true;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
+  /** Copy button action: copies the text and shows the matching localized toast (or failure). */
+  private void copyWithToast(String text, String toastKey, String failedKey) {
+    boolean ok = copyToClipboard(text);
+    Toast.makeText(this, Lang.t(ok ? toastKey : failedKey), Toast.LENGTH_SHORT).show();
   }
 
   // ---------------------------------------------------------------- actions
