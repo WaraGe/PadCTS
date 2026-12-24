@@ -90,21 +90,21 @@ public final class LiquidGlassDrawable extends Drawable {
     this.indicatorGap = dp(3f);
 
     if (dark) {
-      fillTop = 0xE6272E39;
-      fillBottom = 0xE6141820;
-      sheenTop = 0x2EFFFFFF;
-      sheenBottom = 0x06FFFFFF;
+      fillTop = style == STYLE_CAPSULE ? 0xA6101010 : 0xF0101010;
+      fillBottom = fillTop;
+      sheenTop = 0x16FFFFFF;
+      sheenBottom = 0x00FFFFFF;
       borderTop = 0x66FFFFFF;
       borderBottom = 0x14FFFFFF;
       indicatorFill = 0x338AB4F8;
       indicatorBorder = 0x998AB4F8;
     } else {
-      fillTop = 0xF7FFFFFF;
-      fillBottom = 0xF2ECF1F7;
+      fillTop = style == STYLE_CAPSULE ? 0xBCFFFFFF : 0xFAFFFFFF;
+      fillBottom = fillTop;
       sheenTop = 0x66FFFFFF;
       sheenBottom = 0x00FFFFFF;
       borderTop = 0xFFFFFFFF;
-      borderBottom = 0x99C3CEDA;
+      borderBottom = 0x33777777;
       indicatorFill = 0x331B5FA8;
       indicatorBorder = 0x991B5FA8;
     }
@@ -238,7 +238,7 @@ public final class LiquidGlassDrawable extends Drawable {
             0f,
             glass.top,
             0f,
-            glass.top + glass.height() * 0.55f,
+            glass.top + glass.height() * 0.22f,
             sheenTop,
             sheenBottom,
             Shader.TileMode.CLAMP));

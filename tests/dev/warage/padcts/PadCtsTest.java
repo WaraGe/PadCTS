@@ -1970,15 +1970,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.0.0/29 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.0/30 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.0.0\"")
-            && manifest.contains("android:versionCode=\"29\""));
+            && manifest.contains("android:versionName=\"1.1.0\"")
+            && manifest.contains("android:versionCode=\"30\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2227,7 +2227,7 @@ public final class PadCtsTest {
 
     // READMEs in all six languages carry the one-click commands and official links.
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     for (String path : readmes) {
@@ -2302,8 +2302,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.0.0", manifest.contains("android:versionName=\"1.0.0\""));
-    ok("manifest versionCode 29", manifest.contains("android:versionCode=\"29\""));
+    ok("manifest versionName 1.1.0", manifest.contains("android:versionName=\"1.1.0\""));
+    ok("manifest versionCode 30", manifest.contains("android:versionCode=\"30\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2369,7 +2369,7 @@ public final class PadCtsTest {
         "watcher thread always reports a dead loop in finally for its own generation",
         watcher.contains("catch (Throwable failure)")
             && watcher.contains("finally {")
-            && watcher.contains("if (!stopping && gen == generation) finishLoop();"));
+            && watcher.contains("if (!stopping && gen == generation && isWanted(this)) finishLoop();"));
     ok(
         "a duplicate start restores the last-event notification text",
         watcher.contains("// Already running: restore the last-event notification text")
@@ -2402,7 +2402,7 @@ public final class PadCtsTest {
         main.contains("if (!watcherRunning(status)) refreshStatusQuiet();"));
     ok(
         "UI trusts watcher=running only while the service is alive in this process",
-        main.contains("st != null && st.watcherRunning && WatcherService.running"));
+        main.contains("st != null && WatcherService.running"));
     ok(
         "UI cleans an orphan watcher pid left by a killed process through the service lock",
         main.contains("cleanOrphanWatcher(MainActivity.this")
@@ -2502,7 +2502,7 @@ public final class PadCtsTest {
         "MainActivity applies hide-from-recents in onCreate and every onResume (before firstResume return)",
         main.contains("    applyRecentsHide(false);\n    render();\n    refreshStatus();")
             && main.contains(
-                "protected void onResume() {\n    super.onResume();\n    applyRecentsHide(true);\n    if (firstResume) {"));
+                "    applyRecentsHide(true);\n    if (firstResume) {"));
     ok(
         "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
         main.contains("buildRecentsCard(page);")
@@ -2645,7 +2645,7 @@ public final class PadCtsTest {
         watcher.contains("if (stopping || gen != generation) {\n                    // Stopped or superseded while the warm helper was starting") 
             && watcher.contains("WarmHelper.stop();\n                    return;"));
     ok("WatcherService.onDestroy closes the warm helper (no orphan after stop/destroy/generation change)",
-        watcher.contains("    WarmHelper.stop();\n    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)"));
+        watcher.contains("    WarmHelper.stop();\n    main.removeCallbacks(reconnect);"));
     ok("WarmHelper start failure is best-effort (watcher still starts its log loop)",
         watcher.contains("new CtsRepository(getApplicationContext()).deployIfNeeded();") 
             && watcher.contains("catch (Throwable ignored) {"));

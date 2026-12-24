@@ -67,7 +67,33 @@ public final class WatcherService extends Service {
   private static volatile int generation;
 
   private volatile Process proc;
-  private Thread reader;
+  private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+  private int failures;
+  private boolean pending;
+  private long attemptStart;
+  private final Runnable reconnect = () -> {
+    if (!pending || this.stopping || !running || !isWanted(this)) return;
+    pending = false;
+    startLoop(++generation);
+  };
+  private final android.content.BroadcastReceiver wake = new android.content.BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent intent) {
+      if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && pending) {
+        main.removeCallbacks(reconnect);
+        reconnect.run();
+      }
+    }
+  };
+
+  private static int boot(Context c) {
+    return android.provider.Settings.Global.getInt(c.getContentResolver(),
+        android.provider.Settings.Global.BOOT_COUNT, -1);
+  }
+
+  private static void disable(Context c) {
+    c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE).edit()
+        .putBoolean(KEY_WATCH_ON, false).apply();
+  }
   private volatile boolean stopping;
   private volatile String lastError;
   private int systemUiUid = -1;
@@ -75,8 +101,8 @@ public final class WatcherService extends Service {
   private int user;
 
   public static boolean isWanted(Context c) {
-    return c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
-        .getBoolean(KEY_WATCH_ON, false);
+    SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
+    return prefs.getBoolean(KEY_WATCH_ON, false) && prefs.getInt("watch_boot", -2) == boot(c);
   }
 
   public static void start(Context c) {
@@ -86,6 +112,7 @@ public final class WatcherService extends Service {
   }
 
   public static void stop(Context c) {
+    disable(c);
     c.stopService(new Intent(c, WatcherService.class));
   }
 
@@ -94,6 +121,9 @@ public final class WatcherService extends Service {
     super.onCreate();
     Languages.apply(this);
     ensureChannel(this);
+    android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
+    if (Build.VERSION.SDK_INT >= 33) registerReceiver(wake, filter, Context.RECEIVER_NOT_EXPORTED);
+    else registerReceiver(wake, filter);
   }
 
   /**
@@ -130,7 +160,9 @@ public final class WatcherService extends Service {
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
     String action = intent == null ? ACTION_START : intent.getAction();
-    if (ACTION_STOP.equals(action)) {
+    if (ACTION_STOP.equals(action) || (intent == null && !isWanted(this))) {
+      disable(this);
+      stopping = true;
       stopSelf();
       return START_NOT_STICKY;
     }
@@ -140,6 +172,7 @@ public final class WatcherService extends Service {
       final int gen = ++generation;
       getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
           .edit()
+          .putInt("watch_boot", boot(this))
           .putBoolean(KEY_WATCH_ON, true)
           .apply();
       startLoop(gen);
@@ -148,7 +181,7 @@ public final class WatcherService extends Service {
       // "준비 중…" text that startForegroundCompat() just posted.
       updateNotification(null);
     }
-    return START_NOT_STICKY;
+    return START_STICKY;
   }
 
   @Override
@@ -166,6 +199,7 @@ public final class WatcherService extends Service {
   }
 
   private void startLoop(final int gen) {
+    attemptStart = android.os.SystemClock.elapsedRealtime();
     stopping = false;
     lastError = null;
     Thread t =
@@ -228,12 +262,14 @@ public final class WatcherService extends Service {
               } finally {
                 // Report the stop once (finishLoop is a no-op after onDestroy, and a newer watcher
                 // generation owns the slot when generation moved on).
-                if (!stopping && gen == generation) finishLoop();
+                main.post(() -> {
+                  if (!stopping && gen == generation && isWanted(this)) finishLoop();
+                });
               }
             },
             "PadCtsWatch");
     t.setDaemon(true);
-    reader = t;
+
     t.start();
   }
 
@@ -434,6 +470,18 @@ public final class WatcherService extends Service {
 
   private void finishLoop() {
     if (stopping) return;
+    Process old = proc;
+    proc = null;
+    if (old != null && old.isAlive()) old.destroyForcibly();
+    WarmHelper.stop();
+    if (android.os.SystemClock.elapsedRealtime() - attemptStart >= 60000L) failures = 0;
+    // Avoid repeated authorization prompts if temporary root has gone away.
+    if ((lastError == null || lastError.startsWith("logcat:")) && failures < 5) {
+      pending = true;
+      updateNotification(Lang.t("watch_preparing"));
+      main.postDelayed(reconnect, 1000L << failures++);
+      return;
+    }
     running = false;
     String err = lastError;
     SharedPreferences.Editor ed =
@@ -460,10 +508,8 @@ public final class WatcherService extends Service {
     // EOF immediately (no orphan), and the root-side watch-stop below kills warm.pid as a
     // backstop only while this generation still owns the slot.
     WarmHelper.stop();
-    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
-        .edit()
-        .putBoolean(KEY_WATCH_ON, false)
-        .apply();
+    main.removeCallbacks(reconnect);
+    unregisterReceiver(wake);
     Thread cleanup =
         new Thread(
             () -> {

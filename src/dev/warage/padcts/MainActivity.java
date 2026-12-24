@@ -203,6 +203,10 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    if (!WatcherService.running && WatcherService.isWanted(this)) {
+      try { WatcherService.start(this); }
+      catch (RuntimeException e) { problem = Lang.f("error_watch_start_failed", e.toString()); }
+    }
     applyRecentsHide(true);
     if (firstResume) {
       firstResume = false;
@@ -321,7 +325,7 @@ public final class MainActivity extends Activity {
         new FrameLayout.LayoutParams(navWidth, Views.dp(this, Views.NAV_BAR_HEIGHT_DP));
     navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
     navLp.bottomMargin = Views.dp(this, Views.NAV_BAR_MARGIN_DP);
-    frame.addView(bottomNav(), navLp);
+    frame.addView(GlassDock.wrap(scroll, bottomNav(), 5), navLp);
     lastRenderedTabIndex = tabIndex(tab);
     animateIndicator = false;
 
@@ -1614,7 +1618,7 @@ public final class MainActivity extends Activity {
    * logcat process after the app process was killed.
    */
   private boolean watcherRunning(StatusParser.Status st) {
-    return st != null && st.watcherRunning && WatcherService.running;
+    return st != null && WatcherService.running;
   }
 
   /**
