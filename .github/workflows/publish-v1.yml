@@ -1,0 +1,29 @@
+name: Publish signed v1.0
+on:
+  push:
+    branches: [main]
+    paths: ['dist/*-1.0.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify, publish and retire v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          apk="${GH_REPO##*/}-1.0.apk"
+          sha256sum -c "$apk.sha256"
+          gh release create v1.0 "$apk" "$apk.sha256" --target "$GITHUB_SHA" --title "${GH_REPO##*/} v1.0" --notes-file notes.md --latest
+          mkdir verify
+          gh release download v1.0 -D verify -p "$apk"
+          cmp "$apk" "verify/$apk"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v1.0
+          gh release delete v1.0.0 --yes
