@@ -17,7 +17,7 @@
 - **交互式 STATUS 清单（v0.2）** — `N/7 已就绪` 徽章、9 个可点按行，带结果提示与修复方法。
 - **应用内详细新手指南 + 一键 ADB 脚本（v0.2.9）** — GUIDE 卡片新增一览、与 Ember 的区别、10 个快捷链接按钮、6 步新手教程、常见问题，以及 PC（ADB）PowerShell/CMD 一键命令和复制按钮。`tools/setup-windows.ps1` 会自动安装 ADB（如缺失）和所需 APK、检查 Google 应用、在确认后应用可选的安全 ADB 设置，并输出 PASS/FAIL/SKIP/UNKNOWN 汇总表。
 
-版本：**v0.3.2**（实机验证前的预发布 · 新增静态检查：安装脚本中不再有会被 PowerShell 当作字符串分隔符的弯引号）
+版本：**v0.3.3**（实机验证前的预发布 · 将 Shark-en 固定为 DCInside 原帖确认版本 v2.6.1 · 新增 ColorOS 安全警告/滑动验证提示）
 
 ---
 

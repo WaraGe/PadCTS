@@ -17,7 +17,7 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — `N/7 ready` badge, nine tappable rows with result callout and fix guidance.
 - **Detailed in-app GUIDE + one-click ADB script (v0.2.9)** — the GUIDE card now has an overview, the Ember difference, 10 quick-link buttons, a 6-step beginner guide, FAQ and PC (ADB) PowerShell/CMD one-click commands with copy buttons. `tools/setup-windows.ps1` installs ADB (if missing) and the required APKs, checks the Google app, offers optional safe ADB settings and prints a PASS/FAIL/SKIP/UNKNOWN summary table.
 
-Version: **v0.3.2** (pre-release before on-device verification · static check that no Unicode curly quote (PowerShell string delimiter) remains in the setup scripts)
+Version: **v0.3.3** (pre-release before on-device verification · Shark-en pinned to the DCInside-guide version v2.6.1 · ColorOS security-warning/slide-verification note)
 
 ---
 
