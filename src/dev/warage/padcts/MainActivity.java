@@ -238,12 +238,34 @@ public final class MainActivity extends Activity {
     shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
     final ScrollView target = scroll;
-    target.post(
-        () -> {
-          // A newer render may have replaced this ScrollView before the post ran; that render
-          // posts its own scrollTo, so a stale runnable must not move the current one.
-          if (target == scroll) target.scrollTo(0, oldY);
-        });
+    if (oldY > 0) {
+      // ScrollView.scrollTo() clamps to the laid-out height of the view and its child. When this
+      // render() runs on an already attached screen (status refresh, quiet refresh, language/icon
+      // switch), View.post() executes before the next traversal's measure/layout pass: the
+      // rebuilt ScrollView is still 0px tall, so scrollTo() is clamped to 0 and the page jumps to
+      // the top. Apply the offset once, right after the new ScrollView's first layout instead —
+      // the listener also covers the onCreate()/recreate() path, where it fires at that first
+      // traversal after layout.
+      target.addOnLayoutChangeListener(
+          new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(
+                View v,
+                int left,
+                int top,
+                int right,
+                int bottom,
+                int oldLeft,
+                int oldTop,
+                int oldRight,
+                int oldBottom) {
+              target.removeOnLayoutChangeListener(this);
+              // A newer render may have replaced this ScrollView before it was laid out; that
+              // render registers its own listener, so a stale one must not move the current one.
+              if (target == scroll) target.scrollTo(0, oldY);
+            }
+          });
+    }
   }
 
   private View topBar() {

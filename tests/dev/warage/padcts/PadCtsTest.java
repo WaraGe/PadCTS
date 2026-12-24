@@ -1751,7 +1751,18 @@ public final class PadCtsTest {
         mainSrc.contains("  private void render() {\n    int oldY = currentScrollY();\n    pendingScrollY = oldY;")
             && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);")
             && !mainSrc.contains("pendingScrollY = 0;")
+            && !mainSrc.contains("target.post(")
             && !mainSrc.contains("scroll.post(() -> scroll.scrollTo(0, oldY));"));
+    // v0.2.6: while the activity is already attached (status refresh, quiet refresh, language/icon
+    // switch) a post() runnable runs before the next traversal's layout, and ScrollView.scrollTo()
+    // clamps to the laid-out height (0px), so the page jumped to the top. Apply the offset in an
+    // OnLayoutChangeListener right after the rebuilt ScrollView has been laid out, once.
+    ok("restored scroll offset is applied after the rebuilt ScrollView is laid out, not in a pre-layout post()",
+        mainSrc.contains("if (oldY > 0) {")
+            && mainSrc.contains("target.addOnLayoutChangeListener(")
+            && mainSrc.contains("new View.OnLayoutChangeListener()")
+            && mainSrc.contains("target.removeOnLayoutChangeListener(this);")
+            && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);"));
     ok("theme toggle is the recreate path this offset restore covers",
         mainSrc.contains("ThemePreference.setDark(this, !dark);\n              recreate();"));
     Lang.setLanguage("en");
@@ -1811,8 +1822,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.5", manifest.contains("android:versionName=\"0.2.5\""));
-    ok("manifest versionCode 19", manifest.contains("android:versionCode=\"19\""));
+    ok("manifest versionName 0.2.6", manifest.contains("android:versionName=\"0.2.6\""));
+    ok("manifest versionCode 20", manifest.contains("android:versionCode=\"20\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

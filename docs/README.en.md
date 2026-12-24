@@ -17,7 +17,7 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 - **Interactive STATUS checklist (v0.2)** — badge (`N/7 ready`), nine items (temporary root, notification permission, Google app, default assistant, screen reading, Breeno, HeyTap App Market, Breeno log watcher, fast call) that can be tapped to re-check only that item, with a result callout and the fix (permission request, notification settings, app details, Shark-en/KernelSU guidance).
 - **Elapsed time + route (v0.2)** — trigger result callouts, toasts and the last-run record show actual call time and route (`Fast call` / `Direct call` / `Fallback`), e.g. `Gemini call complete · 12ms (Fast call)`.
 
-Version: **v0.2.5** (pre-release before on-device verification · keep scroll position across theme switch)
+Version: **v0.2.6** (pre-release before on-device verification · scroll offset applied after layout)
 
 ---
 
