@@ -1111,7 +1111,7 @@ function Build-Summary {
     $rows += New-Row (T 'item_google') 'UNKNOWN' (T 'detail_unknown')
   }
 
-  $rows += App-Row 'item_kernelsu' ([bool]$SkipKernelSU) 'SkipKernelSU' $KernelSuPkg '3\.3\.1' '3.3.1'
+  $rows += App-Row 'item_kernelsu' ([bool]$SkipKernelSU) 'SkipKernelSU' $KernelSuPkg '(?<![0-9])3\.3\.1(?![0-9])' '3.3.1'
   $rows += App-Row 'item_shizuku' ([bool]$SkipShizuku) 'SkipShizuku' $ShizukuPkg '' ''
   $rows += App-Row 'item_sharken' ([bool]$SkipShark) 'SkipShark' $SharkEnPkg '' ''
   $rows += App-Row 'item_padcts' $false '' $PadCtsPkg '' ''

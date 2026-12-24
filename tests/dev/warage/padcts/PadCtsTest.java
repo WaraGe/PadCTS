@@ -1961,11 +1961,11 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest keeps 3 permissions, no INTERNET, 0.3/25",
+    ok("manifest keeps 3 permissions, no INTERNET, 0.3.1/26",
         countOf(manifest, "<uses-permission ") == 3
             && !manifest.contains("android.permission.INTERNET")
-            && manifest.contains("android:versionName=\"0.3\"")
-            && manifest.contains("android:versionCode=\"25\""));
+            && manifest.contains("android:versionName=\"0.3.1\"")
+            && manifest.contains("android:versionCode=\"26\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2163,6 +2163,12 @@ public final class PadCtsTest {
             && ps.contains("if ($devs -contains $Serial) { return $Serial }")
             && ps.contains("elseif ($offline -gt 0)")
             && ps.contains("'device_offline'"));
+    // v0.3.1: the KernelSU row compares versionName with digit boundaries, so 3.3.10 is not 3.3.1.
+    ok("setup scripts check the KernelSU version with digit boundaries (3.3.10 is not v3.3.1)",
+        ps.contains("App-Row 'item_kernelsu' ([bool]$SkipKernelSU) 'SkipKernelSU' $KernelSuPkg '(?<![0-9])3\\.3\\.1(?![0-9])' '3.3.1'")
+            && sh.contains("app_row item_kernelsu \"$SKIP_KERNELSU\" \"skip-kernelsu\" \"$KERNELSU_PKG\" '(^|[^0-9])3\\.3\\.1($|[^0-9])' '3.3.1'")
+            && !ps.contains("$KernelSuPkg '3\\.3\\.1'")
+            && !sh.contains("\"$KERNELSU_PKG\" '3\\.3\\.1'"));
     ok("setup-unix.sh reads prompts safely when the script itself is piped to bash",
         sh.contains("prompt_input()")
             && sh.contains("BASH_SOURCE[0]")
@@ -2196,8 +2202,8 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v0.3, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
-          r.contains("v0.3")
+      ok("README has v0.3.1, PowerShell/CMD one-liners, -Lang, ADB script, links and PASS table: " + path,
+          r.contains("v0.3.1")
               && r.contains("irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex")
               && r.contains(
                   "powershell -NoProfile -Command \"irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex\"")
@@ -2219,10 +2225,10 @@ public final class PadCtsTest {
               && r.contains("INTERNET")
               && r.contains("POST_NOTIFICATIONS"));
     }
-    ok("v0.3 release notes exist",
-        fileSize("docs/releases/v0.3.md") > 200
-            && fileContains("docs/releases/v0.3.md", "v0.3")
-            && fileContains("docs/releases/v0.3.md", "PadCTS-0.3.apk"));
+    ok("v0.3.1 release notes exist",
+        fileSize("docs/releases/v0.3.1.md") > 200
+            && fileContains("docs/releases/v0.3.1.md", "v0.3.1")
+            && fileContains("docs/releases/v0.3.1.md", "PadCTS-0.3.1.apk"));
   }
 
   // ---------------------------------------------------------------- 9. asset consistency
@@ -2251,8 +2257,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.3", manifest.contains("android:versionName=\"0.3\""));
-    ok("manifest versionCode 25", manifest.contains("android:versionCode=\"25\""));
+    ok("manifest versionName 0.3.1", manifest.contains("android:versionName=\"0.3.1\""));
+    ok("manifest versionCode 26", manifest.contains("android:versionCode=\"26\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

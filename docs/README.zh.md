@@ -17,7 +17,7 @@
 - **交互式 STATUS 清单（v0.2）** — `N/7 已就绪` 徽章、9 个可点按行，带结果提示与修复方法。
 - **应用内详细新手指南 + 一键 ADB 脚本（v0.2.9）** — GUIDE 卡片新增一览、与 Ember 的区别、10 个快捷链接按钮、6 步新手教程、常见问题，以及 PC（ADB）PowerShell/CMD 一键命令和复制按钮。`tools/setup-windows.ps1` 会自动安装 ADB（如缺失）和所需 APK、检查 Google 应用、在确认后应用可选的安全 ADB 设置，并输出 PASS/FAIL/SKIP/UNKNOWN 汇总表。
 
-版本：**v0.3**（实机验证前的预发布 · 一键 `irm | iex` BOM 修复、CMD 复制提示、Unix 输入/`--serial` 修复）
+版本：**v0.3.1**（实机验证前的预发布 · 修复 KernelSU 版本边界判断：3.3.10 不再被当作 3.3.1）
 
 ---
 

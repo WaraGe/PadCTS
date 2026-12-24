@@ -424,6 +424,11 @@ new_state s11b
 happy_state
 OUT=$(run_sh --lang en --skip-configure)
 has "accepts KernelSU 3.3.1" "$OUT" "[PASS] KernelSU v3.3.1 - version 3.3.1"
+new_state s11c
+happy_state
+sed -i 's/^me.weishu.kernelsu=.*/me.weishu.kernelsu=3.3.10/' "$ST/versions.txt"
+OUT=$(run_sh --lang en --skip-configure)
+has "flags KernelSU 3.3.10 (not 3.3.1)" "$OUT" "[FAIL] KernelSU v3.3.1 - installed 3.3.10, expected 3.3.1"
 
 echo "[12] adb install failures"
 new_state s12

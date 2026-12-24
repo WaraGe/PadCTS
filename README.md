@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.3** (실기기 검증 전 prerelease · 원클릭 `irm | iex` BOM 수정 + CMD 복사 안내·unix 입력/`--serial` 수정)
+버전: **v0.3.1** (실기기 검증 전 prerelease · KernelSU 버전 경계 검사 수정: 3.3.10을 3.3.1로 오판하지 않음)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)** → **`v0.3.1`(26)**.
 
 ---
 
@@ -255,9 +255,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.3.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.3.apk
-zipalign -c 4 PadCTS-0.3.apk
+  --out PadCTS-0.3.1.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.3.1.apk
+zipalign -c 4 PadCTS-0.3.1.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -280,6 +280,12 @@ zipalign -c 4 PadCTS-0.3.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.3.1)
+
+- **KernelSU 버전 확인이 `3.3.10` 같은 버전을 `3.3.1`로 통과시키던 문제 수정 — `tools/setup-windows.ps1`·`tools/setup-unix.sh`**: 요약표의 KernelSU 행은 설치된 `versionName`을 정규식 `3\.3\.1`(경계 없음)로 비교하고 있어, `3.3.10`·`3.3.11` 같은 버전이 **문자열 일부로 일치해 PASS**로 표시됐습니다(`3.3.2`는 FAIL). PadFont 스크립트는 v0.2.6에서 이미 경계(`(?<![0-9])3\.3\.1(?![0-9])`)를 넣었지만 PadCTS 스크립트에는 빠져 있었습니다. → Windows 스크립트는 `(?<![0-9])3\.3\.1(?![0-9])`, Unix 스크립트는 POSIX ERE에 룩어라운드가 없으므로 `(^|[^0-9])3\.3\.1($|[^0-9])`로 수정했습니다. 이제 `3.3.1`만 PASS, 다른 버전은 FAIL(v3.3.1 권장 안내)로 표시됩니다.
+- 테스트: JVM 924 → **925체크**(KernelSU 버전 경계 검사: Windows·Unix 정규식 및 기존 경계 없는 패턴 부재), `setup-unix-flow-test.sh` 99 → **100체크**(가짜 `adb` 하네스에 `3.3.10` FAIL 시나리오 추가), `setup-scripts-test.sh` 26·`padcts.sh` 80·CI 도우미 38체크 그대로.
+- 알려진 미검증: Windows PowerShell 5.1/7.3+ 실제 실행(이 환경에 실행 가능한 `pwsh` 없음 → 정적 검증만), Unix 스크립트는 가짜 `adb` 하네스 실행만, OPD2515 실기기 검증 전(v1.0.0 보류 유지).
 
 ## 변경점 (v0.3)
 

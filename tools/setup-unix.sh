@@ -1175,7 +1175,7 @@ show_summary() {
     else
       add_row "$(msg item_google)" "PASS" "$(msg detail_google_ok)"
     fi
-    app_row item_kernelsu "$SKIP_KERNELSU" "skip-kernelsu" "$KERNELSU_PKG" '3\.3\.1' '3.3.1'
+    app_row item_kernelsu "$SKIP_KERNELSU" "skip-kernelsu" "$KERNELSU_PKG" '(^|[^0-9])3\.3\.1($|[^0-9])' '3.3.1'
     app_row item_shizuku "$SKIP_SHIZUKU" "skip-shizuku" "$SHIZUKU_PKG" '' ''
     app_row item_sharken "$SKIP_SHARK" "skip-shark" "$SHARKEN_PKG" '' ''
     app_row item_padcts 0 '' "$PADCTS_PKG" '' ''
