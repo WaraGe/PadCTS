@@ -278,6 +278,21 @@ public final class Commands {
   }
 
   /**
+   * True when {@code padcts.sh watch-stop} output reports killing a real watcher pid. The script
+   * always prints a following {@code warm-stopped pid=…} line, so a warm {@code pid=none} must
+   * not hide a real watcher kill from {@code WatcherService} cleanup (which would then retry the
+   * stop a few more times for nothing).
+   */
+  public static boolean watchStopKilledWatcher(String output) {
+    if (output == null) return false;
+    for (String line : output.split("\\r?\\n")) {
+      String t = line.trim();
+      if (t.startsWith("watch-stopped pid=") && !t.endsWith("pid=none")) return true;
+    }
+    return false;
+  }
+
+  /**
    * Starts the resident (warm) root helper daemon. The app holds its stdin/stdout pipes: one line
    * per press ({@code cts}/{@code gemini}) reaches the cached voice-interaction binder directly.
    */

@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.7** (실기기 검증 전 prerelease · 테마 전환 recreate에서 세션 상태 보존 패치)
+버전: **v0.2.8** (실기기 검증 전 prerelease · 테마 재전환 중 콜아웃 유지 + 감시 종료 재시도 판정 패치)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → **`v0.2.7`(21)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → **`v0.2.8`(22)**.
 
 ---
 
@@ -125,7 +125,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 826체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 832체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -134,9 +134,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.7.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.7.apk
-zipalign -c 4 PadCTS-0.2.7.apk
+  --out PadCTS-0.2.8.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.8.apk
+zipalign -c 4 PadCTS-0.2.8.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -159,6 +159,14 @@ zipalign -c 4 PadCTS-0.2.7.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.8)
+
+- **테마 재전환 중 STATUS 콜아웃 유지 + 감시 종료 재시도 판정 수정** 패치 빌드: `dev.warage.padcts` v0.2.8 (versionCode 22), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **상태 재읽기 도중 테마를 한 번 더 누르면 STATUS 콜아웃이 사라지던 문제**: v0.2.7은 콜아웃을 `checkResult.item`으로 저장했는데, 테마 전환 직후 상태 재읽기가 끝나기 전까지는 `checkResult`가 아직 null이고 항목 id는 `restoredCheckItem`에만 있었음 → 그 사이 테마를 다시 누르면 `checkResultItem=null`이 저장돼 콜아웃이 유실됐음 → `onSaveInstanceState`가 `restoredCheckItem`(대기 중 항목)을 우선 저장하도록 수정
+- **감시 종료 정리의 재시도 판정이 `warm-stopped pid=none`에 오판하던 문제**: `padcts.sh watch-stop`은 항상 뒤에 `warm-stopped pid=…` 줄을 출력하는데, `WatcherService.stopWatcherIfOwner`가 합친 출력에서 `!out.contains("pid=none")`으로 판정해 상주(웜) 헬퍼가 없으면 **실제 감시를 종료한 뒤에도** 최대 4번 더 `su watch-stop`을 반복했음 → `Commands.watchStopKilledWatcher()`가 `watch-stopped pid=` 줄만 보고 판단(대기 중 pidfile을 잡기 위한 `pid=none` 재시도 자체는 유지)
+- 테스트: JVM 826 → **832체크**(콜아웃 대기 항목 저장·`watchStopKilledWatcher` 4케이스·감시 정리 판정식·매니페스트 0.2.8/22), `padcts.sh` 80체크, CI 도우미 38체크 그대로
+- 알려진 미검증: OPD2515 실기기에서 테마를 빠르게 두 번 전환했을 때 STATUS 콜아웃 유지, 감시 [끄기] 뒤 불필요한 `su watch-stop` 반복이 사라졌는지
 
 ## 변경점 (v0.2.7)
 

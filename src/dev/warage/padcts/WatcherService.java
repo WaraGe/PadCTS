@@ -413,8 +413,9 @@ public final class WatcherService extends Service {
       } catch (Throwable ignored) {
         return false;
       }
-      String out = r == null ? "" : r.combined();
-      return out.contains("watch-stopped pid=") && !out.contains("pid=none");
+      // Only the watch-stopped line says whether a watcher existed: watch-stop always appends a
+      // "warm-stopped pid=…" line, whose pid=none must not look like "nothing was stopped".
+      return Commands.watchStopKilledWatcher(r == null ? "" : r.combined());
     }
   }
 

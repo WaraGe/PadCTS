@@ -148,7 +148,14 @@ public final class MainActivity extends Activity {
     out.putBoolean("triggerSucceeded", triggerSucceeded);
     out.putString("iconNotice", iconNotice);
     out.putString("iconProblem", iconProblem);
-    out.putString("checkResultItem", checkResult == null ? null : checkResult.item);
+    // The status reload after a recreate() takes a moment; a callout carried across the previous
+    // recreate lives in restoredCheckItem (not checkResult) until it is re-evaluated. Save it too
+    // so toggling the theme again in that window does not drop the callout.
+    String pendingCheckItem =
+        restoredCheckItem != null
+            ? restoredCheckItem
+            : (checkResult == null ? null : checkResult.item);
+    out.putString("checkResultItem", pendingCheckItem);
     out.putInt("scrollY", currentScrollY());
   }
 

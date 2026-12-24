@@ -236,6 +236,14 @@ public final class PadCtsTest {
     eq("warmStatusScript", "sh '/data/adb/padcts/padcts.sh' warm-status", Commands.warmStatusScript());
     eq("WARM_PID", "/data/adb/padcts/warm.pid", Commands.WARM_PID);
     eq("watchStopScript", "sh '/data/adb/padcts/padcts.sh' watch-stop", Commands.watchStopScript());
+    ok("watch-stop with a real watcher pid counts as stopped even when warm pid=none follows",
+        Commands.watchStopKilledWatcher("watch-stopped pid=123\nwarm-stopped pid=none\n"));
+    ok("watch-stop with a real watcher and warm pid counts as stopped",
+        Commands.watchStopKilledWatcher("watch-stopped pid=42\nwarm-stopped pid=77\n"));
+    ok("watch-stop with no pidfiles is not a kill",
+        !Commands.watchStopKilledWatcher("watch-stopped pid=none\nwarm-stopped pid=none\n"));
+    ok("watch-stop null or empty output is not a kill",
+        !Commands.watchStopKilledWatcher(null) && !Commands.watchStopKilledWatcher(""));
     String deployScript = Commands.deployScriptScript();
     eq(
         "deployScriptScript stages to .new then renames",
@@ -1770,7 +1778,7 @@ public final class PadCtsTest {
     // them. A row re-check in flight was dropped too: the theme guard missed checkingItem, so the
     // recreated instance never saw the result (alive() dropped the old callback) while its su ran on.
     ok("recreate keeps the STATUS callout item, trigger headline and ICON callout",
-        mainSrc.contains("out.putString(\"checkResultItem\", checkResult == null ? null : checkResult.item);")
+        mainSrc.contains("String pendingCheckItem =\n        restoredCheckItem != null\n            ? restoredCheckItem\n            : (checkResult == null ? null : checkResult.item);\n    out.putString(\"checkResultItem\", pendingCheckItem);")
             && mainSrc.contains("out.putString(\"triggerHeadline\", triggerHeadline);")
             && mainSrc.contains("out.putBoolean(\"triggerSucceeded\", triggerSucceeded);")
             && mainSrc.contains("out.putString(\"iconNotice\", iconNotice);")
@@ -1786,6 +1794,15 @@ public final class PadCtsTest {
                 "if (restoredCheckItem != null && status != null) {\n      checkResult = StatusCheck.evaluate(restoredCheckItem, status, checkEnv());\n      restoredCheckItem = null;\n    }")
             && mainSrc.contains("private static boolean isCheckItem(String item) {")
             && mainSrc.contains("|| StatusCheck.ITEM_WARM.equals(item);"));
+    // v0.2.8: the status reload after a recreate() takes a moment; a callout carried across the
+    // first recreate is still only in restoredCheckItem (checkResult is null) until that reload
+    // finishes, so a second recreate in that window saved checkResultItem=null and lost it.
+    ok("a callout pending from an earlier recreate is saved again before the status reload finishes",
+        mainSrc.contains(
+                "String pendingCheckItem =\n        restoredCheckItem != null\n            ? restoredCheckItem\n            : (checkResult == null ? null : checkResult.item);")
+            && mainSrc.contains("out.putString(\"checkResultItem\", pendingCheckItem);")
+            && mainSrc.indexOf("restoredCheckItem != null\n            ? restoredCheckItem")
+                < mainSrc.indexOf("out.putString(\"checkResultItem\", pendingCheckItem);"));
     Lang.setLanguage("en");
     eq("event key resolves to the active language", "Bottom-bar long press detected → Circle to Search",
         Lang.t("watch_event_bar"));
@@ -1843,8 +1860,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.7", manifest.contains("android:versionName=\"0.2.7\""));
-    ok("manifest versionCode 21", manifest.contains("android:versionCode=\"21\""));
+    ok("manifest versionName 0.2.8", manifest.contains("android:versionName=\"0.2.8\""));
+    ok("manifest versionCode 22", manifest.contains("android:versionCode=\"22\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -1876,6 +1893,13 @@ public final class PadCtsTest {
     ok(
         "watcher cleanup retries watch-stop so a just-started pidfile is caught",
         watcher.contains("for (int attempt = 0; attempt < 5; attempt++)"));
+    // v0.2.8: watch-stop always appends a "warm-stopped pid=…" line; a warm pid=none made
+    // out.contains("pid=none") true even after a real watcher kill, so cleanup retried 4 more su
+    // calls for nothing. Judge only the watch-stopped line now.
+    ok(
+        "watcher cleanup judges a watcher kill from the watch-stopped line only (warm pid=none ignored)",
+        watcher.contains("Commands.watchStopKilledWatcher(r == null ? \"\" : r.combined())")
+            && !watcher.contains("!out.contains(\"pid=none\")"));
     ok(
         "watcher start and destroy cleanup share one lock and a generation counter",
         watcher.contains("private static final Object WATCH_STOP_LOCK = new Object();")
