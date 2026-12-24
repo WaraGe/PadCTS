@@ -18,9 +18,9 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v0.2.3** (실기기 검증 전 prerelease · 6개 언어 전환 마무리 패치)
+버전: **v0.2.4** (실기기 검증 전 prerelease · 6개 언어 전환 잔여 수정 패치)
 
-> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → **`v0.2.3`(17)**.
+> 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → **`v0.2.4`(18)**.
 
 ---
 
@@ -125,7 +125,7 @@ su -c "sh /data/adb/padcts/padcts.sh watch"
 Android SDK(`platforms;android-35`, `build-tools;35.0.0`)와 JDK 17만 있으면 됩니다. Gradle 의존성은 없습니다.
 
 ```bash
-# 1) 테스트: JVM 815체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
+# 1) 테스트: JVM 820체크 + padcts.sh 80체크 + CI 도우미 38체크 (sh -n + 가짜 pm/settings/app_process/logcat 동작 테스트)
 sh tests/run-tests.sh
 
 # 2) APK 빌드 → padcts-unsigned.apk (헬퍼 dex를 빌드해 assets/padcts/trigger-helper.dex로 내장)
@@ -134,9 +134,9 @@ bash build.sh
 
 # 3) 서명 (키스토어는 저장소 밖에 보관)
 apksigner sign --ks /workspace/padcts-keystore/padcts-release.jks --ks-key-alias padcts \
-  --out PadCTS-0.2.3.apk padcts-unsigned.apk
-apksigner verify --verbose --print-certs PadCTS-0.2.3.apk
-zipalign -c 4 PadCTS-0.2.3.apk
+  --out PadCTS-0.2.4.apk padcts-unsigned.apk
+apksigner verify --verbose --print-certs PadCTS-0.2.4.apk
+zipalign -c 4 PadCTS-0.2.4.apk
 ```
 
 ### GitHub Actions (`ci/build.yml`)
@@ -159,6 +159,14 @@ zipalign -c 4 PadCTS-0.2.3.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v0.2.4)
+
+- **6개 언어 전환 잔여 수정** 패치 빌드: `dev.warage.padcts` v0.2.4 (versionCode 18), minSdk 28, targetSdk 35, 권한 3개 그대로 · 훅 0개
+- **감시 종료 문구만 이전 언어로 남던 문제**: v0.2.3이 이벤트를 `Lang` 키로 저장하면서 `finishLoop()`의 `watch_finished`/`watch_finished_err`는 번역 문장을 그대로 저장하고 있었음 → `KEY_LAST_EVENT`에는 키만 저장하고 오류 상세는 `KEY_LAST_EVENT_ARG`(`watch_last_arg`)에 분리, `WatcherService.lastEventText(Context)`로 TRIGGERS 캡션·알림 모두 표시 시점 번역(이전 버전이 저장한 문장은 `Lang.t`가 그대로 반환)
+- **자동(기기 언어) 모드에서 `onConfigurationChanged()`로 언어가 바뀔 때 재번역 누락**: v0.2.3의 재번역이 `onLanguageChoice()`에만 붙어 있어, 기기 언어가 바뀌면 STATUS 탭 결과 콜아웃·실행 중 감시 알림·채널 이름이 옛 언어로 남았음 → `relocalize()`(STATUS 결과 재평가 + `WatcherService.refreshNotification`)로 묶어 두 경로가 함께 사용하고, `Lang.language()`가 실제로 바뀐 경우에만 호출
+- 테스트: JVM 815 → **820체크**(종료 키 저장·`lastEventText` 경유 표시·`relocalize()`·`onConfigurationChanged` 가드·`watch_finished`/`watch_finished_err` 언어별 해석·매니페스트 0.2.4/18), `padcts.sh` 80체크, CI 도우미 38체크 그대로
+- 알려진 미검증: OPD2515 실기기에서 감시 종료 뒤 언어 전환·자동 모드 기기 언어 변경 반영 확인
 
 ## 변경점 (v0.2.3)
 

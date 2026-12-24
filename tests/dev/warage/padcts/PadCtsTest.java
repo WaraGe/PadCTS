@@ -1651,7 +1651,7 @@ public final class PadCtsTest {
     ok("MainActivity applies the language in attachBaseContext, onCreate and onConfigurationChanged",
         mainSrc.contains("protected void attachBaseContext(Context base) {\n    super.attachBaseContext(base);\n    Languages.apply(base);")
             && mainSrc.contains("super.onCreate(state);\n    Languages.apply(this);")
-            && mainSrc.contains("onConfigurationChanged(Configuration newConfig) {\n    super.onConfigurationChanged(newConfig);\n    Languages.apply(this);"));
+            && mainSrc.contains("onConfigurationChanged(Configuration newConfig) {\n    super.onConfigurationChanged(newConfig);\n    String before = Lang.language();\n    Languages.apply(this);"));
     ok("MainActivity builds the LANGUAGE card: Auto + six self-named languages",
         mainSrc.contains("buildLanguageCard(page);")
             && mainSrc.contains("\"LANGUAGE\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
@@ -1707,8 +1707,22 @@ public final class PadCtsTest {
         watcherSrc.contains("noteEvent(e.kind == LogLineMatcher.BAR ? \"watch_event_bar\" : \"watch_event_home\");")
             && watcherSrc.contains("noteEvent(\"watch_event_power\");")
             && watcherSrc.contains("noteEvent(\"watch_event_google_died\");")
-            && watcherSrc.contains("Lang.f(\"watch_notif_last\", Lang.t(last))")
-            && mainSrc.contains("Lang.f(\"watch_last_event_caption\", Lang.t(lastEvent))"));
+            && watcherSrc.contains("static String lastEventText(Context c) {")
+            && watcherSrc.contains("Lang.f(\"watch_notif_last\", last)")
+            && mainSrc.contains("WatcherService.lastEventText(this)")
+            && mainSrc.contains("Lang.f(\"watch_last_event_caption\", lastEvent)"));
+    // v0.2.4: the finish / finish-error text was still saved as a translated sentence, so a later
+    // language switch left the "watcher stopped" line in the old language.
+    ok("watcher finish and finish-error text are stored as Lang keys, not translated sentences",
+        watcherSrc.contains("private static final String EVENT_FINISHED = \"watch_finished\";")
+            && watcherSrc.contains("private static final String EVENT_FINISHED_ERR = \"watch_finished_err\";")
+            && watcherSrc.contains("public static final String KEY_LAST_EVENT_ARG = \"watch_last_arg\";")
+            && watcherSrc.contains("ed.putString(KEY_LAST_EVENT, EVENT_FINISHED).remove(KEY_LAST_EVENT_ARG);")
+            && watcherSrc.contains("ed.putString(KEY_LAST_EVENT, EVENT_FINISHED_ERR).putString(KEY_LAST_EVENT_ARG, err);")
+            && watcherSrc.contains("if (EVENT_FINISHED_ERR.equals(key)) {")
+            && watcherSrc.contains(".putString(KEY_LAST_EVENT, key)\n        .remove(KEY_LAST_EVENT_ARG)")
+            && !watcherSrc.contains("Lang.t(\"watch_finished\")")
+            && !watcherSrc.contains("Lang.f(\"watch_finished_err\", err)"));
     ok("watcher exposes a static language refresh for the standing notification and channel",
         watcherSrc.contains("static void refreshNotification(Context c) {")
             && watcherSrc.contains("ensureChannel(c);")
@@ -1717,12 +1731,23 @@ public final class PadCtsTest {
     ok("language choice re-evaluates the STATUS tap result and refreshes the watcher notification",
         mainSrc.contains("checkResult = StatusCheck.evaluate(checkResult.item, status, checkEnv());")
             && mainSrc.contains("WatcherService.refreshNotification(this);"));
+    // v0.2.4: a device-locale change in auto mode goes through onConfigurationChanged, which only
+    // re-rendered and left the cached STATUS row / notification in the old language.
+    ok("auto-mode locale change re-localizes the cached STATUS row and watcher notification",
+        mainSrc.contains("String before = Lang.language();")
+            && mainSrc.contains("if (!before.equals(Lang.language())) relocalize();")
+            && mainSrc.contains("private void relocalize() {")
+            && mainSrc.contains("Lang.setLanguage(Lang.resolve(normalized, Languages.deviceLocale(this)));\n    relocalize();"));
     Lang.setLanguage("en");
     eq("event key resolves to the active language", "Bottom-bar long press detected → Circle to Search",
         Lang.t("watch_event_bar"));
+    eq("finish key resolves in the active language", "The watcher stopped.", Lang.t("watch_finished"));
+    eq("finish-error key formats in the active language", "The watcher stopped · su exited",
+        Lang.f("watch_finished_err", "su exited"));
     eq("legacy saved event text passes through Lang.t unchanged",
         "하단 바 길게 누르기 감지 → 서클 투 서치", Lang.t("하단 바 길게 누르기 감지 → 서클 투 서치"));
     Lang.setLanguage("ko");
+    eq("finish key resolves in Korean", "감시가 종료됐어요.", Lang.t("watch_finished"));
     String stringsDefault = new String(Files.readAllBytes(Paths.get("res/values/strings.xml")), StandardCharsets.UTF_8);
     ok("default string resources are English (unsupported locale fallback)",
         stringsDefault.contains("Circle to Search (CTS)") && stringsDefault.contains("Gemini")
@@ -1770,8 +1795,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 0.2.3", manifest.contains("android:versionName=\"0.2.3\""));
-    ok("manifest versionCode 17", manifest.contains("android:versionCode=\"17\""));
+    ok("manifest versionName 0.2.4", manifest.contains("android:versionName=\"0.2.4\""));
+    ok("manifest versionCode 18", manifest.contains("android:versionCode=\"18\""));
     ok("manifest still has exactly the 3 permissions",
         countOf(manifest, "<uses-permission ") == 3
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")

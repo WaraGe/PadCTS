@@ -169,7 +169,11 @@ public final class MainActivity extends Activity {
   @Override
   public void onConfigurationChanged(Configuration newConfig) {
     super.onConfigurationChanged(newConfig);
+    String before = Lang.language();
     Languages.apply(this);
+    // In auto mode a device-locale change also re-localizes the cached STATUS tap callout and the
+    // standing watcher notification, not only the strings rebuilt by render().
+    if (!before.equals(Lang.language())) relocalize();
     render();
   }
 
@@ -630,11 +634,8 @@ public final class MainActivity extends Activity {
           Lang.t("watch_running_title"),
           Lang.t("watch_running_body"));
     }
-    String lastEvent = prefs.getString(WatcherService.KEY_LAST_EVENT, null);
-    if (lastEvent != null) {
-      // New builds store the Lang key; older saved text passes through Lang.t unchanged.
-      Views.caption(card, Lang.f("watch_last_event_caption", Lang.t(lastEvent)));
-    }
+    String lastEvent = WatcherService.lastEventText(this);
+    if (lastEvent != null) Views.caption(card, Lang.f("watch_last_event_caption", lastEvent));
 
     LinearLayout watchRow = Views.actions(card);
     final boolean watching = watcherRunning(status);
@@ -812,14 +813,20 @@ public final class MainActivity extends Activity {
     final String normalized = Lang.normalizeChoice(choice);
     Languages.save(this, normalized);
     Lang.setLanguage(Lang.resolve(normalized, Languages.deviceLocale(this)));
-    // The STATUS tap result is a pre-localized StatusCheck.Row, so re-evaluate it instead of
-    // leaving the old-language callout on screen. The standing watcher notification (and channel
-    // name) is re-posted in the new language too.
+    relocalize();
+    render();
+  }
+
+  /**
+   * Re-localizes state that was translated when it was produced: the STATUS tap result is a
+   * pre-localized {@link StatusCheck.Row}, and the standing watcher notification (and its channel
+   * name) was built in the old language. Called whenever the active language changes.
+   */
+  private void relocalize() {
     if (checkResult != null && checkResult.item != null) {
       checkResult = StatusCheck.evaluate(checkResult.item, status, checkEnv());
     }
     WatcherService.refreshNotification(this);
-    render();
   }
 
   // ---------------------------------------------------------------- GUIDE

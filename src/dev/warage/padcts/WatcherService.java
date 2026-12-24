@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -37,6 +38,15 @@ public final class WatcherService extends Service {
   public static final String ACTION_STOP = "dev.warage.padcts.action.WATCH_STOP";
   public static final String KEY_WATCH_ON = "watch_on";
   public static final String KEY_LAST_EVENT = "watch_last";
+  /** Detail stored next to KEY_LAST_EVENT when the value is EVENT_FINISHED_ERR. */
+  public static final String KEY_LAST_EVENT_ARG = "watch_last_arg";
+  /**
+   * Values stored in KEY_LAST_EVENT for the end of the watcher loop. They are Lang keys rather
+   * than translated text so the caption and notification follow the app language.
+   */
+  private static final String EVENT_FINISHED = "watch_finished";
+
+  private static final String EVENT_FINISHED_ERR = "watch_finished_err";
 
   private static final String CHANNEL = "padcts_watch";
   private static final int NOTIF_ID = 4701;
@@ -284,17 +294,32 @@ public final class WatcherService extends Service {
     getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
         .edit()
         .putString(KEY_LAST_EVENT, key)
+        .remove(KEY_LAST_EVENT_ARG)
         .apply();
+  }
+
+  /**
+   * The recorded last event resolved in the active language, or null when nothing was recorded yet.
+   * New builds store a Lang key in {@link #KEY_LAST_EVENT} (plus {@link #KEY_LAST_EVENT_ARG} for
+   * the finish-error detail); plain text saved by older builds passes through Lang.t unchanged.
+   */
+  static String lastEventText(Context c) {
+    SharedPreferences p = c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
+    String key = p.getString(KEY_LAST_EVENT, null);
+    if (key == null) return null;
+    if (EVENT_FINISHED_ERR.equals(key)) {
+      String arg = p.getString(KEY_LAST_EVENT_ARG, "");
+      return Lang.f("watch_finished_err", arg == null ? "" : arg);
+    }
+    return Lang.t(key);
   }
 
   /** Body for the idle / last-event state, localized at display time. */
   private static String idleNotificationBody(Context c) {
-    String last =
-        c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_LAST_EVENT, "");
+    String last = lastEventText(c);
     return last == null || last.isEmpty()
         ? Lang.t("watch_notif_idle")
-        : Lang.f("watch_notif_last", Lang.t(last));
+        : Lang.f("watch_notif_last", last);
   }
 
   private void updateNotification(String text) {
@@ -410,13 +435,16 @@ public final class WatcherService extends Service {
     if (stopping) return;
     running = false;
     String err = lastError;
-    getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
-        .edit()
-        .putBoolean(KEY_WATCH_ON, false)
-        .putString(
-            KEY_LAST_EVENT,
-            err == null ? Lang.t("watch_finished") : Lang.f("watch_finished_err", err))
-        .apply();
+    SharedPreferences.Editor ed =
+        getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_WATCH_ON, false);
+    if (err == null) {
+      ed.putString(KEY_LAST_EVENT, EVENT_FINISHED).remove(KEY_LAST_EVENT_ARG);
+    } else {
+      ed.putString(KEY_LAST_EVENT, EVENT_FINISHED_ERR).putString(KEY_LAST_EVENT_ARG, err);
+    }
+    ed.apply();
     stopSelf();
   }
 
