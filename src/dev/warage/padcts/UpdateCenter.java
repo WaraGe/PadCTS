@@ -210,6 +210,22 @@ final class UpdateCenter {
         System.currentTimeMillis());
   }
 
+  /** Whether the last recorded release check succeeded (defaults to true before any check). */
+  static boolean lastCheckOk(Context c) {
+    return prefs(c).getBoolean(KEY_LAST_OK, true);
+  }
+
+  /** v1.2: the "update popup on launch" toggle (stored under UpdatePopup.KEY_ENABLED, default ON). */
+  static boolean popupEnabled(Context c) {
+    // getAll() is type-safe: a stray non-string value can never throw ClassCastException here.
+    Object value = prefs(c).getAll().get(UpdatePopup.KEY_ENABLED);
+    return UpdatePopup.enabled(value == null ? null : String.valueOf(value));
+  }
+
+  static void setPopupEnabled(Context c, boolean enabled) {
+    prefs(c).edit().putString(UpdatePopup.KEY_ENABLED, UpdatePopup.store(enabled)).apply();
+  }
+
   /** Installed app versionName, e.g. "1.0.0" (never null; "" when unreadable). */
   static String currentVersion(Context c) {
     try {

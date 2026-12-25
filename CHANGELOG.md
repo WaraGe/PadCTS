@@ -1,6 +1,15 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.8`과 그 이전(`v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2`과 그 이전(`v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2)
+
+- **백그라운드 설정 바로가기 (PadCTS 전용, HOME 탭 `BACKGROUND` 카드)** — Breeno 로그 감시가 ColorOS에서 꺼지지 않도록 ① 배터리 최적화 제외 목록(`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, 추가 권한 없음 — `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`는 쓰지 않아 권한 5개 유지) ② ColorOS·OxygenOS 자동 시작/백그라운드 활동 관리(알려진 내부 액티비티를 최신 OPlus 패키지부터 순차 시도) ③ 앱 상세 정보를 여는 버튼을 추가했습니다. 후보마다 `ActivityNotFoundException`·`SecurityException`을 포함한 모든 `RuntimeException`을 잡아 실패하면 앱 상세 정보로 폴백하고 안내 토스트를 띄웁니다(크래시 금지). 배터리 최적화 상태는 `PowerManager.isIgnoringBatteryOptimizations()`로 읽어 정직하게 표시합니다. 후보 목록·검증은 순수 Java `BackgroundSettings`로 분리했습니다.
+- **앱 실행 시 업데이트 팝업 + ON/OFF 토글 (`UpdatePopup`, `UpdateCenter`)** — SETTINGS → UPDATE 카드에 **`실행 시 업데이트 알림 팝업`** 스위치(기본 ON)를 추가했습니다. ON이면 앱을 열 때 GitHub 최신 릴리스를 조용히 확인하고 새 버전이 있으면 바로 Liquid Glass 팝업으로 안내합니다(짧은 중복 방지 쿨다운 **2분**, 실패 후 재시도 15분, 같은 버전 `[나중에]` **24시간 스누즈 유지**, 오프라인·403은 조용히 무시). OFF면 자동 확인·팝업 없이 `[업데이트 확인]` 버튼으로만 확인합니다. 수동 확인/`SingleFlight`/재생성 이어받기(`adoptCheck`·`adoptDownload`) 회귀 없음.
+- **고급 Liquid Glass UI/UX + 투명도 0~100% 슬라이더 (`GlassOpacity`, `LiquidGlassDrawable`)** — SETTINGS에 **`LIQUID GLASS`** 카드를 추가하고 0~100% `SeekBar`로 카드·하단 캡슐 바·팝업 유리의 투명도를 1% 단위로 조절합니다(현재 % 실시간 표시, 드래그 중 모든 유리 표면 즉시 재도장, 자동 저장, 0%=완전 불투명·100%=가장 투명). 기존 프리셋 값(`clear`/`medium`/`dense`)은 83%/50%/22%로 자연스럽게 마이그레이션합니다. 유리 질감은 7겹 앰비언트 그림자 + 접촉 그림자, 3색 세로 그라데이션 틴트, 다단 스페큘러 상단 시안, 은은한 하단 바운스 하이라이트, 1dp 그라데이션 스페큘러 테두리 + 0.75dp 내측 림(inner rim)으로 고급화했고, 카드 패딩 20dp·모서리 22dp(팝업 30dp)·버튼 50dp/모서리 16dp·카드 간격 18dp·하단 도크 여백 14dp·페이지 하단 136dp·푸터 여백(14/26dp)·도크 블러 마스크 정렬로 간격과 위계를 정돈했습니다. `onDraw` 할당 0 유지, API 28~35 안전(블러 API 미사용).
+- 버전: `v1.2` (`versionName="1.2"`, `versionCode="40"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2` · 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,310(+60) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 **1,572체크**).
+- 릴리스 노트: [docs/releases/v1.2.md](docs/releases/v1.2.md)
 
 ## 변경점 (v1.1.8)
 

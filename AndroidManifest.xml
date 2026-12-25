@@ -2,14 +2,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.warage.padcts"
-    android:versionCode="39"
-    android:versionName="1.1.8">
+    android:versionCode="40"
+    android:versionName="1.2">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 
-  <!-- v1.1.1: exactly five permissions — three for the optional Breeno log watcher (foreground
-       service + its notification) and two for the in-app updater (HTTPS check/download and the
-       system APK install screen). No READ_LOGS, no WRITE_SECURE_SETTINGS, no accessibility, no
-       external storage: root is used only via su. Hooks: 0. -->
+  <!-- v1.2: still exactly five permissions — three for the optional Breeno log watcher
+       (foreground service + its notification) and two for the in-app updater (HTTPS check/download
+       and the system APK install screen). The v1.2 background-settings shortcuts deliberately use
+       the permission-free IGNORE_BATTERY_OPTIMIZATION_SETTINGS list, so no
+       REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission is added. No READ_LOGS, no
+       WRITE_SECURE_SETTINGS, no accessibility, no external storage: root is used only via su.
+       Hooks: 0. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

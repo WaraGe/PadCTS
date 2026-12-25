@@ -19,7 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pure-Java update core for PadCTS v1.1 (no Android imports, so the desktop JVM tests cover
+ * Pure-Java update core for PadCTS v1.2 (no Android imports, so the desktop JVM tests cover
  * every decision the app makes: GitHub release JSON parsing, semver comparison, SHA-256
  * verification and the daily check interval).
  *
@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.8";
+  public static final String USER_AGENT = "PadCTS/1.2";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */

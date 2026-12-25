@@ -115,6 +115,7 @@ public final class PadCtsTest {
     sixthRound();
     seventhRound();
     eighthRound();
+    ninthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2022,15 +2023,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.8/39 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2/40 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.8\"")
-            && manifest.contains("android:versionCode=\"39\""));
+            && manifest.contains("android:versionName=\"1.2\"")
+            && manifest.contains("android:versionCode=\"40\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2362,8 +2363,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.8", manifest.contains("android:versionName=\"1.1.8\""));
-    ok("manifest versionCode 39", manifest.contains("android:versionCode=\"39\""));
+    ok("manifest versionName 1.2", manifest.contains("android:versionName=\"1.2\""));
+    ok("manifest versionCode 40", manifest.contains("android:versionCode=\"40\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2983,9 +2984,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.8",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.8\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3757,7 +3758,7 @@ public final class PadCtsTest {
             && glass.contains("sheenPaint.setShader(") && glass.contains("sheenTop")
             && glass.contains("borderPaint.setStrokeWidth(borderWidth)")
             && glass.contains("borderTop") && glass.contains("borderBottom")
-            && glass.contains("SHADOW_RINGS = 6")
+            && glass.contains("SHADOW_RINGS = 7")
             && glass.indexOf("canvas.drawRoundRect(tmp, radius + spread, radius + spread, shadowPaints[i])") > 0);
     int onDrawAt = glass.indexOf("void onDraw(Canvas canvas) {");
     int onDrawEnd = onDrawAt >= 0 ? glass.indexOf("  @Override\n  public void setAlpha", onDrawAt) : -1;
@@ -3786,11 +3787,11 @@ public final class PadCtsTest {
         mainSrc.contains("private void buildHomePage(LinearLayout page)")
             && mainSrc.contains("private void buildSettingsPage(LinearLayout page)")
             && mainSrc.contains("private void buildGuidePage(LinearLayout page)")
-            && mainSrc.contains("buildStatusCard(page);\n    buildTriggersCard(page);\n    buildSetupCard(page);")
-            && mainSrc.contains("buildThemeCard(page);\n    buildLanguageCard(page);\n    buildIconCard(page);\n    buildRecentsCard(page);\n    buildUpdateCard(page);"));
-    ok("ScrollView pages reserve the floating capsule bar height (bottom padding 108dp)",
+            && mainSrc.contains("buildStatusCard(page);\n    buildTriggersCard(page);\n    buildBackgroundCard(page);\n    buildSetupCard(page);")
+            && mainSrc.contains("buildThemeCard(page);\n    buildGlassCard(page);\n    buildLanguageCard(page);\n    buildIconCard(page);\n    buildRecentsCard(page);\n    buildUpdateCard(page);"));
+    ok("ScrollView pages reserve the floating capsule bar height (bottom padding 136dp)",
         viewsSrc.contains("NAV_BAR_HEIGHT_DP = 64")
-            && viewsSrc.contains("PAGE_BOTTOM_DP = 108")
+            && viewsSrc.contains("PAGE_BOTTOM_DP = 136")
             && viewsSrc.contains("dp(c, PAGE_BOTTOM_DP)"));
     ok("tab resources: home/settings/book icons and 6-language tab labels",
         fileSize("res/drawable/op_ic_home.xml") > 100
@@ -4506,9 +4507,9 @@ public final class PadCtsTest {
         maxTab <= NarrowLayout.tabCellWidthDp(360));
     // Every 15 sp button in the cards is full width below 600 dp (Views.actions stacks), so the
     // widest translated label simply wraps inside the 292 dp card instead of being cut.
-    ok("card content width and page side padding follow Views.page / Views.card",
-        NarrowLayout.cardContentWidthDp(360) == 292f
-            && NarrowLayout.cardContentWidthDp(600) == 508f
+    ok("card content width and page side padding follow Views.page / Views.card (v1.2: 20 dp card padding)",
+        NarrowLayout.cardContentWidthDp(360) == 288f
+            && NarrowLayout.cardContentWidthDp(600) == 504f
             && NarrowLayout.pageSideDp(360) == 16 && NarrowLayout.pageSideDp(600) == 28);
 
     // ---- 15e. Source contracts: the UI uses the narrow rules ----
@@ -4542,34 +4543,290 @@ public final class PadCtsTest {
         !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
             .contains("import android."));
 
-    // ---- 15f. v1.1.8 version + documentation coherence ----
+    // ---- 15f. Current version + documentation coherence (v1.1.8 history kept, v1.2 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.1.8 / versionCode 39",
-        manifest.contains("android:versionName=\"1.1.8\"")
-            && manifest.contains("android:versionCode=\"39\""));
-    ok("CHANGELOG.md records v1.1.8 above v1.1.7",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
-            && fileContains("CHANGELOG.md", "## 변경점 (v1.1.7)")
-            && fileContains("CHANGELOG.md", "versionCode=\"39\""));
-    ok("docs/releases/v1.1.8.md exists and names the narrow-window fixes and the APK",
+    ok("manifest is v1.2 / versionCode 40",
+        manifest.contains("android:versionName=\"1.2\"")
+            && manifest.contains("android:versionCode=\"40\""));
+    ok("CHANGELOG.md records v1.2 above v1.1.8 and keeps the v1.1.8 record",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
+            && fileContains("CHANGELOG.md", "versionCode=\"40\""));
+    ok("docs/releases/v1.1.8.md and v1.2.md exist with the APK and version notes",
         fileSize("docs/releases/v1.1.8.md") > 500
             && fileContains("docs/releases/v1.1.8.md", "PadCTS v1.1.8")
             && fileContains("docs/releases/v1.1.8.md", "PadCTS-1.1.8.apk")
             && fileContains("docs/releases/v1.1.8.md", "NarrowLayout")
             && fileContains("docs/releases/v1.1.8.md", "versionCode `39`")
-            && fileContains("docs/releases/v1.1.8.md", "versionName `1.1.8`"));
+            && fileContains("docs/releases/v1.1.8.md", "versionName `1.1.8`")
+            && fileSize("docs/releases/v1.2.md") > 500
+            && fileContains("docs/releases/v1.2.md", "PadCTS v1.2")
+            && fileContains("docs/releases/v1.2.md", "PadCTS-1.2.apk")
+            && fileContains("docs/releases/v1.2.md", "versionCode `40`")
+            && fileContains("docs/releases/v1.2.md", "versionName `1.2`"));
     String[] readmePaths = {
       "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      if (!fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+      if (!fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.1.8 and keep the v1.1.7 history", 0, readmeMissing);
-    ok("GUIDE version-rule chain lists v1.1.7 and v1.1.8",
+    eq("all six READMEs carry v1.2 and keep the v1.1.8 / v1.1.7 history", 0, readmeMissing);
+    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8 and v1.2",
         fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
-            && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,"));
+            && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.2`(40,"));
+  }
+
+  // ---------------------------------------------------------------- 16. 9th round (v1.2)
+
+  /**
+   * v1.2: the 0–100 % Liquid Glass transparency model, the launch update popup toggle/cooldown,
+   * the background-settings shortcut catalogue, the premium glass layer contracts and the
+   * 6-language width budgets for the new controls.
+   */
+  private static void ninthRound() throws Exception {
+    System.out.println("[16] v1.2: glass 0–100% slider, launch update popup toggle, background shortcuts");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+
+    // ---- 16a. GlassOpacity model (0–100 % slider + legacy preset migration) ----
+    eq("glass opacity clamp(-5)", 0, GlassOpacity.clamp(-5));
+    eq("glass opacity clamp(0)", 0, GlassOpacity.clamp(0));
+    eq("glass opacity clamp(100)", 100, GlassOpacity.clamp(100));
+    eq("glass opacity clamp(150)", 100, GlassOpacity.clamp(150));
+    eq("glass opacity default is 50 %", 50, GlassOpacity.DEFAULT);
+    eq("glass opacity parse trims", 42, GlassOpacity.parse(" 42 "));
+    eq("glass opacity parse invalid", GlassOpacity.INVALID, GlassOpacity.parse("abc"));
+    eq("glass opacity parse null", GlassOpacity.INVALID, GlassOpacity.parse(null));
+    eq("glass opacity stored percent wins over legacy", 37, GlassOpacity.fromStored("37", "clear"));
+    eq("glass opacity stored 199 clamps to 100", 100, GlassOpacity.fromStored("199", null));
+    eq("glass opacity stored -7 clamps to 0", 0, GlassOpacity.fromStored("-7", null));
+    eq("glass opacity migrates legacy clear -> 83", 83, GlassOpacity.fromStored(null, "clear"));
+    eq("glass opacity migrates legacy medium -> default", GlassOpacity.DEFAULT, GlassOpacity.fromStored(null, "medium"));
+    eq("glass opacity migrates legacy dense -> 22", 22, GlassOpacity.fromStored(null, "dense"));
+    eq("glass opacity missing falls back to default", GlassOpacity.DEFAULT, GlassOpacity.fromStored(null, null));
+    eq("glass opacity invalid raw still uses legacy preset", 22, GlassOpacity.fromStored("oops", "dense"));
+    eq("glass opacity 0 % is fully opaque (255)", 255, GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 0));
+    ok("glass opacity 100 % reaches each style floor (card 12, capsule 16, dialog 48)",
+        GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 100) == 12
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CAPSULE, 100) == 16
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, 100) == 48);
+    boolean monotonic = true;
+    for (int s = 0; s <= 2; s++) {
+      for (int p = 1; p <= 100; p++) {
+        if (GlassOpacity.fillAlpha(s, p) > GlassOpacity.fillAlpha(s, p - 1)) monotonic = false;
+      }
+    }
+    ok("glass opacity fill alpha is monotonic: more transparency never gets denser", monotonic);
+    eq("glass opacity card alpha at 50 %", 133, GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 50));
+    ok("glass opacity unknown style falls back to the card range",
+        GlassOpacity.fillAlpha(99, 100) == GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 100));
+    ok("glass opacity highlight scale 1.0 -> 0.55",
+        Math.abs(GlassOpacity.highlightScale(0) - 1.0) < 1e-9
+            && Math.abs(GlassOpacity.highlightScale(100) - 0.55) < 1e-9);
+    eq("glass opacity label", "45%", GlassOpacity.label(45));
+    eq("glass opacity label clamps", "100%", GlassOpacity.label(250));
+
+    // ---- 16b. UpdatePopup toggle, launch check cooldown, same-version snooze ----
+    ok("update popup toggle defaults ON for missing/empty/on values",
+        UpdatePopup.enabled(null) && UpdatePopup.enabled("") && UpdatePopup.enabled("1")
+            && UpdatePopup.enabled("true") && UpdatePopup.enabled("ON"));
+    ok("update popup toggle is OFF only for explicit off values",
+        !UpdatePopup.enabled("0") && !UpdatePopup.enabled("false") && !UpdatePopup.enabled("off"));
+    eq("update popup stored on", "1", UpdatePopup.store(true));
+    eq("update popup stored off", "0", UpdatePopup.store(false));
+    final long now = 2_000_000_000_000L;
+    ok("update popup OFF never auto-checks on launch",
+        !UpdatePopup.shouldCheckOnLaunch(false, 0L, true, now)
+            && !UpdatePopup.shouldCheckOnLaunch(false, now - 1_000_000L, true, now));
+    ok("update popup ON never checked -> checks on launch",
+        UpdatePopup.shouldCheckOnLaunch(true, 0L, true, now));
+    ok("update popup short cooldown blocks a duplicate launch check",
+        !UpdatePopup.shouldCheckOnLaunch(true, now - 30_000L, true, now)
+            && !UpdatePopup.shouldCheckOnLaunch(true, now - UpdatePopup.LAUNCH_COOLDOWN_MS + 1L, true, now));
+    ok("update popup checks again after the short cooldown",
+        UpdatePopup.shouldCheckOnLaunch(true, now - UpdatePopup.LAUNCH_COOLDOWN_MS, true, now));
+    ok("update popup failed check waits FAILED_RETRY_MS (offline/403 launch skips quietly)",
+        !UpdatePopup.shouldCheckOnLaunch(true, now - UpdatePopup.LAUNCH_COOLDOWN_MS - 1L, false, now)
+            && UpdatePopup.shouldCheckOnLaunch(true, now - AppUpdater.FAILED_RETRY_MS, false, now));
+    ok("update popup clock moved back -> checks once",
+        UpdatePopup.shouldCheckOnLaunch(true, now + 5_000L, true, now));
+    ok("update dialog shows only for ok + newer + not snoozed",
+        UpdatePopup.shouldShowDialog(true, true, false)
+            && !UpdatePopup.shouldShowDialog(true, true, true)
+            && !UpdatePopup.shouldShowDialog(false, true, false)
+            && !UpdatePopup.shouldShowDialog(true, false, false));
+    ok("same-version [나중에] snooze is still held for SNOOZE_MS and expires for a newer tag",
+        AppUpdater.snoozeActive("1.2", "1.2", now + AppUpdater.SNOOZE_MS, now)
+            && !AppUpdater.snoozeActive("1.2", "1.2", now - 1L, now)
+            && !AppUpdater.snoozeActive("1.3", "1.2", now + AppUpdater.SNOOZE_MS, now));
+
+    // ---- 16c. BackgroundSettings catalogue ----
+    List<String[]> cands = BackgroundSettings.autostartCandidates();
+    ok("background settings: several ColorOS auto-start candidates exist", cands.size() >= 6);
+    int badCandidate = 0;
+    Set<String> seenComponents = new HashSet<>();
+    for (String[] c : cands) {
+      if (c == null || c.length != 2 || !BackgroundSettings.validComponent(c[0], c[1])
+          || !seenComponents.add(c[0] + "/" + c[1])) badCandidate++;
+    }
+    eq("background settings: every candidate is a valid unique package/class pair", 0, badCandidate);
+    eq("background settings: newest OPlus battery package is tried first",
+        "com.oplus.battery", cands.get(0)[0]);
+    List<String> pkgs = BackgroundSettings.candidatePackages();
+    ok("background settings: covers OPlus / ColorOS safecenter and oppo.safe generations",
+        pkgs.contains("com.oplus.battery") && pkgs.contains("com.oplus.safecenter")
+            && pkgs.contains("com.coloros.safecenter") && pkgs.contains("com.oppo.safe"));
+    ok("background settings: includes the ColorOS 13+ StartupAppListActivity",
+        BackgroundSettings.candidateClasses().contains("com.oplus.startupapp.view.StartupAppListActivity"));
+    ok("background settings: battery shortcut is the permission-free list, not the permission dialog",
+        BackgroundSettings.isPermissionFreeBatteryAction(
+                "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS")
+            && !BackgroundSettings.isPermissionFreeBatteryAction(
+                "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+            && BackgroundSettings.needsBatteryDialogPermission(
+                "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
+    eq("background settings: fallback is the app details screen",
+        "android.settings.APPLICATION_DETAILS_SETTINGS", BackgroundSettings.ACTION_APP_DETAILS);
+    ok("background settings: invalid component names are rejected",
+        !BackgroundSettings.validComponent("noDot", "a.b") && !BackgroundSettings.validComponent("a.b", null)
+            && !BackgroundSettings.validComponent("a.b", "c/d"));
+    ok("v1.2 pure-Java models have no Android imports",
+        !fileContains("src/dev/warage/padcts/GlassOpacity.java", "import android.")
+            && !fileContains("src/dev/warage/padcts/UpdatePopup.java", "import android.")
+            && !fileContains("src/dev/warage/padcts/BackgroundSettings.java", "import android.")
+            && !fileContains("src/dev/warage/padcts/NarrowLayout.java", "import android."));
+
+    // ---- 16d. Source contracts: UI wiring ----
+    String mainSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    String viewsSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")), StandardCharsets.UTF_8);
+    String glassSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/LiquidGlassDrawable.java")), StandardCharsets.UTF_8);
+    String manifest =
+        new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("MainActivity: SETTINGS has the 0–100 % SeekBar glass card with live percent",
+        mainSrc.contains("private void buildGlassCard(LinearLayout page)")
+            && mainSrc.contains("new SeekBar(this)")
+            && mainSrc.contains("bar.setMax(GlassOpacity.MAX);")
+            && mainSrc.contains("new SeekBar.OnSeekBarChangeListener()")
+            && mainSrc.contains("GlassOpacity.label(saved)")
+            && mainSrc.contains("Lang.t(\"glass_endpoint_opaque\")")
+            && mainSrc.contains("Lang.t(\"glass_endpoint_clear\")"));
+    ok("MainActivity: slider previews live and saves while dragging",
+        mainSrc.contains("LiquidGlassDrawable.savePercent(MainActivity.this, pct);")
+            && mainSrc.contains("LiquidGlassDrawable.previewTransparency(pct);")
+            && mainSrc.contains("LiquidGlassDrawable.clearTransparencyPreview();"));
+    ok("MainActivity: UPDATE card has the launch-popup ON/OFF toggle row",
+        mainSrc.contains("Views.toggleRow(")
+            && mainSrc.contains("UpdateCenter.popupEnabled(this)")
+            && mainSrc.contains("UpdateCenter.setPopupEnabled(this, isChecked)")
+            && viewsSrc.contains("static Switch toggleRow(")
+            && viewsSrc.contains("sw.setOnCheckedChangeListener(listener);"));
+    ok("MainActivity: launch check uses UpdatePopup ON/OFF + cooldown + snooze decisions",
+        mainSrc.contains("UpdatePopup.shouldCheckOnLaunch(")
+            && mainSrc.contains("UpdateCenter.lastCheckOk(this)")
+            && mainSrc.contains("UpdatePopup.shouldShowDialog(")
+            && mainSrc.contains("UpdateCenter.isSnoozed(this, release.version)"));
+    ok("MainActivity: HOME has the BACKGROUND settings card with guarded intents and fallback",
+        mainSrc.contains("private void buildBackgroundCard(LinearLayout page)")
+            && mainSrc.contains("BackgroundSettings.autostartCandidates()")
+            && mainSrc.contains("new ComponentName(target[0], target[1])")
+            && mainSrc.contains("startExternalSettings(")
+            && mainSrc.contains("openAppDetailsFallback()")
+            && mainSrc.contains("catch (ActivityNotFoundException e)")
+            && mainSrc.contains("catch (RuntimeException e)")
+            && mainSrc.contains("isIgnoringBatteryOptimizations(getPackageName())"));
+    ok("MainActivity: background fallback uses the app details screen + toast text",
+        mainSrc.contains("private boolean tryOpenAppDetails()")
+            && mainSrc.contains("Lang.t(\"bg_fallback_toast\")")
+            && mainSrc.contains("Lang.t(\"bg_open_failed\")"));
+    ok("manifest keeps 5 permissions: battery shortcut adds no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission",
+        !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+            && countOf(manifest, "<uses-permission ") == 5);
+    ok("premium glass: ambient + contact shadow, 3-stop fill, sheen, bottom bounce, inner rim, gradient border",
+        glassSrc.contains("contactPaint") && glassSrc.contains("bouncePaint")
+            && glassSrc.contains("rimPaint")
+            && glassSrc.contains("new int[] {borderTop, borderMid, borderBottom}")
+            && glassSrc.contains("new int[] {rimTop, rimBottom}")
+            && glassSrc.contains("new float[] {0f, 0.42f, 1f}")
+            && glassSrc.contains("contactRect"));
+    ok("premium glass: 0–100 % preference read/migrate + fill alpha + live preview registry",
+        glassSrc.contains("GlassOpacity.fromStored(raw, legacy)")
+            && glassSrc.contains("GlassOpacity.fillAlpha(style, percent)")
+            && glassSrc.contains("GlassOpacity.highlightScale(percent)")
+            && glassSrc.contains("public static void previewTransparency(int percent)")
+            && glassSrc.contains("WeakReference<LiquidGlassDrawable>"));
+    ok("v1.2 spacing: bottom dock margin 14 dp, page bottom 136 dp, footer margins, wider card padding",
+        viewsSrc.contains("PAGE_BOTTOM_DP = 136")
+            && viewsSrc.contains("NAV_BAR_MARGIN_DP = 14")
+            && viewsSrc.contains("card.setPadding(dp(c, 20), dp(c, 18), dp(c, 20), dp(c, 20));")
+            && mainSrc.contains("lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));")
+            && mainSrc.contains("GlassDock.wrap(scroll, bottomNav(), 7)"));
+
+    // ---- 16e. 6-language coverage + width budgets for the new controls ----
+    String[] newKeys = {
+      "glass_title", "glass_summary", "glass_level_label", "glass_endpoint_opaque",
+      "glass_endpoint_clear", "glass_caption", "a11y_glass_slider", "a11y_glass_value",
+      "update_popup_title", "update_popup_caption", "bg_title", "bg_summary",
+      "bg_battery_btn", "bg_autostart_btn", "bg_appinfo_btn", "bg_battery_state_on",
+      "bg_battery_state_off", "bg_battery_state_unknown", "bg_fallback_toast",
+      "bg_open_failed", "bg_caption"
+    };
+    int missingNew = 0;
+    for (String code : codes) {
+      for (String k : newKeys) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingNew++;
+      }
+    }
+    eq("v1.2: all " + newKeys.length + " new strings exist in all 6 languages", 0, missingNew);
+
+    // Toggle row: label (15 sp) + caption (13 sp) share the words column beside the Switch.
+    double toggleBudget = NarrowLayout.toggleLabelWidthDp(360);
+    double maxToggleTitle = 0, maxToggleCaption = 0;
+    String maxToggleName = "";
+    for (String code : codes) {
+      double t = estWidthDp(Lang.t(code, "update_popup_title"), 15f);
+      if (t > maxToggleTitle) { maxToggleTitle = t; maxToggleName = code + ":" + Lang.t(code, "update_popup_title"); }
+      maxToggleCaption = Math.max(maxToggleCaption, estWidthDp(Lang.t(code, "update_popup_caption"), 13f));
+    }
+    ok("v1.2: toggle title " + maxToggleName + " (" + Math.round(maxToggleTitle)
+            + "dp) wraps inside 3 lines at 360 dp (label width " + Math.round(toggleBudget)
+            + "dp × 3); the caption wraps freely (no maxLines)",
+        maxToggleTitle <= 3 * toggleBudget && maxToggleCaption > 0
+            && viewsSrc.contains("s.setLineSpacing(0f, 1.15f);\n      s.setPadding(0, dp(c, 3), 0, 0);")
+            && !viewsSrc.contains("s.setMaxLines("));
+
+    // Slider endpoint labels: two equal halves under the SeekBar at 360 dp.
+    double endpointBudget = NarrowLayout.glassEndpointWidthDp(360);
+    double maxEndpoint = 0;
+    String maxEndpointName = "";
+    for (String code : codes) {
+      for (String k : new String[] {"glass_endpoint_opaque", "glass_endpoint_clear"}) {
+        double w = estWidthDp(Lang.t(code, k), 13f);
+        if (w > maxEndpoint) { maxEndpoint = w; maxEndpointName = code + ":" + Lang.t(code, k); }
+      }
+    }
+    ok("v1.2: both slider endpoint labels fit one half at 360 dp (max " + maxEndpointName + " "
+            + Math.round(maxEndpoint) + "dp ≤ " + Math.round(endpointBudget) + "dp)",
+        maxEndpoint <= endpointBudget);
+    ok("v1.2: slider card intro wraps inside 4 lines at 360 dp in the longest languages (3.4 × 288 dp)",
+        estWidthDp(Lang.t("th", "glass_summary"), 15f) <= 4 * NarrowLayout.cardContentWidthDp(360)
+            && estWidthDp(Lang.t("ru", "glass_summary"), 15f) <= 4 * NarrowLayout.cardContentWidthDp(360)
+            && estWidthDp(Lang.t("th", "glass_caption"), 13f) <= 4 * NarrowLayout.cardContentWidthDp(360));
+
+    // New popup strings: every language keeps the {1} placeholder sets aligned (global check too).
+    int placeholderMismatch = 0;
+    for (String k : new String[] {"a11y_glass_slider", "a11y_glass_value"}) {
+      String ko = placeholders(Lang.t("ko", k));
+      for (String code : codes) {
+        if (!placeholders(Lang.t(code, k)).equals(ko)) placeholderMismatch++;
+      }
+    }
+    eq("v1.2: new placeholder strings match ko across all 6 languages", 0, placeholderMismatch);
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

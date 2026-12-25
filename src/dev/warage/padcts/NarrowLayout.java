@@ -10,7 +10,7 @@ package dev.warage.padcts;
  * <p>On the tablet in full screen (≥ 600 dp wide) the 5-up launcher icon row, the 3-up language
  * grid and the single-line STATUS checklist rows (label | state pill | refresh cue) have plenty
  * of room. In a multi-window or split-screen window the same screen can be only 360–480 dp wide
- * (card content 292–412 dp):
+ * (card content 288–408 dp):
  *
  * <ul>
  *   <li>5 icon cells are ~54 dp wide at 360 dp (each cell: 2 dp row margin + 2 dp padding per
@@ -77,9 +77,22 @@ public final class NarrowLayout {
     return screenWidthDp >= WIDE_MIN_DP ? 28 : 16;
   }
 
-  /** Width of a card's inner content area (page side padding + card 18 dp padding on both sides). */
+  /** Width of a card's inner content area (page side padding + card 20 dp padding on both sides, v1.2). */
   public static float cardContentWidthDp(int screenWidthDp) {
-    return screenWidthDp - 2f * pageSideDp(screenWidthDp) - 2f * 18f;
+    return screenWidthDp - 2f * pageSideDp(screenWidthDp) - 2f * 20f;
+  }
+
+  /**
+   * Label width beside the ON/OFF Switch in {@code Views.toggleRow} (v1.2): card content minus the
+   * Switch (~52 dp) and its 12 dp left margin. The label may wrap up to 3 lines.
+   */
+  public static float toggleLabelWidthDp(int screenWidthDp) {
+    return cardContentWidthDp(screenWidthDp) - 52f - 12f;
+  }
+
+  /** Width of one of the two 0 % / 100 % endpoint labels under the transparency slider. */
+  public static float glassEndpointWidthDp(int screenWidthDp) {
+    return cardContentWidthDp(screenWidthDp) / 2f;
   }
 
   /** 5 icon columns on full-width screens, 3 columns in narrow windows. */

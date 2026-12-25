@@ -17,8 +17,10 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.CompoundButton;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 /**
@@ -33,11 +35,14 @@ final class Views {
 
   private static final int READABLE_WIDTH = 960;
 
-  /** Floating Liquid Glass capsule navigation bar (v1.0.0) metrics, in dp. */
+  /** Floating Liquid Glass capsule navigation bar (v1.0.0, spacing refined in v1.2) metrics, in dp. */
   static final int NAV_BAR_HEIGHT_DP = 64;
-  static final int NAV_BAR_MARGIN_DP = 10;
-  /** Bottom padding of every tab page so content scrolls clear of the floating capsule bar. */
-  static final int PAGE_BOTTOM_DP = 108;
+  static final int NAV_BAR_MARGIN_DP = 14;
+  /**
+   * Bottom padding of every tab page so content scrolls clear of the floating capsule bar with
+   * generous breathing room under the footer (v1.2: 108 → 136 dp).
+   */
+  static final int PAGE_BOTTOM_DP = 136;
 
   enum Tone {
     INFO,
@@ -77,7 +82,7 @@ final class Views {
     l.setOrientation(LinearLayout.VERTICAL);
     int side = wide(c) ? 28 : 16;
     // v1.0.0: reserve the height of the floating Liquid Glass capsule navigation bar.
-    l.setPadding(dp(c, side), dp(c, 8), dp(c, side), dp(c, PAGE_BOTTOM_DP));
+    l.setPadding(dp(c, side), dp(c, 10), dp(c, side), dp(c, PAGE_BOTTOM_DP));
     return l;
   }
 
@@ -122,9 +127,9 @@ final class Views {
     card.setOrientation(LinearLayout.VERTICAL);
     // v1.0.0: Liquid Glass card surface (translucent tint, sheen, 1dp specular border, soft shadow).
     card.setBackground(LiquidGlassDrawable.card(c));
-    card.setPadding(dp(c, 18), dp(c, 16), dp(c, 18), dp(c, 18));
+    card.setPadding(dp(c, 20), dp(c, 18), dp(c, 20), dp(c, 20));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, 0, 0, dp(c, 16));
+    p.setMargins(0, 0, 0, dp(c, 18));
     parent.addView(card, p);
     return card;
   }
@@ -134,7 +139,7 @@ final class Views {
     View line = new View(c);
     line.setBackgroundColor(color(c, R.color.op_outline));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1)));
-    p.setMargins(0, dp(c, 14), 0, dp(c, 10));
+    p.setMargins(0, dp(c, 16), 0, dp(c, 12));
     parent.addView(line, p);
   }
 
@@ -295,19 +300,19 @@ final class Views {
     b.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf((textColor & 0x00ffffff) | 0x33000000),
-            rounded(c, fill, 14),
+            rounded(c, fill, 16),
             null));
-    b.setMinHeight(dp(c, 48));
-    b.setMinimumHeight(dp(c, 48));
-    b.setPadding(dp(c, 18), dp(c, 10), dp(c, 18), dp(c, 10));
+    b.setMinHeight(dp(c, 50));
+    b.setMinimumHeight(dp(c, 50));
+    b.setPadding(dp(c, 20), dp(c, 12), dp(c, 20), dp(c, 12));
     b.setOnClickListener(v -> action.run());
     LinearLayout.LayoutParams p;
     if (l.getOrientation() == LinearLayout.HORIZONTAL) {
       p = new LinearLayout.LayoutParams(0, -2, 1);
-      p.setMargins(0, dp(c, 4), dp(c, 8), dp(c, 4));
+      p.setMargins(0, dp(c, 5), dp(c, 8), dp(c, 5));
     } else {
       p = new LinearLayout.LayoutParams(-1, -2);
-      p.setMargins(0, dp(c, 4), 0, dp(c, 4));
+      p.setMargins(0, dp(c, 5), 0, dp(c, 5));
     }
     l.addView(b, p);
     return b;
@@ -332,6 +337,58 @@ final class Views {
     b.setOnClickListener(v -> action.run());
     b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
     return b;
+  }
+
+  /**
+   * Labelled ON/OFF switch row (v1.2), used by the update popup toggle: the label (up to 3 lines)
+   * takes the remaining width and the Switch stays on the right so it stays reachable at 360 dp.
+   * Returns the Switch so callers/tests can inspect or update its state.
+   */
+  static Switch toggleRow(
+      LinearLayout parent,
+      String label,
+      String caption,
+      boolean checked,
+      CompoundButton.OnCheckedChangeListener listener) {
+    Context c = parent.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(c, 52));
+    LinearLayout words = new LinearLayout(c);
+    words.setOrientation(LinearLayout.VERTICAL);
+    TextView name = new TextView(c);
+    name.setText(label);
+    name.setTextSize(BODY);
+    name.setTypeface(medium());
+    name.setTextColor(color(c, R.color.op_text));
+    name.setSingleLine(false);
+    name.setMaxLines(3);
+    words.addView(name, new LinearLayout.LayoutParams(-1, -2));
+    if (caption != null && !caption.isEmpty()) {
+      TextView s = new TextView(c);
+      s.setText(caption);
+      s.setTextSize(CAPTION);
+      s.setTextColor(color(c, R.color.op_text_secondary));
+      s.setLineSpacing(0f, 1.15f);
+      s.setPadding(0, dp(c, 3), 0, 0);
+      words.addView(s, new LinearLayout.LayoutParams(-1, -2));
+    }
+    LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1f);
+    wp.setMargins(0, 0, dp(c, 12), 0);
+    row.addView(words, wp);
+    Switch sw = new Switch(c);
+    sw.setChecked(checked);
+    sw.setText("");
+    sw.setMinHeight(dp(c, 48));
+    sw.setMinimumHeight(dp(c, 48));
+    sw.setContentDescription(label);
+    sw.setOnCheckedChangeListener(listener);
+    row.addView(sw, new LinearLayout.LayoutParams(-2, -2));
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, dp(c, 6), 0, dp(c, 4));
+    parent.addView(row, rp);
+    return sw;
   }
 
   // ---- Status ----

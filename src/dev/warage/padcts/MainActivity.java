@@ -6,8 +6,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -22,6 +24,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -37,6 +40,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,9 +51,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * PadCTS v1.0.0 — Liquid Glass UI with three tabs in a floating capsule navigation bar:
- * HOME (STATUS checklist, TRIGGERS — one-tap tests and the Breeno watcher, SETUP), SETTINGS
- * (theme, language, icon, recents hiding, in-app update) and GUIDE (beginner guide + the two
+ * PadCTS v1.2 — Liquid Glass UI with three tabs in a floating capsule navigation bar:
+ * HOME (STATUS checklist, TRIGGERS — one-tap tests and the Breeno watcher, BACKGROUND settings
+ * shortcuts, SETUP), SETTINGS (theme, Liquid Glass 0–100 % transparency, language, icon, recents
+ * hiding, in-app update with a launch popup toggle) and GUIDE (beginner guide + the two
  * tips verified on the OPD2515 · ColorOS 17 device).
  * No Xposed, Vector, Zygisk or launcher hooks — only temporary root (su).
  */
@@ -317,6 +322,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     super.onDestroy();
+    LiquidGlassDrawable.clearTransparencyPreview();
     reconnectBody = null;
     main.removeCallbacks(reconnectTick);
     worker.shutdown();
@@ -423,7 +429,7 @@ public final class MainActivity extends Activity {
         new FrameLayout.LayoutParams(navWidth, Views.dp(this, Views.NAV_BAR_HEIGHT_DP));
     navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
     navLp.bottomMargin = Views.dp(this, Views.NAV_BAR_MARGIN_DP);
-    frame.addView(GlassDock.wrap(scroll, bottomNav(), 5), navLp);
+    frame.addView(GlassDock.wrap(scroll, bottomNav(), 7), navLp);
     lastRenderedTabIndex = tabIndex(tab);
     animateIndicator = false;
 
@@ -602,7 +608,7 @@ public final class MainActivity extends Activity {
     buildHomePage(page);
   }
 
-  /** HOME tab: status checklist, one-tap tests + watcher, core SETUP actions. */
+  /** HOME tab: status checklist, one-tap tests + watcher, background settings, core SETUP actions. */
   private void buildHomePage(LinearLayout page) {
     Views.header(
         page,
@@ -612,14 +618,16 @@ public final class MainActivity extends Activity {
 
     buildStatusCard(page);
     buildTriggersCard(page);
+    buildBackgroundCard(page);
     buildSetupCard(page);
     footer(page);
   }
 
-  /** SETTINGS tab: theme, language, icon, recents hiding and the in-app updater. */
+  /** SETTINGS tab: theme, glass transparency, language, icon, recents hiding and in-app update. */
   private void buildSettingsPage(LinearLayout page) {
     Views.header(page, Lang.t("settings_title"), Lang.t("settings_summary"), null);
     buildThemeCard(page);
+    buildGlassCard(page);
     buildLanguageCard(page);
     buildIconCard(page);
     buildRecentsCard(page);
@@ -636,9 +644,15 @@ public final class MainActivity extends Activity {
 
   private void footer(LinearLayout page) {
     String ver = versionLabel();
-    Views.caption(
-        page,
-        "PadCTS" + (ver.isEmpty() ? "" : " " + ver) + Lang.t("footer_credit"));
+    TextView f =
+        Views.caption(
+            page,
+            "PadCTS" + (ver.isEmpty() ? "" : " " + ver) + Lang.t("footer_credit"));
+    // v1.2: generous space between the last card and the footer, and between the footer and the
+    // floating capsule dock, so the credit line never hugs the bottom edge in landscape either.
+    f.setGravity(Gravity.CENTER_HORIZONTAL);
+    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) f.getLayoutParams();
+    lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));
   }
 
   /**
@@ -1179,6 +1193,92 @@ public final class MainActivity extends Activity {
     recreate();
   }
 
+  // ---------------------------------------------------------------- LIQUID GLASS TRANSPARENCY (v1.2)
+
+  /**
+   * LIQUID GLASS card (v1.2): a 0–100 % SeekBar replaces the coarse presets. The current value is
+   * shown live in %, dragging repaints every live glass surface at once (cards, the floating
+   * capsule bar, dialogs) and each change is saved immediately so leaving the screen keeps it.
+   */
+  private void buildGlassCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "LIQUID GLASS", Lang.t("glass_title"), Lang.t("glass_summary"));
+    final int saved = LiquidGlassDrawable.currentPercent(this);
+
+    LinearLayout head = new LinearLayout(this);
+    head.setOrientation(LinearLayout.HORIZONTAL);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    TextView name = new TextView(this);
+    name.setText(Lang.t("glass_level_label"));
+    name.setTextSize(Views.BODY);
+    name.setTextColor(ink(R.color.op_text));
+    head.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+    final TextView value = new TextView(this);
+    value.setText(GlassOpacity.label(saved));
+    value.setTextSize(Views.TITLE);
+    value.setTypeface(Views.medium());
+    value.setTextColor(ink(R.color.op_primary));
+    value.setContentDescription(Lang.f("a11y_glass_value", GlassOpacity.label(saved)));
+    head.addView(value, new LinearLayout.LayoutParams(-2, -2));
+    LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+    hp.setMargins(0, Views.dp(this, 6), 0, Views.dp(this, 4));
+    card.addView(head, hp);
+
+    SeekBar bar = new SeekBar(this);
+    bar.setMax(GlassOpacity.MAX);
+    bar.setProgress(saved);
+    bar.setContentDescription(Lang.f("a11y_glass_slider", GlassOpacity.label(saved)));
+    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+    bp.setMargins(0, Views.dp(this, 2), 0, Views.dp(this, 2));
+    card.addView(bar, bp);
+
+    LinearLayout ends = new LinearLayout(this);
+    ends.setOrientation(LinearLayout.HORIZONTAL);
+    TextView opaque = new TextView(this);
+    opaque.setText(Lang.t("glass_endpoint_opaque"));
+    opaque.setTextSize(Views.CAPTION);
+    opaque.setTextColor(ink(R.color.op_text_muted));
+    ends.addView(opaque, new LinearLayout.LayoutParams(0, -2, 1f));
+    TextView clear = new TextView(this);
+    clear.setText(Lang.t("glass_endpoint_clear"));
+    clear.setTextSize(Views.CAPTION);
+    clear.setTextColor(ink(R.color.op_text_muted));
+    clear.setGravity(Gravity.END);
+    ends.addView(clear, new LinearLayout.LayoutParams(0, -2, 1f));
+    LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, -2);
+    ep.setMargins(0, 0, 0, Views.dp(this, 4));
+    card.addView(ends, ep);
+
+    bar.setOnSeekBarChangeListener(
+        new SeekBar.OnSeekBarChangeListener() {
+          private void apply(int progress, boolean persist) {
+            int pct = GlassOpacity.clamp(progress);
+            value.setText(GlassOpacity.label(pct));
+            value.setContentDescription(Lang.f("a11y_glass_value", GlassOpacity.label(pct)));
+            bar.setContentDescription(Lang.f("a11y_glass_slider", GlassOpacity.label(pct)));
+            if (persist) LiquidGlassDrawable.savePercent(MainActivity.this, pct);
+            LiquidGlassDrawable.previewTransparency(pct);
+          }
+
+          @Override
+          public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            // Real-time preview + save while dragging (and when the system restores accessibility
+            // adjustments, which arrive with fromUser=false).
+            apply(progress, true);
+          }
+
+          @Override
+          public void onStartTrackingTouch(SeekBar seekBar) {}
+
+          @Override
+          public void onStopTrackingTouch(SeekBar seekBar) {
+            apply(seekBar.getProgress(), true);
+          }
+        });
+
+    Views.caption(card, Lang.t("glass_caption"));
+  }
+
   // ---------------------------------------------------------------- ICON (v0.2.1)
 
   private void buildIconCard(LinearLayout page) {
@@ -1473,12 +1573,115 @@ public final class MainActivity extends Activity {
     Toast.makeText(this, Lang.t(ok ? toastKey : failedKey), Toast.LENGTH_SHORT).show();
   }
 
+  // ---------------------------------------------------------------- BACKGROUND SETTINGS (v1.2)
+
+  /**
+   * BACKGROUND card (v1.2): one-tap shortcuts to the ColorOS settings that keep the watcher alive
+   * — battery optimisation exemption, auto-start / background activity management and this app's
+   * system App info screen. Every intent is started defensively and falls back to App info, so a
+   * missing or permission-guarded ColorOS activity can never crash the screen.
+   */
+  private void buildBackgroundCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "BACKGROUND", Lang.t("bg_title"), Lang.t("bg_summary"));
+    Views.caption(card, batteryOptimizationStateText());
+    Views.button(card, Lang.t("bg_battery_btn"), () -> openBatteryOptimizationSettings());
+    Views.button(card, Lang.t("bg_autostart_btn"), () -> openAutoStartSettings());
+    Views.button(card, Lang.t("bg_appinfo_btn"), () -> openAppDetails());
+    Views.caption(card, Lang.t("bg_caption"));
+  }
+
+  /** Reads PowerManager (no permission needed) to state whether PadCTS is exempt; honest on failure. */
+  private String batteryOptimizationStateText() {
+    try {
+      PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+      if (pm != null) {
+        boolean ignoring = pm.isIgnoringBatteryOptimizations(getPackageName());
+        return Lang.t(ignoring ? "bg_battery_state_on" : "bg_battery_state_off");
+      }
+    } catch (RuntimeException ignored) {
+      // Fall through to the honest unknown message.
+    }
+    return Lang.t("bg_battery_state_unknown");
+  }
+
+  /**
+   * Opens the system battery-optimisation list (no extra permission; see BackgroundSettings).
+   * On failure it falls back to this app's App info screen with a clear toast.
+   */
+  private void openBatteryOptimizationSettings() {
+    Intent i = new Intent(BackgroundSettings.ACTION_BATTERY_OPTIMIZATION);
+    if (!startExternalSettings(i)) openAppDetailsFallback();
+  }
+
+  /**
+   * Walks the known ColorOS / OxygenOS auto-start activities in order and opens the first one the
+   * system lets us start. ActivityNotFoundException and SecurityException (ColorOS guards some
+   * OPlus components with a signature permission) are caught per candidate; when none opens, the
+   * App info screen is shown with a toast explaining where to allow battery / auto-start.
+   */
+  private void openAutoStartSettings() {
+    for (String[] target : BackgroundSettings.autostartCandidates()) {
+      try {
+        Intent i = new Intent();
+        i.setComponent(new ComponentName(target[0], target[1]));
+        if (startExternalSettings(i)) return;
+      } catch (RuntimeException ignored) {
+        // Malformed / refused component: try the next candidate.
+      }
+    }
+    openAppDetailsFallback();
+  }
+
+  /** Starts an external settings intent safely; never throws to the caller. */
+  private boolean startExternalSettings(Intent i) {
+    try {
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+      return true;
+    } catch (ActivityNotFoundException e) {
+      return false;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
+  /** Fallback after a background settings screen could not be opened: App info + explanatory toast. */
+  private void openAppDetailsFallback() {
+    if (tryOpenAppDetails()) {
+      Toast.makeText(this, Lang.t("bg_fallback_toast"), Toast.LENGTH_LONG).show();
+    } else {
+      Toast.makeText(this, Lang.t("bg_open_failed"), Toast.LENGTH_LONG).show();
+    }
+  }
+
+  /** Opens this app's system App info screen; returns false when no handler exists. */
+  private boolean tryOpenAppDetails() {
+    try {
+      Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+      i.setData(Uri.parse("package:" + getPackageName()));
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+      return true;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------- UPDATE (v1.0.0)
 
   /** UPDATE card: auto/manual check status, verified download and the install screen entry. */
   private void buildUpdateCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "UPDATE", Lang.t("update_title"), Lang.t("update_summary"));
+
+    // v1.2: ON/OFF for the launch popup (default ON). OFF keeps the manual [업데이트 확인] button.
+    Views.toggleRow(
+        card,
+        Lang.t("update_popup_title"),
+        Lang.t("update_popup_caption"),
+        UpdateCenter.popupEnabled(this),
+        (buttonView, isChecked) -> UpdateCenter.setPopupEnabled(this, isChecked));
 
     if (updateChecking || updateBusy) {
       addBusyRow(
@@ -1581,10 +1784,20 @@ public final class MainActivity extends Activity {
     }
   }
 
-  /** Daily silent check on app launch; offline / 403 / rate-limit responses are skipped quietly. */
+  /**
+   * v1.2: on app launch, check GitHub quietly and pop the update dialog straight away when a newer
+   * release exists. Controlled by the Settings ON/OFF toggle (default ON) and guarded by a short
+   * duplicate-protection cooldown; offline / 403 responses stay silent and the same-version
+   * "나중에" snooze still holds the prompt back for its window. With the toggle OFF nothing runs
+   * automatically — the manual [업데이트 확인] button always works.
+   */
   private void maybeAutoUpdateCheck() {
     if (updateBusy || updateChecking) return;
-    if (!UpdateCenter.shouldAutoCheck(this)) return;
+    if (!UpdatePopup.shouldCheckOnLaunch(
+        UpdateCenter.popupEnabled(this),
+        UpdateCenter.lastCheckedMs(this),
+        UpdateCenter.lastCheckOk(this),
+        System.currentTimeMillis())) return;
     // v1.1.6: checkQuiet — a silent check shows no busy row, so a recreated screen does not adopt it.
     UpdateCenter.checkQuiet(
         this,
@@ -1592,7 +1805,10 @@ public final class MainActivity extends Activity {
           if (!alive()) return;
           if (!ok || release == null) return; // offline / 403: quiet skip
           if (TAB_SETTINGS.equals(tab)) render();
-          if (newer && !UpdateCenter.isSnoozed(this, release.version)) {
+          // Respect a toggle the user turned OFF while this launch check was in flight.
+          if (UpdateCenter.popupEnabled(this)
+              && UpdatePopup.shouldShowDialog(
+                  ok, newer, UpdateCenter.isSnoozed(this, release.version))) {
             showUpdateDialog(release);
           }
         });

@@ -56,7 +56,9 @@ final class GlassDock {
     }
     protected void onSizeChanged(int w, int h, int oldW, int oldH) {
       mask.reset();
-      mask.addRoundRect(inset, inset, w-inset, h-inset, h/2f, h/2f, Path.Direction.CW);
+      // v1.2: match the Liquid Glass capsule's inner glass rect (inset 7dp, radius = glass height / 2).
+      float r = Math.max(0f, (h - 2 * inset) / 2f);
+      mask.addRoundRect(inset, inset, w-inset, h-inset, r, r, Path.Direction.CW);
       node.setPosition(0,0,w,h);
     }
     protected void onDraw(Canvas c) {
