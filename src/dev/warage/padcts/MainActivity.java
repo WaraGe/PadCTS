@@ -259,6 +259,35 @@ public final class MainActivity extends Activity {
 
   private boolean watchStateRegistered;
 
+  // v1.1.3 — live countdown of the watcher's pending reconnect (TRIGGERS callout body).
+  private static final long RECONNECT_TICK_MS = 1000L;
+  private TextView reconnectBody;
+
+  private String reconnectCalloutText() {
+    String reason = WatcherService.reasonText(this);
+    if (reason.isEmpty()) reason = Lang.t("watch_reason_unknown");
+    return Lang.f(
+        "watch_reconnecting_body",
+        WatcherService.attemptCount(),
+        WatcherService.nextRetryInSeconds(),
+        reason);
+  }
+
+  private final Runnable reconnectTick =
+      new Runnable() {
+        @Override
+        public void run() {
+          TextView body = reconnectBody;
+          if (body == null || !alive()) return;
+          if (!WatcherService.reconnecting()) {
+            reconnectBody = null;
+            return;
+          }
+          body.setText(reconnectCalloutText());
+          main.postDelayed(this, RECONNECT_TICK_MS);
+        }
+      };
+
   private final android.content.BroadcastReceiver watchState =
       new android.content.BroadcastReceiver() {
         @Override
@@ -270,6 +299,8 @@ public final class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     super.onDestroy();
+    reconnectBody = null;
+    main.removeCallbacks(reconnectTick);
     worker.shutdown();
   }
 
@@ -349,6 +380,9 @@ public final class MainActivity extends Activity {
     // (no recreate), so every surface re-reads its palette here — frame, cards, dock and glass.
     frame.setBackgroundColor(ink(R.color.op_background));
     frame.removeAllViews();
+    // The page is rebuilt from scratch: any previous callout view (and its countdown) is gone.
+    reconnectBody = null;
+    main.removeCallbacks(reconnectTick);
 
     LinearLayout shell = new LinearLayout(this);
     shell.setOrientation(LinearLayout.VERTICAL);
@@ -957,23 +991,28 @@ public final class MainActivity extends Activity {
     if (WatcherService.reconnecting()) {
       // v1.1.1 honest state: the service is alive, the log bridge dropped and WatchPolicy is
       // reconnecting automatically (never gives up). Show attempt, next retry and last reason.
-      String reason = WatcherService.reasonText(this);
-      if (reason.isEmpty()) reason = Lang.t("watch_reason_unknown");
-      Views.callout(
-          card,
-          Views.Tone.WARNING,
-          Lang.t("watch_reconnecting_title"),
-          Lang.f(
-              "watch_reconnecting_body",
-              WatcherService.attemptCount(),
-              WatcherService.nextRetryInSeconds(),
-              reason));
-    } else if (status != null && watcherRunning(status)) {
-      Views.callout(
-          card,
-          Views.Tone.SUCCESS,
-          Lang.t("watch_running_title"),
-          Lang.t("watch_running_body"));
+      LinearLayout box =
+          Views.callout(
+              card,
+              Views.Tone.WARNING,
+              Lang.t("watch_reconnecting_title"),
+              reconnectCalloutText());
+      // v1.1.3: the seconds until the next retry tick down live. The service only broadcasts
+      // when its state changes, so between a 60s backoff and the attempt the static text stayed
+      // at "about 60s" for the whole minute.
+      reconnectBody = Views.calloutBody(box);
+      main.removeCallbacks(reconnectTick);
+      main.postDelayed(reconnectTick, RECONNECT_TICK_MS);
+    } else {
+      reconnectBody = null;
+      main.removeCallbacks(reconnectTick);
+      if (status != null && watcherRunning(status)) {
+        Views.callout(
+            card,
+            Views.Tone.SUCCESS,
+            Lang.t("watch_running_title"),
+            Lang.t("watch_running_body"));
+      }
     }
     String lastEvent = WatcherService.lastEventText(this);
     if (lastEvent != null) Views.caption(card, Lang.f("watch_last_event_caption", lastEvent));
@@ -1440,6 +1479,19 @@ public final class MainActivity extends Activity {
         LinearLayout pr = Views.actions(card);
         Views.primaryButton(pr, Lang.t("update_install_btn"), () -> launchPendingInstall());
       }
+    } else if (UpdateCenter.available(this) && !latest.isEmpty()) {
+      // v1.1.3 (PadFont v1.1.1+ parity): a newer release is already known but no APK waits on
+      // disk — e.g. the user dismissed the popup with [나중에]. Keep a prominent install action
+      // on the card so updating never needs the [업데이트 확인] → dialog → [업데이트] detour.
+      LinearLayout ir = Views.actions(card);
+      Button installBtn =
+          Views.primaryButton(
+              ir,
+              Lang.f("update_install_card_btn", "v" + latest),
+              () -> onUpdateInstallClick());
+      boolean installEnabled = !updateBusy && !updateChecking;
+      installBtn.setEnabled(installEnabled);
+      installBtn.setAlpha(installEnabled ? 1f : 0.45f);
     }
 
     LinearLayout row = Views.actions(card);
@@ -1503,6 +1555,45 @@ public final class MainActivity extends Activity {
           } else if (newer && release != null) {
             render();
             showUpdateDialog(release);
+          } else {
+            updateNotice = Lang.f("update_up_to_date", "v" + UpdateCenter.currentVersion(this));
+            updateNoticeError = false;
+            render();
+          }
+        });
+  }
+
+  /**
+   * Card [업데이트 설치] (v1.1.3): installs the release the card already knows about. A verified
+   * APK on disk opens the install screen directly; otherwise the latest release is re-checked
+   * (the cached state has no asset URLs) and, when it is still newer, downloaded, SHA-256
+   * verified and handed to the installer — same outcome as the dialog's [업데이트], one tap.
+   */
+  private void onUpdateInstallClick() {
+    if (updateBusy || updateChecking) return;
+    String pending = UpdateCenter.pendingApk(this);
+    if (!pending.isEmpty()) {
+      launchPendingInstall();
+      return;
+    }
+    updateChecking = true;
+    updateBusy = true;
+    updateBusyText = Lang.t("update_checking");
+    updateNotice = null;
+    render();
+    UpdateCenter.check(
+        this,
+        (ok, release, newer, error) -> {
+          if (!alive()) return;
+          updateChecking = false;
+          updateBusy = false;
+          updateBusyText = "";
+          if (!ok || release == null) {
+            updateNotice = Lang.f("update_failed", error == null ? "" : error);
+            updateNoticeError = true;
+            render();
+          } else if (newer) {
+            startUpdateDownload(release);
           } else {
             updateNotice = Lang.f("update_up_to_date", "v" + UpdateCenter.currentVersion(this));
             updateNoticeError = false;

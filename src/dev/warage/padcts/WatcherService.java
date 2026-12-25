@@ -150,6 +150,9 @@ public final class WatcherService extends Service {
       // Screen off / locked: do not fork su while dozing. The wake receiver reconnects at once
       // on ACTION_SCREEN_ON / ACTION_USER_PRESENT; this slow recheck covers a missed broadcast.
       scheduleRetry(this, WatchPolicy.SCREEN_OFF_RECHECK_MS);
+      // v1.1.3: nextRetryAt moved to the screen-off recheck; tell an open screen so its
+      // countdown restarts from the new deadline instead of showing 0s.
+      notifyState();
       return;
     }
     state = STATE_STARTING;

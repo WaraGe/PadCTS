@@ -43,7 +43,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.2";
+  public static final String USER_AGENT = "PadCTS/1.1.3";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -277,6 +277,8 @@ public final class AppUpdater {
    * Compares the signing-certificate SHA-256 digests of the installed app and a downloaded APK
    * (order-insensitive, case-insensitive). Android refuses to overwrite an app when the signer
    * differs (INSTALL_FAILED_UPDATE_INCOMPATIBLE); the app checks first so it can say so plainly.
+   * This is the exact-set test; {@link #signerSetCoveredBy} additionally accepts a rotated APK
+   * whose signing lineage still names the installed signer.
    */
   public static boolean sameSignerSets(String[] installed, String[] apk) {
     if (installed == null || apk == null || installed.length == 0 || apk.length == 0) return false;
@@ -296,6 +298,24 @@ public final class AppUpdater {
       if (isSha256Hex(t)) out.add(t);
     }
     return out;
+  }
+
+  /**
+   * True when every signer digest of the installed app is also in the APK's signer list
+   * (v1.1.3). For an ordinary re-sign the two sets are equal and {@link #sameSignerSets} already
+   * says so. With Android's APK Signature Scheme v3 key rotation, the new APK's
+   * {@code getSigningCertificateHistory()} lists its new key first and the previous key that
+   * signed the installed app after it — the installed set is then a strict subset, and Android
+   * accepts the update through the lineage proof. Demanding equality there raised a false
+   * "different signing key — uninstall first" warning. The archive's multiple-signer set never
+   * grows in practice; if it did, this check only says "same key family", never blocks.
+   */
+  public static boolean signerSetCoveredBy(String[] installed, String[] apk) {
+    if (installed == null || apk == null || installed.length == 0 || apk.length == 0) return false;
+    List<String> a = normalizedDigests(installed);
+    List<String> b = normalizedDigests(apk);
+    if (a.isEmpty() || b.isEmpty()) return false;
+    return b.containsAll(a);
   }
 
   // ---------------------------------------------------------------- JSON parsing

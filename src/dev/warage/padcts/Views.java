@@ -11,6 +11,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -605,6 +606,19 @@ final class Views {
     p.setMargins(0, dp(c, 8), 0, dp(c, 8));
     parent.addView(box, p);
     return box;
+  }
+
+  /**
+   * The body text view inside a box returned by {@link #callout} (the second line under its
+   * title), so a screen can refresh just that text in place — e.g. the per-second reconnect
+   * countdown — without rebuilding the page. Null when the box does not have that shape.
+   */
+  static TextView calloutBody(LinearLayout box) {
+    if (box == null || box.getChildCount() < 2) return null;
+    View words = box.getChildAt(1);
+    if (!(words instanceof ViewGroup) || ((ViewGroup) words).getChildCount() < 2) return null;
+    View body = ((ViewGroup) words).getChildAt(1);
+    return body instanceof TextView ? (TextView) body : null;
   }
 
   /** Callout with a tonal action button under its text (e.g. "알림 설정 열기"). */

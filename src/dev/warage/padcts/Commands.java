@@ -16,6 +16,8 @@ public final class Commands {
   public static final String BACKUP = DIR + "/backup.env";
   public static final String WATCH_PID = DIR + "/watch.pid";
   public static final String WARM_PID = DIR + "/warm.pid";
+  /** cgroup v2 mount root: the probe reads &lt;root&gt;&lt;cgroup path&gt;/cgroup.events (frozen). */
+  public static final String CGROUP_ROOT = "/sys/fs/cgroup";
 
   public static final String GOOGLE = "com.google.android.googlequicksearchbox";
   public static final String GOOGLE_VOICE_SERVICE =
@@ -278,32 +280,72 @@ public final class Commands {
   }
 
   /**
-   * Root liveness probe for a silent watcher (v1.1.2). Prints {@code watch-alive=1} only when the
-   * pid recorded in watch.pid is still live, its cmdline is still the watcher (logcat after the
-   * script's exec, or the padcts.sh watch shell just before it) and the /proc state is not
-   * stopped (T/t), zombie (Z) or dead (X/x). A process frozen by an OEM freezer (or SIGSTOP)
-   * still answers ps/kill -0 but never delivers log lines; the 5s watchdog runs this probe after
-   * a long silence so such a silent stall is detected and reconnected instead of looking
-   * "running" forever.
+   * Root liveness probe for a silent watcher (v1.1.2, hardened in v1.1.3). Prints
+   * {@code watch-alive=1} only when the pid recorded in watch.pid is still live, its cmdline is
+   * still the watcher (logcat after the script's exec, or the padcts.sh watch shell just before
+   * it) and the process is neither stopped, zombie, dead nor frozen by a cgroup freezer.
+   *
+   * <p>v1.1.3: the state letter is read after the last {@code ") "} of /proc/&lt;pid&gt;/stat. The
+   * old {@code cut -d' ' -f3} broke whenever the process name (comm) contained a space or a
+   * closing parenthesis ({@code 123 (lg (x)) T ...}), because the fields after it shift right and
+   * a stopped process read back as alive. A process frozen by the Android cached-app / ColorOS
+   * Hans cgroup freezer (or SIGSTOP) still answers kill -0 and its /proc state is {@code S}, not
+   * {@code T}, so the probe also treats a {@code do_freezer_trap} wchan or a cgroup.events
+   * {@code frozen 1} for the process's cgroup as dead: a frozen logcat never delivers log lines,
+   * and the 5s watchdog runs this probe after a long silence to reconnect honestly instead of
+   * looking "running" forever.
    */
   public static String watchAliveScript() {
-    return watchAliveScript(WATCH_PID);
+    return watchAliveScript(WATCH_PID, "/proc", CGROUP_ROOT);
   }
 
   /** Test seam for {@link #watchAliveScript()}: the pidfile path is injectable. */
   static String watchAliveScript(String pidFile) {
+    return watchAliveScript(pidFile, "/proc", CGROUP_ROOT);
+  }
+
+  /** Test seam: pidfile, /proc root and cgroup v2 root are injectable for the desktop tests. */
+  static String watchAliveScript(String pidFile, String procRoot, String cgroupRoot) {
+    String proc = trimSlash(procRoot);
+    String cgRoot = trimSlash(cgroupRoot);
     return "p=$(cat "
         + RootRunner.q(pidFile)
         + " 2>/dev/null || true)\n"
         + "if [ -n \"$p\" ] && kill -0 \"$p\" 2>/dev/null; then\n"
-        + "  c=$(tr '\\000' ' ' < /proc/$p/cmdline 2>/dev/null || true)\n"
-        + "  s=$(cut -d' ' -f3 /proc/$p/stat 2>/dev/null || true)\n"
+        + "  c=$(tr '\\000' ' ' < "
+        + proc
+        + "/$p/cmdline 2>/dev/null || true)\n"
+        + "  st=$(cat "
+        + proc
+        + "/$p/stat 2>/dev/null || true)\n"
+        + "  st=${st##*) }; s=${st%% *}\n"
+        + "  w=$(cat "
+        + proc
+        + "/$p/wchan 2>/dev/null || true)\n"
+        + "  cg=$(sed -n 's/^0:://p' "
+        + proc
+        + "/$p/cgroup 2>/dev/null | head -n 1)\n"
+        + "  f=0\n"
+        + "  case \"$cg\" in /*) ;; *) cg= ;; esac\n"
+        + "  case \"$cg\" in *..*|*' '*) cg= ;; esac\n"
+        + "  if [ -n \"$cg\" ] && grep -q '^frozen 1' \""
+        + cgRoot
+        + "$cg/cgroup.events\" 2>/dev/null; then f=1; fi\n"
         + "  case \"$c\" in *logcat*|*padcts.sh*watch*) m=1 ;; *) m=0 ;; esac\n"
         + "  case \"$s\" in T|t|Z|X|x|'') m=0 ;; esac\n"
+        + "  case \"$w\" in *freez*) m=0 ;; esac\n"
+        + "  if [ \"$f\" = 1 ]; then m=0; fi\n"
         + "  if [ \"$m\" = 1 ]; then echo 'watch-alive=1'; else echo 'watch-alive=0'; fi\n"
         + "else\n"
         + "  echo 'watch-alive=0'\n"
         + "fi\n";
+  }
+
+  private static String trimSlash(String root) {
+    if (root == null || root.isEmpty()) return "";
+    String r = root;
+    while (r.length() > 1 && r.endsWith("/")) r = r.substring(0, r.length() - 1);
+    return r;
   }
 
   /** True only when the liveness probe output says {@code watch-alive=1}. */

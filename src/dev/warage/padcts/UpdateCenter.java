@@ -356,7 +356,13 @@ final class UpdateCenter {
     String[] installed = installedSignerDigests(c);
     String[] apk = archiveSignerDigests(c, f);
     if (installed == null || apk == null) return SIGNER_UNKNOWN;
-    return AppUpdater.sameSignerSets(installed, apk) ? SIGNER_MATCH : SIGNER_MISMATCH;
+    // v1.1.3: with signing-key rotation the APK's history (getSigningCertificateHistory) also
+    // lists the previous key that signed the installed app, so the installed set can be a strict
+    // subset of the archive's. Parity with PadFont's InstallCheck.signersCoverInstalled.
+    boolean compatible =
+        AppUpdater.sameSignerSets(installed, apk)
+            || AppUpdater.signerSetCoveredBy(installed, apk);
+    return compatible ? SIGNER_MATCH : SIGNER_MISMATCH;
   }
 
   private static String[] installedSignerDigests(Context c) {
@@ -393,7 +399,8 @@ final class UpdateCenter {
     if (info == null || info.signingInfo == null) return null;
     // v1.1.2: a rotated signing key keeps its lineage in getSigningCertificateHistory(); a
     // multi-signer APK has no single history and uses getApkContentsSigners(). Same rule as
-    // PadFont's InstallCheck (v1.1.1), so Android 15 key rotation is compared correctly.
+    // PadFont's InstallCheck, and since v1.1.3 both apps compare the history as a set the
+    // installed signers must be covered by (a rotation lineage keeps the previous key).
     Signature[] signers =
         info.signingInfo.hasMultipleSigners()
             ? info.signingInfo.getApkContentsSigners()

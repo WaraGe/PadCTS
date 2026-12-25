@@ -1,6 +1,16 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.2`와 그 이전(`v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.3`과 그 이전(`v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.3)
+
+- **업데이트 카드 상시 [업데이트 설치] 버튼** — 새 버전을 이미 알고 있으면(`UpdateCenter.available`) 내려받은 APK가 없어도(팝업 [나중에] 뒤 등) 카드에 `[업데이트 설치 (v…)]` 버튼을 표시합니다(PadFont v1.1.1+와 동등). `onUpdateInstallClick()`이 최신 릴리스를 다시 확인해 바로 `startUpdateDownload()`로 다운로드·SHA-256 대조·설치 화면으로 이어 갑니다. 새 문구 `update_install_card_btn` 6개 언어.
+- **재연결 카운트다운 실시간 갱신** — TRIGGERS·STATUS의 재연결 콜아웃이 1초마다 `nextRetryInSeconds()`를 다시 그립니다(`Views.calloutBody`·`reconnectTick`). 이전에는 상태 브로드캐스트 때만 그려져 60초 백오프 동안 “약 60초”가 정지해 있었습니다. 화면이 꺼져 재확인을 미루는 `reconnect` 경로도 새 마감을 `notifyState()`로 알립니다.
+- **`Commands.watchAliveScript()` 필드 밀림 수정** — `/proc/<pid>/stat`의 상태 문자를 마지막 `)` 뒤에서 잘라 읽습니다. comm에 공백·닫는 괄호가 있으면 `cut -d' ' -f3`가 엉뚱한 토큰을 읽어 SIGSTOP된 감시를 생존으로 잘못 보고했습니다(실제 프로세스와 가짜 `/proc`로 재현·수정 확인).
+- **cgroup 동결(cached-apps freezer · Hans) 감지** — 동결된 프로세스는 `/proc` 상태가 `S`로 남으므로 `wchan`이 `do_freezer_trap`이거나 프로세스 cgroup의 `cgroup.events`가 `frozen 1`이면 정지로 판정합니다(최신 커널의 `get_signal` wchan도 `cgroup.events`로 잡음).
+- **서명 회전(lineage) 부분집합 비교** — `AppUpdater.signerSetCoveredBy()`를 추가해 설치된 앱 서명이 APK 서명 이력에 포함되면 호환으로 봅니다(`UpdateCenter.signerState`). PadFont v1.1.3 `InstallCheck.signersCoverInstalled()`와 동일 규칙.
+- 버전: `v1.1.3` (`versionName="1.1.3"`, `versionCode="34"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.3`.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,123(+24) · `padcts.sh` 80 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,374체크).
 
 ## 변경점 (v1.1.2)
 

@@ -1991,15 +1991,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.2/33 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.3/34 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.2\"")
-            && manifest.contains("android:versionCode=\"33\""));
+            && manifest.contains("android:versionName=\"1.1.3\"")
+            && manifest.contains("android:versionCode=\"34\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2323,8 +2323,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.2", manifest.contains("android:versionName=\"1.1.2\""));
-    ok("manifest versionCode 33", manifest.contains("android:versionCode=\"33\""));
+    ok("manifest versionName 1.1.3", manifest.contains("android:versionName=\"1.1.3\""));
+    ok("manifest versionCode 34", manifest.contains("android:versionCode=\"34\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2943,9 +2943,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.2",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.3",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.2\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.3\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3217,6 +3217,30 @@ public final class PadCtsTest {
     ok("available() clears the stale update-available flag after the update is installed",
         center.contains("if (!AppUpdater.isNewer(currentVersion(c), latest))")
             && center.contains("putBoolean(KEY_AVAILABLE, false).apply();"));
+
+    // v1.1.3: signing-key rotation — the APK's signing history also names the key that signed
+    // the installed app, so the installed signers can be a strict subset of the archive's list.
+    ok("rotation lineage: installed key is covered by the archive's history (subset)",
+        AppUpdater.signerSetCoveredBy(new String[] {d1}, new String[] {d2, d1})
+            && AppUpdater.signerSetCoveredBy(new String[] {d1}, new String[] {d1})
+            && AppUpdater.signerSetCoveredBy(
+                new String[] {d1.toUpperCase(Locale.ROOT)}, new String[] {d2, d1})
+            && AppUpdater.signerSetCoveredBy(new String[] {d1, d2}, new String[] {d2, d1}));
+    ok("rotation lineage: an uncovered, missing or malformed signer is not compatible",
+        !AppUpdater.signerSetCoveredBy(new String[] {d1, d2}, new String[] {d2})
+            && !AppUpdater.signerSetCoveredBy(new String[] {d1}, new String[] {d2})
+            && !AppUpdater.signerSetCoveredBy(new String[] {d1}, new String[] {})
+            && !AppUpdater.signerSetCoveredBy(null, new String[] {d1})
+            && !AppUpdater.signerSetCoveredBy(new String[] {d1}, new String[] {"not-a-digest"}));
+    ok("UpdateCenter uses the lineage-aware signer coverage before the install screen",
+        center.contains("AppUpdater.signerSetCoveredBy(installed, apk)"));
+    ok("MainActivity keeps a card install button for a known newer release (PadFont parity)",
+        mainSrcContains("UpdateCenter.available(this) && !latest.isEmpty()")
+            && mainSrcContains("update_install_card_btn")
+            && mainSrcContains("private void onUpdateInstallClick()")
+            && mainSrcContains("() -> onUpdateInstallClick()")
+            && mainSrcContains("UpdateCenter.check(\n        this,\n        (ok, release, newer, error) -> {"));
+    ok("update_install_card_btn exists in all six languages", existingInAll("update_install_card_btn"));
   }
 
   private static boolean mainSrcContains(String needle) throws IOException {
@@ -3298,6 +3322,16 @@ public final class PadCtsTest {
         m.contains("WatcherService.reconnecting()") && m.contains("WatcherService.nextRetryInSeconds()")
             && m.contains("WatcherService.reasonText(this)")
             && m.contains("\"watch_reconnecting_body\""));
+    ok("UI ticks the reconnect countdown every second while reconnecting (v1.1.3)",
+        m.contains("RECONNECT_TICK_MS = 1000L") && m.contains("reconnectCalloutText()")
+            && m.contains("reconnectBody = Views.calloutBody(box);")
+            && m.contains("body.setText(reconnectCalloutText());")
+            && m.contains("main.postDelayed(this, RECONNECT_TICK_MS);")
+            && m.contains("reconnectBody = null;") && m.contains("main.removeCallbacks(reconnectTick);")
+            && fileContains("src/dev/warage/padcts/Views.java", "static TextView calloutBody(LinearLayout box)"));
+    ok("reconnect re-schedule on the screen-off path broadcasts the new deadline",
+        w.contains("scheduleRetry(this, WatchPolicy.SCREEN_OFF_RECHECK_MS);\n      // v1.1.3")
+            && w.contains("notifyState();\n      return;"));
     ok("UI re-renders on watcher state broadcasts and resumes after boot",
         m.contains("registerWatchState();") && m.contains("unregisterReceiver(watchState);")
             && m.contains("WatcherService.resumeAfterBootIfWanted(MainActivity.this, result.status)"));
@@ -3349,6 +3383,105 @@ public final class PadCtsTest {
             && w.contains("WatchPolicy.WARM_RETRY_MS"));
     ok("watch_reason_stalled exists in all six languages", existingInAll("watch_reason_stalled"));
 
+    // v1.1.3: lineTimeMillis across New Year — logcat threadtime has no year (MM-DD HH:MM:SS.mmm),
+    // and the clock crosses 12-31 23:59:59 -> 01-01 00:00:00 while the watcher runs.
+    java.util.Calendar cal = java.util.Calendar.getInstance();
+    cal.clear();
+    cal.set(2027, java.util.Calendar.JANUARY, 1, 0, 0, 2);
+    long justAfterMidnight = cal.getTimeInMillis();
+    long threeSecondsEarlier = justAfterMidnight - 3000L;
+    String dec31Line = time(threeSecondsEarlier);
+    ok("New Year: 12-31 line read just after midnight belongs to the previous year",
+        dec31Line.startsWith("12-31 23:59:59")
+            && LogLineMatcher.lineTimeMillis(
+                    dec31Line + "  1000  1000 I ActivityManager: x", justAfterMidnight)
+                == threeSecondsEarlier);
+    ok("New Year: 01-01 line just after midnight stays in the new year",
+        LogLineMatcher.lineTimeMillis(
+                time(justAfterMidnight - 1000L) + "  1000  1000 I ActivityManager: x",
+                justAfterMidnight)
+            == justAfterMidnight - 1000L);
+    cal.clear();
+    cal.set(2026, java.util.Calendar.DECEMBER, 31, 23, 59, 59);
+    long justBeforeMidnight = cal.getTimeInMillis();
+    long firstOfNextYear = justBeforeMidnight + 1000L;
+    ok("New Year: a 01-01 line seen just before midnight resolves to next year",
+        time(firstOfNextYear).startsWith("01-01 00:00:00")
+            && LogLineMatcher.lineTimeMillis(
+                    time(firstOfNextYear) + "  1000  1000 I ActivityManager: x", justBeforeMidnight)
+                == firstOfNextYear);
+    ok("New Year: a 12-31 line seen just before midnight stays in the current year",
+        LogLineMatcher.lineTimeMillis(
+                time(justBeforeMidnight - 500L) + "  1000  1000 I ActivityManager: x",
+                justBeforeMidnight)
+            == justBeforeMidnight - 500L);
+    ok("New Year: the 01-01 line crossing is within FRESH_OUTPUT_MS and proves a live stream",
+        WatchPolicy.outputProvesLive(
+            LogLineMatcher.lineTimeMillis(
+                dec31Line + "  1000  1000 I ActivityManager: x", justAfterMidnight),
+            justAfterMidnight)
+            && !WatchPolicy.outputProvesLive(threeSecondsEarlier - 5000L, justAfterMidnight));
+
+    // v1.1.3 watchAlive probe against a fake /proc + cgroup v2 tree: the state letter is read
+    // after the last ") " (comm with spaces/parens), and a cgroup-frozen watcher (state S,
+    // wchan do_freezer_trap, or cgroup.events frozen 1) is reported dead.
+    {
+      // A live process owned by this test gives the probe a pid that passes kill -0; the probe
+      // then reads only the fake /proc and cgroup files written below.
+      Process holder = new ProcessBuilder("bash", "-c", "echo $$; exec sleep 30").start();
+      BufferedReader holderOut =
+          new BufferedReader(new InputStreamReader(holder.getInputStream(), StandardCharsets.US_ASCII));
+      String pid = holderOut.readLine().trim();
+      try {
+        java.nio.file.Path fake = Files.createTempDirectory("padcts-proc");
+        java.nio.file.Path proc = fake.resolve("proc");
+        java.nio.file.Path cg = fake.resolve("cgroup");
+        java.nio.file.Path pidf = fake.resolve("watch.pid");
+        String dir = pid + "/";
+        String cgDir = "apps/uid_10123/pid_" + pid;
+        Files.createDirectories(proc.resolve(pid));
+        Files.createDirectories(cg.resolve(cgDir));
+        Files.write(pidf, (pid + "\n").getBytes(StandardCharsets.US_ASCII));
+        Files.write(proc.resolve(dir + "cmdline"), "logcat\0-b\0system\0".getBytes(StandardCharsets.US_ASCII));
+        Files.write(proc.resolve(dir + "wchan"), "do_sys_poll\0".getBytes(StandardCharsets.US_ASCII));
+        Files.write(proc.resolve(dir + "cgroup"), ("0::/" + cgDir + "\n").getBytes(StandardCharsets.US_ASCII));
+        String probe = Commands.watchAliveScript(pidf.toString(), proc.toString(), cg.toString());
+        Files.write(proc.resolve(dir + "stat"), (pid + " (logcat) S 1 2 3 4 5 6\n").getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: live logcat -> true", Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "stat"), (pid + " (lg (x) y) S 1 2 3 4 5 6\n").getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: comm with space/paren, state S -> true",
+            Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "stat"), (pid + " (lg (x) y) T 1 2 3 4 5 6\n").getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: comm with space/paren + SIGSTOP state T -> false (field shift fixed)",
+            !Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "stat"), (pid + " (logcat) Z 1 2 3 4 5 6\n").getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: zombie -> false", !Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "stat"), (pid + " (logcat) S 1 2 3 4 5 6\n").getBytes(StandardCharsets.US_ASCII));
+        Files.write(proc.resolve(dir + "wchan"), "do_freezer_trap\0".getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: cgroup-frozen (wchan do_freezer_trap, state S) -> false",
+            !Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "wchan"), "get_signal\0".getBytes(StandardCharsets.US_ASCII));
+        Files.write(cg.resolve(cgDir + "/cgroup.events"),
+            "populated 1\nfrozen 0\n".getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: wchan get_signal with frozen 0 -> true",
+            Commands.watchAlive(runSh(probe)));
+        Files.write(cg.resolve(cgDir + "/cgroup.events"),
+            "populated 1\nfrozen 1\n".getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: cgroup.events frozen 1 -> false (newer kernel wchan get_signal)",
+            !Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "cgroup"), "0::/\n".getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: root cgroup with no events file -> true",
+            Commands.watchAlive(runSh(probe)));
+        Files.write(proc.resolve(dir + "cgroup"), "0::/../esc\n".getBytes(StandardCharsets.US_ASCII));
+        Files.createDirectories(fake.resolve("esc"));
+        Files.write(fake.resolve("esc/cgroup.events"), "frozen 1\n".getBytes(StandardCharsets.US_ASCII));
+        ok("watchAlive fake /proc: a .. cgroup path is never followed",
+            Commands.watchAlive(runSh(probe)));
+      } finally {
+        holder.destroyForcibly();
+      }
+    }
+
     // v1.1.2 watchAlive probe: real shell against the host's /proc (Linux). A logcat-named process
     // is alive; a SIGSTOPed one (frozen stall) is not; an unrelated live pid and a dead pid are not.
     if (new java.io.File("/proc/self/stat").exists()) {
@@ -3373,6 +3506,37 @@ public final class PadCtsTest {
         new ProcessBuilder("bash", "-c", "kill -CONT " + pid).start().waitFor();
       } finally {
         sleeper.destroyForcibly();
+      }
+      // v1.1.3: a real process whose comm contains a space and a closing parenthesis (the kernel
+      // reported state moves to field 5+, so the old `cut -f3` read the wrong token). Stopped by
+      // SIGSTOP it must read as dead; the old script reported it alive.
+      Files.write(pf.toPath(), "999999\n".getBytes(StandardCharsets.US_ASCII));
+      Process spaced =
+          new ProcessBuilder(
+                  "bash",
+                  "-c",
+                  "echo 'lg (x' > /proc/$$/comm; echo $$ > " + q(pf.getAbsolutePath())
+                      + "; sleep 30; : # logcat")
+              .start();
+      try {
+        waitForPidFile(pf);
+        String pid =
+            new String(Files.readAllBytes(pf.toPath()), StandardCharsets.US_ASCII).trim();
+        String statLine =
+            new String(Files.readAllBytes(Paths.get("/proc/" + pid + "/stat")), StandardCharsets.US_ASCII);
+        ok("watchAlive: real process comm with space/paren in /proc stat",
+            statLine.contains("(lg (x"));
+        ok("watchAlive: live logcat with a spaced comm -> true",
+            Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+        new ProcessBuilder("bash", "-c", "kill -STOP " + pid).start().waitFor();
+        Thread.sleep(200);
+        String stoppedStat =
+            new String(Files.readAllBytes(Paths.get("/proc/" + pid + "/stat")), StandardCharsets.US_ASCII);
+        ok("watchAlive: SIGSTOPed logcat with a spaced comm -> false (state read after last ')')",
+            stoppedStat.contains(") T ") || stoppedStat.contains(") t ")
+                && !Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+      } finally {
+        spaced.destroyForcibly();
       }
       Process other =
           new ProcessBuilder(
