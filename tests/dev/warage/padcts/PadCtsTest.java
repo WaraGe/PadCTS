@@ -118,6 +118,7 @@ public final class PadCtsTest {
     ninthRound();
     tenthRound();
     eleventhRound();
+    twelfthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2025,15 +2026,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.2/42 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.3/43 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.2\"")
-            && manifest.contains("android:versionCode=\"42\""));
+            && manifest.contains("android:versionName=\"1.2.3\"")
+            && manifest.contains("android:versionCode=\"43\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2365,8 +2366,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.2", manifest.contains("android:versionName=\"1.2.2\""));
-    ok("manifest versionCode 42", manifest.contains("android:versionCode=\"42\""));
+    ok("manifest versionName 1.2.3", manifest.contains("android:versionName=\"1.2.3\""));
+    ok("manifest versionCode 43", manifest.contains("android:versionCode=\"43\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2986,9 +2987,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.2",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.3",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.2\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.3\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4546,23 +4547,27 @@ public final class PadCtsTest {
         !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
             .contains("import android."));
 
-    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.2 current) ----
+    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.3 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.2 / versionCode 42",
-        manifest.contains("android:versionName=\"1.2.2\"")
-            && manifest.contains("android:versionCode=\"42\""));
-    ok("CHANGELOG.md records v1.2.2 above v1.2.1 and keeps the v1.2 / v1.1.8 records",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.2.2)")
+    ok("manifest is v1.2.3 / versionCode 43",
+        manifest.contains("android:versionName=\"1.2.3\"")
+            && manifest.contains("android:versionCode=\"43\""));
+    ok("CHANGELOG.md records v1.2.3 above v1.2.2 and keeps the v1.2.1 / v1.2 / v1.1.8 records",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.3)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.1)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
-            && fileContains("CHANGELOG.md", "versionCode=\"42\""));
-    ok("docs/releases/v1.2.2.md exists with the APK and version notes (v1.2.1 / v1.2 / v1.1.8 kept)",
-        fileSize("docs/releases/v1.2.2.md") > 500
-            && fileContains("docs/releases/v1.2.2.md", "PadCTS v1.2.2")
+            && fileContains("CHANGELOG.md", "versionCode=\"43\""));
+    ok("docs/releases/v1.2.3.md exists with the APK and version notes (v1.2.2 / v1.2.1 / v1.2 / v1.1.8 kept)",
+        fileSize("docs/releases/v1.2.3.md") > 500
+            && fileContains("docs/releases/v1.2.3.md", "PadCTS v1.2.3")
+            && fileContains("docs/releases/v1.2.3.md", "PadCTS-1.2.3.apk")
+            && fileContains("docs/releases/v1.2.3.md", "versionCode `43`")
+            && fileContains("docs/releases/v1.2.3.md", "versionName `1.2.3`")
+            && fileSize("docs/releases/v1.2.2.md") > 500
             && fileContains("docs/releases/v1.2.2.md", "PadCTS-1.2.2.apk")
             && fileContains("docs/releases/v1.2.2.md", "versionCode `42`")
-            && fileContains("docs/releases/v1.2.2.md", "versionName `1.2.2`")
             && fileSize("docs/releases/v1.2.1.md") > 500
             && fileContains("docs/releases/v1.2.1.md", "PadCTS-1.2.1.apk")
             && fileContains("docs/releases/v1.2.1.md", "versionCode `41`")
@@ -4579,15 +4584,16 @@ public final class PadCtsTest {
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      if (!fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+      if (!fileContains(path, "v1.2.3") || !fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.2.2 and keep the v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
-    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1 and v1.2.2",
+    eq("all six READMEs carry v1.2.3 and keep the v1.2.2 / v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
+    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1, v1.2.2 and v1.2.3",
         fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
             && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2`(40,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.1`(41,")
-            && fileContains("GUIDE-v1.0.md", "**`v1.2.2`(42,"));
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.2`(42,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.3`(43,"));
   }
 
   // ---------------------------------------------------------------- 16. 9th round (v1.2)
@@ -5068,18 +5074,18 @@ public final class PadCtsTest {
     }
     eq("v1.2.1: dock/card labels are localized (not Korean copy-paste) in the other 5 languages", 0, localizedMissing);
 
-    // ---- 17h. Version: v1.2.2 / 42 / UA ----
+    // ---- 17h. Version: v1.2.2 / 42 / UA (historical round — the manifest now carries 1.2.3) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("v1.2.2: manifest versionName 1.2.2 / versionCode 42 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.2\"")
-            && manifest.contains("android:versionCode=\"42\"")
-            && countOf(manifest, "<uses-permission ") == 5
-            && !manifest.contains("android.permission.READ_LOGS"));
-    ok("v1.2.2: AppUpdater UA is PadCTS/1.2.2 and compares 1.2.2 newer than 1.2.1",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.2")
+    ok("v1.2.2: manifest keeps 5 permissions and no READ_LOGS; version is at least 1.2.2",
+        countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && AppUpdater.isNewer("1.2.1", "1.2.2"));
+    ok("v1.2.3: AppUpdater UA is PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.3")
             && AppUpdater.isNewer("1.2.1", "1.2.2")
-            && !AppUpdater.isNewer("1.2.2", "1.2.1")
-            && !AppUpdater.isNewer("1.2.2", "1.2.2"));
+            && AppUpdater.isNewer("1.2.2", "1.2.3")
+            && !AppUpdater.isNewer("1.2.3", "1.2.2")
+            && !AppUpdater.isNewer("1.2.3", "1.2.3"));
   }
 
 
@@ -5311,6 +5317,103 @@ public final class PadCtsTest {
             && mainSrc.contains("if (!text.contentEquals(body.getText())) body.setText(text);")
             && mainSrc.contains("if (!resumed || reconnectBody == null || !WatcherService.reconnecting()) return;")
             && countOf(mainSrc, "main.postDelayed(reconnectTick") == 1);
+  }
+
+  // ---------------------------------------------------------------- 19. 12th round (v1.2.3)
+
+  /**
+   * v1.2.3: the Liquid Glass slider track (Views.SliderTrack) is painted at its 8 dp design
+   * thickness, vertically centred inside the SeekBar's content bounds (26 dp — the thumb height),
+   * instead of stretching to the full bounds height with a 26 dp fill stub. Geometry is pure Java
+   * ({@link GlassSliderTrack}); the source contract makes sure SliderTrack.draw uses it.
+   */
+  private static void twelfthRound() throws Exception {
+    System.out.println("[19] v1.2.3: slider track painted at its 8 dp design thickness (not the 26 dp SeekBar content height)");
+
+    // ---- 19a. Geometry: the pre-fix formula (bounds top..bottom, radius boundsHeight / 2) ----
+    // A SeekBar hands its progress drawable the whole content height, which AbsSeekBar keeps at
+    // least as tall as the 26 dp thumb. With those bounds the v1.2.2 draw painted a 26 dp pill.
+    float boundsH = 26f; // dp — thumb height == content height
+    float design = 8f;   // dp — GLASS_TRACK_DP
+    eq("v1.2.3: track thickness is the 8 dp design, not the 26 dp bounds height", 8f,
+        GlassSliderTrack.thickness(boundsH, design));
+    eq("v1.2.3: 26 dp bounds top (old formula: boundsHeight / 2 = 13 dp radius) -> 8 dp radius", 4f,
+        GlassSliderTrack.radius(boundsH, design));
+    eq("v1.2.3: the 8 dp track is vertically centred in the 26 dp content area (top 9 dp)", 9f,
+        GlassSliderTrack.top(0f, boundsH, design));
+    eq("v1.2.3: bottom edge = top + thickness (9 + 8 = 17 dp), centred on the thumb centre 13 dp", 17f,
+        GlassSliderTrack.top(0f, boundsH, design) + GlassSliderTrack.thickness(boundsH, design));
+
+    // ---- 19b. Geometry edge cases ----
+    eq("v1.2.3: bounds exactly the design thickness -> no offset", 8f,
+        GlassSliderTrack.thickness(8f, design));
+    eq("v1.2.3: thinner bounds clamp the track to the bounds", 5f,
+        GlassSliderTrack.thickness(5f, design));
+    eq("v1.2.3: clamped track sits at the bounds top", 0f, GlassSliderTrack.top(0f, 5f, design));
+    eq("v1.2.3: clamped radius is half the clamped thickness", 2.5f,
+        GlassSliderTrack.radius(5f, design));
+    eq("v1.2.3: a non-positive design thickness falls back to the bounds height", 26f,
+        GlassSliderTrack.thickness(boundsH, 0f));
+    eq("v1.2.3: zero bounds paint nothing", 0f, GlassSliderTrack.thickness(0f, design));
+    eq("v1.2.3: negative bounds paint nothing", 0f, GlassSliderTrack.thickness(-3f, design));
+    eq("v1.2.3: zero bounds keep the bounds top", 4f, GlassSliderTrack.top(4f, 0f, design));
+    eq("v1.2.3: a non-zero bounds top is preserved", 12f, GlassSliderTrack.top(3f, boundsH, design));
+
+    // ---- 19c. Fill geometry: 0 % = no fill, stub = one thickness (8 dp, not 26 dp), clamped ----
+    eq("v1.2.3: level 0 draws no fill", 0f, GlassSliderTrack.fillRight(0f, 400f, 0, boundsH, design));
+    eq("v1.2.3: a tiny level gets an 8 dp stub (old: 2 x 13 dp = 26 dp)", 8f,
+        GlassSliderTrack.fillRight(0f, 400f, 100, boundsH, design));
+    eq("v1.2.3: 0.5 % (2 dp) is clamped up to the 8 dp stub", 8f,
+        GlassSliderTrack.fillRight(0f, 400f, 50, boundsH, design));
+    eq("v1.2.3: 2 % (8 dp) equals the stub", 8f,
+        GlassSliderTrack.fillRight(0f, 400f, 200, boundsH, design));
+    eq("v1.2.3: 50 % fills half the track", 200f,
+        GlassSliderTrack.fillRight(0f, 400f, 5000, boundsH, design));
+    eq("v1.2.3: 100 % fills the whole track", 400f,
+        GlassSliderTrack.fillRight(0f, 400f, 10000, boundsH, design));
+    eq("v1.2.3: level over 10000 clamps to the track end", 400f,
+        GlassSliderTrack.fillRight(0f, 400f, 12000, boundsH, design));
+    eq("v1.2.3: negative level draws no fill", 0f,
+        GlassSliderTrack.fillRight(0f, 400f, -3, boundsH, design));
+    eq("v1.2.3: zero-width track returns left", 50f,
+        GlassSliderTrack.fillRight(50f, 50f, 5000, boundsH, design));
+    eq("v1.2.3: fill above the stub follows the level (3 % of 400 = 12 dp)", 12f,
+        GlassSliderTrack.fillRight(0f, 400f, 300, boundsH, 4f));
+
+    // ---- 19d. Source contract: SliderTrack.draw uses GlassSliderTrack, not the bounds height ----
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String trackSrc = read("src/dev/warage/padcts/GlassSliderTrack.java");
+    ok("v1.2.3: GlassSliderTrack is pure Java (no Android imports)",
+        !trackSrc.contains("import android."));
+    ok("v1.2.3: SliderTrack.draw paints the design-thickness track centred in the bounds",
+        viewsSrc.contains("float t = GlassSliderTrack.thickness(boundsH, height);")
+            && viewsSrc.contains("float top = GlassSliderTrack.top(b.top, boundsH, height);")
+            && viewsSrc.contains("float bottom = top + t;")
+            && viewsSrc.contains("float r = GlassSliderTrack.radius(boundsH, height);")
+            && viewsSrc.contains("canvas.drawRoundRect(b.left, top, b.right, bottom, r, r, trackPaint);")
+            && viewsSrc.contains("float right = GlassSliderTrack.fillRight(b.left, b.right, level, boundsH, height);")
+            && viewsSrc.contains("canvas.drawRoundRect(b.left, top, right, bottom, r, r, fillPaint);"));
+    ok("v1.2.3: the old full-bounds track draw (radius b.height()/2, top..bottom) is gone",
+        !viewsSrc.contains("float r = b.height() / 2f;")
+            && !viewsSrc.contains("canvas.drawRoundRect(b.left, b.top, b.right, b.bottom, r, r, trackPaint)")
+            && !viewsSrc.contains("float w = b.width() * (level / 10000f);"));
+    ok("v1.2.3: the 8 dp design constant and the 26 dp thumb are unchanged",
+        viewsSrc.contains("static final int GLASS_THUMB_DP = 26;")
+            && viewsSrc.contains("static final int GLASS_TRACK_DP = 8;")
+            && viewsSrc.contains("height = Math.max(2, dp(c, GLASS_TRACK_DP));"));
+
+    // ---- 19e. Version: v1.2.3 / 43 / UA ----
+    String manifest = read("AndroidManifest.xml");
+    ok("v1.2.3: manifest versionName 1.2.3 / versionCode 43 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.3\"")
+            && manifest.contains("android:versionCode=\"43\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS"));
+    ok("v1.2.3: AppUpdater UA is PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.3")
+            && AppUpdater.isNewer("1.2.2", "1.2.3")
+            && !AppUpdater.isNewer("1.2.3", "1.2.2")
+            && !AppUpdater.isNewer("1.2.3", "1.2.3"));
   }
 
   private static String read(String path) throws IOException {

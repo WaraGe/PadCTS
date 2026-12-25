@@ -764,7 +764,12 @@ final class Views {
     return layers;
   }
 
-  /** Rounded 8 dp track: muted full track + accent progress, drawn from the SeekBar level. */
+  /**
+   * Rounded 8 dp track: muted full track + accent progress, drawn from the SeekBar level.
+   * v1.2.3: the track is painted at the 8 dp design thickness, vertically centred inside the
+   * drawable bounds (the SeekBar hands it the full 26 dp thumb-height content area), with a
+   * fill stub of one thickness at low percents — see {@link GlassSliderTrack}.
+   */
   static final class SliderTrack extends Drawable {
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -801,13 +806,18 @@ final class Views {
     public void draw(Canvas canvas) {
       Rect b = getBounds();
       if (b.width() <= 0 || b.height() <= 0) return;
-      float r = b.height() / 2f;
-      canvas.drawRoundRect(b.left, b.top, b.right, b.bottom, r, r, trackPaint);
-      float w = b.width() * (level / 10000f);
-      if (w > 0.5f) {
-        float right = Math.max(b.left + 2f * r, b.left + w);
-        if (right > b.right) right = b.right;
-        canvas.drawRoundRect(b.left, b.top, right, b.bottom, r, r, fillPaint);
+      // v1.2.3: a SeekBar gives this drawable the whole content height (26 dp — the thumb height),
+      // so the track is painted at its design thickness (8 dp) centred in the bounds instead of
+      // filling them. See GlassSliderTrack.
+      float boundsH = b.height();
+      float t = GlassSliderTrack.thickness(boundsH, height);
+      float top = GlassSliderTrack.top(b.top, boundsH, height);
+      float bottom = top + t;
+      float r = GlassSliderTrack.radius(boundsH, height);
+      canvas.drawRoundRect(b.left, top, b.right, bottom, r, r, trackPaint);
+      float right = GlassSliderTrack.fillRight(b.left, b.right, level, boundsH, height);
+      if (right > b.left) {
+        canvas.drawRoundRect(b.left, top, right, bottom, r, r, fillPaint);
       }
     }
 

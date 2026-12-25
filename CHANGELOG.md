@@ -1,6 +1,13 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.2`와 그 이전(`v1.2.1`, `v1.2`, `v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.3`와 그 이전(`v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.3)
+
+- **슬라이더 트랙이 26 dp 뚱뚱한 알약으로 그려지던 문제 수정 (`Views.SliderTrack`, `GlassSliderTrack`)** — 플랫폼 SeekBar는 진행 드로어블에 뷰의 내용 높이 전체를 넘겨주고 `AbsSeekBar.onMeasure`는 그 높이를 손잡이 높이(26 dp) 이상으로 유지합니다(상하 패딩 12 dp 포함 뷰 높이 50 dp). v1.2.1/v1.2.2 커스텀 트랙은 `bounds.top..bounds.bottom`을 그대로 채우고 반지름 `bounds.height()/2`(13 dp)로 칠해서, "8 dp 둥근 트랙"이 실제로는 손잡이와 같은 **26 dp 높이의 두툼한 두 색 알약**으로 그려졌고 0~2% 구간의 강조색 채움 막대도 26 dp(2 × 13 dp)로 튀었습니다. 순수 Java `GlassSliderTrack` 기하(두께 = 설계값 8 dp를 bounds 높이로 제한, 세로 가운데 정렬, 반지름 = 두께의 절반, 채움 시작 스텁·최소 폭 = 두께 1개)를 추가하고 `SliderTrack.draw`가 8 dp 트랙을 내용 영역 한가운데(손잡이 중심 13 dp)에 그립니다.
+- 버전: `v1.2.3` (`versionName="1.2.3"`, `versionCode="43"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.3` · 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,399(+29, 신규 `twelfthRound` 24체크 및 기존 라운드 갱신) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 **1,661체크**).
+- 릴리스 노트: [docs/releases/v1.2.3.md](docs/releases/v1.2.3.md)
 
 ## 변경점 (v1.2.2)
 
