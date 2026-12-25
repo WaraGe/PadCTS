@@ -5,13 +5,17 @@ import dev.warage.padcts.helper.HelperProtocol;
 import dev.warage.padcts.helper.WarmDispatcher;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -1987,15 +1991,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.1/32 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.2/33 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.1\"")
-            && manifest.contains("android:versionCode=\"32\""));
+            && manifest.contains("android:versionName=\"1.1.2\"")
+            && manifest.contains("android:versionCode=\"33\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2319,8 +2323,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.1", manifest.contains("android:versionName=\"1.1.1\""));
-    ok("manifest versionCode 32", manifest.contains("android:versionCode=\"32\""));
+    ok("manifest versionName 1.1.2", manifest.contains("android:versionName=\"1.1.2\""));
+    ok("manifest versionCode 33", manifest.contains("android:versionCode=\"33\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2518,8 +2522,10 @@ public final class PadCtsTest {
     ok(
         "MainActivity applies hide-from-recents in onCreate and every onResume (before firstResume return)",
         main.contains("    applyRecentsHide(false);\n    render();\n    refreshStatus();")
-            && main.contains(
-                "    applyRecentsHide(true);\n    if (firstResume) {"));
+            && main.contains("    applyRecentsHide(true);\n")
+            && main.indexOf("    applyRecentsHide(true);\n")
+                < main.indexOf("    if (firstResume) {")
+            && main.contains("UpdateCenter.waitingInstallPermission(this)"));
     ok(
         "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
         main.contains("buildRecentsCard(page);")
@@ -2937,9 +2943,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.1",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.2",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.1\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.2\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3098,6 +3104,119 @@ public final class PadCtsTest {
         existingInAll("update_signer_title") && existingInAll("update_signer_body")
             && existingInAll("update_signer_app_info_btn")
             && existingInAll("update_signer_install_anyway_btn"));
+
+    // v1.1.2 update fixes: 403 fallback, digest/.sha256 cross-check, rotation-aware signer,
+    // ClipData + resolveActivity, persisted permission round trip, stale "available" flag.
+    ok("AppUpdater has the github.com /releases/latest fallback constants",
+        "https://github.com/WaraGe/PadCTS/releases/tag/".equals(AppUpdater.RELEASES_TAG_BASE)
+            && "https://github.com/WaraGe/PadCTS/releases/download/".equals(AppUpdater.RELEASES_DOWNLOAD_BASE)
+            && "https://github.com/WaraGe/PadCTS/releases/latest".equals(AppUpdater.RELEASES_LATEST));
+    eq("tag from absolute release location", "v1.1.2",
+        AppUpdater.tagFromReleaseLocation("https://github.com/WaraGe/PadCTS/releases/tag/v1.1.2"));
+    eq("tag ignores query and fragment", "v1.1.2",
+        AppUpdater.tagFromReleaseLocation("/WaraGe/PadCTS/releases/tag/v1.1.2?x=1#top"));
+    eq("tag allows +/dot/hyphen and trailing slash", "v2.0.0-beta.1",
+        AppUpdater.tagFromReleaseLocation("https://github.com/WaraGe/PadCTS/releases/tag/v2.0.0-beta.1/"));
+    ok("non-tag location -> null", AppUpdater.tagFromReleaseLocation("https://github.com/WaraGe/PadCTS") == null
+        && AppUpdater.tagFromReleaseLocation("/releases/tag/") == null
+        && AppUpdater.tagFromReleaseLocation("https://x/releases/tag/v1%20bad") == null
+        && AppUpdater.tagFromReleaseLocation(null) == null);
+    AppUpdater.ReleaseInfo fb = AppUpdater.fallbackRelease("v1.2.0");
+    ok("fallback release: tag/version/name/html", fb != null && "v1.2.0".equals(fb.tag)
+        && "1.2.0".equals(fb.version) && fb.name.contains("v1.2.0")
+        && "https://github.com/WaraGe/PadCTS/releases/tag/v1.2.0".equals(fb.htmlUrl)
+        && "".equals(fb.body) && !fb.prerelease && !fb.draft);
+    AppUpdater.Asset fbApk = AppUpdater.pickApkAsset(fb, fb.version);
+    ok("fallback release builds the PadCTS-<version>.apk asset URL", fbApk != null
+        && "PadCTS-1.2.0.apk".equals(fbApk.name)
+        && "https://github.com/WaraGe/PadCTS/releases/download/v1.2.0/PadCTS-1.2.0.apk".equals(fbApk.url)
+        && fbApk.digest == null);
+    AppUpdater.Asset fbSha = AppUpdater.pickShaAsset(fb, fbApk);
+    ok("fallback release carries the .sha256 asset for verification", fbSha != null
+        && "PadCTS-1.2.0.apk.sha256".equals(fbSha.name)
+        && "https://github.com/WaraGe/PadCTS/releases/download/v1.2.0/PadCTS-1.2.0.apk.sha256".equals(fbSha.url));
+    ok("fallbackRelease rejects blank tags", AppUpdater.fallbackRelease("  ") == null
+        && AppUpdater.fallbackRelease(null) == null);
+    ok("reconcileSha: both sources agree -> digest",
+        "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".equals(
+            AppUpdater.reconcileSha(
+                "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                shaText)));
+    ok("reconcileSha: disagreeing digest and .sha256 are rejected (null)",
+        AppUpdater.reconcileSha(
+                "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", shaText) == null);
+    ok("reconcileSha: one source only is accepted",
+        "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".equals(AppUpdater.reconcileSha(null, shaText))
+            && "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".equals(
+                AppUpdater.reconcileSha("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", null))
+            && AppUpdater.reconcileSha(null, "garbage") == null);
+    // Local HTTP server: API 403 -> github.com 302 Location fallback -> ReleaseInfo with assets.
+    try (ServerSocket ss = new ServerSocket(0)) {
+      final int port = ss.getLocalPort();
+      final String base = "http://127.0.0.1:" + port;
+      Thread server = new Thread(() -> {
+        for (int i = 0; i < 8; i++) {
+          try (Socket sock = ss.accept()) {
+            InputStream in = sock.getInputStream();
+            byte[] buf = new byte[1024];
+            int n;
+            StringBuilder req = new StringBuilder();
+            while ((n = in.read(buf)) != -1) {
+              req.append(new String(buf, 0, n, StandardCharsets.ISO_8859_1));
+              if (req.indexOf("\r\n\r\n") >= 0) break;
+            }
+            OutputStream out = sock.getOutputStream();
+            String r = req.toString();
+            if (r.startsWith("GET /api403 ")) {
+              out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                  .getBytes(StandardCharsets.ISO_8859_1));
+            } else if (r.startsWith("GET /redirect ")) {
+              out.write(("HTTP/1.1 302 Found\r\nLocation: https://github.com/WaraGe/PadCTS/releases/tag/v1.2.0\r\n"
+                  + "Content-Length: 0\r\nConnection: close\r\n\r\n")
+                  .getBytes(StandardCharsets.ISO_8859_1));
+            } else if (r.startsWith("GET /noredirect ")) {
+              out.write("HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                  .getBytes(StandardCharsets.ISO_8859_1));
+            } else {
+              out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                  .getBytes(StandardCharsets.ISO_8859_1));
+            }
+            out.flush();
+          } catch (IOException ignored) {
+          }
+        }
+      });
+      server.setDaemon(true);
+      server.start();
+      AppUpdater.CheckResult res =
+          AppUpdater.fetchLatestFromUrls(base + "/api403", base + "/redirect");
+      ok("403 on the API falls back to the latest-tag redirect", res.ok
+          && res.release != null && "1.2.0".equals(res.release.version)
+          && "PadCTS-1.2.0.apk".equals(
+              AppUpdater.pickApkAsset(res.release, res.release.version).name));
+      AppUpdater.CheckResult bothFail =
+          AppUpdater.fetchLatestFromUrls(base + "/api403", base + "/noredirect");
+      ok("failure reports both the API and the fallback error",
+          !bothFail.ok && bothFail.error.contains("403") && bothFail.error.contains("500"));
+    }
+    ok("UpdateCenter cross-checks API digest and .sha256 and uses reconcileSha",
+        center.contains("AppUpdater.reconcileSha(apiDigest, shaFileText)")
+            && center.contains("AppUpdater.pickShaAsset(release, apk)"));
+    ok("UpdateCenter compares signing-certificate history for key rotation",
+        center.contains("hasMultipleSigners()")
+            && center.contains("getSigningCertificateHistory()"));
+    ok("launchInstall adds ClipData and reports a missing installer",
+        center.contains("i.setClipData(ClipData.newRawUri(\"apk\", uri))")
+            && center.contains("i.resolveActivity(c.getPackageManager()) == null"));
+    ok("UpdateCenter persists the install-permission wait flag across recreate",
+        center.contains("KEY_WAIT_INSTALL")
+            && center.contains("static boolean waitingInstallPermission(Context c)")
+            && center.contains("static void setWaitingInstallPermission(Context c, boolean waiting)")
+            && mainSrcContains("UpdateCenter.waitingInstallPermission(this)")
+            && mainSrcContains("UpdateCenter.setWaitingInstallPermission(this, false);\n      launchPendingInstall();"));
+    ok("available() clears the stale update-available flag after the update is installed",
+        center.contains("if (!AppUpdater.isNewer(currentVersion(c), latest))")
+            && center.contains("putBoolean(KEY_AVAILABLE, false).apply();"));
   }
 
   private static boolean mainSrcContains(String needle) throws IOException {
@@ -3190,6 +3309,108 @@ public final class PadCtsTest {
             && existingInAll("watch_reason_error") && existingInAll("watch_reason_exit")
             && existingInAll("watch_reason_eof") && existingInAll("watch_reason_unknown")
             && existingInAll("sc_watch_reconnecting_title") && existingInAll("sc_watch_reconnecting_msg"));
+
+    // v1.1.2: the -T 1 historical line is not proof of a live stream; a silently stuck watcher is
+    // found by a root liveness probe; a failing warm helper backs off.
+    ok("WatchPolicy: a fresh log line proves a live stream, a -T 1 replay does not",
+        WatchPolicy.outputProvesLive(1000L, 4000L)
+            && !WatchPolicy.outputProvesLive(1000L, 1000L + WatchPolicy.FRESH_OUTPUT_MS + 1L)
+            && !WatchPolicy.outputProvesLive(-1L, 4000L)
+            && !WatchPolicy.outputProvesLive(5000L, 4000L));
+    ok("WatchPolicy: stall probe is due after the delay and doubles while alive",
+        WatchPolicy.stallProbeDue(WatchPolicy.STALL_PROBE_MS, WatchPolicy.STALL_PROBE_MS)
+            && !WatchPolicy.stallProbeDue(WatchPolicy.STALL_PROBE_MS - 1L, WatchPolicy.STALL_PROBE_MS)
+            && WatchPolicy.nextStallProbeDelayMs(WatchPolicy.STALL_PROBE_MS, true)
+                == WatchPolicy.STALL_PROBE_MS * 2
+            && WatchPolicy.nextStallProbeDelayMs(WatchPolicy.STALL_PROBE_MAX_MS, true)
+                == WatchPolicy.STALL_PROBE_MAX_MS
+            && WatchPolicy.nextStallProbeDelayMs(WatchPolicy.STALL_PROBE_MAX_MS, false)
+                == WatchPolicy.STALL_PROBE_MS);
+    ok("WatchPolicy: warm helper retries wait until WARM_RETRY_MS passed",
+        WatchPolicy.warmRetryAllowed(1000L, 1000L) && !WatchPolicy.warmRetryAllowed(999L, 1000L)
+            && WatchPolicy.WARM_RETRY_MS == 60000L);
+    long ltNow = 1800000000000L;
+    long lt =
+        LogLineMatcher.lineTimeMillis(line(ltNow - 250L, "W", "ActivityManager", BREENO_MSG), ltNow);
+    ok("lineTimeMillis parses the threadtime entry time", Math.abs(lt - (ltNow - 250L)) <= 2L);
+    eq("lineTimeMillis rejects error/non-log lines", -1L,
+        LogLineMatcher.lineTimeMillis("su: permission denied", ltNow));
+    ok("WatcherService only counts fresh lines as session proof",
+        w.contains("WatchPolicy.outputProvesLive(LogLineMatcher.lineTimeMillis(line, now), now)")
+            && w.contains("stallProbeDelayMs = WatchPolicy.STALL_PROBE_MS;"));
+    ok("5s watchdog probes a silent watcher and reconnects when it is dead",
+        w.contains("WatchPolicy.stallProbeDue(silent, stallProbeDelayMs)")
+            && w.contains("Commands.watchAliveScript()")
+            && w.contains("Commands.watchAlive(r == null ? \"\" : r.stdout)")
+            && w.contains("reasonKey = \"watch_reason_stalled\"")
+            && w.contains("WatchPolicy.nextStallProbeDelayMs(stallProbeDelayMs, true)"));
+    ok("warm helper restart backs off after a failed start",
+        w.contains("WatchPolicy.warmRetryAllowed(SystemClock.elapsedRealtime(), warmRetryAt)")
+            && w.contains("WatchPolicy.WARM_RETRY_MS"));
+    ok("watch_reason_stalled exists in all six languages", existingInAll("watch_reason_stalled"));
+
+    // v1.1.2 watchAlive probe: real shell against the host's /proc (Linux). A logcat-named process
+    // is alive; a SIGSTOPed one (frozen stall) is not; an unrelated live pid and a dead pid are not.
+    if (new java.io.File("/proc/self/stat").exists()) {
+      java.io.File pf = java.nio.file.Files.createTempFile("padcts-watch", ".pid").toFile();
+      pf.deleteOnExit();
+      java.nio.file.Files.write(pf.toPath(), "999999\n".getBytes(StandardCharsets.US_ASCII));
+      ok("watchAlive: dead pid -> false",
+          !Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+      Process sleeper =
+          new ProcessBuilder(
+                  "bash", "-c", "echo $$ > " + q(pf.getAbsolutePath()) + "; exec -a padcts-logcat sleep 30")
+              .start();
+      try {
+        waitForPidFile(pf);
+        ok("watchAlive: live logcat process -> true",
+            Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+        String pid = new String(java.nio.file.Files.readAllBytes(pf.toPath()), StandardCharsets.US_ASCII).trim();
+        new ProcessBuilder("bash", "-c", "kill -STOP " + pid).start().waitFor();
+        Thread.sleep(200);
+        ok("watchAlive: SIGSTOPed logcat (silent stall) -> false",
+            !Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+        new ProcessBuilder("bash", "-c", "kill -CONT " + pid).start().waitFor();
+      } finally {
+        sleeper.destroyForcibly();
+      }
+      Process other =
+          new ProcessBuilder(
+                  "bash", "-c", "echo $$ > " + q(pf.getAbsolutePath()) + "; exec sleep 30")
+              .start();
+      try {
+        waitForPidFile(pf);
+        Thread.sleep(200);
+        ok("watchAlive: unrelated live pid -> false",
+            !Commands.watchAlive(runSh(Commands.watchAliveScript(pf.getAbsolutePath()))));
+      } finally {
+        other.destroyForcibly();
+      }
+    }
+  }
+
+  private static String q(String s) {
+    return "'" + s.replace("'", "'\"'\"'") + "'";
+  }
+
+  private static void waitForPidFile(java.io.File pf) throws Exception {
+    for (int i = 0; i < 100; i++) {
+      String t = new String(java.nio.file.Files.readAllBytes(pf.toPath()), StandardCharsets.US_ASCII).trim();
+      if (!t.isEmpty() && !t.equals("999999")) return;
+      Thread.sleep(50);
+    }
+  }
+
+  /** Runs a shell script and returns its combined output (for the watchAlive probe test). */
+  private static String runSh(String script) throws Exception {
+    Process p = new ProcessBuilder("sh", "-c", script).redirectErrorStream(true).start();
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    InputStream in = p.getInputStream();
+    byte[] buf = new byte[4096];
+    int n;
+    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+    p.waitFor();
+    return new String(out.toByteArray(), StandardCharsets.UTF_8);
   }
 
   // ---------------------------------------------------------------- 10c. auto theme + in-app icon (v1.1.1)

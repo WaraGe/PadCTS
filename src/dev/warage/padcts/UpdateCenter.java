@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.warage.padcts;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -43,6 +44,8 @@ final class UpdateCenter {
   static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
   static final String KEY_PENDING_APK = "pending_apk";
   static final String KEY_PENDING_SHA = "pending_sha";
+  /** True while the user is in the "Install unknown apps" settings screen for the pending APK. */
+  static final String KEY_WAIT_INSTALL = "waiting_install_permission";
 
   /** Result of comparing the installed app's signer with a downloaded APK (v1.1.1). */
   static final int SIGNER_UNKNOWN = 0;
@@ -89,8 +92,30 @@ final class UpdateCenter {
     return prefs(c).getString(KEY_LATEST_URL, "");
   }
 
+  /**
+   * True when the latest known release is still newer than the installed version. v1.1.2: once
+   * the update has been installed the stale flag is cleared here, instead of the card claiming
+   * "new version v1.1.2 available (current v1.1.2)" until the next daily check (up to 24h).
+   */
   static boolean available(Context c) {
-    return prefs(c).getBoolean(KEY_AVAILABLE, false);
+    if (!prefs(c).getBoolean(KEY_AVAILABLE, false)) return false;
+    String latest = latestVersion(c);
+    if (latest.isEmpty()) return false;
+    if (!AppUpdater.isNewer(currentVersion(c), latest)) {
+      prefs(c).edit().putBoolean(KEY_AVAILABLE, false).apply();
+      return false;
+    }
+    return true;
+  }
+
+  /** True while the user went to the install-permission settings and the install continues on return. */
+  static boolean waitingInstallPermission(Context c) {
+    return prefs(c).getBoolean(KEY_WAIT_INSTALL, false);
+  }
+
+  /** Persisted so returning from Settings still continues the install after the activity was recreated. */
+  static void setWaitingInstallPermission(Context c, boolean waiting) {
+    prefs(c).edit().putBoolean(KEY_WAIT_INSTALL, waiting).apply();
   }
 
   static String lastError(Context c) {
@@ -237,18 +262,22 @@ final class UpdateCenter {
               deliver(cb, false, null, null, "update_download_failed", "download failed");
               return;
             }
-            String expected = AppUpdater.expectedSha(apk, null);
-            if (expected == null) {
-              AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
-              if (shaAsset != null && !shaAsset.url.isEmpty()) {
-                byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
-                if (shaBytes != null) {
-                  expected = AppUpdater.expectedSha(null, new String(shaBytes, java.nio.charset.Charset.forName("UTF-8")));
-                }
+            // v1.1.2: use both SHA-256 sources. The API digest and the release's .sha256 asset
+            // are independent; when both exist they must agree before anything is installed
+            // (parity with PadFont v1.1.1). The fallback path has no API digest, so the .sha256
+            // asset is its only source.
+            String apiDigest = AppUpdater.expectedSha(apk, null);
+            String shaFileText = null;
+            AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
+            if (shaAsset != null && !shaAsset.url.isEmpty()) {
+              byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
+              if (shaBytes != null) {
+                shaFileText = new String(shaBytes, java.nio.charset.Charset.forName("UTF-8"));
               }
             }
+            String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
             if (expected == null) {
-              deliver(cb, false, null, null, "update_sha_failed", "no SHA-256 available");
+              deliver(cb, false, null, null, "update_sha_failed", "no usable SHA-256 (missing or sources disagree)");
               return;
             }
             if (!AppUpdater.verifySha256(bytes, expected)) {
@@ -362,7 +391,16 @@ final class UpdateCenter {
 
   private static String[] signerDigests(PackageInfo info) {
     if (info == null || info.signingInfo == null) return null;
-    Signature[] signers = info.signingInfo.getApkContentsSigners();
+    // v1.1.2: a rotated signing key keeps its lineage in getSigningCertificateHistory(); a
+    // multi-signer APK has no single history and uses getApkContentsSigners(). Same rule as
+    // PadFont's InstallCheck (v1.1.1), so Android 15 key rotation is compared correctly.
+    Signature[] signers =
+        info.signingInfo.hasMultipleSigners()
+            ? info.signingInfo.getApkContentsSigners()
+            : info.signingInfo.getSigningCertificateHistory();
+    if (signers == null || signers.length == 0) {
+      signers = info.signingInfo.getApkContentsSigners();
+    }
     if (signers == null || signers.length == 0) return null;
     String[] out = new String[signers.length];
     for (int i = 0; i < signers.length; i++) {
@@ -419,6 +457,11 @@ final class UpdateCenter {
       i.setDataAndType(uri, AppUpdater.APK_MIME);
       i.addFlags(
           Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      // v1.1.2: the same URI in ClipData keeps the read grant with OEM installers that copy the
+      // clip (parity with PadFont v1.1.1), and a missing installer is reported instead of
+      // silently doing nothing.
+      i.setClipData(ClipData.newRawUri("apk", uri));
+      if (i.resolveActivity(c.getPackageManager()) == null) return false;
       c.startActivity(i);
       // Keep the pending entry (and the verified file) so the Settings card can reopen the
       // install screen if the user backs out of it.

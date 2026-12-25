@@ -109,6 +109,10 @@ public final class WatcherService extends Service {
   /** The current session delivered at least one line: the bridge is proven to work. */
   private volatile boolean sawOutput;
   private volatile long attemptStart;
+  /** elapsedRealtime when the current session last delivered a line (v1.1.2 stall detection). */
+  private volatile long lastOutputAt;
+  /** True when the last session ended because the root liveness probe found the watcher dead. */
+  private volatile boolean stalled;
   private volatile int lastExitCode = -2;
   /** Generation of the loop that currently owns the session (main-thread finishLoop guard). */
   private volatile int loopGen = -1;
@@ -121,6 +125,11 @@ public final class WatcherService extends Service {
   private final Set<Integer> launcherUids = new HashSet<>();
   private int user;
   private volatile boolean warmRestarting;
+  /** Current silent-stall probe delay (doubles while a quiet watcher keeps answering alive). */
+  private volatile long stallProbeDelayMs = WatchPolicy.STALL_PROBE_MS;
+  private volatile boolean stallProbing;
+  /** elapsedRealtime before which the warm helper is not retried after a failed start. */
+  private volatile long warmRetryAt;
 
   /** Reconnect runnable (main thread): starts a new su session when the screen allows it. */
   private final Runnable reconnect = () -> {
@@ -190,8 +199,17 @@ public final class WatcherService extends Service {
         scheduleRetry(WatcherService.this, WatchPolicy.SCREEN_OFF_RECHECK_MS);
         return;
       }
+      // v1.1.2: a session can stay "alive" (thread + process) and still be silently stuck — a
+      // frozen/SIGSTOPed or zombie logcat never emits EOF or output, so the checks above never
+      // fire. After a long silence while the screen is interactive, ask root whether watch.pid
+      // still names a live, runnable watcher; a dead one ends the session and reconnects.
+      if ((state == STATE_RUNNING || state == STATE_STARTING) && !stallProbing && screenReady()) {
+        long silent = SystemClock.elapsedRealtime() - lastOutputAt;
+        if (WatchPolicy.stallProbeDue(silent, stallProbeDelayMs)) runStallProbe();
+      }
       if (running && (state == STATE_RUNNING || state == STATE_STARTING)
-          && !WarmHelper.isAlive() && !warmRestarting) {
+          && !WarmHelper.isAlive() && !warmRestarting
+          && WatchPolicy.warmRetryAllowed(SystemClock.elapsedRealtime(), warmRetryAt)) {
         restartWarmHelper();
       }
     }
@@ -400,11 +418,15 @@ public final class WatcherService extends Service {
 
   private void startLoop(final int gen) {
     attemptStart = SystemClock.elapsedRealtime();
+    lastOutputAt = attemptStart;
     loopGen = gen;
     stopping = false;
     lastError = null;
     lastExitCode = -2;
     sawOutput = false;
+    stalled = false;
+    stallProbing = false;
+    stallProbeDelayMs = WatchPolicy.STALL_PROBE_MS;
     readerDeadTicks = 0;
     Thread t =
         new Thread(
@@ -425,7 +447,14 @@ public final class WatcherService extends Service {
                   } catch (Throwable ignored) {
                   }
                   if (stopping || gen != generation) return;
-                  WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
+                  boolean warmOk = WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
+                  if (!warmOk) {
+                    // v1.1.2: a warm helper that cannot start is retried only after WARM_RETRY_MS
+                    // by the watchdog, not every 5s (which forked su + app_process in a loop).
+                    warmRetryAt = SystemClock.elapsedRealtime() + WatchPolicy.WARM_RETRY_MS;
+                  } else {
+                    warmRetryAt = 0;
+                  }
                   if (stopping || gen != generation) {
                     // Stopped or superseded while the warm helper was starting: do not leave it
                     // behind for a generation that no longer owns the watcher slot.
@@ -501,13 +530,17 @@ public final class WatcherService extends Service {
         new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
       String line;
       while (!stopping && (line = br.readLine()) != null) {
-        if (!sawOutput) {
-          // The first line proves the whole su → logcat → pipe path works. OpdCTS marks its
-          // logd session ACTIVE on the first system entry the same way.
+        long now = System.currentTimeMillis();
+        lastOutputAt = SystemClock.elapsedRealtime();
+        // v1.1.2: only a line that really arrived from the live stream proves the bridge. The
+        // historical line replayed by -T 1 at session start has the old timestamp and is not
+        // proof: counting it made every instant drop look "healthy" and held the backoff at 1s.
+        if (!sawOutput
+            && WatchPolicy.outputProvesLive(LogLineMatcher.lineTimeMillis(line, now), now)) {
           sawOutput = true;
+          stallProbeDelayMs = WatchPolicy.STALL_PROBE_MS;
           main.post(() -> markRunning(gen));
         }
-        long now = System.currentTimeMillis();
         LogLineMatcher.Event e =
             LogLineMatcher.parse(line, now, systemUiUid, launcherUids, user);
         if (e == null) {
@@ -714,9 +747,13 @@ public final class WatcherService extends Service {
     proc = null;
     if (old != null && old.isAlive()) old.destroyForcibly();
     WarmHelper.stop();
+    warmRetryAt = 0;
+    stallProbing = false;
     long ran = SystemClock.elapsedRealtime() - attemptStart;
     boolean healthy = WatchPolicy.healthy(ran, sawOutput);
     String err = lastError;
+    // v1.1.2: a stall-probe failure is its own reason (the session was silent, not EOF/exit).
+    final boolean wasStalled = stalled;
     if (!WatchPolicy.shouldRetry(isWanted(this), stopping)) {
       // Nothing left to keep alive (the user's choice is gone): stop for good and record why.
       running = false;
@@ -740,7 +777,10 @@ public final class WatcherService extends Service {
       return;
     }
     attempts = WatchPolicy.nextFailureCount(attempts, healthy);
-    if (err != null && !err.isEmpty()) {
+    if (wasStalled) {
+      reasonKey = "watch_reason_stalled";
+      reasonArg = "";
+    } else if (err != null && !err.isEmpty()) {
       reasonKey = "watch_reason_error";
       reasonArg = err;
     } else if (lastExitCode >= 0) {
@@ -767,16 +807,60 @@ public final class WatcherService extends Service {
     notifyState();
   }
 
+  /**
+   * Runs the root liveness probe off the main thread (v1.1.2). When the probe says watch.pid no
+   * longer names a live, runnable watcher (dead, zombie or stopped/frozen), the silent session is
+   * ended through the normal finishLoop() reconnect path; a healthy quiet watcher just doubles
+   * the next probe delay.
+   */
+  private void runStallProbe() {
+    stallProbing = true;
+    final int gen = loopGen;
+    Thread t =
+        new Thread(
+            () -> {
+              boolean alive = false;
+              try {
+                RootRunner.Result r = new RootRunner().su(Commands.watchAliveScript(), 8);
+                alive = Commands.watchAlive(r == null ? "" : r.stdout);
+              } catch (Throwable ignored) {
+              }
+              final boolean ok = alive;
+              main.post(
+                  () -> {
+                    stallProbing = false;
+                    if (stopping || !running) return;
+                    // The session may have ended and a newer one started while this probe ran:
+                    // its answer belongs to the old pid and must never end the new session.
+                    if (gen != loopGen) return;
+                    if (state != STATE_RUNNING && state != STATE_STARTING) return;
+                    if (ok) {
+                      stallProbeDelayMs = WatchPolicy.nextStallProbeDelayMs(stallProbeDelayMs, true);
+                    } else {
+                      stalled = true;
+                      finishLoop();
+                    }
+                  });
+            },
+            "PadCtsWatchProbe");
+    t.setDaemon(true);
+    t.start();
+  }
+
   /** Keeps the resident warm helper alive while the watcher runs (watchdog helper thread). */
   private void restartWarmHelper() {
     warmRestarting = true;
     Thread t =
         new Thread(
             () -> {
+              boolean ok = false;
               try {
-                WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
+                ok = WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
               } catch (Throwable ignored) {
               } finally {
+                // v1.1.2: back off after a failed start instead of retrying every watchdog tick.
+                warmRetryAt =
+                    ok ? 0L : SystemClock.elapsedRealtime() + WatchPolicy.WARM_RETRY_MS;
                 warmRestarting = false;
               }
             },

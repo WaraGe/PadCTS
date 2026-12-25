@@ -35,14 +35,68 @@ public final class WatchPolicy {
   /** A logcat that is still alive after this settle window is reported as the running bridge. */
   public static final long START_SETTLE_MS = 800L;
 
+  /**
+   * v1.1.2 — {@code logcat -T 1} replays the last buffered matching line as soon as a session
+   * starts, even before (or although) the live stream delivers anything. That historical line is
+   * NOT proof that the bridge works: counting it as "output" made every dying session look
+   * healthy and reset the backoff to 1s (a su fork every second). Only a line whose own log
+   * timestamp is within this window of "now" proves a live stream.
+   */
+  public static final long FRESH_OUTPUT_MS = 5000L;
+
+  /**
+   * v1.1.2 — silent-stall detection. When the session has produced no line for this long while
+   * the screen is interactive, the watchdog runs a root liveness probe (watch.pid alive, cmdline
+   * is still logcat, /proc state is not stopped/zombie). A healthy quiet stream doubles the next
+   * probe delay up to {@link #STALL_PROBE_MAX_MS}, so an idle device is not probed often.
+   */
+  public static final long STALL_PROBE_MS = 45_000L;
+  public static final long STALL_PROBE_MAX_MS = 300_000L;
+
+  /** After a failed warm-helper start, wait this long before the watchdog retries it again. */
+  public static final long WARM_RETRY_MS = 60_000L;
+
   /** Upper bound of the displayed consecutive-failure counter (the retries themselves never stop). */
   public static final int MAX_ATTEMPTS = 99;
 
   private WatchPolicy() {}
 
-  /** True when the ended session proved a working bridge (output seen) or lived long enough. */
+  /** True when the ended session proved a working bridge (fresh output seen) or lived long enough. */
   public static boolean healthy(long attemptDurationMs, boolean sawOutput) {
     return sawOutput || attemptDurationMs >= HEALTHY_SESSION_MS;
+  }
+
+  /**
+   * True when a log line really arrived from the live stream now (its own entry time is within
+   * {@link #FRESH_OUTPUT_MS} of {@code nowMillis}). Non-log lines (-1) and lines replayed from the
+   * buffer by {@code -T 1} are not proof.
+   */
+  public static boolean outputProvesLive(long lineTimeMillis, long nowMillis) {
+    if (lineTimeMillis <= 0L) return false;
+    if (nowMillis < lineTimeMillis) return false;
+    return nowMillis - lineTimeMillis <= FRESH_OUTPUT_MS;
+  }
+
+  /** True when the stall probe should run: no line for at least the current probe delay. */
+  public static boolean stallProbeDue(long silentMs, long probeDelayMs) {
+    long delay = probeDelayMs > 0L ? probeDelayMs : STALL_PROBE_MS;
+    return silentMs >= delay;
+  }
+
+  /**
+   * Next stall-probe delay: a healthy (alive) probe doubles the delay up to the maximum; a probe
+   * that found the watcher dead (or a fresh delay start) returns to the initial delay.
+   */
+  public static long nextStallProbeDelayMs(long currentMs, boolean alive) {
+    if (!alive) return STALL_PROBE_MS;
+    if (currentMs <= 0L) return STALL_PROBE_MS;
+    long next = currentMs > STALL_PROBE_MAX_MS / 2 ? STALL_PROBE_MAX_MS : currentMs * 2L;
+    return Math.min(next, STALL_PROBE_MAX_MS);
+  }
+
+  /** True when the warm-helper watchdog may try starting the helper again. */
+  public static boolean warmRetryAllowed(long nowElapsedMs, long retryAtElapsedMs) {
+    return nowElapsedMs >= retryAtElapsedMs;
   }
 
   /**

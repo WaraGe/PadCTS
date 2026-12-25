@@ -278,6 +278,46 @@ public final class Commands {
   }
 
   /**
+   * Root liveness probe for a silent watcher (v1.1.2). Prints {@code watch-alive=1} only when the
+   * pid recorded in watch.pid is still live, its cmdline is still the watcher (logcat after the
+   * script's exec, or the padcts.sh watch shell just before it) and the /proc state is not
+   * stopped (T/t), zombie (Z) or dead (X/x). A process frozen by an OEM freezer (or SIGSTOP)
+   * still answers ps/kill -0 but never delivers log lines; the 5s watchdog runs this probe after
+   * a long silence so such a silent stall is detected and reconnected instead of looking
+   * "running" forever.
+   */
+  public static String watchAliveScript() {
+    return watchAliveScript(WATCH_PID);
+  }
+
+  /** Test seam for {@link #watchAliveScript()}: the pidfile path is injectable. */
+  static String watchAliveScript(String pidFile) {
+    return "p=$(cat "
+        + RootRunner.q(pidFile)
+        + " 2>/dev/null || true)\n"
+        + "if [ -n \"$p\" ] && kill -0 \"$p\" 2>/dev/null; then\n"
+        + "  c=$(tr '\\000' ' ' < /proc/$p/cmdline 2>/dev/null || true)\n"
+        + "  s=$(cut -d' ' -f3 /proc/$p/stat 2>/dev/null || true)\n"
+        + "  case \"$c\" in *logcat*|*padcts.sh*watch*) m=1 ;; *) m=0 ;; esac\n"
+        + "  case \"$s\" in T|t|Z|X|x|'') m=0 ;; esac\n"
+        + "  if [ \"$m\" = 1 ]; then echo 'watch-alive=1'; else echo 'watch-alive=0'; fi\n"
+        + "else\n"
+        + "  echo 'watch-alive=0'\n"
+        + "fi\n";
+  }
+
+  /** True only when the liveness probe output says {@code watch-alive=1}. */
+  public static boolean watchAlive(String output) {
+    if (output == null) return false;
+    for (String line : output.split("\\r?\\n")) {
+      String t = line.trim();
+      if ("watch-alive=1".equals(t)) return true;
+      if ("watch-alive=0".equals(t)) return false;
+    }
+    return false;
+  }
+
+  /**
    * True when {@code padcts.sh watch-stop} output reports killing a real watcher pid. The script
    * always prints a following {@code warm-stopped pid=…} line, so a warm {@code pid=none} must
    * not hide a real watcher kill from {@code WatcherService} cleanup (which would then retry the

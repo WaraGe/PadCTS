@@ -75,7 +75,9 @@ public final class MainActivity extends Activity {
   private String updateBusyText = "";
   private String updateNotice;
   private boolean updateNoticeError;
-  private boolean waitingInstallPermission;
+  // v1.1.2: the "returning from Install unknown apps settings" intent is persisted in
+  // UpdateCenter preferences (UpdateCenter.waitingInstallPermission) so it survives the activity
+  // being recreated while the settings screen is open.
 
   private final RootRunner root = new RootRunner();
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -209,15 +211,18 @@ public final class MainActivity extends Activity {
       catch (RuntimeException e) { problem = Lang.f("error_watch_start_failed", e.toString()); }
     }
     applyRecentsHide(true);
+    // v1.1.2: checked before the first-resume guard too. The permission round trip (Settings →
+    // back) can recreate this activity; the waiting flag is persisted, so the install screen
+    // still continues on the recreated instance instead of silently stopping at the card.
+    if (UpdateCenter.waitingInstallPermission(this)
+        && UpdateCenter.canInstall(this)
+        && !UpdateCenter.pendingApk(this).isEmpty()) {
+      UpdateCenter.setWaitingInstallPermission(this, false);
+      launchPendingInstall();
+    }
     if (firstResume) {
       firstResume = false;
       return;
-    }
-    if (waitingInstallPermission
-        && UpdateCenter.canInstall(this)
-        && !UpdateCenter.pendingApk(this).isEmpty()) {
-      waitingInstallPermission = false;
-      launchPendingInstall();
     }
     // The watcher can also stop outside this screen (notification [끄기], a dead root logcat loop,
     // process cleanup). Re-read status on return so the button, callout and status card are not
@@ -1619,7 +1624,7 @@ public final class MainActivity extends Activity {
           updateNoticeError = false;
           render();
           if (!UpdateCenter.canInstall(this)) {
-            waitingInstallPermission = true;
+            UpdateCenter.setWaitingInstallPermission(this, true);
             showInstallPermissionDialog();
           } else {
             launchPendingInstall();
@@ -1636,14 +1641,14 @@ public final class MainActivity extends Activity {
         Lang.t("update_later"),
         this::openInstallPermission,
         () -> {
-          waitingInstallPermission = false;
+          UpdateCenter.setWaitingInstallPermission(this, false);
           render();
         });
   }
 
   /** Opens Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES for PadCTS; returning resumes the install. */
   private void openInstallPermission() {
-    waitingInstallPermission = true;
+    UpdateCenter.setWaitingInstallPermission(this, true);
     if (UpdateCenter.openInstallPermissionSettings(this)) {
       updateNotice = Lang.t("update_permission_caption");
       updateNoticeError = false;

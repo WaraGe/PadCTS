@@ -33,8 +33,17 @@ public final class AppUpdater {
   public static final String API_LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest";
   /** Human-readable release page (also used for the manual link). */
   public static final String RELEASES_LATEST = "https://github.com/" + REPO + "/releases/latest";
+  /**
+   * Release page of one tag. Used when the REST API is unavailable (v1.1.2): the
+   * {@code /releases/latest} redirect gives the tag, the download URLs follow the repository's
+   * {@code PadCTS-<version>.apk} naming rule.
+   */
+  public static final String RELEASES_TAG_BASE = "https://github.com/" + REPO + "/releases/tag/";
+  /** Tagged asset download base (fallback path). */
+  public static final String RELEASES_DOWNLOAD_BASE =
+      "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.1";
+  public static final String USER_AGENT = "PadCTS/1.1.2";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -567,6 +576,85 @@ public final class AppUpdater {
     return null;
   }
 
+  /**
+   * Reconciles the two independent SHA-256 sources: the API asset {@code digest} (64-hex, or
+   * null) and the text of the release's {@code .sha256} asset. Returns the digest to verify
+   * against, or null when neither source has a usable digest OR when both are present and
+   * disagree (a swapped asset must never pass). v1.1.2 pairs this with the 403 fallback.
+   */
+  public static String reconcileSha(String apiDigestHex, String shaFileText) {
+    String fromApi = isSha256Hex(apiDigestHex) ? apiDigestHex.toLowerCase(Locale.ROOT) : null;
+    String fromFile = null;
+    if (shaFileText != null) {
+      Matcher m = SHA256_HEX.matcher(shaFileText);
+      if (m.find()) fromFile = m.group().toLowerCase(Locale.ROOT);
+    }
+    if (fromApi != null && fromFile != null) {
+      return fromApi.equals(fromFile) ? fromApi : null;
+    }
+    return fromApi != null ? fromApi : fromFile;
+  }
+
+  /**
+   * Extracts the tag (e.g. "v1.1.2") from a github.com {@code /releases/tag/<tag>} location.
+   * Returns null when the location is not a release-tag URL. Query, fragment and extra path
+   * parts are ignored.
+   */
+  public static String tagFromReleaseLocation(String location) {
+    if (location == null) return null;
+    String l = location.trim();
+    int i = l.indexOf("/releases/tag/");
+    if (i < 0) return null;
+    String t = l.substring(i + "/releases/tag/".length());
+    int cut = t.length();
+    for (char stop : new char[] {'?', '#', '/'}) {
+      int k = t.indexOf(stop);
+      if (k >= 0 && k < cut) cut = k;
+    }
+    t = t.substring(0, cut).trim();
+    if (t.isEmpty()) return null;
+    for (int k = 0; k < t.length(); k++) {
+      char ch = t.charAt(k);
+      boolean ok =
+          (ch >= 'a' && ch <= 'z')
+              || (ch >= 'A' && ch <= 'Z')
+              || (ch >= '0' && ch <= '9')
+              || ch == '.'
+              || ch == '_'
+              || ch == '-'
+              || ch == '+';
+      if (!ok) return null;
+    }
+    return t;
+  }
+
+  /**
+   * Builds a {@link ReleaseInfo} from just a tag using the repository's asset naming rule:
+   * {@code .../releases/download/<tag>/PadCTS-<version>.apk} plus its {@code .sha256}. Release
+   * notes and the API digest are unavailable on this path (empty / null); the .sha256 asset is
+   * still downloaded and checked before installing.
+   */
+  public static ReleaseInfo fallbackRelease(String tag) {
+    if (tag == null || tag.trim().isEmpty()) return null;
+    String t = tag.trim();
+    String version = normalizeVersion(t);
+    if (version.isEmpty()) return null;
+    String apkName = apkFileName(version);
+    String base = RELEASES_DOWNLOAD_BASE + t + "/";
+    List<Asset> assets = new ArrayList<>();
+    assets.add(new Asset(apkName, base + apkName, 0L, null));
+    assets.add(new Asset(apkName + ".sha256", base + apkName + ".sha256", 0L, null));
+    return new ReleaseInfo(
+        t,
+        version,
+        "PadCTS " + t,
+        "",
+        RELEASES_TAG_BASE + t,
+        Collections.unmodifiableList(assets),
+        false,
+        false);
+  }
+
   public static boolean isSha256Hex(String s) {
     if (s == null || s.length() != 64) return false;
     for (int i = 0; i < 64; i++) {
@@ -630,11 +718,41 @@ public final class AppUpdater {
 
   // ---------------------------------------------------------------- network
 
-  /** Fetches and parses the latest published GitHub release (8 s timeout). Never throws. */
+  /**
+   * Fetches and parses the latest published GitHub release (8 s timeout). Never throws.
+   *
+   * <p>v1.1.2 — when the REST API fails (HTTP 403 rate-limit on a shared carrier IP, 5xx,
+   * timeout), falls back to the plain github.com {@code /releases/latest} redirect to read the
+   * tag and builds the download URLs from the {@code PadCTS-<version>.apk} naming rule (parity
+   * with PadFont v1.1.1).
+   */
   public static CheckResult fetchLatest() {
+    return fetchLatestFromUrls(API_LATEST, RELEASES_LATEST);
+  }
+
+  /** Test seam for {@link #fetchLatest()}: the API URL and web redirect URL are injectable. */
+  static CheckResult fetchLatestFromUrls(final String apiUrl, final String webLatestUrl) {
+    CheckResult api = fetchLatestApi(apiUrl);
+    if (api.ok && api.release != null && !api.release.version.isEmpty()) return api;
+    String apiError = api.error == null || api.error.isEmpty() ? "API failed" : api.error;
+    try {
+      String tag = fetchLatestTag(webLatestUrl);
+      ReleaseInfo rel = fallbackRelease(tag);
+      if (rel == null) throw new IOException("bad release tag");
+      return CheckResult.ok(rel);
+    } catch (Exception e) {
+      String fallbackError = e.getMessage();
+      if (fallbackError == null || fallbackError.isEmpty()) {
+        fallbackError = e.getClass().getSimpleName();
+      }
+      return CheckResult.error(apiError + " / " + fallbackError);
+    }
+  }
+
+  private static CheckResult fetchLatestApi(String apiUrl) {
     HttpURLConnection conn = null;
     try {
-      URL url = new URL(API_LATEST);
+      URL url = new URL(apiUrl);
       conn = (HttpURLConnection) url.openConnection();
       conn.setConnectTimeout(TIMEOUT_MS);
       conn.setReadTimeout(TIMEOUT_MS);
@@ -656,6 +774,42 @@ public final class AppUpdater {
       return CheckResult.error(msg == null ? e.getClass().getSimpleName() : msg);
     } finally {
       if (conn != null) conn.disconnect();
+    }
+  }
+
+  /**
+   * Reads the latest release tag from the {@code /releases/latest} redirect without following
+   * it. GitHub answers 302 with {@code Location: https://github.com/WaraGe/PadCTS/releases/tag/v1.1.2}.
+   */
+  static String fetchLatestTag(String webLatestUrl) throws IOException {
+    HttpURLConnection c = null;
+    try {
+      c = (HttpURLConnection) new URL(webLatestUrl).openConnection();
+      c.setConnectTimeout(TIMEOUT_MS);
+      c.setReadTimeout(TIMEOUT_MS);
+      c.setRequestMethod("GET");
+      c.setInstanceFollowRedirects(false);
+      c.setRequestProperty("User-Agent", USER_AGENT);
+      int code = c.getResponseCode();
+      String location = c.getHeaderField("Location");
+      if (location == null) location = c.getHeaderField("location");
+      String tag = tagFromReleaseLocation(location);
+      if (tag != null && (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)) {
+        return tag;
+      }
+      if (code == HttpURLConnection.HTTP_OK) {
+        // Some networks/proxies already resolve the redirect: look for /releases/tag/<tag> in the body.
+        String body = readText(c.getInputStream());
+        int i = body.indexOf("/releases/tag/");
+        if (i >= 0) {
+          String t = tagFromReleaseLocation("https://github.com" + body.substring(i));
+          if (t != null) return t;
+        }
+        throw new IOException("latest release tag not found in page");
+      }
+      throw new IOException("redirect HTTP " + code);
+    } finally {
+      if (c != null) c.disconnect();
     }
   }
 

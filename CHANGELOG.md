@@ -1,6 +1,17 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1`과 그 이전(`v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.2`와 그 이전(`v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.2)
+
+- **인앱 업데이트 403 폴백** — GitHub REST API가 403(공용 IP 속도 제한)·5xx·타임아웃이면 `https://github.com/WaraGe/PadCTS/releases/latest`의 302 `Location`에서 최신 태그를 읽어 `PadCTS-<버전>.apk`·`.apk.sha256` URL을 구성하는 폴백(`fetchLatestFromUrls`·`fetchLatestTag`·`tagFromReleaseLocation`·`fallbackRelease`)으로 확인합니다(PadFont v1.1.1과 동등). 둘 다 실패하면 두 오류를 함께 표시합니다.
+- **SHA-256 두 출처 대조** — API `digest`와 `.sha256` 자산을 둘 다 확인해 일치할 때만 설치합니다(`AppUpdater.reconcileSha`). 불일치면 `update_sha_failed`로 중단합니다.
+- **설치 왕복·설치 화면 보강** — `waitingInstallPermission`을 환경설정(`KEY_WAIT_INSTALL`)에 저장해 설정 다녀오는 동안 재생성돼도 자동 설치를 이어가고(첫 `onResume` 포함), `ACTION_VIEW`에 `ClipData` 읽기 권한을 더하고 `resolveActivity`가 없으면 오류를 표시합니다. 서명 비교는 `hasMultipleSigners() ? getApkContentsSigners() : getSigningCertificateHistory()`(서명 회전 대응). 업데이트 설치 직후 `available()`이 남아 있던 “새 버전” 표시를 즉시 정리합니다.
+- **감시 `-T 1` 되감기 줄 오판 수정** — `LogLineMatcher.lineTimeMillis`와 `WatchPolicy.outputProvesLive`(5초 이내)로 실제 살아 있는 로그 줄만 세션 출력 증명으로 인정합니다. 이전에는 `-T 1`이 되감아 준 버퍼의 오래된 줄 한 줄이 매 세션을 정상으로 만들어, 즉시 끊기는 세션에서 1초마다 `su`를 여는 폭주가 될 수 있었습니다.
+- **침묵 스톨 워치독** — 45초 이상 침묵하면(화면 켜짐) `Commands.watchAliveScript()`의 루트 생존 확인(`watch.pid` 생존·cmdline이 watcher·`/proc/<pid>/stat`이 `T`/`Z`/`X` 아님 → `watch-alive=1/0`)을 돌려 동결·좀비 `logcat`을 감지하면 `finishLoop` 재연결로 이어 갑니다. 살아 있으면 확인 간격을 45→90→180→300초로 늘리고 새 로그 줄에서 45초로 초기화합니다. 사유 문구 `watch_reason_stalled` 6개 언어 추가.
+- **웜 헬퍼 재시도 백오프** — 시작 실패 뒤 5초마다 `su`+`app_process`를 반복하던 것을 `WARM_RETRY_MS`(60초) 뒤 재시도로 바꿨습니다.
+- 버전: `v1.1.2` (`versionName="1.1.2"`, `versionCode="33"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.2`.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,099 · `padcts.sh` 80 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,350체크).
 
 ## 변경점 (v1.1.1)
 

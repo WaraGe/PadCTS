@@ -67,6 +67,26 @@ public final class LogLineMatcher {
   private LogLineMatcher() {}
 
   /**
+   * The entry time of one threadtime log line, or -1 when the line is not a timestamped log line
+   * (e.g. a {@code su:} / {@code logcat:} error printed on the same merged stream). Used by the
+   * watcher since v1.1.2 to tell a live log line from the historical line {@code -T 1} replays at
+   * the start of every session.
+   */
+  public static long lineTimeMillis(String line, long nowMillis) {
+    if (line == null || line.isEmpty()) return -1;
+    Matcher m = LINE.matcher(line);
+    if (!m.matches()) return -1;
+    return parseTime(
+        parseInt(m.group(1)),
+        parseInt(m.group(2)),
+        parseInt(m.group(3)),
+        parseInt(m.group(4)),
+        parseInt(m.group(5)),
+        parseInt(m.group(6)),
+        nowMillis);
+  }
+
+  /**
    * Parses one threadtime line. Returns null for non-matching lines (most lines are filtered on
    * the device already). When the line is a Breeno start failure, the caller UID decides BAR/HOME.
    */
