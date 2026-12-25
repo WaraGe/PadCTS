@@ -19,7 +19,8 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 
 - **Liquid Glass UI + 3 tabs (v1.0.0)** — translucent glass surfaces implemented with pure Android APIs (`LiquidGlassDrawable.java`: top→bottom sheen, 1dp specular gradient border, soft outer shadow, 200ms sliding selection indicator, zero allocations in `onDraw`, safe API 28–35 fallback). A floating capsule bottom navigation bar splits the screen into **Home (status · actions) / Settings / Guide**, and the page scrolls clear of the bar.
 - **In-app updates (v1.0.0)** — checks GitHub's latest release once a day on launch and shows a Liquid Glass pop-up (`[Later]` / `[Update]`) when a newer version exists. It downloads the APK and SHA-256 (API `digest` or `.sha256` asset), verifies the hash before writing to the app-private `cache/updates/`, guides you to `Settings → Install unknown apps` when needed, and opens the install screen with `ACTION_VIEW`. A non-exported `UpdateProvider` serves only `cache/updates/PadCTS-*.apk` read-only.
-Version: **v1.0.0 stable** (verified on a real OPD2515 · ColorOS 17 device · Liquid Glass UI + 3 tabs · in-app updates (pop-up · SHA-256 verify · install) · two device-verified tips)
+- **Watcher recovery + dock blur/auto-hide (v1.1)** — if Breeno log monitoring drops unexpectedly, PadCTS retries up to 5 times with a 1s→16s backoff and brings a pending retry forward when the screen turns on (a watcher you turned off yourself stays off). The bottom capsule dock blurs the strip behind it (API 31+) and hides on scroll down, returning on scroll up. v1.1 is signed with the same original key as v1.0.0/v0.3.x: v1.0.0 updates in place, while the re-signed v1.0 must be uninstalled first.
+Version: **v1.1 (signing key restored)** (same original key as v1.0.0 · v0.3.x · verified on a real OPD2515 · ColorOS 17 device · Liquid Glass UI + 3 tabs · in-app updates (pop-up · SHA-256 verify · install) · includes the v1.0 improvements)
 
 ---
 
@@ -239,6 +240,12 @@ zipalign -c 4 PadCTS-1.0.0.apk
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34, moves through the Home, Settings and Guide tabs and checks card text as **Korean|English** pairs.
 
 ---
+
+## Changes (v1.1)
+
+- **Signing key restored** — v1.1 is rebuilt and signed with the original PadCTS release key (certificate SHA-256 `baebebd3…66fdff`, CN=PadCTS Release) used for v1.0.0 and v0.3.x. v1.0.0 users can update in place (in-app update or `adb install -r`). Anyone on the re-signed v1.0 (2026-12-25 01:05 KST) must uninstall the app first; app data is erased.
+- **Includes the v1.0 improvements** — Breeno monitoring retries up to 5 times (1s→16s backoff) and advances a pending retry when the screen turns on; the watcher recovers via `START_STICKY` and boot-count (`watch_boot`) checks and restarts when the app reopens; dock backdrop blur (API 31+ `RenderEffect`) and scroll auto-hide; cleaner dark/light palette.
+- Assets: `PadCTS-1.1.apk` + `PadCTS-1.1.apk.sha256` · versionName `1.1` · versionCode `31`.
 
 ## Changes (v1.0.0)
 

@@ -1970,15 +1970,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.0/30 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1/31 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.0\"")
-            && manifest.contains("android:versionCode=\"30\""));
+            && manifest.contains("android:versionName=\"1.1\"")
+            && manifest.contains("android:versionCode=\"31\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2302,8 +2302,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.0", manifest.contains("android:versionName=\"1.0\""));
-    ok("manifest versionCode 30", manifest.contains("android:versionCode=\"30\""));
+    ok("manifest versionName 1.1", manifest.contains("android:versionName=\"1.1\""));
+    ok("manifest versionCode 31", manifest.contains("android:versionCode=\"31\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2920,9 +2920,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.0.0",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.0.0\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
