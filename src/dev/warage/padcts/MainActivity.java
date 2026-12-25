@@ -42,6 +42,7 @@ import android.widget.Toast;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -577,6 +578,7 @@ public final class MainActivity extends Activity {
       text.setTextSize(11);
       text.setTypeface(Views.medium());
       text.setSingleLine(true);
+      text.setEllipsize(TextUtils.TruncateAt.END);
       text.setGravity(Gravity.CENTER);
       text.setTextColor(
           ink(selected ? R.color.op_primary : R.color.op_text_secondary));
@@ -1182,19 +1184,35 @@ public final class MainActivity extends Activity {
   private void buildIconCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "ICON", Lang.t("icon_title"), Lang.t("icon_summary"));
-    LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-    rp.setMargins(0, Views.dp(this, 6), 0, 0);
-    card.addView(row, rp);
-    for (final IconChoice.Option option : IconChoice.options()) {
-      final boolean selected = option.id.equals(iconChoice);
-      Views.iconChoiceCell(
-          row,
-          iconPreviewRes(option.id),
-          option.label(),
-          selected,
-          () -> onIconChoice(option.id));
+    // v1.1.8: 5 icon cells are ~54 dp wide at 360 dp (2 dp row margin + 2 dp padding per side),
+    // narrower than the widest 12 sp icon label (Thai "ไทเทเนียม" ≈ 96 dp, Russian "Фиолетовый"
+    // ≈ 74 dp, Japanese "バイオレット" ≈ 72 dp), which cut the single-line label. Narrow windows
+    // below 620 dp (a 5-up cell at 600 dp is still 93.6 dp) use 3 columns per row (3 + 2 with
+    // an empty spacer so all cells keep the same width); full-width screens keep the 5-up row.
+    final int columns =
+        NarrowLayout.iconColumns(getResources().getConfiguration().screenWidthDp);
+    final java.util.List<IconChoice.Option> options = IconChoice.options();
+    for (int start = 0; start < options.size(); start += columns) {
+      LinearLayout row = new LinearLayout(this);
+      row.setOrientation(LinearLayout.HORIZONTAL);
+      LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+      rp.setMargins(0, Views.dp(this, start == 0 ? 6 : 4), 0, 0);
+      card.addView(row, rp);
+      int end = Math.min(start + columns, options.size());
+      for (int i = start; i < end; i++) {
+        final IconChoice.Option option = options.get(i);
+        final boolean selected = option.id.equals(iconChoice);
+        Views.iconChoiceCell(
+            row,
+            iconPreviewRes(option.id),
+            option.label(),
+            selected,
+            () -> onIconChoice(option.id));
+      }
+      // Keep the last row's cells the same width as the full rows.
+      for (int i = end - start; i < columns; i++) {
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1f));
+      }
     }
     if (iconProblem != null) {
       Views.callout(card, Views.Tone.WARNING, Lang.t("icon_switch_failed_title"), iconProblem);
@@ -1261,16 +1279,23 @@ public final class MainActivity extends Activity {
         Lang.t("lang_auto"),
         Lang.AUTO.equals(saved),
         () -> onLanguageChoice(Lang.AUTO));
-    for (int start = 0; start < Lang.SUPPORTED.size(); start += 3) {
+    final List<String> supported = Lang.SUPPORTED;
+    final int columns =
+        NarrowLayout.languageColumns(getResources().getConfiguration().screenWidthDp);
+    for (int start = 0; start < supported.size(); start += columns) {
       LinearLayout row = new LinearLayout(this);
       row.setOrientation(LinearLayout.HORIZONTAL);
       LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
       rp.setMargins(0, Views.dp(this, 12), 0, 0);
       card.addView(row, rp);
-      for (int i = start; i < start + 3 && i < Lang.SUPPORTED.size(); i++) {
-        final String code = Lang.SUPPORTED.get(i);
+      for (int i = start; i < start + columns && i < supported.size(); i++) {
+        final String code = supported.get(i);
         Views.langChoiceCell(
             row, Lang.displayName(code), code.equals(saved), () -> onLanguageChoice(code));
+      }
+      // Keep the last row's cells the same width as the full rows.
+      for (int i = Math.min(start + columns, supported.size()) - start; i < columns; i++) {
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1f));
       }
     }
     Views.caption(card, Lang.t("lang_saved_caption"));
@@ -1667,6 +1692,24 @@ public final class MainActivity extends Activity {
       String negativeLabel,
       final Runnable onPositive,
       final Runnable onNegative) {
+    showGlassDialog(title, message, positiveLabel, negativeLabel, onPositive, onNegative, false);
+  }
+
+  /**
+   * Liquid Glass dialog. v1.1.8: the two buttons sit side by side only on full-width screens and
+   * when the labels are short ({@code alwaysColumn} false); in a narrow window (360–480 dp) the
+   * half-width button leaves ~92–152 dp of text while Russian "Открыть настройки" is 154 dp, so
+   * {@link Views#actions(LinearLayout)} stacks them full width. The signature-mismatch dialog's
+   * "open app settings" button is 134–346 dp in every language and always stacks.
+   */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout box = new LinearLayout(this);
@@ -1691,11 +1734,7 @@ public final class MainActivity extends Activity {
     mp.setMargins(0, Views.dp(this, 10), 0, 0);
     box.addView(m, mp);
 
-    LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-    rp.setMargins(0, Views.dp(this, 16), 0, 0);
-    box.addView(row, rp);
+    LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
     Views.button(
         row,
         negativeLabel,
@@ -1867,7 +1906,8 @@ public final class MainActivity extends Activity {
         Lang.t("update_signer_app_info_btn"),
         Lang.t("update_later"),
         this::openAppDetails,
-        null);
+        null,
+        true);
   }
 
   /** Opens this app's system App info screen, where the user can uninstall it before a fresh install. */

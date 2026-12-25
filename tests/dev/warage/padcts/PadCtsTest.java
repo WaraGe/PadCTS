@@ -114,6 +114,7 @@ public final class PadCtsTest {
     assetConsistency();
     sixthRound();
     seventhRound();
+    eighthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -1713,7 +1714,7 @@ public final class PadCtsTest {
             && mainSrc.contains("Lang.t(\"lang_auto\")")
             && mainSrc.contains("Lang.AUTO.equals(saved)")
             && mainSrc.contains("Lang.displayName(code)")
-            && mainSrc.contains("Lang.SUPPORTED.size()"));
+            && mainSrc.contains("final List<String> supported = Lang.SUPPORTED;"));
     ok("language tap saves to SharedPreferences, applies at once, and is guarded while busy/triggering/watchBusy",
         mainSrc.contains("private void onLanguageChoice(final String choice) {")
             && mainSrc.contains("if (busy || triggering || watchBusy) return;")
@@ -2021,15 +2022,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.7/38 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.8/39 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.7\"")
-            && manifest.contains("android:versionCode=\"38\""));
+            && manifest.contains("android:versionName=\"1.1.8\"")
+            && manifest.contains("android:versionCode=\"39\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2361,8 +2362,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.7", manifest.contains("android:versionName=\"1.1.7\""));
-    ok("manifest versionCode 38", manifest.contains("android:versionCode=\"38\""));
+    ok("manifest versionName 1.1.8", manifest.contains("android:versionName=\"1.1.8\""));
+    ok("manifest versionCode 39", manifest.contains("android:versionCode=\"39\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2941,7 +2942,7 @@ public final class PadCtsTest {
     ok("MainActivity builds the ICON · 앱 아이콘 card with five preview cells",
         main.contains("buildIconCard(page);")
             && main.contains("\"ICON\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
-            && main.contains("for (final IconChoice.Option option : IconChoice.options())")
+            && main.contains("final java.util.List<IconChoice.Option> options = IconChoice.options();")
             && main.contains("Views.iconChoiceCell(")
             && main.contains("R.drawable.ic_icon_preview_amber")
             && main.contains("R.drawable.ic_icon_preview_indigo")
@@ -2982,9 +2983,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.7",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.8",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.7\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.8\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4250,6 +4251,325 @@ public final class PadCtsTest {
     int triggerCall = reconnBody.indexOf("startLoop(++generation);");
     ok("reconnect starts the loop on exactly one path after the screen check",
         triggerCall > 0 && reconnBody.indexOf("startLoop(++generation);", triggerCall + 1) < 0);
+  }
+
+  // ---------------------------------------------------------------- 15. 8th round (v1.1.8)
+
+  /**
+   * Rough on-screen width of a single-line label at {@code sp} on Android's sans-serif font, in
+   * dp. Same estimator PadFont's LangTest uses: full em for CJK / Hangul / Thai, 0.62 em for
+   * Latin / Cyrillic, 0.35 em for a space, combining marks cost nothing.
+   */
+  private static double estWidthDp(String s, float sp) {
+    if (s == null) return 0;
+    double em = 0;
+    for (int i = 0; i < s.length(); i++) {
+      char ch = s.charAt(i);
+      int type = Character.getType(ch);
+      if (type == Character.NON_SPACING_MARK
+          || type == Character.COMBINING_SPACING_MARK
+          || type == Character.ENCLOSING_MARK) continue;
+      if (ch == ' ') {
+        em += 0.35;
+        continue;
+      }
+      int o = ch;
+      if ((o >= 0x4E00 && o <= 0x9FFF)
+          || (o >= 0x3040 && o <= 0x30FF)
+          || (o >= 0xAC00 && o <= 0xD7AF)
+          || (o >= 0x0E00 && o <= 0x0E7F)) {
+        em += 1.0;
+      } else {
+        em += 0.62;
+      }
+    }
+    return em * sp;
+  }
+
+  /**
+   * v1.1.8: narrow-window (multi-window / split-screen 360–480 dp) 6-language layout audit, the
+   * same budget check PadFont v1.1.6/v1.1.7 ran: 5-up icon cells, the 3-up language grid, the
+   * STATUS checklist pill, the Liquid Glass dialog button row and the 3-tab capsule. Each fix is
+   * preceded by a reproduction on the old layout numbers.
+   */
+  private static void eighthRound() throws Exception {
+    System.out.println("[15] v1.1.8: narrow-window (360–480 dp) 6-language layout audit");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    final int[] narrowWidths = {360, 411, 480};
+
+    // ---- 15a. Icon grid: reproduce the 5-up cell at 360 dp, then verify the 3-column grid ----
+    eq("narrow layout thresholds: 3 icon columns below 620 dp, 5 from 620 dp",
+        "3,3,3,3,3,5,5",
+        NarrowLayout.iconColumns(360) + "," + NarrowLayout.iconColumns(411) + ","
+            + NarrowLayout.iconColumns(480) + "," + NarrowLayout.iconColumns(599) + ","
+            + NarrowLayout.iconColumns(619) + "," + NarrowLayout.iconColumns(620) + ","
+            + NarrowLayout.iconColumns(900));
+    double maxIcon = 0;
+    String maxIconName = "";
+    for (String code : codes) {
+      for (IconChoice.Option o : IconChoice.options()) {
+        String label = Lang.t(code, "icon_" + o.id);
+        double w = estWidthDp(label, 12f);
+        if (w > maxIcon) {
+          maxIcon = w;
+          maxIconName = code + ":" + label;
+        }
+      }
+    }
+    double oldFiveCell360 = NarrowLayout.iconCellContentWidthDp(360, 5);
+    ok("reproduced: a 5-up icon cell at 360 dp (" + Math.round(oldFiveCell360)
+            + "dp of label width) is narrower than the widest 12 sp icon label " + maxIconName
+            + " (" + Math.round(maxIcon) + "dp) — the single-line label was cut",
+        oldFiveCell360 < maxIcon);
+    int iconOneLineOver = 0;
+    int iconTwoLineOver = 0;
+    int iconChecks = 0;
+    for (int w : narrowWidths) {
+      int cols = NarrowLayout.iconColumns(w);
+      double content = NarrowLayout.iconCellContentWidthDp(w, cols);
+      for (String code : codes) {
+        for (IconChoice.Option o : IconChoice.options()) {
+          iconChecks++;
+          double lw = estWidthDp(Lang.t(code, "icon_" + o.id), 12f);
+          if (lw > 2 * content) iconTwoLineOver++;
+          // From 411 dp every label fits on one line; at 360 dp only Thai "ไทเทเนียม" (96 dp)
+          // wraps onto a second line, which the cell now allows (maxLines 2).
+          if (w >= 411 && lw > content) iconOneLineOver++;
+        }
+      }
+    }
+    ok("v1.1.8: every icon label fits the 3-column cell at 360/411/480 dp — one line from 411 dp, "
+            + "at most two lines at 360 dp (" + iconChecks + " checks)",
+        iconOneLineOver == 0 && iconTwoLineOver == 0);
+    ok("reproduced: the 5-up cell at the 600 dp wide threshold is still "
+            + Math.round(NarrowLayout.iconCellContentWidthDp(600, 5)) + "dp of label width, short of "
+            + Math.round(maxIcon) + "dp",
+        NarrowLayout.iconCellContentWidthDp(600, 5) < maxIcon);
+    ok("v1.1.8: the full-width 5-up row from 620 dp keeps the widest icon label on one line ("
+            + Math.round(NarrowLayout.iconCellContentWidthDp(620, 5)) + "dp ≥ " + Math.round(maxIcon)
+            + "dp)",
+        NarrowLayout.iconCellContentWidthDp(620, 5) >= maxIcon);
+
+    // ---- 15b. Language grid: reproduce the 3-up selected cell ellipsis at 360 dp ----
+    eq("narrow layout thresholds: 2 language columns below 410 dp, 3 from 410 dp",
+        "2,2,3,3,3",
+        NarrowLayout.languageColumns(360) + "," + NarrowLayout.languageColumns(409) + ","
+            + NarrowLayout.languageColumns(410) + "," + NarrowLayout.languageColumns(411) + ","
+            + NarrowLayout.languageColumns(600));
+    double maxEndonym = 0;
+    String maxEndonymName = "";
+    for (String code : codes) {
+      String name = Lang.displayName(code);
+      double w = estWidthDp(name, 15f);
+      if (w > maxEndonym) {
+        maxEndonym = w;
+        maxEndonymName = name;
+      }
+    }
+    double oldLangSelected360 = NarrowLayout.languageSelectedTextWidthDp(360, 3);
+    ok("reproduced: the selected 3-up language cell at 360 dp leaves " + Math.round(oldLangSelected360)
+            + "dp of text, less than " + maxEndonymName + " (" + Math.round(maxEndonym)
+            + "dp) — the label was ellipsized",
+        oldLangSelected360 < maxEndonym);
+    int langOver = 0;
+    for (int w : narrowWidths) {
+      int cols = NarrowLayout.languageColumns(w);
+      double text = NarrowLayout.languageSelectedTextWidthDp(w, cols);
+      for (String code : codes) {
+        if (estWidthDp(Lang.displayName(code), 15f) > text) langOver++;
+      }
+    }
+    ok("v1.1.8: every endonym fits a selected language cell at 360/411/480 dp (selected text "
+            + Math.round(NarrowLayout.languageSelectedTextWidthDp(360, 2)) + "dp at 360 dp, "
+            + Math.round(NarrowLayout.languageSelectedTextWidthDp(410, 3)) + "dp at 410 dp ≥ "
+            + Math.round(maxEndonym) + "dp)",
+        langOver == 0);
+    // Theme card (Dark / Light 2-up) and the Auto cells keep fitting.
+    double themeTwoUpText = (NarrowLayout.cardContentWidthDp(360) - 12f) / 2f - 16f - 22f;
+    double maxTheme = 0;
+    for (String code : codes) {
+      maxTheme = Math.max(maxTheme, estWidthDp(Lang.t(code, "theme_dark"), 15f));
+      maxTheme = Math.max(maxTheme, estWidthDp(Lang.t(code, "theme_light"), 15f));
+    }
+    ok("theme Dark/Light selected labels fit their 2-up cell at 360 dp (" + Math.round(themeTwoUpText)
+            + "dp ≥ " + Math.round(maxTheme) + "dp)",
+        maxTheme <= themeTwoUpText);
+    double maxAuto = 0;
+    String maxAutoName = "";
+    for (String code : codes) {
+      for (String key : new String[] {"lang_auto", "theme_auto"}) {
+        double w = estWidthDp(Lang.t(code, key), 15f);
+        if (w > maxAuto) {
+          maxAuto = w;
+          maxAutoName = code + ":" + Lang.t(code, key);
+        }
+      }
+    }
+    double autoText360 = NarrowLayout.cardContentWidthDp(360) - 16f - 22f;
+    ok("reproduced: the full-width Auto cell label " + maxAutoName + " (" + Math.round(maxAuto)
+            + "dp) exceeds the " + Math.round(autoText360)
+            + "dp left on one line at 360 dp, so it must be allowed to wrap to 2 lines",
+        maxAuto > autoText360 && maxAuto <= 2 * autoText360);
+
+    // ---- 15c. STATUS checklist pill: reproduce the squeezed label, verify the stacked layout ----
+    String[] pillKeys = {
+      "pill_allowed", "pill_denied", "pill_on", "pill_off", "pill_connected",
+      "pill_need_permission", "pill_in_use", "pill_google_disabled", "pill_not_installed",
+      "pill_unset", "pill_other_app", "pill_absent", "pill_inactive", "pill_active",
+      "pill_running", "pill_standby", "pill_reconnecting", "checking"
+    };
+    String[] itemKeys = {
+      "item_root", "item_notif", "item_google", "item_assistant", "item_screen",
+      "item_breeno", "item_market", "item_watch", "item_warm"
+    };
+    double maxPill = 0;
+    String maxPillName = "";
+    for (String code : codes) {
+      for (String k : pillKeys) {
+        // pill(): 12 sp text + dot 8 + gap 6 + padding 10/12 = 36 dp of chrome.
+        double w = estWidthDp(Lang.t(code, k), 12f) + 36;
+        if (w > maxPill) {
+          maxPill = w;
+          maxPillName = code + ":" + Lang.t(code, k);
+        }
+      }
+    }
+    double maxItemLabel = 0;
+    for (String code : codes) {
+      for (String k : itemKeys) maxItemLabel = Math.max(maxItemLabel, estWidthDp(Lang.t(code, k), 15f));
+    }
+    double oldInlineLabel360 = NarrowLayout.cardContentWidthDp(360) - 10f - 8f - 24f - maxPill;
+    ok("reproduced: with the pill beside the label at 360 dp the widest pill " + maxPillName + " ("
+            + Math.round(maxPill) + "dp) left the label " + Math.round(oldInlineLabel360)
+            + "dp — under a third of the widest label (" + Math.round(maxItemLabel) + "dp)",
+        oldInlineLabel360 < maxItemLabel / 3);
+    ok("narrow layout: STATUS pill stacks under the label below 600 dp and stays inline from 600 dp",
+        NarrowLayout.stackCheckPill(360) && NarrowLayout.stackCheckPill(480)
+            && NarrowLayout.stackCheckPill(599) && !NarrowLayout.stackCheckPill(600));
+    int rowOver = 0;
+    for (int w : narrowWidths) {
+      double words = NarrowLayout.stackedCheckWordsWidthDp(w);
+      if (maxPill > words) rowOver++;
+      if (maxItemLabel > 2 * words) rowOver++;
+    }
+    ok("v1.1.8: the stacked pill and a 2-line label fit the words column at 360/411/480 dp (words "
+            + Math.round(NarrowLayout.stackedCheckWordsWidthDp(360)) + "dp at 360 dp ≥ pill "
+            + Math.round(maxPill) + "dp)",
+        rowOver == 0);
+    // Wide layout: the inline pill still leaves the label room.
+    ok("wide inline row at 600 dp keeps the label readable (words "
+            + Math.round(NarrowLayout.cardContentWidthDp(600) - 10f - 8f - 24f - maxPill)
+            + "dp ≥ " + Math.round(maxItemLabel) + "dp)",
+        NarrowLayout.cardContentWidthDp(600) - 10f - 8f - 24f - maxPill >= maxItemLabel);
+
+    // ---- 15d. Liquid Glass dialog buttons and the 3-tab capsule ----
+    double maxDialogBtn = 0;
+    String maxDialogBtnName = "";
+    for (String code : codes) {
+      for (String k : new String[] {"update_now", "update_later", "update_open_settings"}) {
+        double w = estWidthDp(Lang.t(code, k), 15f);
+        if (w > maxDialogBtn) {
+          maxDialogBtn = w;
+          maxDialogBtnName = code + ":" + Lang.t(code, k);
+        }
+      }
+    }
+    double oldDialogHalf360 = NarrowLayout.dialogButtonTextBudgetDp(360, 2);
+    ok("reproduced: a half-width dialog button at 360 dp has " + Math.round(oldDialogHalf360)
+            + "dp of text while " + maxDialogBtnName + " is " + Math.round(maxDialogBtn)
+            + "dp — it wrapped onto two lines",
+        oldDialogHalf360 < maxDialogBtn);
+    ok("v1.1.8: dialog buttons stack below 600 dp and stay side by side from 600 dp",
+        NarrowLayout.stackDialogButtons(360) && NarrowLayout.stackDialogButtons(480)
+            && NarrowLayout.stackDialogButtons(599) && !NarrowLayout.stackDialogButtons(600));
+    ok("wide dialog half-width button at 600 dp fits the widest short dialog label ("
+            + Math.round(NarrowLayout.dialogButtonTextBudgetDp(600, 2)) + "dp ≥ "
+            + Math.round(maxDialogBtn) + "dp)",
+        NarrowLayout.dialogButtonTextBudgetDp(600, 2) >= maxDialogBtn);
+    double signerBtn = 0;
+    for (String code : codes) {
+      signerBtn = Math.max(signerBtn, estWidthDp(Lang.t(code, "update_signer_app_info_btn"), 15f));
+    }
+    ok("reproduced: the signer-mismatch dialog button (" + Math.round(signerBtn)
+            + "dp) does not fit a 600 dp dialog half cell ("
+            + Math.round(NarrowLayout.dialogButtonTextBudgetDp(600, 2))
+            + "dp), so that dialog always stacks",
+        signerBtn > NarrowLayout.dialogButtonTextBudgetDp(600, 2));
+    double maxTab = 0;
+    for (String code : codes) {
+      for (String k : new String[] {"tab_home", "tab_settings", "tab_guide"}) {
+        maxTab = Math.max(maxTab, estWidthDp(Lang.t(code, k), 11f));
+      }
+    }
+    ok("tab labels fit the 3-up capsule at 360 dp (" + Math.round(NarrowLayout.tabCellWidthDp(360))
+            + "dp ≥ " + Math.round(maxTab) + "dp)",
+        maxTab <= NarrowLayout.tabCellWidthDp(360));
+    // Every 15 sp button in the cards is full width below 600 dp (Views.actions stacks), so the
+    // widest translated label simply wraps inside the 292 dp card instead of being cut.
+    ok("card content width and page side padding follow Views.page / Views.card",
+        NarrowLayout.cardContentWidthDp(360) == 292f
+            && NarrowLayout.cardContentWidthDp(600) == 508f
+            && NarrowLayout.pageSideDp(360) == 16 && NarrowLayout.pageSideDp(600) == 28);
+
+    // ---- 15e. Source contracts: the UI uses the narrow rules ----
+    String mainSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    String viewsSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/Views.java")), StandardCharsets.UTF_8);
+    ok("MainActivity: adaptive 3/5-column icon grid with spacer cells",
+        mainSrc.contains("NarrowLayout.iconColumns(getResources().getConfiguration().screenWidthDp)")
+            && mainSrc.contains("for (int start = 0; start < options.size(); start += columns)")
+            && mainSrc.contains("row.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1f));")
+            && countOf(mainSrc, "row.addView(new View(this), new LinearLayout.LayoutParams(0, -2, 1f));") == 2);
+    ok("MainActivity: adaptive 3/2-column language grid with spacer cells",
+        mainSrc.contains("NarrowLayout.languageColumns(getResources().getConfiguration().screenWidthDp)")
+            && mainSrc.contains("for (int start = 0; start < supported.size(); start += columns)"));
+    ok("MainActivity: dialog buttons use Views.actions (narrow stacking) and the signer dialog always stacks",
+        mainSrc.contains("LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);")
+            && mainSrc.contains("this::openAppDetails,\n        null,\n        true);")
+            && !mainSrc.contains("LinearLayout row = new LinearLayout(this);\n    row.setOrientation(LinearLayout.HORIZONTAL);\n    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);\n    rp.setMargins(0, Views.dp(this, 16), 0, 0);"));
+    ok("MainActivity: bottom navigation tab labels are ellipsized as a last-resort guard",
+        mainSrc.contains("text.setSingleLine(true);\n      text.setEllipsize(TextUtils.TruncateAt.END);"));
+    ok("Views: checklist pill stacks via NarrowLayout.stackCheckPill; labels ellipsized with maxLines 2",
+        viewsSrc.contains("NarrowLayout.stackCheckPill(c.getResources().getConfiguration().screenWidthDp)")
+            && viewsSrc.contains("name.setSingleLine(false);\n      name.setMaxLines(2);")
+            && viewsSrc.contains("name.setSingleLine(false);\n    name.setMaxLines(2);\n    name.setEllipsize(TextUtils.TruncateAt.END);")
+            && countOf(viewsSrc, "name.setMaxLines(2);") == 3);
+    ok("Views: buttonColumn is always vertical and langChoiceCell wraps the full-width Auto cell to 2 lines",
+        viewsSrc.contains("static LinearLayout buttonColumn(LinearLayout parent)")
+            && viewsSrc.contains("name.setSingleLine(false);\n      name.setMaxLines(2);"));
+    ok("NarrowLayout is pure Java (no Android imports)",
+        !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
+            .contains("import android."));
+
+    // ---- 15f. v1.1.8 version + documentation coherence ----
+    String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
+    ok("manifest is v1.1.8 / versionCode 39",
+        manifest.contains("android:versionName=\"1.1.8\"")
+            && manifest.contains("android:versionCode=\"39\""));
+    ok("CHANGELOG.md records v1.1.8 above v1.1.7",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.1.7)")
+            && fileContains("CHANGELOG.md", "versionCode=\"39\""));
+    ok("docs/releases/v1.1.8.md exists and names the narrow-window fixes and the APK",
+        fileSize("docs/releases/v1.1.8.md") > 500
+            && fileContains("docs/releases/v1.1.8.md", "PadCTS v1.1.8")
+            && fileContains("docs/releases/v1.1.8.md", "PadCTS-1.1.8.apk")
+            && fileContains("docs/releases/v1.1.8.md", "NarrowLayout")
+            && fileContains("docs/releases/v1.1.8.md", "versionCode `39`")
+            && fileContains("docs/releases/v1.1.8.md", "versionName `1.1.8`"));
+    String[] readmePaths = {
+      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int readmeMissing = 0;
+    for (String path : readmePaths) {
+      if (!fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+    }
+    eq("all six READMEs carry v1.1.8 and keep the v1.1.7 history", 0, readmeMissing);
+    ok("GUIDE version-rule chain lists v1.1.7 and v1.1.8",
+        fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,"));
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

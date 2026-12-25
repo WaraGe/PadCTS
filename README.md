@@ -4,6 +4,8 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
+> **v1.1.8** · 좁은 창(멀티윈도우/분할화면 360~480 dp)에서 6개 언어 라벨이 잘리던 문제를 고쳤습니다: 5열 아이콘은 620 dp 미만에서 3열(3+2, 라벨 최대 2줄), 3열 언어 선택은 410 dp 미만에서 2열, STATUS 상태 pill은 600 dp 미만에서 라벨 아래로(라벨 최대 2줄), Liquid Glass 다이얼로그 버튼은 600 dp 미만에서 세로 배치(서명 불일치 다이얼로그는 항상 세로), 탭 라벨에는 ellipsize 안전장치를 더했습니다(현재는 모두 한 줄에 들어감). 서명키는 기존과 같은 원래 키(`baebebd3…66fdff`), 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+
 > **v1.1.7** · 업데이트 다운로드·확인 결과가 메인 스레드에 전달되기 직전까지 슬롯을 유지하는 `SingleFlight` 핸드오버로, 백그라운드 작업이 끝난 직후 화면이 재생성돼도 새 화면이 결과를 이어받습니다(`UpdateCenter.deliver`/`startCheck`). 확인(`CHECK_NET`)과 다운로드(`NET`)가 각자의 단일 스레드 큐를 써서 확인이 다운로드 뒤에 막히지 않습니다. 서명키는 기존과 같은 원래 키(`baebebd3…66fdff`), 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
 
 > **v1.1.6** · APK 파일이 사라진 대기 업데이트의 `pending_apk`/`pending_sha` 환경설정을 정리하고(`AppUpdater.pendingState`), 업데이트 확인 중 화면이 재생성돼도 busy 행과 결과 대화상자를 새 화면이 이어받습니다(`UpdateCenter.adoptCheck`). 다운로드 작업 전체를 `catch (Throwable)`로 감싼 단일 `deliver()`로 묶어 in-flight가 영구히 남지 않게 했고, `.part`는 RuntimeException/Error에서도 지웁니다. 설치 화면은 패키지 가시성에 걸리는 `resolveActivity()` 게이트 대신 `startActivity()`를 바로 실행하고 `ActivityNotFoundException`만 처리합니다. 서명키는 기존 v1.1.5·v1.1.4·v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
@@ -64,6 +66,8 @@ PC로 여러 앱을 한 번에 설치하려면 [Windows 설치 명령과 단계�
 | 타일은 되는데 하단 바만 무반응 | 제스처 옵션이 켜져 있고 Breeno 상태가 ‘비활성화’인지 확인합니다. ‘없음’이면 아래 복구 절차를 따르세요. |
 | 오래 잠근 뒤 감시가 멈춤 | ColorOS에서 PadCTS의 백그라운드 활동과 자동 실행을 허용하고, 설정 → 배터리의 앱 빠른 동결(App Quick Freeze)에서 빼세요(`com.oplus.athena` 비활성화는 RAM 확장·최근 앱 전체 닫기가 꺼질 수 있음). 앱을 다시 열어 감시 상태와 루트 권한을 확인하세요. |
 | 전원을 껐다 켠 뒤 실행되지 않음 | 임시 루팅을 다시 활성화하고 KernelSU 권한을 확인한 뒤 감시를 켜세요. 앱을 재설치할 필요는 없습니다. |
+
+**v1.1.8의 보완** · 좁은 창 예산은 순수 Java `NarrowLayout`에 모았습니다(`cardContentWidthDp`, `iconCellContentWidthDp`, `languageSelectedTextWidthDp`, `stackedCheckWordsWidthDp`, `dialogButtonTextBudgetDp`, `tabCellWidthDp`). 600 dp 넓은 화면 기준 5열 아이콘 셀은 라벨 폭이 93.6 dp로 태국어 "ไทเทเนียม"(96 dp)에 2.4 dp 모자라서 5열 기준을 620 dp로 잡았습니다. 아이콘 라벨은 2줄·`ellipsize=END`, STATUS 행은 라벨 2줄에 pill을 아래로, 언어 Auto 셀(태국어 "อัตโนมัติ (ภาษาของอุปกรณ์)" 294 dp)은 전체 폭 셀에서만 2줄을 허용합니다.
 
 **v1.1.7의 보완** · `UpdateCenter.deliver()`/`startCheck()`는 이제 `SingleFlight`(`complete()` → 메인 스레드 `take()`)로 결과를 전달합니다. 이전처럼 백그라운드 완료 시점에 in-flight를 내려 버리면, 그 뒤 `MAIN.post()`가 실행되기 전에 재생성된 화면의 `adoptDownload()`/`adoptCheck()`가 거부되고 결과가 파괴된 화면으로 가 버립니다. 다운로드·확인이 같은 `NET` 큐를 공유해 확인이 다운로드 뒤에 대기하던 것도 `CHECK_NET` 분리로 없앴습니다.
 

@@ -101,6 +101,21 @@ final class Views {
     return row;
   }
 
+  /**
+   * Always-vertical button column (v1.1.8): for a dialog whose buttons carry long labels in every
+   * language (the signature-mismatch dialog's "open app settings" button is 134–346 dp at 15 sp),
+   * so they never wrap inside a half-width cell even on full width.
+   */
+  static LinearLayout buttonColumn(LinearLayout parent) {
+    Context c = parent.getContext();
+    LinearLayout column = new LinearLayout(c);
+    column.setOrientation(LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(c, 8), 0, 0);
+    parent.addView(column, p);
+    return column;
+  }
+
   static LinearLayout card(LinearLayout parent) {
     Context c = parent.getContext();
     LinearLayout card = new LinearLayout(c);
@@ -381,10 +396,16 @@ final class Views {
   static LinearLayout checkRow(
       LinearLayout parent, String label, Boolean on, String value, boolean checking, Runnable onClick) {
     Context c = parent.getContext();
+    // v1.1.8: in a narrow window (multi-window / split-screen, 360–480 dp) a long pill such as
+    // Thai "กำลังเชื่อมต่อใหม่" (~192 dp incl. dot and padding) beside the label left the label
+    // only ~58 dp at 360 dp. Below 600 dp the pill moves under the label instead, and the label
+    // gets the full row width (up to two lines).
+    final boolean stacked =
+        NarrowLayout.stackCheckPill(c.getResources().getConfiguration().screenWidthDp);
     LinearLayout row = new LinearLayout(c);
     row.setGravity(Gravity.CENTER_VERTICAL);
     row.setMinimumHeight(dp(c, 46));
-    row.setPadding(dp(c, 6), 0, dp(c, 4), 0);
+    row.setPadding(dp(c, 6), dp(c, stacked ? 6 : 0), dp(c, 4), dp(c, stacked ? 6 : 0));
     row.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
@@ -398,27 +419,59 @@ final class Views {
     name.setText(label);
     name.setTextSize(BODY);
     name.setTextColor(color(c, R.color.op_text));
+    name.setEllipsize(TextUtils.TruncateAt.END);
     if (checking) name.setAlpha(0.6f);
-    LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
-    np.setMargins(0, 0, dp(c, 8), 0);
-    row.addView(name, np);
-    if (checking) {
-      ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
-      pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
-      LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
-      pp.setMargins(0, 0, dp(c, 8), 0);
-      row.addView(pb, pp);
+    TextView statePill = pill(c, on, value);
+    if (stacked) {
+      LinearLayout words = new LinearLayout(c);
+      words.setOrientation(LinearLayout.VERTICAL);
+      name.setSingleLine(false);
+      name.setMaxLines(2);
+      words.addView(name, new LinearLayout.LayoutParams(-1, -2));
+      LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+      pp.setMargins(0, dp(c, 4), 0, 0);
+      words.addView(statePill, pp);
+      LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
+      wp.setMargins(0, 0, dp(c, 8), 0);
+      row.addView(words, wp);
+      if (checking) {
+        ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+        pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
+        LinearLayout.LayoutParams ppb = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
+        ppb.setMargins(0, 0, dp(c, 8), 0);
+        row.addView(pb, ppb);
+      } else {
+        row.addView(refreshCue(c));
+      }
+    } else {
+      name.setSingleLine(true);
+      LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
+      np.setMargins(0, 0, dp(c, 8), 0);
+      row.addView(name, np);
+      if (checking) {
+        ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+        pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
+        pp.setMargins(0, 0, dp(c, 8), 0);
+        row.addView(pb, pp);
+      }
+      row.addView(statePill, new LinearLayout.LayoutParams(-2, -2));
+      row.addView(refreshCue(c));
     }
-    row.addView(pill(c, on, value), new LinearLayout.LayoutParams(-2, -2));
-    ImageView cue = icon(c, R.drawable.op_ic_refresh, color(c, R.color.op_text_muted), 16);
-    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
-    cp.setMargins(dp(c, 6), 0, dp(c, 2), 0);
-    cue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    row.addView(cue, cp);
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
     rp.setMargins(0, dp(c, 1), 0, dp(c, 1));
     parent.addView(row, rp);
     return row;
+  }
+
+  /** Small muted refresh icon at the right of a checklist row (16 dp, 6 dp left margin). */
+  private static ImageView refreshCue(Context c) {
+    ImageView cue = icon(c, R.drawable.op_ic_refresh, color(c, R.color.op_text_muted), 16);
+    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
+    cp.setMargins(dp(c, 6), 0, dp(c, 2), 0);
+    cue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    cue.setLayoutParams(cp);
+    return cue;
   }
 
   /**
@@ -475,7 +528,12 @@ final class Views {
     name.setText(label);
     name.setTextSize(LABEL);
     name.setTypeface(medium());
-    name.setSingleLine(true);
+    // v1.1.8: a narrow 3-column cell leaves ~89 dp of label width at 360 dp, 7 dp short of Thai
+    // "ไทเทเนียม" (96 dp). The label may wrap to two lines in that window; on full width it stays
+    // on one line. Ellipsize is the last-resort guard against a hard cut.
+    name.setSingleLine(false);
+    name.setMaxLines(2);
+    name.setEllipsize(TextUtils.TruncateAt.END);
     name.setGravity(Gravity.CENTER);
     name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text_secondary));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -529,16 +587,21 @@ final class Views {
     name.setText(label);
     name.setTextSize(BODY);
     name.setTypeface(medium());
-    name.setSingleLine(true);
     name.setEllipsize(TextUtils.TruncateAt.END);
     name.setGravity(Gravity.CENTER);
     name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text));
     cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout.LayoutParams lp;
     if (row.getOrientation() == LinearLayout.HORIZONTAL) {
+      name.setSingleLine(true);
       lp = new LinearLayout.LayoutParams(0, -2, 1f);
       lp.setMargins(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
     } else {
+      // v1.1.8: a full-width cell (Auto in a narrow Views.actions row, Theme's Auto row). Thai
+      // "อัตโนมัติ (ภาษาของอุปกรณ์)" is 294 dp at 15 sp and does not fit the ~254 dp left at 360 dp
+      // beside the check badge, so the single-line label was ellipsized. Let it wrap to 2 lines.
+      name.setSingleLine(false);
+      name.setMaxLines(2);
       lp = new LinearLayout.LayoutParams(-1, -2);
       lp.setMargins(0, dp(c, 6), 0, 0);
     }

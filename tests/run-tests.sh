@@ -29,6 +29,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/GuideLinks.java \
   src/dev/warage/padcts/AppUpdater.java \
   src/dev/warage/padcts/SingleFlight.java \
+  src/dev/warage/padcts/NarrowLayout.java \
   src/dev/warage/padcts/Lang.java \
   tests/dev/warage/padcts/PadCtsTest.java
 
