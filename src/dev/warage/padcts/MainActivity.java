@@ -147,7 +147,8 @@ public final class MainActivity extends Activity {
     Languages.apply(this);
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     frame = new FrameLayout(this);
-    frame.setBackgroundColor(ink(R.color.op_background));
+    // v1.2.1: soft ambient gradient + orbs behind the clear glass (light: sky/lavender/silver).
+    frame.setBackground(new AmbientBackground(this));
     if (Build.VERSION.SDK_INT >= 30) {
       frame.setOnApplyWindowInsetsListener(
           (v, insets) -> {
@@ -322,7 +323,6 @@ public final class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     super.onDestroy();
-    LiquidGlassDrawable.clearTransparencyPreview();
     reconnectBody = null;
     main.removeCallbacks(reconnectTick);
     worker.shutdown();
@@ -401,8 +401,9 @@ public final class MainActivity extends Activity {
     }
     styleSystemBars();
     // v1.1.1: in automatic theme mode a system dark-mode switch arrives via onConfigurationChanged
-    // (no recreate), so every surface re-reads its palette here — frame, cards, dock and glass.
-    frame.setBackgroundColor(ink(R.color.op_background));
+    // (no recreate), so every surface re-reads its palette here — ambient background, cards, dock
+    // and glass. v1.2.1: the frame paints a fresh AmbientBackground for the current theme.
+    frame.setBackground(new AmbientBackground(this));
     frame.removeAllViews();
     // The page is rebuilt from scratch: any previous callout view (and its countdown) is gone.
     reconnectBody = null;
@@ -416,7 +417,8 @@ public final class MainActivity extends Activity {
     buildPage(page);
 
     scroll = (ScrollView) Views.scroll(page);
-    scroll.setBackgroundColor(ink(R.color.op_background));
+    // Transparent page so the ambient gradient shows through clear cards and behind the dock.
+    scroll.setBackgroundColor(Color.TRANSPARENT);
     shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
@@ -1196,40 +1198,84 @@ public final class MainActivity extends Activity {
   // ---------------------------------------------------------------- LIQUID GLASS TRANSPARENCY (v1.2)
 
   /**
-   * LIQUID GLASS card (v1.2): a 0–100 % SeekBar replaces the coarse presets. The current value is
-   * shown live in %, dragging repaints every live glass surface at once (cards, the floating
-   * capsule bar, dialogs) and each change is saved immediately so leaving the screen keeps it.
+   * LIQUID GLASS card (v1.2.1): two independent 0–100 % SeekBars — bottom dock (capsule bar +
+   * selection pill + blur backdrop) and cards. Each value is shown live in a pill badge next to
+   * the label, dragging repaints only that surface channel at once, and each change is saved
+   * immediately (dock_glass_pct / card_glass_pct) so leaving the screen keeps it. The slider
+   * uses a custom round glass thumb and a thicker rounded track so it never vanishes in light
+   * mode, and its layout keeps label/badge/endpoints inside the card at 360 dp and landscape.
    */
   private void buildGlassCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "LIQUID GLASS", Lang.t("glass_title"), Lang.t("glass_summary"));
-    final int saved = LiquidGlassDrawable.currentPercent(this);
+    addGlassSlider(
+        card,
+        Lang.t("glass_dock_label"),
+        LiquidGlassDrawable.currentDockPercent(this),
+        true,
+        "a11y_glass_dock_slider",
+        "a11y_glass_dock_value",
+        true);
+    Views.divider(card);
+    addGlassSlider(
+        card,
+        Lang.t("glass_card_label"),
+        LiquidGlassDrawable.currentCardPercent(this),
+        false,
+        "a11y_glass_card_slider",
+        "a11y_glass_card_value",
+        false);
+    Views.caption(card, Lang.t("glass_caption"));
+  }
 
+  /**
+   * One transparency slider inside the LIQUID GLASS card: top-left label + top-right live % badge,
+   * full-width glass SeekBar, then the 0 % / 100 % endpoint captions in two equal halves.
+   */
+  private void addGlassSlider(
+      LinearLayout card,
+      String labelText,
+      int saved,
+      final boolean dock,
+      final String a11ySliderKey,
+      final String a11yValueKey,
+      boolean first) {
     LinearLayout head = new LinearLayout(this);
     head.setOrientation(LinearLayout.HORIZONTAL);
     head.setGravity(Gravity.CENTER_VERTICAL);
     TextView name = new TextView(this);
-    name.setText(Lang.t("glass_level_label"));
+    name.setText(labelText);
     name.setTextSize(Views.BODY);
+    name.setTypeface(Views.medium());
     name.setTextColor(ink(R.color.op_text));
-    head.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+    // Long translations (ru/th) may wrap onto a second line instead of pushing the badge out.
+    name.setSingleLine(false);
+    name.setMaxLines(2);
+    name.setEllipsize(TextUtils.TruncateAt.END);
+    LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1f);
+    np.setMargins(0, 0, Views.dp(this, 10), 0);
+    head.addView(name, np);
+
     final TextView value = new TextView(this);
     value.setText(GlassOpacity.label(saved));
-    value.setTextSize(Views.TITLE);
+    value.setTextSize(Views.BODY + 1);
     value.setTypeface(Views.medium());
     value.setTextColor(ink(R.color.op_primary));
-    value.setContentDescription(Lang.f("a11y_glass_value", GlassOpacity.label(saved)));
+    value.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));
+    value.setPadding(Views.dp(this, 10), Views.dp(this, 3), Views.dp(this, 10), Views.dp(this, 3));
+    value.setSingleLine(true);
+    value.setGravity(Gravity.CENTER);
+    value.setContentDescription(Lang.f(a11yValueKey, GlassOpacity.label(saved)));
     head.addView(value, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-    hp.setMargins(0, Views.dp(this, 6), 0, Views.dp(this, 4));
+    hp.setMargins(0, Views.dp(this, first ? 10 : 0), 0, Views.dp(this, 2));
     card.addView(head, hp);
 
-    SeekBar bar = new SeekBar(this);
-    bar.setMax(GlassOpacity.MAX);
-    bar.setProgress(saved);
-    bar.setContentDescription(Lang.f("a11y_glass_slider", GlassOpacity.label(saved)));
+    final SeekBar bar = new SeekBar(this);
+    Views.styleGlassSlider(this, bar, saved, GlassOpacity.MAX);
+    bar.setContentDescription(Lang.f(a11ySliderKey, GlassOpacity.label(saved)));
     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
-    bp.setMargins(0, Views.dp(this, 2), 0, Views.dp(this, 2));
+    bp.setMargins(0, 0, 0, 0);
     card.addView(bar, bp);
 
     LinearLayout ends = new LinearLayout(this);
@@ -1246,7 +1292,7 @@ public final class MainActivity extends Activity {
     clear.setGravity(Gravity.END);
     ends.addView(clear, new LinearLayout.LayoutParams(0, -2, 1f));
     LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, -2);
-    ep.setMargins(0, 0, 0, Views.dp(this, 4));
+    ep.setMargins(0, 0, 0, Views.dp(this, 2));
     card.addView(ends, ep);
 
     bar.setOnSeekBarChangeListener(
@@ -1254,10 +1300,18 @@ public final class MainActivity extends Activity {
           private void apply(int progress, boolean persist) {
             int pct = GlassOpacity.clamp(progress);
             value.setText(GlassOpacity.label(pct));
-            value.setContentDescription(Lang.f("a11y_glass_value", GlassOpacity.label(pct)));
-            bar.setContentDescription(Lang.f("a11y_glass_slider", GlassOpacity.label(pct)));
-            if (persist) LiquidGlassDrawable.savePercent(MainActivity.this, pct);
-            LiquidGlassDrawable.previewTransparency(pct);
+            value.setContentDescription(Lang.f(a11yValueKey, GlassOpacity.label(pct)));
+            bar.setContentDescription(Lang.f(a11ySliderKey, GlassOpacity.label(pct)));
+            if (dock) {
+              if (persist) LiquidGlassDrawable.saveDockPercent(MainActivity.this, pct);
+              // Dock channel only: capsule bar + selection pill + blur backdrop. Cards untouched.
+              LiquidGlassDrawable.previewDockTransparency(pct);
+              GlassDock.previewTransparency(pct);
+            } else {
+              if (persist) LiquidGlassDrawable.saveCardPercent(MainActivity.this, pct);
+              // Card channel only: card surfaces (+ capped dialog glass). Dock untouched.
+              LiquidGlassDrawable.previewCardTransparency(pct);
+            }
           }
 
           @Override
@@ -1275,8 +1329,6 @@ public final class MainActivity extends Activity {
             apply(seekBar.getProgress(), true);
           }
         });
-
-    Views.caption(card, Lang.t("glass_caption"));
   }
 
   // ---------------------------------------------------------------- ICON (v0.2.1)

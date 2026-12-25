@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -17,22 +18,31 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.Interpolator;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Map;
 
 /**
- * Liquid Glass surface for PadCTS (v1.2 high-end edition, inspired by Morphe's Liquid Glass look
- * and implemented from scratch with pure Android APIs — no external dependencies, no blur code
- * that can crash older ROMs).
+ * Liquid Glass surface for PadCTS (v1.2.1 — truly clear at 100 % transparency).
  *
  * <p>One Drawable draws every layer in a single pass with <b>zero allocations in
  * {@link #onDraw}</b>:
  * <ul>
- *   <li>a wide ambient shadow made of pre-allocated rings plus a tighter contact shadow for depth;
- *   <li>a translucent 3-stop tinted glass fill whose opacity follows the user's 0–100 %
- *       transparency ({@link GlassOpacity}: 0 % opaque → 100 % nearly clear);
- *   <li>a multi-stop specular top sheen and a subtle bottom bounce highlight;
- *   <li>a 1 dp gradient specular border and a finer inner rim hairline inset just inside it;
+ *   <li>a soft outer shadow (7 pre-allocated ambient rings + one tight contact shadow) clipped
+ *       <b>outside</b> the glass path with {@code clipOutPath}, so the shadow never tints the
+ *       inside of the glass (the v1.2 bug that turned a 100 % glass card/dock into a gray slab);
+ *   <li>a translucent 3-stop tinted glass fill whose opacity follows the surface's own 0–100 %
+ *       transparency ({@link GlassOpacity}: 0 % opaque → 100 % fill alpha 0, truly clear);
+ *   <li>a multi-stop specular top sheen and a subtle bottom bounce highlight — both fade to 0 at
+ *       100 % transparency so they never cloud the glass;
+ *   <li>a 1 dp gradient specular border and a finer inner rim hairline inset just inside it,
+ *       which stay crisp at every transparency;
  *   <li>an optional sliding selection indicator (200 ms animation) for the three-tab capsule bar.
  * </ul>
+ *
+ * <p><b>Two independent channels (v1.2.1):</b> {@link #STYLE_CAPSULE} (the floating dock) reads the
+ * dock transparency; {@link #STYLE_CARD} and {@link #STYLE_DIALOG} read the card transparency.
+ * {@link #previewDockTransparency(int)} repaints only the capsule, while
+ * {@link #previewCardTransparency(int)} repaints only the card/dialog surfaces, so dragging one
+ * slider never makes the other surface disappear.
  *
  * <p>Safe fallback on API 28–35: no RenderEffect / BlurMaskFilter / hardware-only shadow layer is
  * used, so it renders identically from Android 9 to Android 15 in dark and light themes with
@@ -53,11 +63,10 @@ public final class LiquidGlassDrawable extends Drawable {
   private static final Interpolator EASE = new AccelerateDecelerateInterpolator();
 
   /**
-   * Live surfaces so the Settings transparency slider can repaint every visible glass layer in
+   * Live surfaces so the Settings transparency sliders can repaint every visible glass layer in
    * real time while dragging. Weak references only: a discarded screen's drawables are collected.
    */
   private static final ArrayList<WeakReference<LiquidGlassDrawable>> LIVE = new ArrayList<>();
-  private static int previewPercent = -1;
 
   private final float density;
   private final int style;
@@ -87,6 +96,7 @@ public final class LiquidGlassDrawable extends Drawable {
   private final RectF tmp = new RectF();
   private final RectF indicator = new RectF();
   private final RectF contactRect = new RectF();
+  private final Path glassPath = new Path();
 
   // Palette (RGB carries the hue; alpha is applied from GlassOpacity at draw-shader build time).
   private final int fillRgb;
@@ -149,13 +159,14 @@ public final class LiquidGlassDrawable extends Drawable {
       sheenTop = 0x99FFFFFF;
       sheenMid = 0x1AFFFFFF;
       bounceBottom = 0x2EFFFFFF;
+      // v1.2.1: stronger light-mode edges so clear glass still reads on the pale ambient gradient.
       borderTop = 0xFFFFFFFF;
-      borderMid = 0x2E5C7088;
-      borderBottom = 0x59708A9E;
+      borderMid = 0x475C7088;
+      borderBottom = 0x8A708A9E;
       rimTop = 0xE6FFFFFF;
-      rimBottom = 0x1A7A8B9E;
+      rimBottom = 0x337A8B9E;
       indicatorFill = 0x331B5FA8;
-      indicatorBorder = 0x991B5FA8;
+      indicatorBorder = 0xAA1B5FA8;
     }
     int shadowColor = dark ? 0x66000000 : 0x260B2540;
     contactPaint.setStyle(Paint.Style.FILL);
@@ -190,68 +201,118 @@ public final class LiquidGlassDrawable extends Drawable {
     if (LIVE.size() > 96) pruneLive();
   }
 
-  /** Card surface: translucent glass with a soft shadow, 22dp corners. */
+  /** Card surface: translucent glass with a soft shadow, 22dp corners (card transparency channel). */
   public static LiquidGlassDrawable card(Context c) {
-    return new LiquidGlassDrawable(ThemePreference.dark(c), STYLE_CARD, density(c), currentPercent(c));
+    return new LiquidGlassDrawable(
+        ThemePreference.dark(c), STYLE_CARD, density(c), currentCardPercent(c));
   }
 
-  /** Floating bottom navigation capsule (fully rounded) with a sliding selection indicator. */
+  /** Floating bottom navigation capsule (fully rounded) with a sliding selection indicator (dock channel). */
   public static LiquidGlassDrawable capsule(Context c, int initialIndex, int count) {
     LiquidGlassDrawable d =
         new LiquidGlassDrawable(
-            ThemePreference.dark(c), STYLE_CAPSULE, density(c), currentPercent(c));
+            ThemePreference.dark(c), STYLE_CAPSULE, density(c), currentDockPercent(c));
     d.indicatorCount = Math.max(0, count);
     d.indicatorIndex = initialIndex;
     d.indicatorPos = initialIndex;
     return d;
   }
 
-  /** Pop-up dialog surface (stronger tint and shadow for legibility over the dimmed screen). */
+  /** Pop-up dialog surface: follows the card slider but capped at {@link GlassOpacity#DIALOG_MAX} %. */
   public static LiquidGlassDrawable dialog(Context c) {
-    return new LiquidGlassDrawable(ThemePreference.dark(c), STYLE_DIALOG, density(c), currentPercent(c));
+    return new LiquidGlassDrawable(
+        ThemePreference.dark(c),
+        STYLE_DIALOG,
+        density(c),
+        GlassOpacity.dialogPercent(currentCardPercent(c)));
   }
 
-  // ---------------------------------------------------------------- transparency preference
+  // ---------------------------------------------------------------- transparency preferences
 
-  /** Reads the saved 0–100 % transparency (migrating a legacy preset when present). */
-  public static int currentPercent(Context c) {
+  private static Map<String, ?> uiPrefs(Context c) {
     SharedPreferences p =
         c.getApplicationContext().getSharedPreferences(GlassOpacity.PREFS, Context.MODE_PRIVATE);
     // getAll() is type-safe: a value stored under the wrong type never throws ClassCastException.
-    java.util.Map<String, ?> all = p.getAll();
-    Object rawValue = all == null ? null : all.get(GlassOpacity.KEY);
-    Object legacyValue = all == null ? null : all.get(GlassOpacity.LEGACY_KEY);
-    String raw = rawValue == null ? null : String.valueOf(rawValue);
-    String legacy = legacyValue instanceof String ? (String) legacyValue : null;
-    return GlassOpacity.fromStored(raw, legacy);
+    return p.getAll();
   }
 
-  /** Saves the 0–100 % transparency and drops any legacy preset key. */
-  public static void savePercent(Context c, int percent) {
+  private static String text(Map<String, ?> all, String key) {
+    if (all == null) return null;
+    Object v = all.get(key);
+    return v == null ? null : String.valueOf(v);
+  }
+
+  private static String preset(Map<String, ?> all, String key) {
+    if (all == null) return null;
+    Object v = all.get(key);
+    return v instanceof String ? (String) v : null;
+  }
+
+  /** Reads the saved dock transparency 0–100 % (migrating the v1.2 single slider / v1.1 preset). */
+  public static int currentDockPercent(Context c) {
+    Map<String, ?> all = uiPrefs(c);
+    return GlassOpacity.dockFromStored(
+        text(all, GlassOpacity.KEY_DOCK),
+        text(all, GlassOpacity.LEGACY_KEY),
+        preset(all, GlassOpacity.LEGACY_PRESET_KEY));
+  }
+
+  /** Reads the saved card transparency 0–100 % (defaults to the readable card value). */
+  public static int currentCardPercent(Context c) {
+    return GlassOpacity.cardFromStored(text(uiPrefs(c), GlassOpacity.KEY_CARD));
+  }
+
+  /** Saves the dock transparency 0–100 % and drops the superseded v1.2 single-slider key. */
+  public static void saveDockPercent(Context c, int percent) {
     c.getApplicationContext()
         .getSharedPreferences(GlassOpacity.PREFS, Context.MODE_PRIVATE)
         .edit()
-        .putInt(GlassOpacity.KEY, GlassOpacity.clamp(percent))
+        .putInt(GlassOpacity.KEY_DOCK, GlassOpacity.clamp(percent))
         .remove(GlassOpacity.LEGACY_KEY)
         .apply();
   }
 
+  /** Saves the card transparency 0–100 %. */
+  public static void saveCardPercent(Context c, int percent) {
+    c.getApplicationContext()
+        .getSharedPreferences(GlassOpacity.PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putInt(GlassOpacity.KEY_CARD, GlassOpacity.clamp(percent))
+        .apply();
+  }
+
   /**
-   * Repaints every live glass surface at {@code percent} immediately (slider drag preview). The
-   * caller persists the same value with {@link #savePercent}.
+   * Repaints only the dock surfaces (capsule + selection pill) at {@code percent} immediately
+   * while the dock slider is dragged. Card surfaces are untouched. Caller persists the value
+   * with {@link #saveDockPercent}.
    */
-  public static void previewTransparency(int percent) {
-    previewPercent = GlassOpacity.clamp(percent);
+  public static void previewDockTransparency(int percent) {
+    previewTransparency(percent, true);
+  }
+
+  /**
+   * Repaints only the card surfaces (cards + dialogs) at {@code percent} immediately while the
+   * card slider is dragged. The dock capsule is untouched. Caller persists with
+   * {@link #saveCardPercent}.
+   */
+  public static void previewCardTransparency(int percent) {
+    previewTransparency(percent, false);
+  }
+
+  private static void previewTransparency(int percent, boolean dockChannel) {
+    int pct = GlassOpacity.clamp(percent);
     pruneLive();
     for (int i = 0; i < LIVE.size(); i++) {
       LiquidGlassDrawable d = LIVE.get(i).get();
-      if (d != null) d.applyPercent(previewPercent);
+      if (d == null || d.isCapsule() != dockChannel) continue;
+      int effective = d.style == STYLE_DIALOG ? GlassOpacity.dialogPercent(pct) : pct;
+      d.applyPercent(effective);
     }
   }
 
-  /** Ends slider preview mode; surfaces created next read the saved preference again. */
-  public static void clearTransparencyPreview() {
-    previewPercent = -1;
+  /** True when this surface is the floating capsule navigation bar (dock channel). */
+  public boolean isCapsule() {
+    return style == STYLE_CAPSULE;
   }
 
   private static void pruneLive() {
@@ -279,11 +340,6 @@ public final class LiquidGlassDrawable extends Drawable {
 
   private static float density(Context c) {
     return c.getResources().getDisplayMetrics().density;
-  }
-
-  /** True when this surface is the floating capsule navigation bar. */
-  public boolean isCapsule() {
-    return style == STYLE_CAPSULE;
   }
 
   private static int withAlpha(int rgb, int alpha) {
@@ -357,6 +413,9 @@ public final class LiquidGlassDrawable extends Drawable {
     float maxR = Math.min(glass.width(), glass.height()) / 2f;
     if (r > maxR) r = maxR;
     radius = Math.max(0f, r);
+    // The glass outline path is what onDraw clips the outer shadows against (v1.2.1).
+    glassPath.reset();
+    glassPath.addRoundRect(glass, radius, radius, Path.Direction.CW);
     buildShaders();
   }
 
@@ -378,6 +437,7 @@ public final class LiquidGlassDrawable extends Drawable {
             new float[] {0f, 0.42f, 1f},
             Shader.TileMode.CLAMP));
 
+    // v1.2.1: highlight scale reaches 0.0 at 100 % so sheen/bounce vanish completely (no haze).
     final double hs = GlassOpacity.highlightScale(percent);
     sheenPaint.setShader(
         new LinearGradient(
@@ -419,6 +479,15 @@ public final class LiquidGlassDrawable extends Drawable {
             new int[] {rimTop, rimBottom},
             new float[] {0f, 1f},
             Shader.TileMode.CLAMP));
+
+    // The selected-tab pill stays a clear tinted glass pill: its fill fades with dock
+    // transparency (min 45 % of the base alpha), its crisp border stays visible.
+    if (style == STYLE_CAPSULE) {
+      double ind = GlassOpacity.indicatorFillScale(percent);
+      indicatorPaint.setColor(scaleAlpha(indicatorFill, ind));
+    } else {
+      indicatorPaint.setColor(indicatorFill);
+    }
   }
 
   @Override
@@ -426,12 +495,16 @@ public final class LiquidGlassDrawable extends Drawable {
     onDraw(canvas);
   }
 
-  // No allocations here: every Paint, shader and RectF is created in the constructor,
-  // onBoundsChange / buildShaders, and the indicator uses the pre-allocated RectF.
+  // No allocations here: every Paint, shader, RectF and the glass Path is created in the
+  // constructor / onBoundsChange / buildShaders, and the indicator uses the pre-allocated RectF.
   void onDraw(Canvas canvas) {
     if (glass.width() <= 0f || glass.height() <= 0f) return;
 
-    // 1) Wide ambient shadow: concentric translucent rounded rects, outermost first.
+    // 1-2) Soft outer shadows, clipped OUTSIDE the glass outline: the 7 ambient rings and the
+    // tight contact shadow must never be painted under the translucent/clear glass interior
+    // (v1.2.1 fix — that inner shadow made 100 % glass look like an opaque gray slab).
+    canvas.save();
+    canvas.clipOutPath(glassPath);
     for (int i = SHADOW_RINGS - 1; i >= 0; i--) {
       float spread = shadowStep * (i + 1);
       tmp.set(
@@ -441,7 +514,7 @@ public final class LiquidGlassDrawable extends Drawable {
           glass.bottom + spread + shadowDy);
       canvas.drawRoundRect(tmp, radius + spread, radius + spread, shadowPaints[i]);
     }
-    // 2) Tight contact shadow directly under the surface (depth).
+    // Tight contact shadow directly under the surface (depth), also outside only.
     contactRect.set(
         glass.left - contactSpread,
         glass.top - contactSpread + contactDy,
@@ -449,13 +522,17 @@ public final class LiquidGlassDrawable extends Drawable {
         glass.bottom + contactSpread + contactDy);
     canvas.drawRoundRect(
         contactRect, radius + contactSpread, radius + contactSpread, contactPaint);
+    canvas.restore();
 
-    // 3) Translucent tinted glass fill (3-stop vertical gradient, alpha from the 0-100% slider).
+    // 3) Translucent tinted glass fill (3-stop vertical gradient, alpha from the slider).
+    // At 100 % the fill alpha is 0 while the border/rim below stay crisp.
     canvas.drawRoundRect(glass, radius, radius, fillPaint);
-    // 4) Top specular sheen.
-    canvas.drawRoundRect(glass, radius, radius, sheenPaint);
-    // 5) Subtle bottom bounce highlight.
-    canvas.drawRoundRect(glass, radius, radius, bouncePaint);
+    // 4) Top specular sheen (vanishes at 100 % rather than leaving any haze).
+    if (GlassOpacity.highlightScale(percent) > 0.001) {
+      canvas.drawRoundRect(glass, radius, radius, sheenPaint);
+      // 5) Subtle bottom bounce highlight.
+      canvas.drawRoundRect(glass, radius, radius, bouncePaint);
+    }
     // 6) Fine inner rim hairline.
     tmp.set(
         glass.left + rimInset,

@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2`과 그 이전(`v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.1`과 그 이전(`v1.2`, `v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.1)
+
+- **긴급 수정: 100% 투명도가 불투명한 회색 판처럼 보이던 문제 (`LiquidGlassDrawable`)** — 7겹 앰비언트 그림자와 접촉 그림자가 유리 **안쪽까지** 칠해져 반투명/투명 유리 밑으로 회색이 비치던 근본 원인을 고쳤습니다. 이제 그림자는 `canvas.clipOutPath(glassPath)`로 유리 외곽 **바깥쪽에만** 그려집니다. 100%에서 카드·하단 도크의 `fill` alpha는 0, 상단 sheen·하단 bounce는 0으로 완전히 빠지고(`highlightScale(100)=0`, 0이면 sheen/bounce 드로우 생략), 하단 도크 뒤 블러(`GlassDock.Backdrop`, API 31+)도 도크 투명도에 비례해 0~12dp로 줄다가 100%에서 **아예 그리지 않습니다**(`GlassOpacity.backdropAlpha`, `node.setRenderEffect(null)`). 100%에서는 1dp 스페큘러 테두리·0.75dp 내측 림·은은한 바깥 그림자만 남아 뒤의 카드·글자·그라데이션이 뿌옇지 않고 선명하게 비칩니다. 선택 탭 인디케이터 알약도 투명도에 따라 맑아지고(최소 45% 농도) 테두리는 유지됩니다. 라이트 모드 유리 테두리 대비를 강화했습니다.
+- **투명도 슬라이더 2개 완전 분리 (`GlassOpacity`, `dock_glass_pct` / `card_glass_pct`)** — `하단 바(독) 투명도`(하단 플로팅 캡슐 + 선택 알약 + 도크 블러)와 `카드 투명도`(카드 표면, 팝업은 카드 값을 따르되 최대 50%로 제한)를 각각 0~100%로 조절합니다. 드래그 중 `previewDockTransparency`는 캡슐만, `previewCardTransparency`는 카드/팝업만 즉시 재도장(`invalidateSelf`)하고 각각 따로 저장되어 서로 영향을 주지 않습니다. 기본값은 하단 바 50%, 카드 20%. v1.2의 단일 `glass_pct` 값은 **하단 바에만** 자연스럽게 이전되고(100%였던 사용자는 하단 바 100% 유지), 카드는 읽기 좋은 기본값 20%로 시작해 예전에 100%로 내렸을 때 카드가 사라지던 문제를 없앴습니다. v1.1 프리셋(`clear`/`medium`/`dense` → 83/50/22%)도 하단 바 마이그레이션에 유지됩니다.
+- **라이트 모드 선택 버튼 대비 수정 (`Views.iconChoiceCell`, `Views.langChoiceCell`)** — 선택되지 않은 선택 셀(테마 `다크`/`라이트`, 언어, 아이콘)이 배경·테두리 없이 떠 있던 것을 `op_choice_fill` 배경 + 1dp `op_choice_stroke` 테두리로 바꿔 라이트·다크 모드 모두에서 버튼으로 또렷하게 보이게 했습니다. 선택 셀은 `op_primary_container` 배경 + 2dp `op_primary` 테두리 + `op_primary` 글자, 비선택 셀은 `op_text` 글자로 6개 언어 모두 대비를 확보했습니다.
+- **LIQUID GLASS 슬라이더 UI 개선 (`Views.styleGlassSlider`, `sliderThumb`, `SliderTrack`)** — 기본 SeekBar thumb 대신 26dp 원형 강조색 손잡이(대비 링 + 광택 점)와 8dp 두께의 둥근 트랙(진행 채움 강조색)을 직접 그려 라이트 모드에서도 손잡이가 선명합니다. 각 섹션은 상단 좌측 라벨 + 상단 우측 `XX%` 알약 배지, 가운데 슬라이더(좌우 14dp 패딩으로 0%/100%에서 thumb 잘림 없음), 하단 좌측 `0% · 불투명` / 하단 우측 `100% · 가장 투명` 배치로 360dp~가로 모드에서도 잘리지 않습니다. 라벨은 최대 2줄, 배지는 한 줄 고정.
+- **은은한 앰비언트 배경 (`AmbientBackground`)** — 라이트 모드는 하늘·라벤더·실버빛 세로 그라데이션과 3개의 부드러운 라디얼 오브, 다크 모드는 어두운 남색·보라·틸 오브를 배경에 깔아 100% 투명 유리 너머로 색감과 깊이가 비치게 했습니다. 스크롤 영역은 투명해져 카드·하단 도크 뒤로 배경이 그대로 보입니다(그리기 할당 0, 블러 API 미사용).
+- 기타: `MainActivity` 상단/본문 배경을 `AmbientBackground`로 교체, `GlassDock` 스크롤 무효화는 API 31+ 백드롭 자식이 있을 때만 수행, 6개 언어 라벨·설명·접근성 문구 추가/갱신.
+- 버전: `v1.2.1` (`versionName="1.2.1"`, `versionCode="41"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.1` · 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,344(+34, 신규 `tenthRound` 및 `ninthRound` 갱신) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 **1,606체크**).
+- 릴리스 노트: [docs/releases/v1.2.1.md](docs/releases/v1.2.1.md)
 
 ## 변경점 (v1.2)
 

@@ -5,8 +5,15 @@ package dev.warage.padcts;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -20,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.CompoundButton;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -543,9 +551,17 @@ final class Views {
     cell.setGravity(Gravity.CENTER_HORIZONTAL);
     cell.setMinimumHeight(dp(c, 88));
     cell.setPadding(dp(c, 2), dp(c, 8), dp(c, 2), dp(c, 8));
-    GradientDrawable bg =
-        rounded(c, selected ? color(c, R.color.op_primary_container) : 0x00000000, 16);
-    if (selected) bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    // v1.2.1: an unselected choice is still clearly a button — visible soft fill + 1dp outline in
+    // both themes (light mode used to leave it as invisible floating text).
+    GradientDrawable bg = new GradientDrawable();
+    bg.setCornerRadius(dp(c, 16));
+    if (selected) {
+      bg.setColor(color(c, R.color.op_primary_container));
+      bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    } else {
+      bg.setColor(color(c, R.color.op_choice_fill));
+      bg.setStroke(Math.max(1, dp(c, 1)), color(c, R.color.op_choice_stroke));
+    }
     cell.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
@@ -615,9 +631,17 @@ final class Views {
     cell.setGravity(Gravity.CENTER);
     cell.setMinimumHeight(dp(c, 46));
     cell.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 8));
-    GradientDrawable bg =
-        rounded(c, selected ? color(c, R.color.op_primary_container) : 0x00000000, 14);
-    if (selected) bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    // v1.2.1: every choice cell (theme dark/light/auto, language, auto) keeps a visible fill and
+    // border when unselected, so light mode's second THEME button ("라이트") never looks gone.
+    GradientDrawable bg = new GradientDrawable();
+    bg.setCornerRadius(dp(c, 14));
+    if (selected) {
+      bg.setColor(color(c, R.color.op_primary_container));
+      bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    } else {
+      bg.setColor(color(c, R.color.op_choice_fill));
+      bg.setStroke(Math.max(1, dp(c, 1)), color(c, R.color.op_choice_stroke));
+    }
     cell.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
@@ -664,6 +688,119 @@ final class Views {
     }
     row.addView(cell, lp);
     return cell;
+  }
+
+  // ---- Liquid Glass transparency sliders (v1.2.1) ----
+
+  /**
+   * Styles a SeekBar as a crisp glass slider in both themes: a round accent-glass thumb with a
+   * contrast ring and a top-left gloss dot, a thicker rounded track (8 dp) with an accent fill,
+   * and 14 dp side padding so the thumb is never clipped at 0 % / 100 %. Everything is drawn with
+   * plain Drawables — no theme-dependent platform thumb that can vanish in light mode.
+   */
+  static void styleGlassSlider(Context c, SeekBar bar, int progress, int max) {
+    // Drawables first, then max/progress so the SeekBar pushes the level to the custom track.
+    bar.setProgressDrawable(new SliderTrack(c));
+    bar.setThumb(sliderThumb(c));
+    bar.setSplitTrack(false);
+    bar.setMax(max);
+    bar.setProgress(progress);
+    bar.setBackground(null);
+    bar.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+    bar.setMinimumHeight(dp(c, 54));
+    bar.setMinimumWidth(dp(c, 120));
+  }
+
+  /** Round glass knob: accent fill, contrast ring, small gloss highlight (26 dp). */
+  static Drawable sliderThumb(Context c) {
+    int size = dp(c, 26);
+    int dot = dp(c, 10);
+    GradientDrawable body = new GradientDrawable();
+    body.setShape(GradientDrawable.OVAL);
+    body.setColor(color(c, R.color.op_primary));
+    body.setStroke(Math.max(2, dp(c, 2)), color(c, R.color.op_slider_thumb_ring));
+    body.setSize(size, size);
+    GradientDrawable gloss = new GradientDrawable();
+    gloss.setShape(GradientDrawable.OVAL);
+    gloss.setColor(0x80FFFFFF);
+    gloss.setSize(dot, dot);
+    LayerDrawable layers = new LayerDrawable(new Drawable[] {body, gloss});
+    int lr = (size - dot) / 2;
+    int top = Math.max(0, lr - dp(c, 2));
+    layers.setLayerInset(1, lr, top, lr, size - top - dot);
+    return layers;
+  }
+
+  /** Rounded 8 dp track: muted full track + accent progress, drawn from the SeekBar level. */
+  static final class SliderTrack extends Drawable {
+    private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int height;
+    private int level;
+
+    SliderTrack(Context c) {
+      height = Math.max(2, dp(c, 8));
+      trackPaint.setColor(color(c, R.color.op_slider_track));
+      fillPaint.setColor(color(c, R.color.op_primary));
+    }
+
+    @Override
+    public int getIntrinsicHeight() {
+      return height;
+    }
+
+    @Override
+    public int getIntrinsicWidth() {
+      return -1;
+    }
+
+    @Override
+    protected boolean onLevelChange(int lv) {
+      if (lv != level) {
+        level = lv;
+        invalidateSelf();
+        return true;
+      }
+      return false;
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+      Rect b = getBounds();
+      if (b.width() <= 0 || b.height() <= 0) return;
+      float r = b.height() / 2f;
+      canvas.drawRoundRect(b.left, b.top, b.right, b.bottom, r, r, trackPaint);
+      float w = b.width() * (level / 10000f);
+      if (w > 0.5f) {
+        float right = Math.max(b.left + 2f * r, b.left + w);
+        if (right > b.right) right = b.right;
+        canvas.drawRoundRect(b.left, b.top, right, b.bottom, r, r, fillPaint);
+      }
+    }
+
+    @Override
+    public void setAlpha(int alpha) {
+      trackPaint.setAlpha(alpha);
+      fillPaint.setAlpha(alpha);
+      invalidateSelf();
+    }
+
+    @Override
+    public int getAlpha() {
+      return fillPaint.getAlpha();
+    }
+
+    @Override
+    public void setColorFilter(ColorFilter cf) {
+      trackPaint.setColorFilter(cf);
+      fillPaint.setColorFilter(cf);
+      invalidateSelf();
+    }
+
+    @Override
+    public int getOpacity() {
+      return PixelFormat.TRANSLUCENT;
+    }
   }
 
   /** Neutral capsule chip for font facts (format, axes, size). */
