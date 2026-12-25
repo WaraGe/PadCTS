@@ -4,6 +4,8 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
+> **v1.2.4** · **감시 정지가 멈춘(동결) 루트 logcat을 살려두던 문제 수정** — `padcts.sh`의 `watch-stop`·`warm-stop`·`warm`(이전 헬퍼 교체)이 cmdline 검증을 통과한 watcher·warm pid를 기본 신호(SIGTERM)로 종료해, SIGSTOP으로 멈춘 작업(상태 `T`)이나 ColorOS Hans의 cgroup freezer에 멈춘 작업(`wchan` `do_freezer_trap`·`cgroup.events` `frozen 1`)이 신호를 처리할 수 없어 살아남았습니다. `watch-stop`이 `watch.pid`를 이미 지운 뒤라 그 루트 logcat은 찾을 수 없는 고아가 되어 앱의 파이프를 쥔 채 남았고 재연결이 새 감시를 그 옆에 띄웠습니다. 이제 검증된 watcher·warm pid는 `kill_hard`(SIGKILL — 멈춘·동결된 작업에도 즉시 전달)로 종료합니다. 서명키(`baebebd3…66fdff`)·권한 5개·훅 0개 유지.
+
 > **v1.2.3** · **슬라이더 트랙 8 dp 두께 수정** — 플랫폼 SeekBar가 진행 드로어블에 손잡이 높이(26 dp)만 한 내용 영역 전체를 넘겨줘서, v1.2.1/v1.2.2의 커스텀 슬라이더 트랙이 "8 dp 둥근 트랙"이 아니라 26 dp 높이의 두툼한 두 색 알약(0~2% 채움 막대도 26 dp)으로 그려지던 문제를 고쳤습니다. 순수 Java `GlassSliderTrack` 기하로 트랙을 8 dp 두께·내용 영역 세로 가운데·반지름 4 dp·최소 채움 스텁 8 dp로 그립니다. 서명키(`baebebd3…66fdff`)·권한 5개·훅 0개 유지.
 
 > **v1.2.2** · **팝업·다이얼로그 투명도 완전 제외 + 깔끔한 뉴트럴 화이트/다크 배경 + 배터리 최적화** — 업데이트 팝업·설치 권한·서명 불일치 등 모든 모달(`STYLE_DIALOG`)이 이제 `dock_glass_pct`·`card_glass_pct` 두 슬라이더에서 **완전히 제외**되어 라이트/다크 모두에서 항상 고대비 불투명 표면(fill alpha 255 + 고정 옅은 광택)입니다. v1.2.1의 색 그라데이션·라디얼 오브를 전부 지우고 라이트 `#F7F8FA→#F5F6F8` · 다크 `#101216→#0C0E12`의 순수 뉴트럴 배경으로 바꿨습니다. 선택 셀 테두리·선택 탭 알약·슬라이더 손잡이 오프셋·BACKGROUND 3버튼 그룹·LANGUAGE 자동 셀·푸터 여유를 6개 언어/라이트·다크로 전수 점검했고, 도크 블러를 dirty-only 캐시로 바꾸고 1초 재연결 카운트다운을 화면이 보일 때만 돌려 유휴 배터리 소모를 줄였습니다. 서명키·권한 5개·훅 0개 유지.

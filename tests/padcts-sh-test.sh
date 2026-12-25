@@ -386,6 +386,59 @@ sleep 0.3
 if kill -0 "$FROZEN_PID" 2>/dev/null; then fail "frozen watcher still alive after watch-stop"; kill -9 "$FROZEN_PID" 2>/dev/null; else ok "watch-stop killed the frozen-state watcher"; fi
 rm -f "$D/watch.pid" "$FAKEPROC/$FROZEN_PID/cmdline" "$FAKEPROC/$FROZEN_PID/stat" "$FAKEPROC/$FROZEN_PID/wchan" "$FAKEPROC/$FROZEN_PID/cgroup"
 
+echo "[21] a SIGSTOPped (state T) watcher / warm helper is really terminated by watch-stop / warm-stop (v1.2.4)"
+# v1.2.4: watch-stop / warm-stop used the default SIGTERM. A task stopped by SIGSTOP (state T) or
+# by the ColorOS Hans cgroup freezer never acts on TERM (it stays pending until SIGCONT), so the
+# frozen root logcat survived watch-stop while its pidfile was already deleted — an unreachable
+# orphan holding the app's pipe. SIGKILL kills stopped and frozen tasks too. Here the pid is a
+# real SIGSTOPped process whose fake /proc cmdline names the watcher / warm helper.
+FAKEPROC2="$TMP/proc2"
+mkdir -p "$FAKEPROC2"
+make_stopped() { # pid comm cmdline state
+  mkdir -p "$FAKEPROC2/$1"
+  printf '%s\000' "$3" > "$FAKEPROC2/$1/cmdline"
+  printf '999 (%s) %s 1 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 100 1000 1\n' "$2" "$4" > "$FAKEPROC2/$1/stat"
+  printf '0\n' > "$FAKEPROC2/$1/wchan"
+  printf '0::/user.slice/normal\n' > "$FAKEPROC2/$1/cgroup"
+}
+sleep 30 &
+STOPPED_PID=$!
+make_stopped "$STOPPED_PID" logcat 'logcat -b system' T
+kill -STOP "$STOPPED_PID"
+sleep 0.1
+echo "$STOPPED_PID" > "$D/watch.pid"
+out=$(PADCTS_PROC="$FAKEPROC2" PADCTS_CGROUP="$TMP/cgroup" sh "$SCRIPT" watch-stop 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=$STOPPED_PID"; then ok "watch-stop names the stopped (state T) watcher"; else fail "watch-stop stopped rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$STOPPED_PID" 2>/dev/null; then fail "SIGSTOPped watcher still alive after watch-stop (TERM stays pending while stopped)"; kill -9 "$STOPPED_PID" 2>/dev/null; else ok "SIGSTOPped watcher terminated by watch-stop (SIGKILL)"; fi
+if [ -f "$D/watch.pid" ]; then fail "watch.pid left behind"; else ok "watch.pid removed after stopping a stopped watcher"; fi
+wait "$STOPPED_PID" 2>/dev/null || true
+
+sleep 30 &
+STOPPED_WARM=$!
+make_stopped "$STOPPED_WARM" padcts-warm 'padcts-warm' T
+kill -STOP "$STOPPED_WARM"
+sleep 0.1
+echo "$STOPPED_WARM" > "$D/warm.pid"
+out=$(PADCTS_PROC="$FAKEPROC2" PADCTS_CGROUP="$TMP/cgroup" sh "$SCRIPT" warm-stop 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && contains "$out" "warm-stopped pid=$STOPPED_WARM"; then ok "warm-stop names the stopped warm helper"; else fail "warm-stop stopped rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$STOPPED_WARM" 2>/dev/null; then fail "SIGSTOPped warm helper still alive after warm-stop"; kill -9 "$STOPPED_WARM" 2>/dev/null; else ok "SIGSTOPped warm helper terminated by warm-stop (SIGKILL)"; fi
+if [ -f "$D/warm.pid" ]; then fail "warm.pid left behind"; else ok "warm.pid removed"; fi
+wait "$STOPPED_WARM" 2>/dev/null || true
+rm -rf "$FAKEPROC2"
+
+if grep -q 'kill "\$pid"' "$SCRIPT" || grep -q 'kill "\$old"' "$SCRIPT"; then
+  fail "padcts.sh still uses the default-signal kill on a watcher / warm pid"
+else
+  ok "padcts.sh stops validated watcher / warm pids with SIGKILL (kill_hard)"
+fi
+if grep -q '^kill_hard() {' "$SCRIPT" && grep -c 'kill_hard "\$' "$SCRIPT" | grep -qx '3'; then
+  ok "watch-stop, warm-stop and warm replacement all go through kill_hard"
+else
+  fail "kill_hard helper or its three call sites missing"
+fi
+
 echo ""
 if [ "$fails" -gt 0 ]; then
   echo "FAIL: padcts.sh tests ($passes passed, $fails failed)" >&2

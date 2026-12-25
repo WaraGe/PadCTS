@@ -67,6 +67,19 @@ watcher_running() {
   is_watcher_pid "$1" && is_watcher_runnable "$1"
 }
 
+# v1.2.4: stops a pid that already passed the cmdline guard (is_watcher_pid / is_warm_pid) with
+# SIGKILL, not the default SIGTERM. A stopped task (SIGSTOP, state T) or one parked by ColorOS
+# Hans' cgroup freezer (state S, wchan do_freezer_trap / frozen 1 — the exact states
+# is_watcher_runnable reports as "dead") never runs the signal handler that would act on TERM;
+# the TERM just stays pending until SIGCONT. A plain `kill` therefore left the frozen root logcat
+# alive while watch-stop already deleted its watch.pid (an unreachable orphan that can never be
+# found by a later watch-stop, holding the app's pipe), and a new watcher started next to it.
+# SIGKILL is fatal even to stopped and frozen tasks. Neither logcat nor the warm helper has
+# anything to flush on exit.
+kill_hard() {
+  kill -9 "$1" 2>/dev/null || true
+}
+
 # Same PID-reuse guard for the resident warm helper: warm.pid is trusted only while its live
 # process is the helper itself — the app_process nice-name after `exec` (padcts-warm), or the
 # `padcts.sh warm` shell just before that exec. "padcts.sh warm-stop"/"warm-status" do not match
@@ -167,7 +180,7 @@ cmd_watch_stop() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
     if is_watcher_pid "$pid"; then
-      kill "$pid" 2>/dev/null || true
+      kill_hard "$pid"
     fi
     rm -f "$PIDFILE"
     printf 'watch-stopped pid=%s\n' "${pid:-none}"
@@ -189,7 +202,7 @@ cmd_warm() {
   if [ -f "$WARMPID" ]; then
     old=$(cat "$WARMPID" 2>/dev/null || true)
     if is_warm_pid "$old"; then
-      kill "$old" 2>/dev/null || true
+      kill_hard "$old"
     fi
   fi
   export ANDROID_ROOT="${ANDROID_ROOT:-/system}"
@@ -202,7 +215,7 @@ cmd_warm_stop() {
   if [ -f "$WARMPID" ]; then
     pid=$(cat "$WARMPID" 2>/dev/null || true)
     if is_warm_pid "$pid"; then
-      kill "$pid" 2>/dev/null || true
+      kill_hard "$pid"
     fi
     rm -f "$WARMPID"
     printf 'warm-stopped pid=%s\n' "${pid:-none}"

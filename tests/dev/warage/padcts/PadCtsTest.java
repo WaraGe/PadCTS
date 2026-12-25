@@ -119,6 +119,7 @@ public final class PadCtsTest {
     tenthRound();
     eleventhRound();
     twelfthRound();
+    thirteenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2026,15 +2027,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.3/43 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.4/44 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.3\"")
-            && manifest.contains("android:versionCode=\"43\""));
+            && manifest.contains("android:versionName=\"1.2.4\"")
+            && manifest.contains("android:versionCode=\"44\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2366,8 +2367,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.3", manifest.contains("android:versionName=\"1.2.3\""));
-    ok("manifest versionCode 43", manifest.contains("android:versionCode=\"43\""));
+    ok("manifest versionName 1.2.4", manifest.contains("android:versionName=\"1.2.4\""));
+    ok("manifest versionCode 44", manifest.contains("android:versionCode=\"44\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2987,9 +2988,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.3",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.4",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.3\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.4\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4547,24 +4548,28 @@ public final class PadCtsTest {
         !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
             .contains("import android."));
 
-    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.3 current) ----
+    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.4 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.3 / versionCode 43",
-        manifest.contains("android:versionName=\"1.2.3\"")
-            && manifest.contains("android:versionCode=\"43\""));
-    ok("CHANGELOG.md records v1.2.3 above v1.2.2 and keeps the v1.2.1 / v1.2 / v1.1.8 records",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.2.3)")
+    ok("manifest is v1.2.4 / versionCode 44",
+        manifest.contains("android:versionName=\"1.2.4\"")
+            && manifest.contains("android:versionCode=\"44\""));
+    ok("CHANGELOG.md records v1.2.4 above v1.2.3 and keeps the v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.3)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.1)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
-            && fileContains("CHANGELOG.md", "versionCode=\"43\""));
-    ok("docs/releases/v1.2.3.md exists with the APK and version notes (v1.2.2 / v1.2.1 / v1.2 / v1.1.8 kept)",
-        fileSize("docs/releases/v1.2.3.md") > 500
-            && fileContains("docs/releases/v1.2.3.md", "PadCTS v1.2.3")
+            && fileContains("CHANGELOG.md", "versionCode=\"44\""));
+    ok("docs/releases/v1.2.4.md exists with the APK and version notes (v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 kept)",
+        fileSize("docs/releases/v1.2.4.md") > 500
+            && fileContains("docs/releases/v1.2.4.md", "PadCTS v1.2.4")
+            && fileContains("docs/releases/v1.2.4.md", "PadCTS-1.2.4.apk")
+            && fileContains("docs/releases/v1.2.4.md", "versionCode `44`")
+            && fileContains("docs/releases/v1.2.4.md", "versionName `1.2.4`")
+            && fileSize("docs/releases/v1.2.3.md") > 500
             && fileContains("docs/releases/v1.2.3.md", "PadCTS-1.2.3.apk")
             && fileContains("docs/releases/v1.2.3.md", "versionCode `43`")
-            && fileContains("docs/releases/v1.2.3.md", "versionName `1.2.3`")
             && fileSize("docs/releases/v1.2.2.md") > 500
             && fileContains("docs/releases/v1.2.2.md", "PadCTS-1.2.2.apk")
             && fileContains("docs/releases/v1.2.2.md", "versionCode `42`")
@@ -4584,16 +4589,17 @@ public final class PadCtsTest {
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      if (!fileContains(path, "v1.2.3") || !fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+      if (!fileContains(path, "v1.2.4") || !fileContains(path, "v1.2.3") || !fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.2.3 and keep the v1.2.2 / v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
-    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1, v1.2.2 and v1.2.3",
+    eq("all six READMEs carry v1.2.4 and keep the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
+    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1, v1.2.2, v1.2.3 and v1.2.4",
         fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
             && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2`(40,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.1`(41,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.2`(42,")
-            && fileContains("GUIDE-v1.0.md", "**`v1.2.3`(43,"));
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.3`(43,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.4`(44,"));
   }
 
   // ---------------------------------------------------------------- 16. 9th round (v1.2)
@@ -5074,14 +5080,14 @@ public final class PadCtsTest {
     }
     eq("v1.2.1: dock/card labels are localized (not Korean copy-paste) in the other 5 languages", 0, localizedMissing);
 
-    // ---- 17h. Version: v1.2.2 / 42 / UA (historical round — the manifest now carries 1.2.3) ----
+    // ---- 17h. Version: v1.2.2 / 42 / UA (historical round — the manifest now carries 1.2.4) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("v1.2.2: manifest keeps 5 permissions and no READ_LOGS; version is at least 1.2.2",
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && AppUpdater.isNewer("1.2.1", "1.2.2"));
-    ok("v1.2.3: AppUpdater UA is PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.3")
+    ok("v1.2.3: AppUpdater UA is at least PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
+        AppUpdater.USER_AGENT.startsWith("PadCTS/1.2.")
             && AppUpdater.isNewer("1.2.1", "1.2.2")
             && AppUpdater.isNewer("1.2.2", "1.2.3")
             && !AppUpdater.isNewer("1.2.3", "1.2.2")
@@ -5402,18 +5408,93 @@ public final class PadCtsTest {
             && viewsSrc.contains("static final int GLASS_TRACK_DP = 8;")
             && viewsSrc.contains("height = Math.max(2, dp(c, GLASS_TRACK_DP));"));
 
-    // ---- 19e. Version: v1.2.3 / 43 / UA ----
+    // ---- 19e. Version: v1.2.3 / 43 / UA (historical round — the manifest now carries 1.2.4) ----
     String manifest = read("AndroidManifest.xml");
-    ok("v1.2.3: manifest versionName 1.2.3 / versionCode 43 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.3\"")
-            && manifest.contains("android:versionCode=\"43\"")
-            && countOf(manifest, "<uses-permission ") == 5
+    ok("v1.2.3: manifest keeps exactly 5 permissions and no READ_LOGS",
+        countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS"));
-    ok("v1.2.3: AppUpdater UA is PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.3")
+    ok("v1.2.3: AppUpdater UA is at least PadCTS/1.2.3 and compares 1.2.3 newer than 1.2.2",
+        AppUpdater.USER_AGENT.startsWith("PadCTS/1.2.")
             && AppUpdater.isNewer("1.2.2", "1.2.3")
             && !AppUpdater.isNewer("1.2.3", "1.2.2")
             && !AppUpdater.isNewer("1.2.3", "1.2.3"));
+  }
+
+  // ---------------------------------------------------------------- 20. 13th round (v1.2.4)
+
+  /**
+   * v1.2.4: watch-stop / warm-stop / warm replacement stop a validated watcher or warm helper with
+   * SIGKILL (`kill_hard`), because the default SIGTERM is never delivered while the task is
+   * stopped (SIGSTOP, state T) or parked by ColorOS Hans' cgroup freezer (wchan do_freezer_trap /
+   * cgroup.events frozen 1) — the exact states the stall probe calls "dead". The old plain `kill`
+   * left that root logcat alive after watch-stop had already deleted watch.pid.
+   *
+   * <p>Also records the verification of the two cross-check questions from the brief:
+   * <ul>
+   *   <li>PadCTS' Liquid Glass sliders are the platform {@code SeekBar} with no custom touch
+   *       handling, so they already inherit AbsSeekBar's scrolling-container behaviour (DOWN only
+   *       records mTouchDownX; a horizontal drag starts past the scaled touch slop with
+   *       attemptClaimDrag(); a vertical swipe is left to the ScrollView) — the PadFont v1.2.3
+   *       touch-slop bug does not exist in PadCTS.</li>
+   *   <li>PadCTS' SliderTrack was already fixed in v1.2.3 ({@link GlassSliderTrack}).</li>
+   * </ul>
+   */
+  private static void thirteenthRound() throws Exception {
+    System.out.println("[20] v1.2.4: stopped/frozen watcher and warm helper really die (kill_hard SIGKILL) + platform SeekBar touch check");
+
+    // ---- 20a. padcts.sh: SIGKILL for validated watcher / warm pids ----
+    String script = read("assets/padcts/padcts.sh");
+    ok("v1.2.4: padcts.sh has kill_hard() using SIGKILL",
+        script.contains("kill_hard() {\n  kill -9 \"$1\" 2>/dev/null || true\n}"));
+    eq("v1.2.4: watch-stop, warm-stop and warm replacement all call kill_hard", 3,
+        countOf(script, "kill_hard \"$"));
+    ok("v1.2.4: the plain default-signal kill on a validated watcher / warm pid is gone",
+        !script.contains("kill \"$pid\"") && !script.contains("kill \"$old\""));
+    ok("v1.2.4: kill -0 liveness checks are untouched (only the kill action changed)",
+        script.contains("kill -0 \"$1\" 2>/dev/null || return 1"));
+    ok("v1.2.4: watch-stop output contract is unchanged for the app parser",
+        Commands.watchStopKilledWatcher("watch-stopped pid=4321\nwarm-stopped pid=none")
+            && !Commands.watchStopKilledWatcher("watch-stopped pid=none\nwarm-stopped pid=4321"));
+    ok("v1.2.4: the script explains why TERM is not enough (SIGSTOP / cgroup freezer)",
+        script.contains("SIGKILL is fatal even to stopped and frozen tasks"));
+    String shTest = read("tests/padcts-sh-test.sh");
+    ok("v1.2.4: padcts.sh tests really SIGSTOP a watcher and a warm helper (state T) and expect them dead",
+        shTest.contains("[21] a SIGSTOPped (state T) watcher / warm helper is really terminated")
+            && shTest.contains("kill -STOP \"$STOPPED_PID\"")
+            && shTest.contains("kill -STOP \"$STOPPED_WARM\"")
+            && shTest.contains("SIGSTOPped watcher terminated by watch-stop (SIGKILL)")
+            && shTest.contains("SIGSTOPped warm helper terminated by warm-stop (SIGKILL)"));
+    ok("v1.2.4: the padcts.sh test suite also asserts no default-signal kill and the 3 kill_hard call sites",
+        shTest.contains("padcts.sh still uses the default-signal kill on a watcher / warm pid")
+            && shTest.contains("watch-stop, warm-stop and warm replacement all go through kill_hard"));
+
+    // ---- 20b. Cross-check: PadCTS sliders are the platform SeekBar (no custom touch code) ----
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    ok("v1.2.4: PadCTS builds its transparency sliders with the platform SeekBar + styleGlassSlider",
+        mainSrc.contains("final SeekBar bar = new SeekBar(this);")
+            && mainSrc.contains("Views.styleGlassSlider(this, bar, saved, GlassOpacity.MAX);"));
+    ok("v1.2.4: PadCTS adds no custom touch handling to the slider (inherits AbsSeekBar's slop + scroll yield)",
+        !viewsSrc.contains("requestDisallowInterceptTouchEvent")
+            && !viewsSrc.contains("onTouchEvent")
+            && !viewsSrc.contains("onInterceptTouchEvent")
+            && !mainSrc.contains("setOnTouchListener"));
+    ok("v1.2.4: the page is a platform ScrollView (shouldDelayChildPressedState() -> AbsSeekBar.isInScrollingContainer() true)",
+        viewsSrc.contains("static final class PageScrollView extends ScrollView")
+            && viewsSrc.contains("PageScrollView s = new PageScrollView(l.getContext());"));
+
+    // ---- 20c. Version: v1.2.4 / 44 / UA ----
+    String manifest = read("AndroidManifest.xml");
+    ok("v1.2.4: manifest versionName 1.2.4 / versionCode 44 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.4\"")
+            && manifest.contains("android:versionCode=\"44\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS"));
+    ok("v1.2.4: AppUpdater UA is PadCTS/1.2.4 and compares 1.2.4 newer than 1.2.3",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.4")
+            && AppUpdater.isNewer("1.2.3", "1.2.4")
+            && !AppUpdater.isNewer("1.2.4", "1.2.3")
+            && !AppUpdater.isNewer("1.2.4", "1.2.4"));
   }
 
   private static String read(String path) throws IOException {

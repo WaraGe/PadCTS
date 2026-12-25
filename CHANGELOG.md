@@ -1,6 +1,13 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.3`와 그 이전(`v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.4`와 그 이전(`v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8`, `v1.1.7`, `v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.4)
+
+- **멈춘·동결된 루트 logcat·warm 헬퍼가 watch-stop 후에도 살아남던 문제 수정 (`padcts.sh`, `kill_hard`)** — `watch-stop`·`warm-stop`·`warm`(이전 헬퍼 교체)이 cmdline 검증(`is_watcher_pid`/`is_warm_pid`)을 통과한 pid를 기본 신호(SIGTERM)로 종료했습니다. 그런데 SIGSTOP으로 멈춘 작업(상태 `T`)이나 ColorOS Hans의 cgroup freezer에 멈춘 작업(`wchan` `do_freezer_trap`·`cgroup.events` `frozen 1` — 정확히 `is_watcher_runnable`이 "죽음"으로 판정하는 상태)은 TERM 핸들러를 실행할 수 없어 신호가 SIGCONT까지 대기만 하므로, `watch-stop`이 `watch.pid`를 지운 뒤에도 그 루트 logcat은 살아남아 다시는 찾을 수 없는 고아가 되어 앱의 파이프를 쥐고 있었고 재연결이 새 감시를 그 옆에 띄웠습니다. 이제 검증된 watcher·warm pid는 `kill_hard`(`kill -9`)로 종료합니다(SIGKILL은 멈춘·동결된 작업에도 전달되고, logcat과 warm 헬퍼는 종료 시 flush할 것이 없습니다).
+- 버전: `v1.2.4` (`versionName="1.2.4"`, `versionCode="44"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.4` · 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,412(+13: 신규 `thirteenthRound` 13체크, 기존 라운드 갱신) · `padcts.sh` 91 → **99**(+8: SIGSTOP 상태 `T` watcher·warm 헬퍼가 `watch-stop`/`warm-stop`으로 실제 종료되는지, `kill_hard` 3곳 사용 — 수정 전 스크립트에서는 4체크 실패 재현) · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 **1,682체크**).
+- 릴리스 노트: [docs/releases/v1.2.4.md](docs/releases/v1.2.4.md)
 
 ## 변경점 (v1.2.3)
 
