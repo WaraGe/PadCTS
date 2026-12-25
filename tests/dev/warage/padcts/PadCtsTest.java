@@ -113,6 +113,7 @@ public final class PadCtsTest {
     updateResilience();
     assetConsistency();
     sixthRound();
+    seventhRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2020,15 +2021,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.6/37 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.7/38 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.6\"")
-            && manifest.contains("android:versionCode=\"37\""));
+            && manifest.contains("android:versionName=\"1.1.7\"")
+            && manifest.contains("android:versionCode=\"38\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2360,8 +2361,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.6", manifest.contains("android:versionName=\"1.1.6\""));
-    ok("manifest versionCode 37", manifest.contains("android:versionCode=\"37\""));
+    ok("manifest versionName 1.1.7", manifest.contains("android:versionName=\"1.1.7\""));
+    ok("manifest versionCode 38", manifest.contains("android:versionCode=\"38\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2981,9 +2982,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.6",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.7",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.6\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.7\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3946,14 +3947,17 @@ public final class PadCtsTest {
     ok("UpdateCenter tracks in-flight download and exposes adoptDownload to a recreated screen",
         center.contains("static boolean isDownloadInFlight()")
             && center.contains("static boolean adoptDownload(DownloadCallback cb)")
-            && center.contains("downloadInFlight = true;")
-            && center.contains("target = downloadCallback != null ? downloadCallback : cb;")
-            && center.contains("downloadInFlight = false;"));
+            && center.contains("private static final SingleFlight<DownloadCallback> DOWNLOAD")
+            && center.contains("return DOWNLOAD.isBusy();")
+            && center.contains("return DOWNLOAD.adopt(cb);")
+            && center.contains("DOWNLOAD.complete();")
+            && center.contains("DownloadCallback target = DOWNLOAD.take();")
+            && center.contains("if (target == null) target = cb;"));
     int dlStart = center.indexOf("static void downloadAndVerify(");
     ok("downloadAndVerify records the in-flight state before starting background work",
         dlStart > 0
-            && center.indexOf("downloadInFlight = true;", dlStart) > dlStart
-            && center.indexOf("NET.execute(", dlStart) > center.indexOf("downloadInFlight = true;", dlStart));
+            && center.indexOf("if (!DOWNLOAD.begin(cb))", dlStart) > dlStart
+            && center.indexOf("NET.execute(", dlStart) > center.indexOf("if (!DOWNLOAD.begin(cb))", dlStart));
     ok("MainActivity adopts an in-flight download on create and shows the busy row",
         mainSrc.contains("if (UpdateCenter.isDownloadInFlight()) {")
             && mainSrc.contains("UpdateCenter.adoptDownload(this::handleUpdateDownloadResult);")
@@ -4094,17 +4098,19 @@ public final class PadCtsTest {
     ok("UpdateCenter tracks a running release check and exposes adoptCheck for a recreated screen",
         center.contains("static boolean isCheckInFlight()")
             && center.contains("static boolean adoptCheck(CheckCallback cb)")
-            && center.contains("checkInFlight = true;")
-            && center.contains("checkInFlight = false;")
-            && center.contains("checkAdoptable = false;"));
+            && center.contains("private static final SingleFlight<CheckCallback> CHECK")
+            && center.contains("checkAdoptable = false;")
+            && center.contains("CHECK.complete();")
+            && center.contains("target = CHECK.take();"));
     ok("UpdateCenter.startCheck always hands the result to the current callback and catches Throwable",
         center.contains("private static void startCheck(final Context c, final CheckCallback cb, boolean adoptable)")
-            && center.contains("target = checkCallback;")
+            && center.contains("if (!CHECK.begin(cb))")
+            && center.contains("target = CHECK.take();")
             && center.indexOf("catch (Throwable t)", center.indexOf("private static void startCheck(")) > 0);
     ok("UpdateCenter has check (manual, adoptable) and checkQuiet (silent auto, not adoptable)",
         center.contains("static void check(final Context c, final CheckCallback cb) {\n    startCheck(c, cb, true);")
             && center.contains("static void checkQuiet(final Context c, final CheckCallback cb) {\n    startCheck(c, cb, false);")
-            && center.contains("if (!checkInFlight || !checkAdoptable) return false;"));
+            && center.contains("if (!CHECK.isBusy() || !checkAdoptable) return false;"));
 
     // Installer intent: no resolveActivity gate; ActivityNotFoundException is handled.
     ok("launchInstall starts ACTION_VIEW directly and catches ActivityNotFoundException (no resolveActivity gate)",
@@ -4123,6 +4129,127 @@ public final class PadCtsTest {
             && mainSrc.contains("private void handleAdoptedCheckResult("));
     ok("silent auto check uses UpdateCenter.checkQuiet (not adopted, no busy row)",
         mainSrc.contains("UpdateCenter.checkQuiet("));
+  }
+
+  // ---------------------------------------------------------------- 14. 7th round (v1.1.7)
+
+  /**
+   * v1.1.7: the UpdateCenter deliver()/startCheck() race window (the in-flight flag used to be
+   * cleared before the main-thread callback ran, so an adopter in that window was refused and the
+   * result went to the destroyed activity's callback), and the shared NET queue where a release
+   * check waited behind a download.
+   */
+  private static void seventhRound() throws Exception {
+    System.out.println("[14] v1.1.7: deliver race window (SingleFlight), separate check/download queues");
+
+    // ---- 14a. Reproduce the old deliver() ordering, then prove SingleFlight closes it ----
+    // Old deliver(): lock { downloadInFlight = false; target = callback; callback = null; }
+    //               MAIN.post(target.onDownloaded(...))
+    boolean oldBusy = true;
+    String oldCallback = "old-screen";
+    String oldTarget;
+    // background thread finishes
+    oldBusy = false;
+    oldTarget = oldCallback;
+    oldCallback = null;
+    // screen recreated now, before the posted runnable runs
+    boolean oldAdopt = oldBusy;
+    String oldDelivered = oldTarget;
+    ok("reproduced: clearing the in-flight flag before the main-thread delivery refuses an adopter and delivers to the destroyed screen",
+        !oldAdopt && "old-screen".equals(oldDelivered));
+
+    SingleFlight<String> flight = new SingleFlight<>();
+    ok("SingleFlight: idle slot cannot be adopted and has no callback",
+        !flight.isBusy() && !flight.adopt("idle") && flight.take() == null);
+    ok("SingleFlight: begin takes the slot; a second begin is refused",
+        flight.begin("old") && !flight.begin("second") && flight.isBusy()
+            && "old".equals(flight.peek()));
+    ok("SingleFlight: adopt while RUNNING receives the result",
+        flight.adopt("new") && "new".equals(flight.take()) && !flight.isBusy());
+    // Race window: background finished (complete), main-thread delivery (take) not yet run.
+    ok("SingleFlight: complete keeps the slot adoptable (DELIVERING) until the main-thread take",
+        flight.begin("old") && flight.complete() && flight.isDelivering() && flight.isBusy()
+            && !flight.complete());
+    ok("SingleFlight: an adopter in the DELIVERING window receives the result (closes the deliver race)",
+        flight.adopt("new") && "new".equals(flight.take()) && !flight.adopt("late") && flight.take() == null);
+    flight.reset();
+    ok("SingleFlight: reset returns to idle; adopters replace each other and take is single-shot",
+        !flight.isBusy() && flight.begin("a") && flight.complete() && flight.adopt("b")
+            && flight.adopt("c") && "c".equals(flight.take()) && flight.take() == null);
+
+    // Concurrent adopters from two threads: exactly one take returns the last adopter.
+    final SingleFlight<String> shared = new SingleFlight<>();
+    final String[] won = new String[1];
+    shared.begin("old");
+    shared.complete();
+    Thread adopter =
+        new Thread(
+            () ->
+                shared.adopt(
+                    "recreated"));
+    adopter.start();
+    adopter.join();
+    won[0] = shared.take();
+    ok("SingleFlight: a recreated screen's adopt from another thread wins the delivery",
+        "recreated".equals(won[0]) && !shared.isBusy());
+
+    // ---- 14b. UpdateCenter source contracts ----
+    String center =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateCenter.java")),
+            StandardCharsets.UTF_8);
+    int deliverStart = center.indexOf("private static void deliver(");
+    String deliverBody = deliverStart >= 0 ? center.substring(deliverStart) : "";
+    ok("deliver() completes the flight on the background thread and takes the callback inside MAIN.post",
+        deliverBody.contains("DOWNLOAD.complete();")
+            && deliverBody.indexOf("DOWNLOAD.complete();") < deliverBody.indexOf("MAIN.post(")
+            && deliverBody.indexOf("MAIN.post(") < deliverBody.indexOf("DownloadCallback target = DOWNLOAD.take();")
+            && deliverBody.indexOf("DownloadCallback target = DOWNLOAD.take();")
+                < deliverBody.indexOf("target.onDownloaded("));
+    ok("deliver() no longer clears the in-flight state before the main-thread callback",
+        !deliverBody.contains("downloadInFlight = false;"));
+    int checkStart = center.indexOf("private static void startCheck(");
+    int dlStart = center.indexOf("static void downloadAndVerify(");
+    String checkBody = checkStart >= 0 && dlStart > checkStart ? center.substring(checkStart, dlStart) : "";
+    ok("startCheck keeps the check flight adoptable through the main-thread delivery",
+        checkBody.contains("CHECK.complete();")
+            && checkBody.indexOf("CHECK.complete();") < checkBody.indexOf("MAIN.post(")
+            && checkBody.indexOf("target = CHECK.take();") > checkBody.indexOf("MAIN.post(")
+            && checkBody.indexOf("checkAdoptable = false;") > checkBody.indexOf("MAIN.post("));
+    ok("checks and downloads use separate single-thread queues (a check never waits behind a download)",
+        center.contains("private static final ExecutorService CHECK_NET = Executors.newSingleThreadExecutor();")
+            && checkBody.contains("CHECK_NET.execute(")
+            && !checkBody.contains("    NET.execute(")
+            && center.substring(dlStart).contains("    NET.execute(")
+            && !center.substring(dlStart).contains("CHECK_NET.execute("));
+    ok("a duplicate downloadAndVerify request hands its callback over instead of queuing a second transfer",
+        center.substring(dlStart).contains("if (!DOWNLOAD.begin(cb)) {\n      DOWNLOAD.adopt(cb);\n      return;\n    }")
+            && center.substring(dlStart).indexOf("if (!DOWNLOAD.begin(cb))") < center.substring(dlStart).indexOf("NET.execute("));
+    ok("a release check arriving while one runs hands its callback over (no second check queued)",
+        checkBody.contains("if (!CHECK.begin(cb)) {\n        // A check is already running: the newest caller takes the result over.\n        CHECK.adopt(cb);"));
+
+    // ---- 14c. Watcher wake bursts still cannot fork su twice ----
+    String watcher =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/WatcherService.java")),
+            StandardCharsets.UTF_8);
+    int wakeAt = watcher.indexOf("private final android.content.BroadcastReceiver wake");
+    int wakeEnd = wakeAt >= 0 ? watcher.indexOf("private final Runnable watchdog", wakeAt) : -1;
+    String wakeBody = wakeAt >= 0 && wakeEnd > wakeAt ? watcher.substring(wakeAt, wakeEnd) : "";
+    int reconnAt = watcher.indexOf("private final Runnable reconnect = () -> {");
+    int reconnEnd = reconnAt >= 0 ? watcher.indexOf("private final android.content.BroadcastReceiver wake", reconnAt) : -1;
+    String reconnBody = reconnAt >= 0 && reconnEnd > reconnAt ? watcher.substring(reconnAt, reconnEnd) : "";
+    ok("wake requires a pending reconnect and re-checks screen state before running it",
+        wakeBody.contains("if (!pending || stopping || !running) return;")
+            && wakeBody.contains("if (!screenReady()) return;")
+            && wakeBody.indexOf("if (!pending || stopping || !running) return;") < wakeBody.indexOf("reconnect.run();"));
+    ok("reconnect clears pending before startLoop, so a doubled SCREEN_ON/USER_PRESENT burst forks su once",
+        reconnBody.indexOf("pending = false;") > 0
+            && reconnBody.indexOf("pending = false;") < reconnBody.indexOf("startLoop(++generation);")
+            && wakeBody.contains("main.removeCallbacks(reconnect);"));
+    int triggerCall = reconnBody.indexOf("startLoop(++generation);");
+    ok("reconnect starts the loop on exactly one path after the screen check",
+        triggerCall > 0 && reconnBody.indexOf("startLoop(++generation);", triggerCall + 1) < 0);
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

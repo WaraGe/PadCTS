@@ -22,7 +22,9 @@ import java.util.concurrent.Executors;
  * and download (delegated to the pure-Java {@link AppUpdater}), writing the verified APK into
  * {@code cache/updates/}, and opening the system install screen through {@link UpdateProvider}.
  *
- * <p>The update check runs on its own single background thread; every callback is posted back
+ * <p>Release checks ({@code CHECK_NET}) and downloads ({@code NET}) each run on their own single
+ * background thread (v1.1.7: separate queues, so a check never waits behind a download); every
+ * callback is posted back
  * to the main thread.
  */
 final class UpdateCenter {
@@ -52,27 +54,32 @@ final class UpdateCenter {
   static final int SIGNER_MISMATCH = 2;
 
   private static final ExecutorService NET = Executors.newSingleThreadExecutor();
+  /**
+   * v1.1.7: release checks get their own single thread. Checks and downloads used to share
+   * {@link #NET}, so a release check submitted while a download was queued/running waited behind
+   * the whole APK transfer (and vice versa).
+   */
+  private static final ExecutorService CHECK_NET = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
   /**
-   * v1.1.5: one download at a time can be in flight. A screen recreated while it runs (system
+   * v1.1.5/v1.1.7: one download at a time can be in flight. A screen recreated while it runs (system
    * recreation, "don't keep activities" in the background, low-memory recreate) takes the
    * completion callback over with {@link #adoptDownload}, so the finished pending APK shows on
-   * the recreated screen right away instead of waiting for its next manual refresh.
+   * the recreated screen right away instead of waiting for its next manual refresh. The slot
+   * stays adoptable until the result is delivered on the main thread (SingleFlight DELIVERING),
+   * so an adoption in the window between the end of the background work and that delivery is no
+   * longer lost to the destroyed activity's callback.
    */
-  private static final Object DOWNLOAD_LOCK = new Object();
-
-  private static boolean downloadInFlight;
-  private static DownloadCallback downloadCallback;
+  private static final SingleFlight<DownloadCallback> DOWNLOAD = new SingleFlight<>();
   /**
-   * v1.1.6: one release check at a time, with the same callback handover as the download. A
+   * v1.1.6/v1.1.7: one release check at a time, with the same callback handover as the download. A
    * screen recreated while a manual check ran used to lose the busy state, the guard and the
    * result (dialog / error) because the result was posted to the destroyed activity's callback.
    */
   private static final Object CHECK_LOCK = new Object();
 
-  private static boolean checkInFlight;
-  private static CheckCallback checkCallback;
+  private static final SingleFlight<CheckCallback> CHECK = new SingleFlight<>();
   /** True when the in-flight check came from a screen that showed the busy state (manual). */
   private static boolean checkAdoptable;
 
@@ -89,9 +96,7 @@ final class UpdateCenter {
 
   /** True while a download+verify is running in this process (v1.1.5). */
   static boolean isDownloadInFlight() {
-    synchronized (DOWNLOAD_LOCK) {
-      return downloadInFlight;
-    }
+    return DOWNLOAD.isBusy();
   }
 
   /**
@@ -99,17 +104,13 @@ final class UpdateCenter {
    * Returns false when no download is running, so the caller leaves its busy state alone.
    */
   static boolean adoptDownload(DownloadCallback cb) {
-    synchronized (DOWNLOAD_LOCK) {
-      if (!downloadInFlight) return false;
-      downloadCallback = cb;
-      return true;
-    }
+    return DOWNLOAD.adopt(cb);
   }
 
   /** True while a manual release check is running in this process (v1.1.6). */
   static boolean isCheckInFlight() {
     synchronized (CHECK_LOCK) {
-      return checkInFlight && checkAdoptable;
+      return CHECK.isBusy() && checkAdoptable;
     }
   }
 
@@ -120,9 +121,8 @@ final class UpdateCenter {
    */
   static boolean adoptCheck(CheckCallback cb) {
     synchronized (CHECK_LOCK) {
-      if (!checkInFlight || !checkAdoptable) return false;
-      checkCallback = cb;
-      return true;
+      if (!CHECK.isBusy() || !checkAdoptable) return false;
+      return CHECK.adopt(cb);
     }
   }
 
@@ -271,16 +271,15 @@ final class UpdateCenter {
   private static void startCheck(final Context c, final CheckCallback cb, boolean adoptable) {
     final Context app = c.getApplicationContext();
     synchronized (CHECK_LOCK) {
-      if (checkInFlight) {
-        checkCallback = cb;
+      if (!CHECK.begin(cb)) {
+        // A check is already running: the newest caller takes the result over.
+        CHECK.adopt(cb);
         checkAdoptable = adoptable;
         return;
       }
-      checkInFlight = true;
-      checkCallback = cb;
       checkAdoptable = adoptable;
     }
-    NET.execute(
+    CHECK_NET.execute(
         new Runnable() {
           @Override
           public void run() {
@@ -319,13 +318,9 @@ final class UpdateCenter {
             } catch (Throwable t) {
               error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             }
-            final CheckCallback target;
-            synchronized (CHECK_LOCK) {
-              checkInFlight = false;
-              checkAdoptable = false;
-              target = checkCallback;
-              checkCallback = null;
-            }
+            // v1.1.7: the flight stays adoptable (DELIVERING) until the main-thread take, so a
+            // screen recreated between the end of the fetch and this delivery still gets it.
+            CHECK.complete();
             final boolean fOk = ok;
             final AppUpdater.ReleaseInfo fRelease = release;
             final boolean fNewer = newer;
@@ -334,6 +329,11 @@ final class UpdateCenter {
                 new Runnable() {
                   @Override
                   public void run() {
+                    final CheckCallback target;
+                    synchronized (CHECK_LOCK) {
+                      target = CHECK.take();
+                      checkAdoptable = false;
+                    }
                     if (target != null) target.onChecked(fOk, fRelease, fNewer, fError);
                   }
                 });
@@ -353,9 +353,11 @@ final class UpdateCenter {
     final Context app = c.getApplicationContext();
     // v1.1.5: record the in-flight download before the background work starts, so a screen
     // recreated while it runs can adopt the completion callback (see adoptDownload).
-    synchronized (DOWNLOAD_LOCK) {
-      downloadInFlight = true;
-      downloadCallback = cb;
+    // v1.1.7: one download at a time — a duplicate request hands its callback over instead of
+    // queuing a second transfer that would deliver its result to the wrong callback.
+    if (!DOWNLOAD.begin(cb)) {
+      DOWNLOAD.adopt(cb);
+      return;
     }
     NET.execute(
         new Runnable() {
@@ -364,7 +366,7 @@ final class UpdateCenter {
             // v1.1.6: the whole task is wrapped so EVERY exit path — including an unchecked
             // failure in asset selection, the SHA downloads or the store step — goes through
             // deliver() once. Before, a Throwable outside the inner try never called back and
-            // left downloadInFlight=true forever (a recreated screen showed "downloading…" and
+            // left the download slot busy forever (a recreated screen showed "downloading…" and
             // every button stayed disabled until the app was restarted).
             boolean ok = false;
             String outFile = null;
@@ -440,18 +442,16 @@ final class UpdateCenter {
       final String sha,
       final String reasonKey,
       final String detail) {
-    // v1.1.5: clear the in-flight state before posting, and hand the result to whichever
-    // screen owns the callback now (the requester, or a recreated screen that adopted it).
-    final DownloadCallback target;
-    synchronized (DOWNLOAD_LOCK) {
-      downloadInFlight = false;
-      target = downloadCallback != null ? downloadCallback : cb;
-      downloadCallback = null;
-    }
+    // v1.1.7: the background work is done but the flight stays busy (DELIVERING) until the
+    // main-thread delivery runs, so a screen recreated in that window can still adopt it and
+    // the result reaches the current screen instead of the destroyed activity's callback.
+    DOWNLOAD.complete();
     MAIN.post(
         new Runnable() {
           @Override
           public void run() {
+            DownloadCallback target = DOWNLOAD.take();
+            if (target == null) target = cb;
             if (target != null) target.onDownloaded(ok, fileName, sha, reasonKey, detail);
           }
         });

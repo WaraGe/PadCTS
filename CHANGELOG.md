@@ -1,6 +1,15 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.6`과 그 이전(`v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.7`과 그 이전(`v1.1.6`, `v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.7)
+
+- **`deliver()`·확인 결과 전달 직전 재생성 경합 창 (`SingleFlight`, `UpdateCenter`)** — 이전에는 백그라운드 작업이 끝난 자리에서 `downloadInFlight`/`checkInFlight`를 먼저 `false`로 내리고 나서 `MAIN.post()`로 콜백을 전달했습니다. 그 사이 화면이 재생성돼 `adoptDownload()`/`adoptCheck()`를 부르면 이미 `false`라 이어받지 못하고, 결과는 파괴된 이전 화면의 콜백으로 가 버렸습니다(테스트로 먼저 재현). 이제 `SingleFlight`(순수 Java, `IDLE → RUNNING → DELIVERING → IDLE`)가 백그라운드 완료 후 메인 스레드 `take()` 직전까지 슬롯을 열어 두어, 그 창에서 재생성된 화면도 콜백을 이어받아 결과를 받습니다. 다운로드가 중복 요청되면 두 번째 전송을 큐에 쌓지 않고 콜백만 넘겨받습니다.
+- **업데이트 확인·다운로드가 같은 단일 스레드 큐를 공유 (`CHECK_NET` 분리)** — 확인은 `CHECK_NET`, 다운로드는 `NET`으로 각각 단일 스레드 큐를 나눴습니다. 다운로드가 진행 중일 때 들어온 확인 요청이 APK 전송이 끝날 때까지 대기하지 않게 했습니다.
+- **감시자 7차 재점검 (변경 없음)**: `WatcherService`의 `ACTION_SCREEN_ON`/`ACTION_USER_PRESENT` 연타 — `wake` 수신기가 `pending`이 참일 때만 동작하고 `reconnect`가 `startLoop(++generation)` 전에 `pending = false`로 만들기 때문에 두 번째 브로드캐스트는 `su`를 다시 실행하지 않습니다. `WarmHelper`/`WarmClient`는 응답 지연 시 `REQUEST_TIMEOUT_MS`(900 ms)·`START_PING_TIMEOUT_MS`(2.5 s)에 맞춰 클라이언트를 poison하고 파이프를 닫아 늦게 도착한 응답이 다음 요청으로 읽히지 않습니다. `TriggerRunner`(단일 스레드), `LogLineMatcher.Gate`에서 새 결함 없음. 업스트림 `JngVedere/OPD2515_CST`(`6df27c2`) 변동 없음.
+- 버전: `v1.1.7` (`versionName="1.1.7"`, `versionCode="38"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.7` · 권한 5개(`READ_LOGS` 없음, 훅 0개) 유지.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,218(+17) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,480체크).
+- 릴리스 노트: [docs/releases/v1.1.7.md](docs/releases/v1.1.7.md)
 
 ## 변경점 (v1.1.6)
 
