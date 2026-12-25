@@ -1,6 +1,17 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.5`와 그 이전(`v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.6`과 그 이전(`v1.1.5`, `v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.6)
+
+- **사라진 대기 APK의 환경설정 잔존 (`UpdateCenter.pendingApk`, `AppUpdater.pendingState`)** — `cache/updates`의 APK 파일이 사라졌거나(OS가 캐시 정리·파일 삭제) 저장된 이름이 안전한 이름이 아니면 `pendingApk()`는 `""`만 돌려주고 `pending_apk`/`pending_sha` 키를 그대로 남겼습니다(이미 설치한 버전일 때만 지움). 이제 `AppUpdater.pendingState(name, validName, fileExists, currentVersion)`이 `PENDING_NONE`/`PENDING_USE`/`PENDING_CLEAR`를 판정하고, `pendingApk()`가 CLEAR(파일 없음·잘못된 이름·이미 설치·더 오래된 버전)일 때 두 키를 모두 지웁니다. `pendingSha()`도 대기 APK가 실제로 사용 가능할 때만 값을 돌려줍니다.
+- **업데이트 확인 중 화면 재생성 (`UpdateCenter.adoptCheck`, `MainActivity.handleAdoptedCheckResult`)** — 수동 [업데이트 확인]/[업데이트 설치]의 확인이 진행 중일 때 화면이 재생성되면 이전 인스턴스의 콜백이 `alive()`에서 버려져 대화상자·오류가 사라지고 `updateChecking`/`updateBusy` 가드도 초기화됐습니다(버튼이 다시 눌려 확인이 중복 실행될 수 있음). 이제 `UpdateCenter`가 확인을 한 건만 실행하고(실행 중 재진입 시 콜백 교체), 재생성된 화면이 `isCheckInFlight()`/`adoptCheck()`로 busy 행·가드를 복원하고 결과를 이어받습니다. 조용한 실행 시작 확인은 `checkQuiet()`로 분리해 재생성 화면이 이어받지 않습니다(busy 행 없음 유지).
+- **저장 중 비검사 예외에도 `.part` 정리 (`AppUpdater.storeVerifiedApk`)** — `catch (IOException)`만 잡아 RuntimeException/Error(예: OOM·ROM 저장 래퍼)에서 `PadCTS-<버전>.apk.part`가 남았습니다. `try (FileOutputStream out = opener.open(tmp))` + `catch (IOException)`/`catch (RuntimeException | Error)`로 어느 실패에서도 `.part`를 지우고 다시 던집니다. 테스트 이음새 `StreamOpener` 추가(이전 catch로는 RuntimeException 뒤 `.part` 잔존·이전 검증 APK 유지 재현).
+- **다운로드 작업 전체를 `catch (Throwable)` + 단일 `deliver()`로 (`UpdateCenter.downloadAndVerify`)** — 자산 선택·SHA 다운로드·저장 단계에서 비검사 예외가 나면 `deliver()`가 호출되지 않아 `downloadInFlight=true`가 영구히 남고(재생성 화면이 "다운로드 중…"에 갇히고 버튼 비활성) 되었습니다. 백그라운드 작업 전체를 한 `try`로 감싸 어느 경로에서도 정확히 한 번 `deliver()`합니다. 업데이트 확인도 `catch (Throwable)`로 감싸 실패로 보고하고 in-flight를 항상 해제합니다.
+- **설치 화면을 `resolveActivity()`로 막던 게이트 제거 (`UpdateCenter.launchInstall`)** — Android 11+(targetSdk 35)에서 `Intent.resolveActivity()`는 패키지 가시성 필터를 받으므로 시스템 설치 프로그램이 보이지 않으면 `startActivity()`가 실제로 열 수 있어도 `null`을 돌려줄 수 있습니다(Android 문서 권장: 인텐트를 직접 실행하고 `ActivityNotFoundException` 처리). 이제 `startActivity(i)`를 바로 실행하고 `ActivityNotFoundException`/기타 RuntimeException만 실패로 보고합니다.
+- **감사 결과 변경 없음**: `WatcherService` 전 라인(`startLoop`/`finishLoop`/`onDestroy`/`onStartCommand`/`START_STICKY` null 인텐트 복구, `WATCH_STOP_LOCK`+`generation`, 스톨 프로브, 웜 헬퍼 재시작, WakeLock 없음)에서 레이스·누수·NPE 없음. 업스트림 `JngVedere/OPD2515_CST`(`6df27c2`) 변동 없음.
+- 버전: `v1.1.6` (`versionName="1.1.6"`, `versionCode="37"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.6`.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,201(+24) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,463체크).
 
 ## 변경점 (v1.1.5)
 

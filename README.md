@@ -4,7 +4,7 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
-> **v1.1.5** · 업데이트 다운로드 중 화면이 재생성돼도 새 화면이 완료 콜백을 이어받아(`UpdateCenter.adoptDownload`) 검증된 대기 APK와 설치 화면으로 바로 이어 가고, 테마 버튼은 업데이트 확인·다운로드 중에는 화면을 재생성하지 않습니다. 알림 권한이 꺼진 채 감시를 켜면 TRIGGERS·STATUS가 상태 알림과 [끄기] 버튼이 보이지 않는다고 정직하게 안내합니다. `UpdateProvider.query()`는 임의 projection에서 null·빈 열 이름을 걸러내고 `_data` 같은 알 수 없는 열은 null 값으로 돌려줍니다. 서명키는 기존 v1.1.4·v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
+> **v1.1.6** · APK 파일이 사라진 대기 업데이트의 `pending_apk`/`pending_sha` 환경설정을 정리하고(`AppUpdater.pendingState`), 업데이트 확인 중 화면이 재생성돼도 busy 행과 결과 대화상자를 새 화면이 이어받습니다(`UpdateCenter.adoptCheck`). 다운로드 작업 전체를 `catch (Throwable)`로 감싼 단일 `deliver()`로 묶어 in-flight가 영구히 남지 않게 했고, `.part`는 RuntimeException/Error에서도 지웁니다. 설치 화면은 패키지 가시성에 걸리는 `resolveActivity()` 게이트 대신 `startActivity()`를 바로 실행하고 `ActivityNotFoundException`만 처리합니다. 서명키는 기존 v1.1.5·v1.1.4·v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
 
 하단 제스처 바를 길게 눌러 **서클 투 서치**를 열고, 전원 버튼을 길게 눌러 **Gemini**를 실행합니다. 버튼 동작을 바꾸고 싶지 않다면 빠른 설정 타일만 추가해도 됩니다.
 
@@ -62,6 +62,8 @@ PC로 여러 앱을 한 번에 설치하려면 [Windows 설치 명령과 단계�
 | 타일은 되는데 하단 바만 무반응 | 제스처 옵션이 켜져 있고 Breeno 상태가 ‘비활성화’인지 확인합니다. ‘없음’이면 아래 복구 절차를 따르세요. |
 | 오래 잠근 뒤 감시가 멈춤 | ColorOS에서 PadCTS의 백그라운드 활동과 자동 실행을 허용하고, 설정 → 배터리의 앱 빠른 동결(App Quick Freeze)에서 빼세요(`com.oplus.athena` 비활성화는 RAM 확장·최근 앱 전체 닫기가 꺼질 수 있음). 앱을 다시 열어 감시 상태와 루트 권한을 확인하세요. |
 | 전원을 껐다 켠 뒤 실행되지 않음 | 임시 루팅을 다시 활성화하고 KernelSU 권한을 확인한 뒤 감시를 켜세요. 앱을 재설치할 필요는 없습니다. |
+
+**v1.1.6의 보완** · `UpdateCenter.pendingApk()`는 `cache/updates`의 APK가 사라졌거나 저장된 이름이 안전하지 않으면 이제 `pending_apk`·`pending_sha` 키를 모두 지웁니다(이전에는 이미 설치한 버전일 때만 지움). 수동 [업데이트 확인]/[업데이트 설치]가 진행 중일 때 화면이 재생성되면 `UpdateCenter`가 확인을 한 건만 유지하며 재생성된 화면이 `adoptCheck()`로 busy 행·가드를 복원하고 결과(대화상자·오류)를 이어받습니다(조용한 자동 확인은 `checkQuiet()`로 분리해 이어받지 않음). `AppUpdater.storeVerifiedApk()`는 `catch (RuntimeException | Error)`까지 넓혀 OOM·ROM 저장 래퍼 실패에서도 `.part`를 남기지 않고, `UpdateCenter.downloadAndVerify()`는 작업 전체를 `catch (Throwable)`로 감싸 정확히 한 번 `deliver()`합니다. `launchInstall()`은 Android 11+ 패키지 가시성 때문에 실제로 열 수 있는 설치 화면을 거부할 수 있던 `resolveActivity()` 게이트를 없애고 `startActivity()`를 직접 실행합니다.
 
 **v1.1.5의 보완** · 업데이트 다운로드(`UpdateCenter.downloadAndVerify`)가 진행 중일 때 화면이 재생성되면(시스템 재생성·백그라운드 "활동 유지 안 함"·테마 전환) 이전 인스턴스의 콜백은 버려져 검증된 대기 APK가 다음 수동 새로고침까지 보이지 않았습니다. 이제 `UpdateCenter`가 진행 중 상태를 기억하고 `adoptDownload()`로 새 화면이 콜백을 이어받으며, `onCreate`가 "다운로드 중…" 행을 복원합니다. 테마 버튼(상단·테마 카드)은 업데이트 확인·다운로드 중에는 화면을 재생성하지 않습니다. 알림 권한이 꺼진 채 감시를 켜면(또는 앱 알림이 꺼져 있으면) 감시는 계속 실행되지만 상태 알림과 [끄기] 버튼이 보이지 않으므로, TRIGGERS 실행 콜아웃과 STATUS의 감시 행이 앱 안의 [Breeno 로그 감시 끄기] 버튼을 안내합니다(신규 문구 `watch_running_no_notif_body`·`sc_watch_on_no_notif_msg` 6개 언어). `AppUpdater.sanitizeProjection()`이 `UpdateProvider.query()`의 임의 projection에서 null·빈 열 이름을 걸러내고(null 이름의 `MatrixCursor` 크래시 방지) 알 수 없는 `_data` 등은 null 값으로 돌려줍니다. `logcat -T 1` 재생 줄과 중복 `POWER` 판정 조합(재생 POWER가 꼬리 창·디바운스 슬롯을 오염시키지 않음)을 단위 테스트로 고정했습니다.
 

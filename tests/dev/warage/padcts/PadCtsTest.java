@@ -5,6 +5,7 @@ import dev.warage.padcts.helper.HelperProtocol;
 import dev.warage.padcts.helper.WarmDispatcher;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -111,6 +112,7 @@ public final class PadCtsTest {
     liquidGlassAndTabs();
     updateResilience();
     assetConsistency();
+    sixthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2018,15 +2020,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.5/36 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.6/37 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.5\"")
-            && manifest.contains("android:versionCode=\"36\""));
+            && manifest.contains("android:versionName=\"1.1.6\"")
+            && manifest.contains("android:versionCode=\"37\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2358,8 +2360,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.5", manifest.contains("android:versionName=\"1.1.5\""));
-    ok("manifest versionCode 36", manifest.contains("android:versionCode=\"36\""));
+    ok("manifest versionName 1.1.6", manifest.contains("android:versionName=\"1.1.6\""));
+    ok("manifest versionCode 37", manifest.contains("android:versionCode=\"37\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2979,9 +2981,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.5",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.6",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.5\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.6\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3189,7 +3191,7 @@ public final class PadCtsTest {
     ok("UpdateCenter: snooze, failed-check retry flag and stale pending APK",
         center.contains("AppUpdater.snoozeActive(")
             && center.contains("putBoolean(KEY_LAST_OK, false)")
-            && center.contains("AppUpdater.pendingStillUseful(name, currentVersion(c))"));
+            && center.contains("AppUpdater.pendingState(name, safe, exists, currentVersion(c))"));
     ok("MainActivity shows signature mismatch guidance instead of a cryptic installer error",
         mainSrcContains("UpdateCenter.signerState(this, pending) == UpdateCenter.SIGNER_MISMATCH")
             && mainSrcContains("showSignerMismatchDialog()")
@@ -3300,9 +3302,10 @@ public final class PadCtsTest {
     ok("UpdateCenter compares signing-certificate history for key rotation",
         center.contains("hasMultipleSigners()")
             && center.contains("getSigningCertificateHistory()"));
-    ok("launchInstall adds ClipData and reports a missing installer",
+    ok("launchInstall adds ClipData and opens the installer directly (ActivityNotFoundException handled, no resolveActivity gate)",
         center.contains("i.setClipData(ClipData.newRawUri(\"apk\", uri))")
-            && center.contains("i.resolveActivity(c.getPackageManager()) == null"));
+            && center.contains("catch (android.content.ActivityNotFoundException e)")
+            && !center.contains("i.resolveActivity(c.getPackageManager()) == null"));
     ok("UpdateCenter persists the install-permission wait flag across recreate",
         center.contains("KEY_WAIT_INSTALL")
             && center.contains("static boolean waitingInstallPermission(Context c)")
@@ -3958,6 +3961,168 @@ public final class PadCtsTest {
             && mainSrc.contains("private void handleUpdateDownloadResult("));
     ok("theme buttons refuse to recreate while an update check/download runs",
         countOf(mainSrc, "|| updateBusy || updateChecking) return;") >= 3);
+  }
+
+  // ---------------------------------------------------------------- 13. 6th round (v1.1.6)
+
+  /**
+   * v1.1.6: stale pending-APK preferences, unchecked store failures leaving a .part file, the
+   * recreation hand-over for a running release check, and the installer intent that no longer
+   * depends on the package-visibility-filtered resolveActivity().
+   */
+  private static void sixthRound() throws Exception {
+    System.out.println("[13] v1.1.6: stale pending prefs, unchecked .part cleanup, check adoption, installer intent");
+
+    // ---- 13a. pendingState: what pendingApk() should do with the recorded name ----
+    eq("pendingState: no recorded name → NONE",
+        AppUpdater.PENDING_NONE, AppUpdater.pendingState("", true, false, "1.1.5"));
+    eq("pendingState: null name → NONE",
+        AppUpdater.PENDING_NONE, AppUpdater.pendingState(null, false, false, "1.1.5"));
+    eq("pendingState: safe name, file present, newer than installed → USE",
+        AppUpdater.PENDING_USE,
+        AppUpdater.pendingState("PadCTS-1.1.6.apk", true, true, "1.1.5"));
+    eq("pendingState: recorded APK file is gone → CLEAR (forget stale prefs)",
+        AppUpdater.PENDING_CLEAR,
+        AppUpdater.pendingState("PadCTS-1.1.6.apk", true, false, "1.1.5"));
+    eq("pendingState: recorded name is not a safe APK name → CLEAR",
+        AppUpdater.PENDING_CLEAR,
+        AppUpdater.pendingState("../evil.apk", false, true, "1.1.5"));
+    eq("pendingState: pending version already installed → CLEAR",
+        AppUpdater.PENDING_CLEAR,
+        AppUpdater.pendingState("PadCTS-1.1.5.apk", true, true, "1.1.5"));
+    eq("pendingState: older pending version → CLEAR",
+        AppUpdater.PENDING_CLEAR,
+        AppUpdater.pendingState("PadCTS-1.0.0.apk", true, true, "1.1.5"));
+
+    // ---- 13b. storeVerifiedApk: unchecked failure (RuntimeException / Error) leaves no .part ----
+    File dir =
+        new File(
+            System.getProperty("java.io.tmpdir"),
+            "padcts-v116-" + System.nanoTime());
+    ok("temp store dir created", dir.mkdirs() || dir.isDirectory());
+    File old = new File(dir, "PadCTS-1.1.5.apk");
+    byte[] oldBytes = "PREVIOUS-VERIFIED-APK".getBytes(StandardCharsets.UTF_8);
+    Files.write(old.toPath(), oldBytes);
+    byte[] newBytes = "NEW-APK-BYTES".getBytes(StandardCharsets.UTF_8);
+    // A ROM storage wrapper / platform stream failing unchecked while write() runs.
+    AppUpdater.StreamOpener runtimeFail =
+        f ->
+            new FileOutputStream(f) {
+              @Override
+              public void write(byte[] b) {
+                throw new IllegalStateException("storage wrapper failed");
+              }
+            };
+    boolean threwRuntime = false;
+    try {
+      AppUpdater.storeVerifiedApk(dir, "PadCTS-1.1.6.apk", newBytes, runtimeFail);
+    } catch (IllegalStateException expected) {
+      threwRuntime = true;
+    }
+    ok("storeVerifiedApk rethrows an unchecked write failure (RuntimeException)", threwRuntime);
+    ok("storeVerifiedApk leaves no .part file after a RuntimeException",
+        !new File(dir, "PadCTS-1.1.6.apk.part").exists()
+            && !new File(dir, "PadCTS-1.1.6.apk").exists());
+    ok("storeVerifiedApk keeps the previously verified APK after a RuntimeException",
+        old.isFile() && Arrays.equals(oldBytes, Files.readAllBytes(old.toPath())));
+    // OutOfMemoryError while the bytes are written.
+    AppUpdater.StreamOpener errorFail =
+        f ->
+            new FileOutputStream(f) {
+              @Override
+              public void write(byte[] b) {
+                throw new OutOfMemoryError("simulated OOM");
+              }
+            };
+    boolean threwError = false;
+    try {
+      AppUpdater.storeVerifiedApk(dir, "PadCTS-1.1.6.apk", newBytes, errorFail);
+    } catch (OutOfMemoryError expected) {
+      threwError = true;
+    }
+    ok("storeVerifiedApk rethrows an Error and leaves no .part file",
+        threwError
+            && !new File(dir, "PadCTS-1.1.6.apk.part").exists()
+            && old.isFile()
+            && !new File(dir, "PadCTS-1.1.6.apk").exists());
+    // The normal path through the same seam still commits and prunes the older APK.
+    AppUpdater.storeVerifiedApk(
+        dir,
+        "PadCTS-1.1.6.apk",
+        newBytes,
+        f -> new FileOutputStream(f));
+    ok("storeVerifiedApk normal path commits the new APK and removes the old PadCTS-*.apk",
+        new File(dir, "PadCTS-1.1.6.apk").isFile()
+            && Arrays.equals(newBytes, Files.readAllBytes(new File(dir, "PadCTS-1.1.6.apk").toPath()))
+            && !old.exists()
+            && !new File(dir, "PadCTS-1.1.6.apk.part").exists());
+    File[] left = dir.listFiles();
+    if (left != null) {
+      for (File f : left) f.delete();
+    }
+    dir.delete();
+
+    // ---- 13c. UpdateCenter glue contracts ----
+    String center =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateCenter.java")),
+            StandardCharsets.UTF_8);
+    int paStart = center.indexOf("static String pendingApk(Context c)");
+    int paEnd = center.indexOf("static String pendingSha(Context c)", paStart);
+    String paBody = paStart >= 0 && paEnd > paStart ? center.substring(paStart, paEnd) : "";
+    ok("UpdateCenter.pendingApk decides through AppUpdater.pendingState",
+        paBody.contains("AppUpdater.pendingState(name, safe, exists, currentVersion(c))"));
+    ok("UpdateCenter.pendingApk removes pending_apk + pending_sha prefs on PENDING_CLEAR (file gone / bad name / installed)",
+        paBody.contains("state == AppUpdater.PENDING_CLEAR")
+            && paBody.contains("remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA)")
+            && paBody.contains("return state == AppUpdater.PENDING_USE ? name : \"\";"));
+    ok("UpdateCenter.pendingSha returns empty unless a usable pending APK exists",
+        center.contains("static String pendingSha(Context c) {\n    if (pendingApk(c).isEmpty()) return \"\";"));
+
+    // Download task: every exit path goes through one deliver() and an unchecked Throwable is caught.
+    int dlStart = center.indexOf("static void downloadAndVerify(");
+    int dlEnd = center.indexOf("private static void deliver(", dlStart);
+    String dlBody = dlStart >= 0 && dlEnd > dlStart ? center.substring(dlStart, dlEnd) : "";
+    ok("downloadAndVerify wraps the whole task in try/catch (Throwable) and calls deliver() exactly once",
+        dlBody.contains("catch (Throwable t)")
+            && countOf(dlBody, "deliver(cb,") == 1
+            && dlBody.indexOf("catch (Throwable t)") < dlBody.indexOf("deliver(cb,"));
+    ok("downloadAndVerify no longer has a separate try around only storeVerifiedApk",
+        !dlBody.contains("catch (Exception e)") && !dlBody.contains("deliver(cb, false"));
+
+    // Release check: one at a time, adopted by a recreated screen (manual only).
+    ok("UpdateCenter tracks a running release check and exposes adoptCheck for a recreated screen",
+        center.contains("static boolean isCheckInFlight()")
+            && center.contains("static boolean adoptCheck(CheckCallback cb)")
+            && center.contains("checkInFlight = true;")
+            && center.contains("checkInFlight = false;")
+            && center.contains("checkAdoptable = false;"));
+    ok("UpdateCenter.startCheck always hands the result to the current callback and catches Throwable",
+        center.contains("private static void startCheck(final Context c, final CheckCallback cb, boolean adoptable)")
+            && center.contains("target = checkCallback;")
+            && center.indexOf("catch (Throwable t)", center.indexOf("private static void startCheck(")) > 0);
+    ok("UpdateCenter has check (manual, adoptable) and checkQuiet (silent auto, not adoptable)",
+        center.contains("static void check(final Context c, final CheckCallback cb) {\n    startCheck(c, cb, true);")
+            && center.contains("static void checkQuiet(final Context c, final CheckCallback cb) {\n    startCheck(c, cb, false);")
+            && center.contains("if (!checkInFlight || !checkAdoptable) return false;"));
+
+    // Installer intent: no resolveActivity gate; ActivityNotFoundException is handled.
+    ok("launchInstall starts ACTION_VIEW directly and catches ActivityNotFoundException (no resolveActivity gate)",
+        !center.contains("i.resolveActivity(")
+            && center.contains("c.startActivity(i);")
+            && center.contains("catch (android.content.ActivityNotFoundException e)"));
+
+    // ---- 13d. MainActivity glue contracts ----
+    String mainSrc =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
+            StandardCharsets.UTF_8);
+    ok("MainActivity adopts an in-flight manual check on create",
+        mainSrc.contains("UpdateCenter.isCheckInFlight()")
+            && mainSrc.contains("UpdateCenter.adoptCheck(this::handleAdoptedCheckResult);")
+            && mainSrc.contains("private void handleAdoptedCheckResult("));
+    ok("silent auto check uses UpdateCenter.checkQuiet (not adopted, no busy row)",
+        mainSrc.contains("UpdateCenter.checkQuiet("));
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

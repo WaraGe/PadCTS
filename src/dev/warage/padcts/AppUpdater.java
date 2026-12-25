@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.5";
+  public static final String USER_AGENT = "PadCTS/1.1.6";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -273,6 +273,30 @@ public final class AppUpdater {
     String pendingVersion = versionFromApkName(pendingFileName);
     if (pendingVersion.isEmpty()) return false;
     return isNewer(currentVersion, pendingVersion);
+  }
+
+  /** No pending APK was ever recorded (nothing to show, nothing to forget). */
+  public static final int PENDING_NONE = 0;
+  /** The recorded APK is a safe name, exists on disk and is still newer: offer it. */
+  public static final int PENDING_USE = 1;
+  /** A pending name is recorded but cannot be used (file gone, bad name, already installed): forget it. */
+  public static final int PENDING_CLEAR = 2;
+
+  /**
+   * Decides what UpdateCenter.pendingApk() should do with the recorded pending APK name (v1.1.6).
+   *
+   * <p>v1.1.5 cleared the {@code pending_apk}/{@code pending_sha} preferences only when the APK was
+   * stale (already installed). When the file was missing (the OS cleared {@code cache/updates},
+   * the user removed it) or the stored name was not a safe file name, the method returned "" but
+   * left both keys behind, so the stale name/SHA stayed in preferences forever. PENDING_CLEAR
+   * tells the caller to remove both keys in every one of those cases.
+   */
+  public static int pendingState(
+      String pendingFileName, boolean validName, boolean fileExists, String currentVersion) {
+    if (pendingFileName == null || pendingFileName.isEmpty()) return PENDING_NONE;
+    if (!validName || !fileExists) return PENDING_CLEAR;
+    if (!pendingStillUseful(pendingFileName, currentVersion)) return PENDING_CLEAR;
+    return PENDING_USE;
   }
 
   /**
@@ -728,21 +752,43 @@ public final class AppUpdater {
    * old APK and then failing. UpdateCenter used to delete old downloads before writing, so a
    * failed write lost the pending APK the install screen was about to use.
    */
+  /** Opener of the {@code .part} file; the desktop tests inject a stream that fails unchecked. */
+  interface StreamOpener {
+    FileOutputStream open(File f) throws IOException;
+  }
+
   public static File storeVerifiedApk(File dir, String fileName, byte[] bytes) throws IOException {
+    return storeVerifiedApk(
+        dir,
+        fileName,
+        bytes,
+        new StreamOpener() {
+          @Override
+          public FileOutputStream open(File f) throws IOException {
+            return new FileOutputStream(f);
+          }
+        });
+  }
+
+  static File storeVerifiedApk(File dir, String fileName, byte[] bytes, StreamOpener opener)
+      throws IOException {
     if (dir == null || !isSafeApkName(fileName)) throw new IOException("unsafe update file name");
     if (bytes == null || bytes.length == 0) throw new IOException("empty update");
     if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache dir");
     File tmp = new File(dir, fileName + ".part");
     File dest = new File(dir, fileName);
     try {
-      FileOutputStream out = new FileOutputStream(tmp);
-      try {
+      try (FileOutputStream out = opener.open(tmp)) {
         out.write(bytes);
         out.getFD().sync();
-      } finally {
-        out.close();
       }
     } catch (IOException e) {
+      //noinspection ResultOfMethodCallIgnored
+      tmp.delete();
+      throw e;
+    } catch (RuntimeException | Error e) {
+      // v1.1.6: an unchecked failure while writing/syncing/closing (e.g. an OOM or a ROM storage
+      // wrapper throwing RuntimeException) also leaves no partial file behind.
       //noinspection ResultOfMethodCallIgnored
       tmp.delete();
       throw e;

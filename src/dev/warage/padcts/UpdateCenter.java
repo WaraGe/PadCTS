@@ -64,6 +64,17 @@ final class UpdateCenter {
 
   private static boolean downloadInFlight;
   private static DownloadCallback downloadCallback;
+  /**
+   * v1.1.6: one release check at a time, with the same callback handover as the download. A
+   * screen recreated while a manual check ran used to lose the busy state, the guard and the
+   * result (dialog / error) because the result was posted to the destroyed activity's callback.
+   */
+  private static final Object CHECK_LOCK = new Object();
+
+  private static boolean checkInFlight;
+  private static CheckCallback checkCallback;
+  /** True when the in-flight check came from a screen that showed the busy state (manual). */
+  private static boolean checkAdoptable;
 
   interface CheckCallback {
     /** Called on the main thread. {@code release} is null when the check failed. */
@@ -91,6 +102,26 @@ final class UpdateCenter {
     synchronized (DOWNLOAD_LOCK) {
       if (!downloadInFlight) return false;
       downloadCallback = cb;
+      return true;
+    }
+  }
+
+  /** True while a manual release check is running in this process (v1.1.6). */
+  static boolean isCheckInFlight() {
+    synchronized (CHECK_LOCK) {
+      return checkInFlight && checkAdoptable;
+    }
+  }
+
+  /**
+   * A recreated screen takes over the completion callback of the in-flight manual check
+   * (v1.1.6). Returns false when no adoptable check is running, so the caller leaves its busy
+   * state alone. A quiet automatic check keeps its original callback (it showed no busy state).
+   */
+  static boolean adoptCheck(CheckCallback cb) {
+    synchronized (CHECK_LOCK) {
+      if (!checkInFlight || !checkAdoptable) return false;
+      checkCallback = cb;
       return true;
     }
   }
@@ -197,19 +228,20 @@ final class UpdateCenter {
   /** True when a verified APK is waiting in cache/updates to be installed. */
   static String pendingApk(Context c) {
     String name = prefs(c).getString(KEY_PENDING_APK, "");
-    if (name.isEmpty() || !UpdateProvider.isSafeName(name)) return "";
-    File f = new File(UpdateProvider.updatesDir(c), name);
-    if (!f.isFile()) return "";
-    // Once the version is installed (or superseded), the cached APK is stale: forget it so the
-    // card does not keep offering an update that is already applied.
-    if (!AppUpdater.pendingStillUseful(name, currentVersion(c))) {
+    boolean safe = UpdateProvider.isSafeName(name);
+    boolean exists = safe && new File(UpdateProvider.updatesDir(c), name).isFile();
+    // v1.1.6: a recorded name whose file is gone (cache cleared, file deleted) or that is not a
+    // safe name is forgotten together with its SHA key — not only the stale installed version.
+    int state = AppUpdater.pendingState(name, safe, exists, currentVersion(c));
+    if (state == AppUpdater.PENDING_CLEAR) {
       prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
       return "";
     }
-    return name;
+    return state == AppUpdater.PENDING_USE ? name : "";
   }
 
   static String pendingSha(Context c) {
+    if (pendingApk(c).isEmpty()) return "";
     return prefs(c).getString(KEY_PENDING_SHA, "");
   }
 
@@ -218,49 +250,91 @@ final class UpdateCenter {
   /**
    * Checks GitHub's latest release on a background thread and posts {@link CheckCallback} to the
    * main thread. A failed automatic check (offline / 403) is recorded quietly and returns ok=false.
+   *
+   * <p>v1.1.6: only one check runs at a time; a caller arriving while one is in flight takes over
+   * the completion callback (same handover as {@link #adoptDownload}), so a recreated screen gets
+   * the result instead of the destroyed one. Any unchecked failure is reported as a failed check
+   * and always clears the in-flight state.
    */
   static void check(final Context c, final CheckCallback cb) {
+    startCheck(c, cb, true);
+  }
+
+  /**
+   * Silent automatic check (daily launch check): shows no busy state, so a recreated screen does
+   * not adopt it (v1.1.6). Shares the one-check-at-a-time slot with {@link #check}.
+   */
+  static void checkQuiet(final Context c, final CheckCallback cb) {
+    startCheck(c, cb, false);
+  }
+
+  private static void startCheck(final Context c, final CheckCallback cb, boolean adoptable) {
     final Context app = c.getApplicationContext();
+    synchronized (CHECK_LOCK) {
+      if (checkInFlight) {
+        checkCallback = cb;
+        checkAdoptable = adoptable;
+        return;
+      }
+      checkInFlight = true;
+      checkCallback = cb;
+      checkAdoptable = adoptable;
+    }
     NET.execute(
         new Runnable() {
           @Override
           public void run() {
-            final AppUpdater.CheckResult r = AppUpdater.fetchLatest();
-            final long now = System.currentTimeMillis();
-            if (!r.ok) {
-              prefs(app)
-                  .edit()
-                  .putLong(KEY_LAST_CHECK, now)
-                  .putBoolean(KEY_LAST_OK, false)
-                  .putString(KEY_LAST_ERROR, r.error)
-                  .apply();
-              MAIN.post(
-                  new Runnable() {
-                    @Override
-                    public void run() {
-                      if (cb != null) cb.onChecked(false, null, false, r.error);
-                    }
-                  });
-              return;
+            boolean ok = false;
+            AppUpdater.ReleaseInfo release = null;
+            boolean newer = false;
+            String error = null;
+            try {
+              final AppUpdater.CheckResult r = AppUpdater.fetchLatest();
+              final long now = System.currentTimeMillis();
+              if (!r.ok) {
+                error = r.error;
+                prefs(app)
+                    .edit()
+                    .putLong(KEY_LAST_CHECK, now)
+                    .putBoolean(KEY_LAST_OK, false)
+                    .putString(KEY_LAST_ERROR, r.error)
+                    .apply();
+              } else {
+                final String current = currentVersion(app);
+                newer = AppUpdater.isNewer(current, r.release.version);
+                ok = true;
+                release = r.release;
+                prefs(app)
+                    .edit()
+                    .putLong(KEY_LAST_CHECK, now)
+                    .putString(KEY_LATEST_VERSION, r.release.version)
+                    .putString(KEY_LATEST_NAME, r.release.name)
+                    .putString(KEY_LATEST_BODY, r.release.body)
+                    .putString(KEY_LATEST_URL, r.release.htmlUrl)
+                    .putBoolean(KEY_AVAILABLE, newer)
+                    .putBoolean(KEY_LAST_OK, true)
+                    .putString(KEY_LAST_ERROR, "")
+                    .apply();
+              }
+            } catch (Throwable t) {
+              error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             }
-            final String current = currentVersion(app);
-            final boolean newer = AppUpdater.isNewer(current, r.release.version);
-            prefs(app)
-                .edit()
-                .putLong(KEY_LAST_CHECK, now)
-                .putString(KEY_LATEST_VERSION, r.release.version)
-                .putString(KEY_LATEST_NAME, r.release.name)
-                .putString(KEY_LATEST_BODY, r.release.body)
-                .putString(KEY_LATEST_URL, r.release.htmlUrl)
-                .putBoolean(KEY_AVAILABLE, newer)
-                .putBoolean(KEY_LAST_OK, true)
-                .putString(KEY_LAST_ERROR, "")
-                .apply();
+            final CheckCallback target;
+            synchronized (CHECK_LOCK) {
+              checkInFlight = false;
+              checkAdoptable = false;
+              target = checkCallback;
+              checkCallback = null;
+            }
+            final boolean fOk = ok;
+            final AppUpdater.ReleaseInfo fRelease = release;
+            final boolean fNewer = newer;
+            final String fError = error;
             MAIN.post(
                 new Runnable() {
                   @Override
                   public void run() {
-                    if (cb != null) cb.onChecked(true, r.release, newer, null);
+                    if (target != null) target.onChecked(fOk, fRelease, fNewer, fError);
                   }
                 });
           }
@@ -287,54 +361,74 @@ final class UpdateCenter {
         new Runnable() {
           @Override
           public void run() {
-            final AppUpdater.Asset apk = AppUpdater.pickApkAsset(release, version);
-            if (apk == null || apk.url.isEmpty()) {
-              deliver(cb, false, null, null, "update_download_failed", "APK asset not found");
-              return;
-            }
-            final byte[] bytes = AppUpdater.downloadBytes(apk.url);
-            if (bytes == null || bytes.length == 0) {
-              deliver(cb, false, null, null, "update_download_failed", "download failed");
-              return;
-            }
-            // v1.1.2: use both SHA-256 sources. The API digest and the release's .sha256 asset
-            // are independent; when both exist they must agree before anything is installed
-            // (parity with PadFont v1.1.1). The fallback path has no API digest, so the .sha256
-            // asset is its only source.
-            String apiDigest = AppUpdater.expectedSha(apk, null);
-            String shaFileText = null;
-            AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
-            if (shaAsset != null && !shaAsset.url.isEmpty()) {
-              byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
-              if (shaBytes != null) {
-                shaFileText = new String(shaBytes, java.nio.charset.Charset.forName("UTF-8"));
-              }
-            }
-            String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
-            if (expected == null) {
-              deliver(cb, false, null, null, "update_sha_failed", "no usable SHA-256 (missing or sources disagree)");
-              return;
-            }
-            if (!AppUpdater.verifySha256(bytes, expected)) {
-              deliver(cb, false, null, null, "update_sha_failed", "SHA-256 mismatch");
-              return;
-            }
-            final String fileName = AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
+            // v1.1.6: the whole task is wrapped so EVERY exit path — including an unchecked
+            // failure in asset selection, the SHA downloads or the store step — goes through
+            // deliver() once. Before, a Throwable outside the inner try never called back and
+            // left downloadInFlight=true forever (a recreated screen showed "downloading…" and
+            // every button stayed disabled until the app was restarted).
+            boolean ok = false;
+            String outFile = null;
+            String sha = null;
+            String reasonKey = null;
+            String detail = null;
             try {
-              // v1.1.4: atomic commit (tmp .part -> rename -> then drop older downloads). A
-              // failed write keeps the previously verified pending APK that the install
-              // screen may still be using, and leaves no partial file behind.
-              AppUpdater.storeVerifiedApk(UpdateProvider.updatesDir(app), fileName, bytes);
-              prefs(app)
-                  .edit()
-                  .putString(KEY_PENDING_APK, fileName)
-                  .putString(KEY_PENDING_SHA, expected)
-                  .apply();
-              deliver(cb, true, fileName, expected, null, null);
-            } catch (Exception e) {
-              String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-              deliver(cb, false, null, null, "update_download_failed", msg);
+              final AppUpdater.Asset apk = AppUpdater.pickApkAsset(release, version);
+              if (apk == null || apk.url.isEmpty()) {
+                reasonKey = "update_download_failed";
+                detail = "APK asset not found";
+              } else {
+                final byte[] bytes = AppUpdater.downloadBytes(apk.url);
+                if (bytes == null || bytes.length == 0) {
+                  reasonKey = "update_download_failed";
+                  detail = "download failed";
+                } else {
+                  // v1.1.2: use both SHA-256 sources. The API digest and the release's .sha256
+                  // asset are independent; when both exist they must agree before anything is
+                  // installed (parity with PadFont v1.1.1). The fallback path has no API digest,
+                  // so the .sha256 asset is its only source.
+                  String apiDigest = AppUpdater.expectedSha(apk, null);
+                  String shaFileText = null;
+                  AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
+                  if (shaAsset != null && !shaAsset.url.isEmpty()) {
+                    byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
+                    if (shaBytes != null) {
+                      shaFileText =
+                          new String(shaBytes, java.nio.charset.Charset.forName("UTF-8"));
+                    }
+                  }
+                  String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
+                  if (expected == null) {
+                    reasonKey = "update_sha_failed";
+                    detail = "no usable SHA-256 (missing or sources disagree)";
+                  } else if (!AppUpdater.verifySha256(bytes, expected)) {
+                    reasonKey = "update_sha_failed";
+                    detail = "SHA-256 mismatch";
+                  } else {
+                    final String fileName =
+                        AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
+                    // v1.1.4: atomic commit (tmp .part -> rename -> then drop older downloads).
+                    // A failed write keeps the previously verified pending APK that the install
+                    // screen may still be using, and leaves no partial file behind.
+                    AppUpdater.storeVerifiedApk(UpdateProvider.updatesDir(app), fileName, bytes);
+                    prefs(app)
+                        .edit()
+                        .putString(KEY_PENDING_APK, fileName)
+                        .putString(KEY_PENDING_SHA, expected)
+                        .apply();
+                    ok = true;
+                    outFile = fileName;
+                    sha = expected;
+                  }
+                }
+              }
+            } catch (Throwable t) {
+              ok = false;
+              outFile = null;
+              sha = null;
+              reasonKey = "update_download_failed";
+              detail = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             }
+            deliver(cb, ok, outFile, sha, reasonKey, detail);
           }
         });
   }
@@ -488,14 +582,19 @@ final class UpdateCenter {
       i.addFlags(
           Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
       // v1.1.2: the same URI in ClipData keeps the read grant with OEM installers that copy the
-      // clip (parity with PadFont v1.1.1), and a missing installer is reported instead of
-      // silently doing nothing.
+      // clip.
       i.setClipData(ClipData.newRawUri("apk", uri));
-      if (i.resolveActivity(c.getPackageManager()) == null) return false;
+      // v1.1.6: start the install screen directly and catch ActivityNotFoundException. Since
+      // Android 11 (targetSdk 35 here) Intent.resolveActivity() is filtered by package
+      // visibility, so it can return null for the system installer even though startActivity()
+      // opens it fine (Android's own guidance: invoke the intent and handle the exception). The
+      // old resolveActivity gate could refuse a working install with "no installer".
       c.startActivity(i);
       // Keep the pending entry (and the verified file) so the Settings card can reopen the
       // install screen if the user backs out of it.
       return true;
+    } catch (android.content.ActivityNotFoundException e) {
+      return false;
     } catch (RuntimeException e) {
       return false;
     }

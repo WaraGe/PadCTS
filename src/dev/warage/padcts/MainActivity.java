@@ -180,6 +180,14 @@ public final class MainActivity extends Activity {
       updateBusy = true;
       updateBusyText = Lang.t("update_downloading");
       UpdateCenter.adoptDownload(this::handleUpdateDownloadResult);
+    } else if (UpdateCenter.isCheckInFlight()) {
+      // v1.1.6: a manual/auto release check was running when this screen was recreated. Keep
+      // the busy state and the guard, and take the result over so the dialog or error is shown
+      // here instead of on the destroyed activity.
+      updateChecking = true;
+      updateBusy = true;
+      updateBusyText = Lang.t("update_checking");
+      UpdateCenter.adoptCheck(this::handleAdoptedCheckResult);
     }
     applyRecentsHide(false);
     render();
@@ -1552,7 +1560,8 @@ public final class MainActivity extends Activity {
   private void maybeAutoUpdateCheck() {
     if (updateBusy || updateChecking) return;
     if (!UpdateCenter.shouldAutoCheck(this)) return;
-    UpdateCenter.check(
+    // v1.1.6: checkQuiet — a silent check shows no busy row, so a recreated screen does not adopt it.
+    UpdateCenter.checkQuiet(
         this,
         (ok, release, newer, error) -> {
           if (!alive()) return;
@@ -1714,6 +1723,31 @@ public final class MainActivity extends Activity {
       w.setLayout(Math.max(1, width), WindowManager.LayoutParams.WRAP_CONTENT);
     }
     dialog.show();
+  }
+
+  /**
+   * Result of an in-flight release check that was adopted after a screen recreation (v1.1.6).
+   * Same outcome as the manual [업데이트 확인] callback: clear the busy row, say why it failed,
+   * open the update dialog when a newer release exists, or report that the app is up to date.
+   */
+  private void handleAdoptedCheckResult(
+      boolean ok, AppUpdater.ReleaseInfo release, boolean newer, String error) {
+    if (!alive()) return;
+    updateChecking = false;
+    updateBusy = false;
+    updateBusyText = "";
+    if (!ok) {
+      updateNotice = Lang.f("update_failed", error == null ? "" : error);
+      updateNoticeError = true;
+      render();
+    } else if (newer && release != null) {
+      render();
+      showUpdateDialog(release);
+    } else {
+      updateNotice = Lang.f("update_up_to_date", "v" + UpdateCenter.currentVersion(this));
+      updateNoticeError = false;
+      render();
+    }
   }
 
   /** Downloads + SHA-256 verification on a background thread, then opens the install screen. */
