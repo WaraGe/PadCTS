@@ -117,6 +117,7 @@ public final class PadCtsTest {
     eighthRound();
     ninthRound();
     tenthRound();
+    eleventhRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2024,15 +2025,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.1/41 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.2/42 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.1\"")
-            && manifest.contains("android:versionCode=\"41\""));
+            && manifest.contains("android:versionName=\"1.2.2\"")
+            && manifest.contains("android:versionCode=\"42\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2364,8 +2365,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.1", manifest.contains("android:versionName=\"1.2.1\""));
-    ok("manifest versionCode 41", manifest.contains("android:versionCode=\"41\""));
+    ok("manifest versionName 1.2.2", manifest.contains("android:versionName=\"1.2.2\""));
+    ok("manifest versionCode 42", manifest.contains("android:versionCode=\"42\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2985,9 +2986,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.1",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.2",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.1\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.2\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3424,10 +3425,11 @@ public final class PadCtsTest {
         m.contains("WatcherService.reconnecting()") && m.contains("WatcherService.nextRetryInSeconds()")
             && m.contains("WatcherService.reasonText(this)")
             && m.contains("\"watch_reconnecting_body\""));
-    ok("UI ticks the reconnect countdown every second while reconnecting (v1.1.3)",
+    ok("UI ticks the reconnect countdown every second while reconnecting (v1.1.3; visible-only in v1.2.2)",
         m.contains("RECONNECT_TICK_MS = 1000L") && m.contains("reconnectCalloutText()")
             && m.contains("reconnectBody = Views.calloutBody(box);")
-            && m.contains("body.setText(reconnectCalloutText());")
+            && m.contains("String text = reconnectCalloutText();")
+            && m.contains("if (!text.contentEquals(body.getText())) body.setText(text);")
             && m.contains("main.postDelayed(this, RECONNECT_TICK_MS);")
             && m.contains("reconnectBody = null;") && m.contains("main.removeCallbacks(reconnectTick);")
             && fileContains("src/dev/warage/padcts/Views.java", "static TextView calloutBody(LinearLayout box)"));
@@ -4544,22 +4546,26 @@ public final class PadCtsTest {
         !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
             .contains("import android."));
 
-    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.1 current) ----
+    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.2 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.1 / versionCode 41",
-        manifest.contains("android:versionName=\"1.2.1\"")
-            && manifest.contains("android:versionCode=\"41\""));
-    ok("CHANGELOG.md records v1.2.1 above v1.2 and keeps the v1.2 / v1.1.8 records",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.2.1)")
+    ok("manifest is v1.2.2 / versionCode 42",
+        manifest.contains("android:versionName=\"1.2.2\"")
+            && manifest.contains("android:versionCode=\"42\""));
+    ok("CHANGELOG.md records v1.2.2 above v1.2.1 and keeps the v1.2 / v1.1.8 records",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.2)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.1)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
-            && fileContains("CHANGELOG.md", "versionCode=\"41\""));
-    ok("docs/releases/v1.2.1.md exists with the APK and version notes (v1.2 / v1.1.8 kept)",
-        fileSize("docs/releases/v1.2.1.md") > 500
-            && fileContains("docs/releases/v1.2.1.md", "PadCTS v1.2.1")
+            && fileContains("CHANGELOG.md", "versionCode=\"42\""));
+    ok("docs/releases/v1.2.2.md exists with the APK and version notes (v1.2.1 / v1.2 / v1.1.8 kept)",
+        fileSize("docs/releases/v1.2.2.md") > 500
+            && fileContains("docs/releases/v1.2.2.md", "PadCTS v1.2.2")
+            && fileContains("docs/releases/v1.2.2.md", "PadCTS-1.2.2.apk")
+            && fileContains("docs/releases/v1.2.2.md", "versionCode `42`")
+            && fileContains("docs/releases/v1.2.2.md", "versionName `1.2.2`")
+            && fileSize("docs/releases/v1.2.1.md") > 500
             && fileContains("docs/releases/v1.2.1.md", "PadCTS-1.2.1.apk")
             && fileContains("docs/releases/v1.2.1.md", "versionCode `41`")
-            && fileContains("docs/releases/v1.2.1.md", "versionName `1.2.1`")
             && fileSize("docs/releases/v1.2.md") > 500
             && fileContains("docs/releases/v1.2.md", "PadCTS v1.2")
             && fileContains("docs/releases/v1.2.md", "PadCTS-1.2.apk")
@@ -4573,14 +4579,15 @@ public final class PadCtsTest {
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      if (!fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+      if (!fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.2.1 and keep the v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
-    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2 and v1.2.1",
+    eq("all six READMEs carry v1.2.2 and keep the v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
+    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1 and v1.2.2",
         fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
             && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2`(40,")
-            && fileContains("GUIDE-v1.0.md", "**`v1.2.1`(41,"));
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.1`(41,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.2`(42,"));
   }
 
   // ---------------------------------------------------------------- 16. 9th round (v1.2)
@@ -4627,18 +4634,20 @@ public final class PadCtsTest {
         GlassOpacity.DEFAULT_CARD, GlassOpacity.cardFromStored(null));
     eq("card transparency: invalid stored falls back to card default",
         GlassOpacity.DEFAULT_CARD, GlassOpacity.cardFromStored("oops"));
-    eq("dialog transparency follows the card slider capped at DIALOG_MAX",
-        GlassOpacity.DIALOG_MAX, GlassOpacity.dialogPercent(100));
-    ok("dialog transparency keeps low card values and clamps negatives",
-        GlassOpacity.dialogPercent(20) == 20 && GlassOpacity.dialogPercent(-7) == 0);
+    eq("v1.2.2: dialog transparency is fixed opaque (ignores the card slider at 100 %)",
+        GlassOpacity.DIALOG_PERCENT, GlassOpacity.dialogPercent(100));
+    ok("v1.2.2: dialog transparency is constant for low, zero and negative card values",
+        GlassOpacity.dialogPercent(20) == GlassOpacity.DIALOG_PERCENT
+            && GlassOpacity.dialogPercent(0) == GlassOpacity.DIALOG_PERCENT
+            && GlassOpacity.dialogPercent(-7) == GlassOpacity.DIALOG_PERCENT);
     ok("glass opacity 0 % is fully opaque (255) for every style",
         GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 0) == 255
             && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CAPSULE, 0) == 255
             && GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, 0) == 255);
-    ok("glass opacity 100 % is truly clear: card 0, capsule 0, dialog floor 100",
+    ok("v1.2.2: 100 % is truly clear for card/capsule (0) while a dialog stays opaque (255)",
         GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 100) == 0
             && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CAPSULE, 100) == 0
-            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, 100) == 100);
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, 100) == 255);
     boolean monotonic = true;
     for (int s = 0; s <= 2; s++) {
       for (int p = 1; p <= 100; p++) {
@@ -4658,10 +4667,10 @@ public final class PadCtsTest {
         Math.abs(GlassOpacity.backdropAlpha(0) - 1.0f) < 1e-6
             && Math.abs(GlassOpacity.backdropAlpha(50) - 0.5f) < 1e-6
             && Math.abs(GlassOpacity.backdropAlpha(100)) < 1e-6);
-    ok("indicator fill scale 1.0 -> 0.725 -> 0.45 (clear pill at 100 %)",
+    ok("indicator fill scale 1.0 -> 0.875 -> 0.75 (pill stays legible on a 100 % clear dock)",
         Math.abs(GlassOpacity.indicatorFillScale(0) - 1.0) < 1e-9
-            && Math.abs(GlassOpacity.indicatorFillScale(50) - 0.725) < 1e-9
-            && Math.abs(GlassOpacity.indicatorFillScale(100) - 0.45) < 1e-9);
+            && Math.abs(GlassOpacity.indicatorFillScale(50) - 0.875) < 1e-9
+            && Math.abs(GlassOpacity.indicatorFillScale(100) - 0.75) < 1e-9);
     eq("glass opacity label", "45%", GlassOpacity.label(45));
     eq("glass opacity label clamps", "100%", GlassOpacity.label(250));
 
@@ -4802,10 +4811,10 @@ public final class PadCtsTest {
         glassSrc.contains("GlassOpacity.dockFromStored(")
             && glassSrc.contains("GlassOpacity.cardFromStored(")
             && glassSrc.contains("GlassOpacity.fillAlpha(style, percent)")
-            && glassSrc.contains("GlassOpacity.highlightScale(percent)")
+            && glassSrc.contains("GlassOpacity.highlightScale(style, percent)")
             && glassSrc.contains("public static void previewDockTransparency(int percent)")
             && glassSrc.contains("public static void previewCardTransparency(int percent)")
-            && glassSrc.contains("d.isCapsule() != dockChannel")
+            && glassSrc.contains("GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
             && glassSrc.contains("WeakReference<LiquidGlassDrawable>"));
     ok("v1.2 spacing: bottom dock margin 14 dp, page bottom 136 dp, footer margins, wider card padding",
         viewsSrc.contains("PAGE_BOTTOM_DP = 136")
@@ -4939,20 +4948,23 @@ public final class PadCtsTest {
         clipAt > 0 && restoreAt > clipAt && ringDrawAt > clipAt && ringDrawAt < restoreAt
             && contactDrawAt > clipAt && contactDrawAt < restoreAt && fillDrawAt > restoreAt
             && glassSrc.contains("glassPath.addRoundRect(glass, radius, radius, Path.Direction.CW);"));
-    ok("v1.2.1: 100 % floors are 0 for card/dock and 100 for dialog; sheen/bounce skipped at full clarity",
-        opacitySrc.contains("FLOOR_ALPHA = {0, 0, 100}")
-            && glassSrc.contains("if (GlassOpacity.highlightScale(percent) > 0.001) {")
-            && glassSrc.contains("GlassOpacity.highlightScale(percent)"));
+    ok("v1.2.2: 100 % floors are 0 for card/dock and 255 for dialog; sheen/bounce skipped at full clarity",
+        opacitySrc.contains("FLOOR_ALPHA = {0, 0, 255}")
+            && glassSrc.contains("if (GlassOpacity.highlightScale(style, percent) > 0.001) {")
+            && glassSrc.contains("GlassOpacity.highlightScale(style, percent)"));
     ok("v1.2.1: light-mode glass border is strengthened so the edge reads over the pale ambient",
         glassSrc.contains("borderMid = 0x475C7088") && glassSrc.contains("borderBottom = 0x8A708A9E"));
 
-    // ---- 17b. Dock backdrop blur follows dock transparency and disappears at 100 % ----
-    ok("v1.2.1: dock backdrop blur = 12dp × backdropAlpha(dockPercent), skipped at 100 %",
+    // ---- 17b. Dock backdrop blur follows dock transparency, 100 % = none, dirty-only v1.2.2 ----
+    ok("v1.2.1/v1.2.2: dock backdrop blur = 12dp × backdropAlpha(dockPercent), skipped at 100 %, dirty-only",
         dockSrc.contains("GlassOpacity.backdropAlpha(dockPercent)")
             && dockSrc.contains("if (dockPercent >= GlassOpacity.MAX) return;")
             && dockSrc.contains("node.setRenderEffect(null)")
             && dockSrc.contains("static void previewTransparency(int percent)")
-            && dockSrc.contains("if (dock.getChildCount() >= 2) dock.getChildAt(0).invalidate();"));
+            && dockSrc.contains("boolean dirty = true;")
+            && dockSrc.contains("void markDirty()")
+            && dockSrc.contains("if (dirty) {")
+            && dockSrc.contains("capturing = true;"));
 
     // ---- 17c. Two independent channels: stored keys, dialog cap, preview routing ----
     ok("v1.2.1: dock and card prefs are stored/read separately (legacy glass_pct belongs to dock only)",
@@ -4963,13 +4975,15 @@ public final class PadCtsTest {
             && glassSrc.contains(".putInt(GlassOpacity.KEY_DOCK, GlassOpacity.clamp(percent))")
             && glassSrc.contains(".putInt(GlassOpacity.KEY_CARD, GlassOpacity.clamp(percent))")
             && glassSrc.contains(".remove(GlassOpacity.LEGACY_KEY)")
-            && glassSrc.contains("GlassOpacity.dialogPercent(currentCardPercent(c))"));
-    ok("v1.2.1: previewDockTransparency only updates capsules; previewCardTransparency only card/dialog",
+            && glassSrc.contains("GlassOpacity.DIALOG_PERCENT")
+            && !glassSrc.contains("GlassOpacity.dialogPercent(currentCardPercent(c))"));
+    ok("v1.2.2: previewDockTransparency only updates capsules; previewCardTransparency only cards; dialogs never",
         glassSrc.contains("public static void previewDockTransparency(int percent)")
             && glassSrc.contains("public static void previewCardTransparency(int percent)")
-            && glassSrc.contains("if (d == null || d.isCapsule() != dockChannel) continue;")
-            && glassSrc.contains("d.applyPercent(effective);")
-            && glassSrc.contains("d.style == STYLE_DIALOG ? GlassOpacity.dialogPercent(pct) : pct"));
+            && glassSrc.contains("!GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
+            && glassSrc.contains("d.applyPercent(pct);")
+            && glassSrc.contains("if (!GlassOpacity.followsSlider(style)) return;")
+            && !glassSrc.contains("d.style == STYLE_DIALOG ?"));
     ok("v1.2.1: MainActivity wires two sliders, each saving and previewing only its own channel",
         countOf(mainSrc, "addGlassSlider(") >= 3
             && countOf(mainSrc, "Views.styleGlassSlider(this, bar, saved, GlassOpacity.MAX);") == 1
@@ -4999,7 +5013,10 @@ public final class PadCtsTest {
             && viewsSrc.contains("static final class SliderTrack extends Drawable")
             && viewsSrc.contains("bar.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));")
             && viewsSrc.contains("bar.setMinimumHeight(dp(c, 54));")
-            && viewsSrc.contains("height = Math.max(2, dp(c, 8));"));
+            && viewsSrc.contains("height = Math.max(2, dp(c, GLASS_TRACK_DP));") 
+            && viewsSrc.contains("GLASS_THUMB_DP = 26")
+            && viewsSrc.contains("GLASS_TRACK_DP = 8")
+            && viewsSrc.contains("bar.setThumbOffset(dp(c, GLASS_THUMB_DP / 2));"));
     ok("v1.2.1: slider second line has a dedicated live % badge pill beside the label",
         mainSrc.contains("value.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));")
             && mainSrc.contains("value.setSingleLine(true);")
@@ -5020,14 +5037,18 @@ public final class PadCtsTest {
             && viewsSrc.contains("name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text));")
             && !viewsSrc.contains("selected ? color(c, R.color.op_primary_container) : 0x00000000"));
 
-    // ---- 17f. Ambient gradient + orbs behind the clear glass ----
+    // ---- 17f. Neutral background behind the clear glass (v1.2.2: no coloured gradient or orbs) ----
     int ambientDrawAt = ambientSrc.indexOf("public void draw(Canvas canvas)");
     int ambientDrawEnd = ambientDrawAt >= 0 ? ambientSrc.indexOf("@Override\n  public void setAlpha", ambientDrawAt) : -1;
-    ok("v1.2.1: AmbientBackground draws a base LinearGradient + 3 RadialGradient orbs with no draw allocations",
+    ok("v1.2.2: AmbientBackground is a clean neutral gradient — no RadialGradient, no orbs, no draw allocations",
         ambientSrc.contains("final class AmbientBackground extends Drawable")
             && ambientSrc.contains("new LinearGradient(")
-            && ambientSrc.indexOf("new RadialGradient(") > 0
-            && ambientSrc.contains("orbPaints")
+            && !ambientSrc.contains("RadialGradient")
+            && !ambientSrc.contains("orbPaints")
+            && ambientSrc.contains("LIGHT_TOP = 0xFFF7F8FA")
+            && ambientSrc.contains("LIGHT_BOTTOM = 0xFFF5F6F8")
+            && ambientSrc.contains("DARK_TOP = 0xFF101216")
+            && ambientSrc.contains("DARK_BOTTOM = 0xFF0C0E12")
             && ambientDrawAt > 0 && ambientDrawEnd > ambientDrawAt
             && !ambientSrc.substring(ambientDrawAt, ambientDrawEnd).contains("new "));
     ok("v1.2.1: frame paints AmbientBackground in onCreate and render; ScrollView is transparent",
@@ -5047,18 +5068,278 @@ public final class PadCtsTest {
     }
     eq("v1.2.1: dock/card labels are localized (not Korean copy-paste) in the other 5 languages", 0, localizedMissing);
 
-    // ---- 17h. Version: v1.2.1 / 41 / UA ----
+    // ---- 17h. Version: v1.2.2 / 42 / UA ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("v1.2.1: manifest versionName 1.2.1 / versionCode 41 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.1\"")
-            && manifest.contains("android:versionCode=\"41\"")
+    ok("v1.2.2: manifest versionName 1.2.2 / versionCode 42 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.2\"")
+            && manifest.contains("android:versionCode=\"42\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS"));
-    ok("v1.2.1: AppUpdater UA is PadCTS/1.2.1 and compares 1.2.1 newer than 1.2",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.1")
-            && AppUpdater.isNewer("1.2", "1.2.1")
-            && !AppUpdater.isNewer("1.2.1", "1.2")
-            && !AppUpdater.isNewer("1.2.1", "1.2.1"));
+    ok("v1.2.2: AppUpdater UA is PadCTS/1.2.2 and compares 1.2.2 newer than 1.2.1",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.2")
+            && AppUpdater.isNewer("1.2.1", "1.2.2")
+            && !AppUpdater.isNewer("1.2.2", "1.2.1")
+            && !AppUpdater.isNewer("1.2.2", "1.2.2"));
+  }
+
+
+  // ---------------------------------------------------------------- 18. 11th round (v1.2.2)
+
+  /**
+   * v1.2.2: every pop-up/dialog is excluded from both transparency sliders (always opaque with a
+   * fixed subtle gloss), the background is a clean neutral white/dark with no coloured gradient or
+   * orbs, the light/dark × 6-language UI detail audit fixes (choice-cell contrast, slider thumb
+   * offset, full-width language Auto cell, BACKGROUND shortcut group, footer/dock clearance) hold,
+   * and the dock backdrop + reconnect countdown do no work while idle (battery).
+   */
+  private static void eleventhRound() throws Exception {
+    System.out.println("[18] v1.2.2: opaque pop-ups excluded from sliders, neutral background, UI audit, idle battery fixes");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    String glassSrc = read("src/dev/warage/padcts/LiquidGlassDrawable.java");
+    String opacitySrc = read("src/dev/warage/padcts/GlassOpacity.java");
+    String dockSrc = read("src/dev/warage/padcts/GlassDock.java");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String ambientSrc = read("src/dev/warage/padcts/AmbientBackground.java");
+    String lightColors = read("res/values/colors.xml");
+    String nightColors = read("res/values-night/colors.xml");
+
+    // ---- 18a. Pop-ups / dialogs are completely excluded from both transparency sliders ----
+    eq("v1.2.2: DIALOG_PERCENT is 0 (fully opaque)", 0, GlassOpacity.DIALOG_PERCENT);
+    int dialogPctWrong = 0;
+    for (int card : new int[] {0, 20, 50, 75, 100}) {
+      if (GlassOpacity.dialogPercent(card) != GlassOpacity.DIALOG_PERCENT) dialogPctWrong++;
+    }
+    eq("v1.2.2: dialogPercent ignores the card slider at every value", 0, dialogPctWrong);
+    boolean dialogOpaque = true, dialogGlossFixed = true, dialogNeverFollows = true;
+    for (int p = 0; p <= 100; p++) {
+      if (GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, p) != 255) dialogOpaque = false;
+      if (Math.abs(GlassOpacity.highlightScale(GlassOpacity.STYLE_DIALOG, p) - GlassOpacity.DIALOG_GLOSS) > 1e-9) {
+        dialogGlossFixed = false;
+      }
+      if (GlassOpacity.followsSlider(GlassOpacity.STYLE_DIALOG)) dialogNeverFollows = false;
+    }
+    ok("v1.2.2: STYLE_DIALOG fill alpha is 255 at every 0–100 % value (light/dark opaque solid)", dialogOpaque);
+    ok("v1.2.2: STYLE_DIALOG gloss is a fixed DIALOG_GLOSS at every value (subtle gloss, never faded)",
+        dialogGlossFixed && Math.abs(GlassOpacity.DIALOG_GLOSS - 0.30) < 1e-9);
+    ok("v1.2.2: STYLE_DIALOG never follows a slider, while card and capsule styles do",
+        dialogNeverFollows && GlassOpacity.followsSlider(GlassOpacity.STYLE_CARD)
+            && GlassOpacity.followsSlider(GlassOpacity.STYLE_CAPSULE));
+    ok("v1.2.2: previewDockTransparency / previewCardTransparency target no dialog in either channel",
+        !GlassOpacity.previewTargets(false, GlassOpacity.STYLE_DIALOG, true)
+            && !GlassOpacity.previewTargets(false, GlassOpacity.STYLE_DIALOG, false)
+            && GlassOpacity.previewTargets(true, GlassOpacity.STYLE_CAPSULE, true)
+            && !GlassOpacity.previewTargets(true, GlassOpacity.STYLE_CAPSULE, false)
+            && GlassOpacity.previewTargets(false, GlassOpacity.STYLE_CARD, false)
+            && !GlassOpacity.previewTargets(false, GlassOpacity.STYLE_CARD, true));
+    ok("v1.2.2: highlightScale(style, percent) keeps dialog gloss fixed while card/dock follow percent",
+        Math.abs(GlassOpacity.highlightScale(GlassOpacity.STYLE_CARD, 100)) < 1e-9
+            && Math.abs(GlassOpacity.highlightScale(GlassOpacity.STYLE_CAPSULE, 50) - 0.5) < 1e-9
+            && Math.abs(GlassOpacity.highlightScale(GlassOpacity.STYLE_DIALOG, 100) - GlassOpacity.DIALOG_GLOSS) < 1e-9);
+    ok("v1.2.2: dialog drawable uses DIALOG_PERCENT and can never be repainted transparent by a preview",
+        glassSrc.contains("STYLE_DIALOG, density(c), GlassOpacity.DIALOG_PERCENT")
+            && glassSrc.contains("if (!GlassOpacity.followsSlider(style)) return;")
+            && glassSrc.contains("!GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
+            && !glassSrc.contains("STYLE_DIALOG ?")
+            && !glassSrc.contains("dialogPercent(currentCardPercent(c))"));
+    ok("v1.2.2: every modal dialog uses showGlassDialog's opaque STYLE_DIALOG surface (no other Dialog/AlertDialog/PopupWindow)",
+        countOf(mainSrc, "new Dialog(") == 1
+            && mainSrc.contains("box.setBackground(LiquidGlassDrawable.dialog(this));")
+            && mainSrc.contains("showUpdateDialog(release)")
+            && mainSrc.contains("showInstallPermissionDialog()")
+            && mainSrc.contains("showSignerMismatchDialog()")
+            && !mainSrc.contains("AlertDialog")
+            && !mainSrc.contains("PopupWindow")
+            && !mainSrc.contains("ProgressDialog"));
+
+    // ---- 18b. Clean neutral background: no coloured gradient, no orbs (v1.2.2 direction fix) ----
+    ok("v1.2.2: AmbientBackground is a 2-stop neutral gradient — no RadialGradient, no orb paints/colours",
+        !ambientSrc.contains("RadialGradient")
+            && !ambientSrc.contains("orbPaints")
+            && !ambientSrc.contains("orbColors")
+            && !ambientSrc.contains("orbSpec")
+            && ambientSrc.contains("new int[] {topColor, bottomColor}")
+            && ambientSrc.contains("LIGHT_TOP = 0xFFF7F8FA")
+            && ambientSrc.contains("LIGHT_BOTTOM = 0xFFF5F6F8")
+            && ambientSrc.contains("DARK_TOP = 0xFF101216")
+            && ambientSrc.contains("DARK_BOTTOM = 0xFF0C0E12")
+            && ambientSrc.contains("canvas.drawRect(0f, 0f, width, height, basePaint)"));
+    int[] bgColors = {0xFFF7F8FA, 0xFFF5F6F8, 0xFF101216, 0xFF0C0E12};
+    boolean pureNeutral = true;
+    for (int c : bgColors) {
+      int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+      if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) > 8) pureNeutral = false;
+    }
+    ok("v1.2.2: light background is clean neutral white/off-white (#F5–F7) and dark is deep neutral (#0C–#10)",
+        pureNeutral && ((0xFFF7F8FA >> 16) & 255) >= 0xF4 && ((0xFF0C0E12 >> 16) & 255) <= 0x12);
+
+    // ---- 18c. Light/dark contrast audit with the new neutral background ----
+    int lBg = 0xFFF5F6F8;
+    int dBg = 0xFF0C0E12;
+    int lStroke = colorOf(lightColors, "op_choice_stroke");
+    int dStroke = colorOf(nightColors, "op_choice_stroke");
+    int lTrack = colorOf(lightColors, "op_slider_track");
+    int dTrack = colorOf(nightColors, "op_slider_track");
+    int lPrimary = colorOf(lightColors, "op_primary");
+    int dPrimary = colorOf(nightColors, "op_primary");
+    int lPrimaryBg = colorOf(lightColors, "op_primary_container");
+    int dPrimaryBg = colorOf(nightColors, "op_primary_container");
+    int lSurface = colorOf(lightColors, "op_surface");
+    int dSurface = colorOf(nightColors, "op_surface");
+    ok("v1.2.2: unselected choice-cell border contrast ≥ 3:1 on both neutral backgrounds (light "
+            + String.format(java.util.Locale.ROOT, "%.2f", contrast(lStroke, lBg)) + " / dark "
+            + String.format(java.util.Locale.ROOT, "%.2f", contrast(dStroke, dBg)) + ")",
+        contrast(lStroke, lBg) >= 3.0 && contrast(dStroke, dBg) >= 3.0);
+    ok("v1.2.2: selected cell border and check badge contrast ≥ 4.5:1 (light/dark)",
+        contrast(lPrimary, lPrimaryBg) >= 4.5 && contrast(dPrimary, dPrimaryBg) >= 4.5
+            && contrast(lPrimary, lSurface) >= 4.5 && contrast(dPrimary, dSurface) >= 4.5);
+    ok("v1.2.2: primary/secondary/muted card text all pass ≥ 4.5:1 on the neutral background (light & dark)",
+        contrast(colorOf(lightColors, "op_text"), lBg) >= 4.5
+            && contrast(colorOf(lightColors, "op_text_secondary"), lBg) >= 4.5
+            && contrast(colorOf(lightColors, "op_text_muted"), lBg) >= 4.5
+            && contrast(colorOf(nightColors, "op_text"), dBg) >= 4.5
+            && contrast(colorOf(nightColors, "op_text_secondary"), dBg) >= 4.5
+            && contrast(colorOf(nightColors, "op_text_muted"), dBg) >= 4.5);
+    ok("v1.2.2: slider track is visible in both themes (light "
+            + String.format(java.util.Locale.ROOT, "%.2f", contrast(lTrack, lBg)) + " / dark "
+            + String.format(java.util.Locale.ROOT, "%.2f", contrast(dTrack, dBg)) + ")",
+        contrast(lTrack, lBg) >= 2.2 && contrast(dTrack, dBg) >= 2.2);
+    ok("v1.2.2: selected-tab pill tint + crisp border stay visible at 100 % dock transparency",
+        glassSrc.contains("indicatorFill = 0x4D8AB4F8") && glassSrc.contains("indicatorFill = 0x4D1B5FA8")
+            && glassSrc.contains("indicatorBorder = 0x998AB4F8") && glassSrc.contains("indicatorBorder = 0xAA1B5FA8")
+            && Math.abs(GlassOpacity.indicatorFillScale(100) - 0.75) < 1e-9);
+
+    // ---- 18d. 6-language UI detail budgets (360 dp ~ wide) ----
+    double maxAutoLabel = 0;
+    String maxAutoKey = "";
+    for (String code : codes) {
+      double w = estWidthDp(Lang.t(code, "lang_auto"), 15f);
+      if (w > maxAutoLabel) { maxAutoLabel = w; maxAutoKey = code; }
+    }
+    ok("v1.2.2: full-width Auto cell fits every language on one line at 600 dp and wraps ≤ 2 lines at 360 dp (max "
+            + maxAutoKey + " " + Math.round(maxAutoLabel) + "dp; 600dp budget "
+            + Math.round(NarrowLayout.autoCellTextWidthDp(600)) + "dp)",
+        maxAutoLabel <= NarrowLayout.autoCellTextWidthDp(600)
+            && maxAutoLabel <= 2 * NarrowLayout.autoCellTextWidthDp(360));
+    int langStart = mainSrc.indexOf("private void buildLanguageCard(LinearLayout page)");
+    int langEnd = mainSrc.indexOf("private void onLanguageChoice", langStart);
+    String langBlock = langStart >= 0 && langEnd > langStart ? mainSrc.substring(langStart, langEnd) : "";
+    ok("v1.2.2: LANGUAGE Auto cell is always a full-width vertical row (never a half-width horizontal cell)",
+        langBlock.contains("autoRow.setOrientation(LinearLayout.VERTICAL)")
+            && !langBlock.contains("Views.actions(card)")
+            && langBlock.contains("Views.langChoiceCell(\n        autoRow,"));
+    double maxBgBtn = 0;
+    String maxBgKey = "";
+    for (String code : codes) {
+      for (String k : new String[] {"bg_battery_btn", "bg_autostart_btn", "bg_appinfo_btn"}) {
+        double w = estWidthDp(Lang.t(code, k), 15f);
+        if (w > maxBgBtn) { maxBgBtn = w; maxBgKey = code + ":" + k; }
+      }
+    }
+    ok("v1.2.2: BACKGROUND shortcut group wraps the longest 6-language label inside 3 lines at 360 dp ("
+            + maxBgKey + " " + Math.round(maxBgBtn) + "dp ≤ "
+            + Math.round(3 * NarrowLayout.cardButtonTextWidthDp(360)) + "dp)",
+        maxBgBtn <= 3 * NarrowLayout.cardButtonTextWidthDp(360));
+    int bgStart = mainSrc.indexOf("private void buildBackgroundCard(LinearLayout page)");
+    int bgEnd = mainSrc.indexOf("private String batteryOptimizationStateText", bgStart);
+    String bgBlock = bgStart >= 0 && bgEnd > bgStart ? mainSrc.substring(bgStart, bgEnd) : "";
+    ok("v1.2.2: BACKGROUND's 3 shortcuts are one tidy vertical group (primary battery + 2 tonal, 3-line wrap)",
+        bgBlock.contains("shortcuts.setOrientation(LinearLayout.VERTICAL)")
+            && bgBlock.contains("Views.primaryButton(\n            shortcuts, Lang.t(\"bg_battery_btn\")")
+            && bgBlock.contains("Views.button(shortcuts, Lang.t(\"bg_autostart_btn\")")
+            && bgBlock.contains("Views.button(shortcuts, Lang.t(\"bg_appinfo_btn\")")
+            && mainSrc.contains("b.setSingleLine(false);\n    b.setMaxLines(3);")
+            && mainSrc.contains("b.setEllipsize(TextUtils.TruncateAt.END);\n    b.setGravity(Gravity.CENTER);"));
+    double endpointBudget = NarrowLayout.glassEndpointWidthDp(360);
+    double labelBudget = NarrowLayout.cardContentWidthDp(360) - 70.0;
+    double badgeBudget = 70.0;
+    int detailOver = 0;
+    for (String code : codes) {
+      for (String k : new String[] {"glass_endpoint_opaque", "glass_endpoint_clear"}) {
+        if (estWidthDp(Lang.t(code, k), 13f) > endpointBudget) detailOver++;
+      }
+      for (String k : new String[] {"glass_dock_label", "glass_card_label"}) {
+        if (estWidthDp(Lang.t(code, k), 15f) > 2 * labelBudget) detailOver++;
+      }
+      if (estWidthDp("100%", 16f) + 20 > badgeBudget) detailOver++;
+    }
+    ok("v1.2.2: 6-language slider endpoint captions, 2-line labels and XX% badge all fit at 360 dp",
+        detailOver == 0);
+    ok("v1.2.2: slider thumb is 26 dp with a 13 dp offset inside the 14 dp padding; track is 8 dp",
+        viewsSrc.contains("static final int GLASS_THUMB_DP = 26;")
+            && viewsSrc.contains("static final int GLASS_TRACK_DP = 8;")
+            && viewsSrc.contains("bar.setThumbOffset(dp(c, GLASS_THUMB_DP / 2));")
+            && viewsSrc.contains("bar.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));")
+            && viewsSrc.contains("bar.setThumb(sliderThumb(c));"));
+    ok("v1.2.2: footer clears the floating dock at the end of the scroll (58 dp gap: 136 − (64 + 14))",
+        NarrowLayout.footerToDockGapDp() == 58
+            && NarrowLayout.PAGE_BOTTOM_DP == 136
+            && NarrowLayout.DOCK_HEIGHT_DP == 64
+            && NarrowLayout.DOCK_MARGIN_DP == 14
+            && viewsSrc.contains("static final int NAV_BAR_HEIGHT_DP = 64;")
+            && viewsSrc.contains("static final int NAV_BAR_MARGIN_DP = 14;")
+            && viewsSrc.contains("static final int PAGE_BOTTOM_DP = 136;")
+            && mainSrc.contains("lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));"));
+
+    // ---- 18e. Idle battery fixes: dirty-only dock backdrop + visible-only reconnect timer ----
+    ok("v1.2.2: GlassDock backdrop caches its snapshot and only rebuilds it when dirty (no idle snapshot/blur)",
+        dockSrc.contains("boolean dirty = true;")
+            && dockSrc.contains("void markDirty()")
+            && dockSrc.contains("if (dockPercent >= GlassOpacity.MAX) return;\n      if (dirty || capturing) return;")
+            && dockSrc.contains("if (dirty) {\n        capturing = true;")
+            && dockSrc.contains("dirty = false;")
+            && dockSrc.contains("if (!c.isHardwareAccelerated() || !page.isLaidOut()) return;")
+            && !dockSrc.contains("invalidateBackdrop")
+            && countOf(dockSrc, "invalidate();") == 2);
+    ok("v1.2.2: GlassDock marks dirty only on page redraw / hide animation / percent / size change (capture-guarded)",
+        dockSrc.contains("((Views.PageScrollView) page).setOnContentDraw(controller::onPageContentDrawn);")
+            && dockSrc.contains("if (backdrop != null && !hidden) backdrop.markDirty();")
+            && dockSrc.contains("if (backdrop != null) backdrop.markDirty();")
+            && dockSrc.contains("if (backdrop != null) backdrop.markDirty();")
+            && countOf(dockSrc, "backdrop.markDirty()") == 3
+            && dockSrc.contains("capturing = false;")
+            && viewsSrc.contains("static final class PageScrollView extends ScrollView")
+            && viewsSrc.contains("void setOnContentDraw(Runnable r)")
+            && viewsSrc.contains("public void draw(Canvas canvas) {\n      super.draw(canvas);"));
+    ok("v1.2.2: reconnect countdown ticks only while resumed + reconnecting, stops on onPause, skips unchanged text",
+        mainSrc.contains("private boolean resumed;")
+            && mainSrc.contains("    resumed = true;")
+            && mainSrc.contains("    resumed = false;\n    main.removeCallbacks(reconnectTick);")
+            && mainSrc.contains("scheduleReconnectTickIfNeeded();")
+            && mainSrc.contains("if (body == null || !alive() || !resumed) return;")
+            && mainSrc.contains("if (!WatcherService.reconnecting()) {\n            reconnectBody = null;\n            return;\n          }")
+            && mainSrc.contains("if (!text.contentEquals(body.getText())) body.setText(text);")
+            && mainSrc.contains("if (!resumed || reconnectBody == null || !WatcherService.reconnecting()) return;")
+            && countOf(mainSrc, "main.postDelayed(reconnectTick") == 1);
+  }
+
+  private static String read(String path) throws IOException {
+    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+  }
+
+  private static int colorOf(String xml, String name) {
+    java.util.regex.Matcher m =
+        java.util.regex.Pattern.compile("<color name=\\\"" + name + "\\\">#([0-9A-Fa-f]{6,8})</color>")
+            .matcher(xml);
+    if (!m.find()) return 0;
+    String h = m.group(1);
+    if (h.length() == 6) h = "FF" + h;
+    return (int) Long.parseLong(h, 16);
+  }
+
+  private static double contrast(int c1, int c2) {
+    double l1 = luminance(c1), l2 = luminance(c2);
+    double hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  private static double luminance(int c) {
+    double r = ((c >> 16) & 255) / 255.0, g = ((c >> 8) & 255) / 255.0, b = (c & 255) / 255.0;
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+
+  private static double lin(double v) {
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

@@ -3,20 +3,25 @@
 package dev.warage.padcts;
 
 /**
- * Liquid Glass transparency preferences for PadCTS v1.2.1: <b>two independent 0–100 % values</b>.
+ * Liquid Glass transparency preferences for PadCTS v1.2.2: <b>two independent 0–100 % values</b>.
  *
  * <ul>
  *   <li><b>Dock</b> ({@link #KEY_DOCK}) — the floating bottom capsule bar, its sliding selection
  *       pill and the blur backdrop behind it. Dragging the dock slider never touches the cards.
- *   <li><b>Card</b> ({@link #KEY_CARD}) — the Liquid Glass card surfaces. The dialog glass follows
- *       the card value but is capped at {@link #DIALOG_MAX} % so a pop-up over a dimmed screen
- *       always stays legible.
+ *   <li><b>Card</b> ({@link #KEY_CARD}) — the Liquid Glass card surfaces.
  * </ul>
+ *
+ * <p><b>Pop-ups / dialogs are excluded from both sliders (v1.2.2).</b> Every modal dialog (the
+ * launch update pop-up, the signer-mismatch dialog, the install-permission dialog and any other
+ * {@code STYLE_DIALOG} surface) is always a high-contrast opaque solid — fill alpha 255, with only
+ * a fixed {@link #DIALOG_GLOSS} sheen — in light and dark mode, whatever the dock or card sliders
+ * say. {@link #previewTargets(boolean, int, boolean)} returns false for {@code STYLE_DIALOG} in
+ * both channels, so neither slider preview ever repaints a dialog.
  *
  * <p><b>0 %</b> is fully opaque (fill alpha 255). <b>100 %</b> is truly clear glass: the card and
  * dock fill alpha, top sheen, bottom bounce and the dock blur backdrop all drop to 0, so what is
- * behind (the ambient gradient, scrolled cards, text) shows through sharp and unclouded. Only
- * the crisp 1 dp specular border, the inner rim hairline and the soft outer shadow remain.
+ * behind shows through sharp and unclouded. Only the crisp 1 dp specular border, the inner rim
+ * hairline and the soft outer shadow remain.
  *
  * <p>Migration: the v1.2 single slider ({@link #LEGACY_KEY}, {@code glass_pct}) and the v1.1
  * preset string ({@link #LEGACY_PRESET_KEY}, {@code glass} = clear/medium/dense) belong to the
@@ -24,8 +29,8 @@ package dev.warage.padcts;
  * but keeps the readable {@link #DEFAULT_CARD} card transparency — the card value never inherits
  * the old single slider.
  *
- * <p>Kept pure Java so clamping, migration and the per-percent alpha helpers are covered by the
- * desktop JVM tests ({@code PadCtsTest.tenthRound}).
+ * <p>Kept pure Java so clamping, migration, dialog exclusion and the per-percent alpha helpers are
+ * covered by the desktop JVM tests ({@code PadCtsTest.eleventhRound}).
  */
 public final class GlassOpacity {
   public static final String PREFS = "ui";
@@ -45,10 +50,19 @@ public final class GlassOpacity {
 
   /** Dock default: half transparent — visibly glassy yet comfortable to read tabs over content. */
   public static final int DEFAULT_DOCK = 50;
-  /** Card default: 20 % transparency — crisp text on the ambient gradient, clearly glass. */
+  /** Card default: 20 % transparency — crisp text on the neutral background, clearly glass. */
   public static final int DEFAULT_CARD = 20;
-  /** Dialogs never exceed this much transparency (they sit over a dimmed screen). */
-  public static final int DIALOG_MAX = 50;
+
+  /**
+   * Dialogs are never slider-driven (v1.2.2): they always draw at this fixed transparency (0 % =
+   * completely opaque) so a pop-up over a dimmed screen is equally crisp at every slider value.
+   */
+  public static final int DIALOG_PERCENT = 0;
+  /**
+   * Fixed, very light gloss for dialog surfaces (v1.2.2): 30 % of the normal sheen/bounce, so a
+   * dialog keeps a subtle glass polish while staying a solid high-contrast surface.
+   */
+  public static final double DIALOG_GLOSS = 0.30;
 
   /** Surface style indices, matching {@code LiquidGlassDrawable.STYLE_*}. */
   public static final int STYLE_CARD = 0;
@@ -57,10 +71,10 @@ public final class GlassOpacity {
 
   /**
    * Fill alpha (0..255) at 100 % transparency: cards and the dock reach 0 (true clear glass — the
-   * border, rim and outer shadow still read as glass), while a dialog keeps a light tint. The
-   * dialog percentage is already capped at {@link #DIALOG_MAX} by {@link #dialogPercent(int)}.
+   * border, rim and outer shadow still read as glass). Dialogs are never transparent: they always
+   * return 255 through the explicit dialog branch in {@link #fillAlpha(int, int)}.
    */
-  private static final int[] FLOOR_ALPHA = {0, 0, 100};
+  private static final int[] FLOOR_ALPHA = {0, 0, 255};
 
   private GlassOpacity() {}
 
@@ -122,17 +136,40 @@ public final class GlassOpacity {
     return own != INVALID ? clamp(own) : DEFAULT_CARD;
   }
 
-  /** Transparency used for the dialog glass: follows the card slider, capped at {@link #DIALOG_MAX}. */
+  /**
+   * Transparency used for the dialog glass (v1.2.2): always {@link #DIALOG_PERCENT} (0 %, fully
+   * opaque). The card slider value is intentionally ignored — pop-ups never fade (the v1.2.1
+   * "follow the card value up to 50 %" rule made the update pop-up see-through over a dimmed
+   * screen).
+   */
   public static int dialogPercent(int cardPercent) {
-    return Math.min(clamp(cardPercent), DIALOG_MAX);
+    return DIALOG_PERCENT;
+  }
+
+  /** True when a surface style follows the transparency sliders (cards and dock do, dialogs don't). */
+  public static boolean followsSlider(int style) {
+    return style != STYLE_DIALOG;
+  }
+
+  /**
+   * Whether a live transparency preview for {@code dockChannel} (true = dock slider, false = card
+   * slider) should repaint a surface with the given capsule flag and style. Dialogs are never a
+   * preview target in either channel; the dock slider only repaints capsules and the card slider
+   * only repaints cards.
+   */
+  public static boolean previewTargets(boolean isCapsule, int style, boolean dockChannel) {
+    if (style == STYLE_DIALOG) return false;
+    return isCapsule == dockChannel;
   }
 
   /**
    * Fill alpha (0..255) of the glass tint at {@code percent}: 255 (fully opaque) at 0 % down to
-   * the style's floor at 100 %. Monotonic: a higher transparency never makes the fill denser.
+   * the style's floor at 100 %. Dialogs are always 255 — they never follow either slider.
+   * Monotonic for the slider-driven styles: a higher transparency never makes the fill denser.
    */
   public static int fillAlpha(int style, int percent) {
     int s = style < STYLE_CARD || style > STYLE_DIALOG ? STYLE_CARD : style;
+    if (s == STYLE_DIALOG) return 255;
     int p = clamp(percent);
     int floor = FLOOR_ALPHA[s];
     int alpha = floor + (int) Math.round((255 - floor) * (1.0 - p / 100.0));
@@ -148,6 +185,15 @@ public final class GlassOpacity {
   }
 
   /**
+   * Highlight multiplier for a surface style (v1.2.2): dialogs keep a fixed subtle
+   * {@link #DIALOG_GLOSS}; cards and the dock follow their slider value.
+   */
+  public static double highlightScale(int style, int percent) {
+    if (style == STYLE_DIALOG) return DIALOG_GLOSS;
+    return highlightScale(percent);
+  }
+
+  /**
    * Backdrop blur strength for the floating dock: 1.0 at 0 %, 0.0 at 100 %. At 100 % the blur
    * layer is skipped entirely, so scrolled cards and text behind the dock stay sharp.
    */
@@ -156,11 +202,12 @@ public final class GlassOpacity {
   }
 
   /**
-   * Fill multiplier of the selected-tab pill: 1.0 at 0 % down to 0.45 at 100 %, so the indicator
-   * stays a clear tinted glass pill with a crisp border at every dock transparency.
+   * Fill multiplier of the selected-tab pill (v1.2.2): 1.0 at 0 % down to 0.75 at 100 %, so the
+   * selected tab stays a clearly tinted, outlined pill over whatever scrolls behind a crystal-clear
+   * dock (v1.2.1's 0.45 floor left the pill almost invisible over content).
    */
   public static double indicatorFillScale(int dockPercent) {
-    return 0.45 + 0.55 * (1.0 - (clamp(dockPercent) / 100.0));
+    return 0.75 + 0.25 * (1.0 - (clamp(dockPercent) / 100.0));
   }
 
   /** Display string for a live percentage value, e.g. "45%". */

@@ -95,6 +95,29 @@ public final class NarrowLayout {
     return cardContentWidthDp(screenWidthDp) / 2f;
   }
 
+  /**
+   * Text width of a full-width vertical choice cell (v1.2.2 — LANGUAGE/THEME Auto rows): card
+   * content minus cell padding 16 dp, cell margins 6 dp and the selected check badge 16 + 6 dp.
+   */
+  public static float autoCellTextWidthDp(int screenWidthDp) {
+    return cardContentWidthDp(screenWidthDp) - 16f - 6f - 22f;
+  }
+
+  /** Text width inside a full-width card button (button 20 dp side padding on both sides). */
+  public static float cardButtonTextWidthDp(int screenWidthDp) {
+    return cardContentWidthDp(screenWidthDp) - 40f;
+  }
+
+  /** Gap left between the footer text and the top of the floating dock at the end of the scroll. */
+  public static int footerToDockGapDp() {
+    return PAGE_BOTTOM_DP - (DOCK_HEIGHT_DP + DOCK_MARGIN_DP);
+  }
+
+  /** Mirrors of the layout metrics in {@code Views} (kept here so this pure-Java rule is testable). */
+  public static final int PAGE_BOTTOM_DP = 136;
+  public static final int DOCK_HEIGHT_DP = 64;
+  public static final int DOCK_MARGIN_DP = 14;
+
   /** 5 icon columns on full-width screens, 3 columns in narrow windows. */
   public static int iconColumns(int screenWidthDp) {
     return screenWidthDp >= ICON_FIVE_MIN_DP ? ICON_FIVE_COLUMNS : ICON_THREE_COLUMNS;

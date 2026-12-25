@@ -115,6 +115,8 @@ public final class MainActivity extends Activity {
 
   private boolean watchBusy;
   private boolean firstResume = true;
+  /** True between onResume and onPause (v1.2.2: gates the 1 s reconnect countdown timer). */
+  private boolean resumed;
 
   // v0.2 — interactive STATUS checklist: which row is re-checking, the result callout of the
   // last tap, and whether a POST_NOTIFICATIONS dialog belongs to the watch-start flow.
@@ -229,6 +231,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    resumed = true;
     registerWatchState();
     if (!WatcherService.running && WatcherService.isWanted(this)) {
       try { WatcherService.start(this); }
@@ -244,6 +247,9 @@ public final class MainActivity extends Activity {
       UpdateCenter.setWaitingInstallPermission(this, false);
       launchPendingInstall();
     }
+    // v1.2.2: the reconnect countdown only runs while this screen is visible. On the first resume
+    // the page was already rendered in onCreate (while resumed was false), so (re)start it here.
+    scheduleReconnectTickIfNeeded();
     if (firstResume) {
       firstResume = false;
       return;
@@ -257,6 +263,11 @@ public final class MainActivity extends Activity {
   @Override
   protected void onPause() {
     super.onPause();
+    // v1.2.2: no UI timer runs while the screen is not visible (battery). The countdown restarts
+    // from onResume's scheduleReconnectTickIfNeeded / the next render if the watcher is still
+    // waiting to reconnect.
+    resumed = false;
+    main.removeCallbacks(reconnectTick);
     if (!watchStateRegistered) return;
     watchStateRegistered = false;
     try {
@@ -302,15 +313,31 @@ public final class MainActivity extends Activity {
         @Override
         public void run() {
           TextView body = reconnectBody;
-          if (body == null || !alive()) return;
+          // v1.2.2: only tick while this screen is visible (onResume…onPause), the callout is
+          // attached and the watcher is really waiting to reconnect. Nothing is rescheduled when
+          // any of those is false, so an idle/backgrounded screen does zero timer work.
+          if (body == null || !alive() || !resumed) return;
           if (!WatcherService.reconnecting()) {
             reconnectBody = null;
             return;
           }
-          body.setText(reconnectCalloutText());
+          String text = reconnectCalloutText();
+          // Only touch the TextView when the countdown text actually changed (avoids a redundant
+          // layout/draw pass when the same second is rendered twice).
+          if (!text.contentEquals(body.getText())) body.setText(text);
           main.postDelayed(this, RECONNECT_TICK_MS);
         }
       };
+
+  /**
+   * Posts the 1 s reconnect countdown tick only when it is actually needed (v1.2.2): the screen
+   * is resumed, the reconnect callout is on screen and the watcher is in its reconnect wait.
+   */
+  private void scheduleReconnectTickIfNeeded() {
+    main.removeCallbacks(reconnectTick);
+    if (!resumed || reconnectBody == null || !WatcherService.reconnecting()) return;
+    main.postDelayed(reconnectTick, RECONNECT_TICK_MS);
+  }
 
   private final android.content.BroadcastReceiver watchState =
       new android.content.BroadcastReceiver() {
@@ -1050,8 +1077,7 @@ public final class MainActivity extends Activity {
       // when its state changes, so between a 60s backoff and the attempt the static text stayed
       // at "about 60s" for the whole minute.
       reconnectBody = Views.calloutBody(box);
-      main.removeCallbacks(reconnectTick);
-      main.postDelayed(reconnectTick, RECONNECT_TICK_MS);
+      scheduleReconnectTickIfNeeded();
     } else {
       reconnectBody = null;
       main.removeCallbacks(reconnectTick);
@@ -1309,7 +1335,7 @@ public final class MainActivity extends Activity {
               GlassDock.previewTransparency(pct);
             } else {
               if (persist) LiquidGlassDrawable.saveCardPercent(MainActivity.this, pct);
-              // Card channel only: card surfaces (+ capped dialog glass). Dock untouched.
+              // Card channel only: card surfaces. Dock and dialogs untouched.
               LiquidGlassDrawable.previewCardTransparency(pct);
             }
           }
@@ -1425,7 +1451,15 @@ public final class MainActivity extends Activity {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "LANGUAGE", Lang.t("lang_title"), Lang.t("lang_summary"));
     final String saved = Languages.saved(this);
-    LinearLayout autoRow = Views.actions(card);
+    // v1.2.2: Auto always gets its own full-width vertical row (like THEME's Auto), so a long
+    // label such as Thai "อัตโนมัติ (ภาษาของอุปกรณ์)" wraps to 2 lines on narrow AND wide screens
+    // instead of being ellipsized in a half-width Views.actions cell at ≥600 dp.
+    LinearLayout autoRow = new LinearLayout(this);
+    autoRow.setOrientation(LinearLayout.VERTICAL);
+    autoRow.setPadding(Views.dp(this, 3), 0, Views.dp(this, 3), 0);
+    LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(-1, -2);
+    arp.setMargins(0, Views.dp(this, 8), 0, 0);
+    card.addView(autoRow, arp);
     Views.langChoiceCell(
         autoRow,
         Lang.t("lang_auto"),
@@ -1637,10 +1671,32 @@ public final class MainActivity extends Activity {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "BACKGROUND", Lang.t("bg_title"), Lang.t("bg_summary"));
     Views.caption(card, batteryOptimizationStateText());
-    Views.button(card, Lang.t("bg_battery_btn"), () -> openBatteryOptimizationSettings());
-    Views.button(card, Lang.t("bg_autostart_btn"), () -> openAutoStartSettings());
-    Views.button(card, Lang.t("bg_appinfo_btn"), () -> openAppDetails());
+    // v1.2.2: the three shortcuts share one tidy full-width button group with even spacing and
+    // a clear hierarchy — battery-optimisation exemption (the main action) is filled primary,
+    // auto-start and App info are tonal. Long 6-language labels wrap inside the group.
+    LinearLayout shortcuts = new LinearLayout(this);
+    shortcuts.setOrientation(LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+    sp.setMargins(0, Views.dp(this, 6), 0, Views.dp(this, 2));
+    card.addView(shortcuts, sp);
+    Button batteryBtn =
+        Views.primaryButton(
+            shortcuts, Lang.t("bg_battery_btn"), () -> openBatteryOptimizationSettings());
+    styleShortcutButton(batteryBtn);
+    Button autostartBtn =
+        Views.button(shortcuts, Lang.t("bg_autostart_btn"), () -> openAutoStartSettings());
+    styleShortcutButton(autostartBtn);
+    Button appInfoBtn = Views.button(shortcuts, Lang.t("bg_appinfo_btn"), () -> openAppDetails());
+    styleShortcutButton(appInfoBtn);
     Views.caption(card, Lang.t("bg_caption"));
+  }
+
+  /** Consistent multi-line label handling for the BACKGROUND card's long shortcut buttons. */
+  private void styleShortcutButton(Button b) {
+    b.setSingleLine(false);
+    b.setMaxLines(3);
+    b.setEllipsize(TextUtils.TruncateAt.END);
+    b.setGravity(Gravity.CENTER);
   }
 
   /** Reads PowerManager (no permission needed) to state whether PadCTS is exempt; honest on failure. */

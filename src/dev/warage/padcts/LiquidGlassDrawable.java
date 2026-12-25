@@ -39,10 +39,15 @@ import java.util.Map;
  * </ul>
  *
  * <p><b>Two independent channels (v1.2.1):</b> {@link #STYLE_CAPSULE} (the floating dock) reads the
- * dock transparency; {@link #STYLE_CARD} and {@link #STYLE_DIALOG} read the card transparency.
+ * dock transparency; {@link #STYLE_CARD} reads the card transparency.
  * {@link #previewDockTransparency(int)} repaints only the capsule, while
- * {@link #previewCardTransparency(int)} repaints only the card/dialog surfaces, so dragging one
- * slider never makes the other surface disappear.
+ * {@link #previewCardTransparency(int)} repaints only the card surfaces, so dragging one slider
+ * never makes the other surface disappear.
+ *
+ * <p><b>Pop-ups / dialogs are never slider-driven (v1.2.2):</b> {@link #STYLE_DIALOG} is always a
+ * solid high-contrast surface (fill alpha 255, fixed {@link GlassOpacity#DIALOG_GLOSS} sheen) in
+ * light and dark mode. Neither preview method touches a dialog drawable
+ * ({@link GlassOpacity#previewTargets}), and {@link #applyPercent(int)} ignores dialogs.
  *
  * <p>Safe fallback on API 28–35: no RenderEffect / BlurMaskFilter / hardware-only shadow layer is
  * used, so it renders identically from Android 9 to Android 15 in dark and light themes with
@@ -150,7 +155,8 @@ public final class LiquidGlassDrawable extends Drawable {
       borderBottom = 0x47FFFFFF;
       rimTop = 0x4DFFFFFF;
       rimBottom = 0x0FFFFFFF;
-      indicatorFill = 0x338AB4F8;
+      // v1.2.2: a stronger pill tint keeps the selected tab legible over a 100 % clear dock.
+      indicatorFill = 0x4D8AB4F8;
       indicatorBorder = 0x998AB4F8;
     } else {
       fillRgb = 0xFFFFFF;
@@ -165,7 +171,7 @@ public final class LiquidGlassDrawable extends Drawable {
       borderBottom = 0x8A708A9E;
       rimTop = 0xE6FFFFFF;
       rimBottom = 0x337A8B9E;
-      indicatorFill = 0x331B5FA8;
+      indicatorFill = 0x4D1B5FA8;
       indicatorBorder = 0xAA1B5FA8;
     }
     int shadowColor = dark ? 0x66000000 : 0x260B2540;
@@ -218,13 +224,14 @@ public final class LiquidGlassDrawable extends Drawable {
     return d;
   }
 
-  /** Pop-up dialog surface: follows the card slider but capped at {@link GlassOpacity#DIALOG_MAX} %. */
+  /**
+   * Pop-up dialog surface (v1.2.2): always a solid opaque high-contrast surface with a fixed
+   * subtle gloss. It is excluded from both transparency sliders — see
+   * {@link GlassOpacity#DIALOG_PERCENT} / {@link GlassOpacity#previewTargets}.
+   */
   public static LiquidGlassDrawable dialog(Context c) {
     return new LiquidGlassDrawable(
-        ThemePreference.dark(c),
-        STYLE_DIALOG,
-        density(c),
-        GlassOpacity.dialogPercent(currentCardPercent(c)));
+        ThemePreference.dark(c), STYLE_DIALOG, density(c), GlassOpacity.DIALOG_PERCENT);
   }
 
   // ---------------------------------------------------------------- transparency preferences
@@ -291,9 +298,9 @@ public final class LiquidGlassDrawable extends Drawable {
   }
 
   /**
-   * Repaints only the card surfaces (cards + dialogs) at {@code percent} immediately while the
-   * card slider is dragged. The dock capsule is untouched. Caller persists with
-   * {@link #saveCardPercent}.
+   * Repaints only the card surfaces at {@code percent} immediately while the card slider is
+   * dragged. The dock capsule and every pop-up dialog are untouched (v1.2.2). Caller persists
+   * with {@link #saveCardPercent}.
    */
   public static void previewCardTransparency(int percent) {
     previewTransparency(percent, false);
@@ -304,9 +311,9 @@ public final class LiquidGlassDrawable extends Drawable {
     pruneLive();
     for (int i = 0; i < LIVE.size(); i++) {
       LiquidGlassDrawable d = LIVE.get(i).get();
-      if (d == null || d.isCapsule() != dockChannel) continue;
-      int effective = d.style == STYLE_DIALOG ? GlassOpacity.dialogPercent(pct) : pct;
-      d.applyPercent(effective);
+      // v1.2.2: dialogs are never preview targets for either slider (GlassOpacity.previewTargets).
+      if (d == null || !GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)) continue;
+      d.applyPercent(pct);
     }
   }
 
@@ -327,6 +334,8 @@ public final class LiquidGlassDrawable extends Drawable {
   }
 
   private void applyPercent(int pct) {
+    // v1.2.2: a dialog surface is fixed opaque and can never be made transparent by a preview.
+    if (!GlassOpacity.followsSlider(style)) return;
     int p = GlassOpacity.clamp(pct);
     if (p == percent) return;
     percent = p;
@@ -438,7 +447,8 @@ public final class LiquidGlassDrawable extends Drawable {
             Shader.TileMode.CLAMP));
 
     // v1.2.1: highlight scale reaches 0.0 at 100 % so sheen/bounce vanish completely (no haze).
-    final double hs = GlassOpacity.highlightScale(percent);
+    // v1.2.2: dialogs use the fixed subtle DIALOG_GLOSS instead of the slider value.
+    final double hs = GlassOpacity.highlightScale(style, percent);
     sheenPaint.setShader(
         new LinearGradient(
             0f,
@@ -528,7 +538,7 @@ public final class LiquidGlassDrawable extends Drawable {
     // At 100 % the fill alpha is 0 while the border/rim below stay crisp.
     canvas.drawRoundRect(glass, radius, radius, fillPaint);
     // 4) Top specular sheen (vanishes at 100 % rather than leaving any haze).
-    if (GlassOpacity.highlightScale(percent) > 0.001) {
+    if (GlassOpacity.highlightScale(style, percent) > 0.001) {
       canvas.drawRoundRect(glass, radius, radius, sheenPaint);
       // 5) Subtle bottom bounce highlight.
       canvas.drawRoundRect(glass, radius, radius, bouncePaint);

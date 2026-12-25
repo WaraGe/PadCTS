@@ -94,13 +94,38 @@ final class Views {
     return l;
   }
 
-  static View scroll(LinearLayout l) {
-    ScrollView s = new ScrollView(l.getContext());
+  static ScrollView scroll(LinearLayout l) {
+    PageScrollView s = new PageScrollView(l.getContext());
     s.setFillViewport(true);
     s.setClipToPadding(false);
     s.setVerticalScrollBarEnabled(false);
     s.addView(l, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
     return s;
+  }
+
+  /**
+   * ScrollView that notifies when its own display list is drawn/re-recorded (v1.2.2). The dock
+   * backdrop ({@link GlassDock}) uses this dirty signal so it only re-snapshots and blurs the page
+   * when the content behind the dock actually changed — never while the screen sits idle, and
+   * never because the backdrop itself invalidated (the hook is on the page, not the dock).
+   */
+  static final class PageScrollView extends ScrollView {
+    private Runnable onContentDraw;
+
+    PageScrollView(Context c) {
+      super(c);
+    }
+
+    void setOnContentDraw(Runnable r) {
+      onContentDraw = r;
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+      super.draw(canvas);
+      Runnable r = onContentDraw;
+      if (r != null) r.run();
+    }
   }
 
   /** Buttons side by side on wide screens, stacked on phones. */
@@ -692,16 +717,24 @@ final class Views {
 
   // ---- Liquid Glass transparency sliders (v1.2.1) ----
 
+  /** Round slider thumb diameter in dp (v1.2.2: also aligns the SeekBar thumb offset to it). */
+  static final int GLASS_THUMB_DP = 26;
+  /** Rounded slider track thickness in dp. */
+  static final int GLASS_TRACK_DP = 8;
+
   /**
    * Styles a SeekBar as a crisp glass slider in both themes: a round accent-glass thumb with a
    * contrast ring and a top-left gloss dot, a thicker rounded track (8 dp) with an accent fill,
    * and 14 dp side padding so the thumb is never clipped at 0 % / 100 %. Everything is drawn with
    * plain Drawables — no theme-dependent platform thumb that can vanish in light mode.
+   * v1.2.2: the thumb offset is set to half the 26 dp thumb so the platform SeekBar cannot push
+   * the thumb past the padded track ends (the old default offset left it clipped at 100 %).
    */
   static void styleGlassSlider(Context c, SeekBar bar, int progress, int max) {
     // Drawables first, then max/progress so the SeekBar pushes the level to the custom track.
     bar.setProgressDrawable(new SliderTrack(c));
     bar.setThumb(sliderThumb(c));
+    bar.setThumbOffset(dp(c, GLASS_THUMB_DP / 2));
     bar.setSplitTrack(false);
     bar.setMax(max);
     bar.setProgress(progress);
@@ -713,7 +746,7 @@ final class Views {
 
   /** Round glass knob: accent fill, contrast ring, small gloss highlight (26 dp). */
   static Drawable sliderThumb(Context c) {
-    int size = dp(c, 26);
+    int size = dp(c, GLASS_THUMB_DP);
     int dot = dp(c, 10);
     GradientDrawable body = new GradientDrawable();
     body.setShape(GradientDrawable.OVAL);
@@ -739,7 +772,7 @@ final class Views {
     private int level;
 
     SliderTrack(Context c) {
-      height = Math.max(2, dp(c, 8));
+      height = Math.max(2, dp(c, GLASS_TRACK_DP));
       trackPaint.setColor(color(c, R.color.op_slider_track));
       fillPaint.setColor(color(c, R.color.op_primary));
     }

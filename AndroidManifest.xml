@@ -2,8 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.warage.padcts"
-    android:versionCode="41"
-    android:versionName="1.2.1">
+    android:versionCode="42"
+    android:versionName="1.2.2">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 
   <!-- v1.2: still exactly five permissions — three for the optional Breeno log watcher

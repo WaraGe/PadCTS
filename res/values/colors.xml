@@ -21,9 +21,10 @@
   <color name="op_warning_container">#FFFDF0D5</color>
   <color name="op_scrim">#80000000</color>
   <color name="icon_bg">#FF1C2027</color>
-  <!-- v1.2.1: choice cells (unselected fill + border) and Liquid Glass slider parts -->
-  <color name="op_choice_fill">#FFEFF4FB</color>
-  <color name="op_choice_stroke">#FFC3CEDB</color>
-  <color name="op_slider_track">#FFD5DEE9</color>
+  <!-- v1.2.2: choice cells (unselected fill + border) and Liquid Glass slider parts —
+       stronger unselected border (≥3:1 on the neutral #F5F6F8 background) and a visible track. -->
+  <color name="op_choice_fill">#FFEBF0F6</color>
+  <color name="op_choice_stroke">#FF74879D</color>
+  <color name="op_slider_track">#FF8C9DB1</color>
   <color name="op_slider_thumb_ring">#FFFFFFFF</color>
 </resources>
