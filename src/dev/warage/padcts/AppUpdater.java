@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.4";
+  public static final String USER_AGENT = "PadCTS/1.1.5";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -774,6 +774,37 @@ public final class AppUpdater {
       }
     }
     return dest;
+  }
+
+  // ---------------------------------------------------------------- update provider projection
+
+  /** Column names of {@link android.provider.OpenableColumns} used by UpdateProvider.query(). */
+  public static final String COLUMN_DISPLAY_NAME = "_display_name";
+
+  public static final String COLUMN_SIZE = "_size";
+
+  /**
+   * Sanitizes the projection a ContentResolver caller passed to UpdateProvider.query()
+   * (v1.1.5). Unknown columns (for example {@code _data}) are kept so the caller sees the column
+   * with a null value, but a null or blank column name is dropped: MatrixCursor would otherwise
+   * be built with a null column name, which crashes callers that scan the cursor with
+   * columnName.equals(...) and can break the window bridge when the cursor crosses a process.
+   *
+   * <p>A null projection (all columns) or one with no usable name falls back to
+   * [_display_name, _size], the same two columns AndroidX FileProvider reports. The returned
+   * array is always a fresh copy.
+   */
+  public static String[] sanitizeProjection(String[] projection) {
+    String[] defaults = {COLUMN_DISPLAY_NAME, COLUMN_SIZE};
+    if (projection == null) return defaults;
+    String[] out = new String[projection.length];
+    int n = 0;
+    for (String col : projection) {
+      if (col == null || col.trim().isEmpty()) continue;
+      out[n++] = col;
+    }
+    if (n == 0) return defaults;
+    return n == out.length ? out : java.util.Arrays.copyOf(out, n);
   }
 
   // ---------------------------------------------------------------- release notes summary

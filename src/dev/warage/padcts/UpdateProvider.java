@@ -82,15 +82,17 @@ public final class UpdateProvider extends ContentProvider {
     Context c = getContext();
     File f = resolveApk(c, uri);
     if (f == null) return null;
-    String[] cols =
-        projection != null
-            ? projection
-            : new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
+    // v1.1.5: sanitize the caller's projection (drop null/blank column names, default to
+    // _display_name + _size). Unknown columns such as _data stay in the cursor with a null value,
+    // so a caller that asks for more columns than this provider serves still gets a valid rows
+    // cursor instead of a MatrixCursor crash.
+    String[] cols = AppUpdater.sanitizeProjection(projection);
     MatrixCursor cursor = new MatrixCursor(cols, 1);
     Object[] row = new Object[cols.length];
     for (int i = 0; i < cols.length; i++) {
-      if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
-      else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
+      String col = cols[i];
+      if (OpenableColumns.DISPLAY_NAME.equals(col)) row[i] = f.getName();
+      else if (OpenableColumns.SIZE.equals(col)) row[i] = f.length();
       else row[i] = null;
     }
     cursor.addRow(row);

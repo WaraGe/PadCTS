@@ -54,6 +54,17 @@ final class UpdateCenter {
   private static final ExecutorService NET = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+  /**
+   * v1.1.5: one download at a time can be in flight. A screen recreated while it runs (system
+   * recreation, "don't keep activities" in the background, low-memory recreate) takes the
+   * completion callback over with {@link #adoptDownload}, so the finished pending APK shows on
+   * the recreated screen right away instead of waiting for its next manual refresh.
+   */
+  private static final Object DOWNLOAD_LOCK = new Object();
+
+  private static boolean downloadInFlight;
+  private static DownloadCallback downloadCallback;
+
   interface CheckCallback {
     /** Called on the main thread. {@code release} is null when the check failed. */
     void onChecked(boolean ok, AppUpdater.ReleaseInfo release, boolean newer, String error);
@@ -63,6 +74,25 @@ final class UpdateCenter {
     /** Called on the main thread; {@code ok} false means failure with a localized reason key. */
     void onDownloaded(
         boolean ok, String fileName, String sha256, String reasonKey, String detail);
+  }
+
+  /** True while a download+verify is running in this process (v1.1.5). */
+  static boolean isDownloadInFlight() {
+    synchronized (DOWNLOAD_LOCK) {
+      return downloadInFlight;
+    }
+  }
+
+  /**
+   * A recreated screen takes over the completion callback of the in-flight download (v1.1.5).
+   * Returns false when no download is running, so the caller leaves its busy state alone.
+   */
+  static boolean adoptDownload(DownloadCallback cb) {
+    synchronized (DOWNLOAD_LOCK) {
+      if (!downloadInFlight) return false;
+      downloadCallback = cb;
+      return true;
+    }
   }
 
   private static SharedPreferences prefs(Context c) {
@@ -247,6 +277,12 @@ final class UpdateCenter {
   static void downloadAndVerify(
       final Context c, final AppUpdater.ReleaseInfo release, final String version, final DownloadCallback cb) {
     final Context app = c.getApplicationContext();
+    // v1.1.5: record the in-flight download before the background work starts, so a screen
+    // recreated while it runs can adopt the completion callback (see adoptDownload).
+    synchronized (DOWNLOAD_LOCK) {
+      downloadInFlight = true;
+      downloadCallback = cb;
+    }
     NET.execute(
         new Runnable() {
           @Override
@@ -310,11 +346,19 @@ final class UpdateCenter {
       final String sha,
       final String reasonKey,
       final String detail) {
+    // v1.1.5: clear the in-flight state before posting, and hand the result to whichever
+    // screen owns the callback now (the requester, or a recreated screen that adopted it).
+    final DownloadCallback target;
+    synchronized (DOWNLOAD_LOCK) {
+      downloadInFlight = false;
+      target = downloadCallback != null ? downloadCallback : cb;
+      downloadCallback = null;
+    }
     MAIN.post(
         new Runnable() {
           @Override
           public void run() {
-            if (cb != null) cb.onDownloaded(ok, fileName, sha, reasonKey, detail);
+            if (target != null) target.onDownloaded(ok, fileName, sha, reasonKey, detail);
           }
         });
   }

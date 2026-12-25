@@ -1,6 +1,15 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.4`와 그 이전(`v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.5`와 그 이전(`v1.1.4`, `v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.5)
+
+- **다운로드 중 화면 재생성 시 완료 콜백 이어받기 (`UpdateCenter.adoptDownload`)** — `UpdateCenter`가 진행 중인 다운로드(+검증)의 콜백을 기억하고, 재생성된 화면의 `onCreate`가 `isDownloadInFlight()`를 보고 "다운로드 중…" 행을 복원하며 콜백을 넘겨받습니다. 다운로드가 끝나면 새 화면이 곧바로 검증된 대기 APK 카드와 설치 화면으로 이어 갑니다. 테마 버튼(상단·`onThemeModeChoice`·`onThemeChoice`)은 업데이트 확인·다운로드 중에는 `recreate()`하지 않습니다.
+- **알림이 꺼진 감시 상태 정직 표시** — 실행 중인 감시라도 알림 권한(`POST_NOTIFICATIONS`)이나 앱 알림 스위치가 꺼져 있으면 상태 알림과 그 안의 [끄기] 버튼이 보이지 않습니다. TRIGGERS의 실행 콜아웃(`watch_running_no_notif_body`, WARNING 톤)과 STATUS 감시 행(`sc_watch_on_no_notif_msg`, WARNING 톤)이 앱 안 [Breeno 로그 감시 끄기] 버튼을 안내합니다(6개 언어). 알림이 정상일 때의 기존 문구·성공 톤은 유지합니다.
+- **`UpdateProvider.query()` projection 위생 (`AppUpdater.sanitizeProjection`)** — 요청 projection에서 null·빈 열 이름을 걸러내 `MatrixCursor`가 null 열 이름으로 만들어지지 않게 하고(호출자의 `columnName.equals(...)` 크래시·프로세스 간 창 브리지 문제 예방), `_data` 같은 알 수 없는 열은 요청대로 열을 두고 값만 null로 돌려줍니다. null projection이나 사용 가능한 이름이 없으면 `_display_name`·`_size`(AndroidX FileProvider와 같은 두 열)로 폴백합니다.
+- **`logcat -T 1` 재생 줄 + 중복 `POWER` 조합 테스트 보강** — 최근/오래된 재생 `POWER`, 재생 뒤 라이브 중복 `POWER`(+1.2초)와 꼬리 `HOME`(+2ms), 재생 `HOME` 꼬리, 워터마크 경계(`entry == watermark`)를 단위 테스트로 고정(동작 변경 없음).
+- 버전: `v1.1.5` (`versionName="1.1.5"`, `versionCode="36"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.5`.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,177(+32) · `padcts.sh` 91 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,439체크).
 
 ## 변경점 (v1.1.4)
 

@@ -4,7 +4,7 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
-> **v1.1.4** · 디바운스로 거절된 중복 `onLongPress` 로그도 꼬리 시각을 갱신해 같은 프레스가 제미나이와 서클 투 서치로 이중 실행되던 문제를 고쳤고(참고 `OPD2515_CST`와 동일), `padcts.sh status`·`watch-status`도 멈춘·좀비·cgroup 동결 감시를 `watcher=stopped`로 정직하게 보고합니다. 업데이트 APK는 `.part`에 다 쓴 뒤 원자적으로 교체하고 옛 파일은 그다음에 지워, 저장 실패 시에도 대기 APK를 잃지 않습니다. GUIDE FAQ에 ColorOS 앱 빠른 동결(App Quick Freeze · `com.oplus.athena`) 대처를 추가했습니다. 서명키는 기존 v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
+> **v1.1.5** · 업데이트 다운로드 중 화면이 재생성돼도 새 화면이 완료 콜백을 이어받아(`UpdateCenter.adoptDownload`) 검증된 대기 APK와 설치 화면으로 바로 이어 가고, 테마 버튼은 업데이트 확인·다운로드 중에는 화면을 재생성하지 않습니다. 알림 권한이 꺼진 채 감시를 켜면 TRIGGERS·STATUS가 상태 알림과 [끄기] 버튼이 보이지 않는다고 정직하게 안내합니다. `UpdateProvider.query()`는 임의 projection에서 null·빈 열 이름을 걸러내고 `_data` 같은 알 수 없는 열은 null 값으로 돌려줍니다. 서명키는 기존 v1.1.4·v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
 
 하단 제스처 바를 길게 눌러 **서클 투 서치**를 열고, 전원 버튼을 길게 눌러 **Gemini**를 실행합니다. 버튼 동작을 바꾸고 싶지 않다면 빠른 설정 타일만 추가해도 됩니다.
 
@@ -62,6 +62,8 @@ PC로 여러 앱을 한 번에 설치하려면 [Windows 설치 명령과 단계�
 | 타일은 되는데 하단 바만 무반응 | 제스처 옵션이 켜져 있고 Breeno 상태가 ‘비활성화’인지 확인합니다. ‘없음’이면 아래 복구 절차를 따르세요. |
 | 오래 잠근 뒤 감시가 멈춤 | ColorOS에서 PadCTS의 백그라운드 활동과 자동 실행을 허용하고, 설정 → 배터리의 앱 빠른 동결(App Quick Freeze)에서 빼세요(`com.oplus.athena` 비활성화는 RAM 확장·최근 앱 전체 닫기가 꺼질 수 있음). 앱을 다시 열어 감시 상태와 루트 권한을 확인하세요. |
 | 전원을 껐다 켠 뒤 실행되지 않음 | 임시 루팅을 다시 활성화하고 KernelSU 권한을 확인한 뒤 감시를 켜세요. 앱을 재설치할 필요는 없습니다. |
+
+**v1.1.5의 보완** · 업데이트 다운로드(`UpdateCenter.downloadAndVerify`)가 진행 중일 때 화면이 재생성되면(시스템 재생성·백그라운드 "활동 유지 안 함"·테마 전환) 이전 인스턴스의 콜백은 버려져 검증된 대기 APK가 다음 수동 새로고침까지 보이지 않았습니다. 이제 `UpdateCenter`가 진행 중 상태를 기억하고 `adoptDownload()`로 새 화면이 콜백을 이어받으며, `onCreate`가 "다운로드 중…" 행을 복원합니다. 테마 버튼(상단·테마 카드)은 업데이트 확인·다운로드 중에는 화면을 재생성하지 않습니다. 알림 권한이 꺼진 채 감시를 켜면(또는 앱 알림이 꺼져 있으면) 감시는 계속 실행되지만 상태 알림과 [끄기] 버튼이 보이지 않으므로, TRIGGERS 실행 콜아웃과 STATUS의 감시 행이 앱 안의 [Breeno 로그 감시 끄기] 버튼을 안내합니다(신규 문구 `watch_running_no_notif_body`·`sc_watch_on_no_notif_msg` 6개 언어). `AppUpdater.sanitizeProjection()`이 `UpdateProvider.query()`의 임의 projection에서 null·빈 열 이름을 걸러내고(null 이름의 `MatrixCursor` 크래시 방지) 알 수 없는 `_data` 등은 null 값으로 돌려줍니다. `logcat -T 1` 재생 줄과 중복 `POWER` 판정 조합(재생 POWER가 꼬리 창·디바운스 슬롯을 오염시키지 않음)을 단위 테스트로 고정했습니다.
 
 **v1.1.4의 보완** · `LogLineMatcher.Gate`는 신선도 검사를 통과한 모든 `POWER` 줄(디바운스로 거절되는 중복 `onLongPress` 포함)에서 꼬리 시각을 갱신합니다. 이전에는 첫 줄만 갱신해 0.9~1.499초 뒤 중복 줄의 Breeno 꼬리가 1초 창 밖에서 HOME(서클 투 서치)으로 오발화했습니다. `padcts.sh status`·`watch-status`의 `is_watcher_runnable()`은 `/proc/<pid>/stat`(마지막 `)` 뒤 상태 문자)·`wchan`(`freez`)·`cgroup.events`(`frozen 1`)로 동결 감시를 `watcher=stopped`로 보고하며(Java `watchAliveScript`와 동일), `watch-stop`은 동결된 감시도 정리합니다. `AppUpdater.storeVerifiedApk`는 `.part` 기록·fsync → 원자적 rename → 옛 `PadCTS-*.apk`·`*.part` 정리 순으로 저장해 실패해도 이전 대기 APK를 지키고, GUIDE FAQ 9에 ColorOS App Quick Freeze(`com.oplus.athena`) 안내를 6개 언어로 넣었습니다.
 

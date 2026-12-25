@@ -172,6 +172,15 @@ public final class MainActivity extends Activity {
     // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
     iconChoice = LauncherIcons.selected(this);
     LauncherIcons.sync(this);
+    // v1.1.5: a download that was running when this screen was recreated (system recreation,
+    // "don't keep activities" while the user waited in another app, low memory) is still running
+    // in this process. Take its completion callback over so the finished pending APK appears on
+    // this screen right away, and show the honest "downloading…" busy row meanwhile.
+    if (UpdateCenter.isDownloadInFlight()) {
+      updateBusy = true;
+      updateBusyText = Lang.t("update_downloading");
+      UpdateCenter.adoptDownload(this::handleUpdateDownloadResult);
+    }
     applyRecentsHide(false);
     render();
     refreshStatus();
@@ -469,7 +478,9 @@ public final class MainActivity extends Activity {
               // whose worker result is then dropped (alive()): the recreated screen starts with
               // triggering/watchBusy=false and checkingItem=null, and the in-flight check is lost
               // while its su command keeps running. Block until it finishes.
-              if (busy || triggering || watchBusy || checkingItem != null) return;
+              // v1.1.5: also never recreate while an in-app update check/download is in flight.
+              if (busy || triggering || watchBusy || checkingItem != null
+                  || updateBusy || updateChecking) return;
               ThemePreference.setDark(this, !dark);
               recreate();
             }));
@@ -741,10 +752,7 @@ public final class MainActivity extends Activity {
 
   private StatusCheck.Env checkEnv() {
     int sdk = Build.VERSION.SDK_INT;
-    boolean perm =
-        sdk < 33
-            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                == PackageManager.PERMISSION_GRANTED;
+    boolean perm = notificationPermissionGranted();
     boolean enabled = notificationsEnabled();
     boolean asked = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("notif.asked", false);
     boolean canAsk = false;
@@ -763,6 +771,21 @@ public final class MainActivity extends Activity {
         WatcherService.running,
         WarmHelper.isAlive(),
         WatcherService.reconnecting());
+  }
+
+  private boolean notificationPermissionGranted() {
+    try {
+      return Build.VERSION.SDK_INT < 33
+          || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+              == PackageManager.PERMISSION_GRANTED;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
+  /** True only when both the runtime permission (33+) and this app's notification switch allow it. */
+  private boolean notificationsUsable() {
+    return notificationPermissionGranted() && notificationsEnabled();
   }
 
   private boolean notificationsEnabled() {
@@ -1007,11 +1030,15 @@ public final class MainActivity extends Activity {
       reconnectBody = null;
       main.removeCallbacks(reconnectTick);
       if (status != null && watcherRunning(status)) {
+        // v1.1.5 honest state: with notifications off the foreground service still runs, but the
+        // status notification (and its [끄기] action) is not shown in the drawer. Say so instead
+        // of pointing at a notification button the user cannot see.
+        boolean notifOk = notificationsUsable();
         Views.callout(
             card,
-            Views.Tone.SUCCESS,
+            notifOk ? Views.Tone.SUCCESS : Views.Tone.WARNING,
             Lang.t("watch_running_title"),
-            Lang.t("watch_running_body"));
+            Lang.t(notifOk ? "watch_running_body" : "watch_running_no_notif_body"));
       }
     }
     String lastEvent = WatcherService.lastEventText(this);
@@ -1123,7 +1150,9 @@ public final class MainActivity extends Activity {
 
   private void onThemeModeChoice(String mode) {
     // Same guard as the top-bar theme button: never recreate while an action is in flight.
-    if (busy || triggering || watchBusy || checkingItem != null) return;
+    // v1.1.5: the in-app update check/download is an action too.
+    if (busy || triggering || watchBusy || checkingItem != null
+        || updateBusy || updateChecking) return;
     final String chosen = ThemeMode.normalize(mode);
     if (ThemePreference.mode(this).equals(chosen)) return;
     ThemePreference.setMode(this, chosen);
@@ -1132,7 +1161,9 @@ public final class MainActivity extends Activity {
 
   private void onThemeChoice(boolean dark) {
     // Same guard as the top-bar theme button: never recreate while an action is in flight.
-    if (busy || triggering || watchBusy || checkingItem != null) return;
+    // v1.1.5: the in-app update check/download is an action too.
+    if (busy || triggering || watchBusy || checkingItem != null
+        || updateBusy || updateChecking) return;
     if (ThemePreference.dark(this) == dark) return;
     ThemePreference.setDark(this, dark);
     recreate();
@@ -1693,34 +1724,39 @@ public final class MainActivity extends Activity {
     updateNotice = null;
     render();
     UpdateCenter.downloadAndVerify(
-        this,
-        release,
-        release.version,
-        (ok, fileName, sha, reasonKey, detail) -> {
-          if (!alive()) return;
-          updateBusy = false;
-          updateBusyText = "";
-          if (!ok) {
-            updateNotice =
-                "update_sha_failed".equals(reasonKey)
-                    ? Lang.t("update_sha_failed")
-                    : Lang.f(
-                        reasonKey == null ? "update_download_failed" : reasonKey,
-                        detail == null ? "" : detail);
-            updateNoticeError = true;
-            render();
-            return;
-          }
-          updateNotice = Lang.t("update_install_ready");
-          updateNoticeError = false;
-          render();
-          if (!UpdateCenter.canInstall(this)) {
-            UpdateCenter.setWaitingInstallPermission(this, true);
-            showInstallPermissionDialog();
-          } else {
-            launchPendingInstall();
-          }
-        });
+        this, release, release.version, this::handleUpdateDownloadResult);
+  }
+
+  /**
+   * Result of the update download (v1.1.5: also called by a screen recreated mid-download via
+   * UpdateCenter.adoptDownload). Runs on the main thread; clears the busy row, shows the honest
+   * outcome and continues to the install screen when the verified APK is ready.
+   */
+  private void handleUpdateDownloadResult(
+      boolean ok, String fileName, String sha, String reasonKey, String detail) {
+    if (!alive()) return;
+    updateBusy = false;
+    updateBusyText = "";
+    if (!ok) {
+      updateNotice =
+          "update_sha_failed".equals(reasonKey)
+              ? Lang.t("update_sha_failed")
+              : Lang.f(
+                  reasonKey == null ? "update_download_failed" : reasonKey,
+                  detail == null ? "" : detail);
+      updateNoticeError = true;
+      render();
+      return;
+    }
+    updateNotice = Lang.t("update_install_ready");
+    updateNoticeError = false;
+    render();
+    if (!UpdateCenter.canInstall(this)) {
+      UpdateCenter.setWaitingInstallPermission(this, true);
+      showInstallPermissionDialog();
+    } else {
+      launchPendingInstall();
+    }
   }
 
   private void showInstallPermissionDialog() {

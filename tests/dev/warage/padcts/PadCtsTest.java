@@ -109,6 +109,7 @@ public final class PadCtsTest {
     watchRecovery();
     themeAndIcon();
     liquidGlassAndTabs();
+    updateResilience();
     assetConsistency();
 
     System.out.println();
@@ -2017,15 +2018,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.4/35 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.5/36 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.4\"")
-            && manifest.contains("android:versionCode=\"35\""));
+            && manifest.contains("android:versionName=\"1.1.5\"")
+            && manifest.contains("android:versionCode=\"36\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2357,8 +2358,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.4", manifest.contains("android:versionName=\"1.1.4\""));
-    ok("manifest versionCode 35", manifest.contains("android:versionCode=\"35\""));
+    ok("manifest versionName 1.1.5", manifest.contains("android:versionName=\"1.1.5\""));
+    ok("manifest versionCode 36", manifest.contains("android:versionCode=\"36\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2496,9 +2497,10 @@ public final class PadCtsTest {
             && main.contains(
                 "if (busy || triggering || watchBusy) {\n      Toast.makeText(this, Lang.t(\"back_busy_toast\"), Toast.LENGTH_SHORT).show();\n      return;\n    }\n    super.onBackPressed();"));
     ok(
-        "theme toggle does not recreate the screen while a trigger, watch toggle or row re-check is in flight",
+        "theme toggle does not recreate the screen while a trigger, watch toggle, row re-check or update is in flight",
         main.contains(
-            "if (busy || triggering || watchBusy || checkingItem != null) return;\n              ThemePreference.setDark(this, !dark);\n              recreate();"));
+            "if (busy || triggering || watchBusy || checkingItem != null\n                  || updateBusy || updateChecking) return;\n              ThemePreference.setDark(this, !dark);\n              recreate();")
+            && countOf(main, "|| updateBusy || updateChecking) return;") >= 3);
     ok(
         "stop action clears watchBusy and reports the error even when root cleanup throws",
         main.contains("CtsRepository.ReadResult rr = null;\n            String failure = null;")
@@ -2977,9 +2979,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.4",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.5",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.4\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.5\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3805,6 +3807,157 @@ public final class PadCtsTest {
             && Lang.t("ko", "guide_tip_breeno_cmd1").contains("install-existing com.heytap.speechassist")
             && Lang.t("ko", "guide_tip_breeno_cmd2").contains("pm disable-user --user 0 com.heytap.speechassist")
             && Lang.t("ko", "guide_tip_gesture_body").contains("제스처 가이드 바를 길게 눌러 Breeno 활성화"));
+  }
+
+  // ---------------------------------------------------------------- 12. 5th round (v1.1.5)
+
+  /**
+   * v1.1.5: the -T 1 replay line paired with the duplicate-POWER judgment, UpdateProvider
+   * projection sanitizing, the honest notification-off watcher status, and the mid-download
+   * recreation hand-over.
+   */
+  private static void updateResilience() throws Exception {
+    System.out.println("[12] v1.1.5: replay+duplicate power, projection sanitizing, notif-off watchdog UI, recreate mid-download");
+
+    // ---- 12a. -T 1 replay line + duplicate POWER line combinations ----
+    long t0 = 1_000_000L;
+    // (a) A recent POWER line replayed by -T 1 at session start (before the watermark, still
+    // inside MAX_AGE) is rejected before it can set the tail window: a real home long press
+    // right after it is accepted as Circle to Search.
+    LogLineMatcher.Gate g12 = new LogLineMatcher.Gate(t0, 2000);
+    eq("replayed recent POWER is BEFORE_SESSION (not STALE/ACCEPT)",
+        LogLineMatcher.BEFORE_SESSION, g12.check(LogLineMatcher.POWER, t0 - 500, t0));
+    eq("replayed POWER leaves the tail window clean for a real HOME",
+        LogLineMatcher.ACCEPT, g12.check(LogLineMatcher.HOME, t0 + 50, t0 + 50));
+    // (b) The replayed line was the first onLongPress of a press; its duplicate arrives live
+    // 1.2 s later. The rejected replay must not consume the debounce slot.
+    LogLineMatcher.Gate g13 = new LogLineMatcher.Gate(t0, 2000);
+    eq("replayed POWER rejected (g13)",
+        LogLineMatcher.BEFORE_SESSION, g13.check(LogLineMatcher.POWER, t0 - 100, t0));
+    eq("live duplicate after the replay is the first in-session POWER",
+        LogLineMatcher.ACCEPT, g13.check(LogLineMatcher.POWER, t0 + 1100, t0 + 1100));
+    eq("its Breeno tail is still suppressed",
+        LogLineMatcher.DUPLICATE, g13.check(LogLineMatcher.HOME, t0 + 1102, t0 + 1102));
+    ok("a real home long press after the latest power tail window is accepted",
+        g13.check(LogLineMatcher.HOME, t0 + 2103, t0 + 2103) == LogLineMatcher.ACCEPT);
+    // (c) The replayed last line is the 2 ms Breeno tail of a power press (HOME).
+    LogLineMatcher.Gate g14 = new LogLineMatcher.Gate(t0, 2000);
+    eq("replayed Breeno tail rejected",
+        LogLineMatcher.BEFORE_SESSION, g14.check(LogLineMatcher.HOME, t0 - 98, t0));
+    eq("first live HOME long press after the replay accepted",
+        LogLineMatcher.ACCEPT, g14.check(LogLineMatcher.HOME, t0 + 200, t0 + 200));
+    // (d) An old replayed line (hours earlier) is BEFORE_SESSION, not STALE, and cannot poison
+    // the tail of a live power line that follows.
+    LogLineMatcher.Gate g15 = new LogLineMatcher.Gate(t0, 2000);
+    eq("old replay line is BEFORE_SESSION, not STALE",
+        LogLineMatcher.BEFORE_SESSION, g15.check(LogLineMatcher.POWER, t0 - 3_600_000L, t0));
+    eq("live POWER after the old replay accepted",
+        LogLineMatcher.ACCEPT, g15.check(LogLineMatcher.POWER, t0 + 100, t0 + 100));
+    eq("its tail suppressed",
+        LogLineMatcher.DUPLICATE, g15.check(LogLineMatcher.HOME, t0 + 102, t0 + 102));
+    // (e) Full session: replay -> live POWER -> duplicate POWER (+1.2 s) -> duplicate tail.
+    LogLineMatcher.Gate g16 = new LogLineMatcher.Gate(t0, 2000);
+    eq("replay rejected (g16)",
+        LogLineMatcher.BEFORE_SESSION, g16.check(LogLineMatcher.POWER, t0 - 1, t0));
+    eq("first live power accepted (g16)",
+        LogLineMatcher.ACCEPT, g16.check(LogLineMatcher.POWER, t0 + 700, t0 + 700));
+    eq("live duplicate inside debounce (g16)",
+        LogLineMatcher.DUPLICATE, g16.check(LogLineMatcher.POWER, t0 + 1900, t0 + 1900));
+    eq("duplicate tail suppressed (g16)",
+        LogLineMatcher.DUPLICATE, g16.check(LogLineMatcher.HOME, t0 + 1902, t0 + 1902));
+    // (f) A line whose entry equals the watermark is the first in-session line and is accepted;
+    // a line 1 ms before it is a replay.
+    LogLineMatcher.Gate g17 = new LogLineMatcher.Gate(t0, 2000);
+    eq("entry == watermark is in-session (accepted)",
+        LogLineMatcher.ACCEPT, g17.check(LogLineMatcher.POWER, t0, t0));
+    LogLineMatcher.Gate g18 = new LogLineMatcher.Gate(t0, 2000);
+    eq("entry == watermark - 1 ms is BEFORE_SESSION",
+        LogLineMatcher.BEFORE_SESSION, g18.check(LogLineMatcher.POWER, t0 - 1, t0));
+
+    // ---- 12b. UpdateProvider projection sanitizing ----
+    String[] defaults = {AppUpdater.COLUMN_DISPLAY_NAME, AppUpdater.COLUMN_SIZE};
+    ok("sanitizeProjection: null projection → Openable defaults (_display_name, _size)",
+        Arrays.equals(defaults, AppUpdater.sanitizeProjection(null))
+            && "_display_name".equals(AppUpdater.COLUMN_DISPLAY_NAME)
+            && "_size".equals(AppUpdater.COLUMN_SIZE));
+    ok("sanitizeProjection keeps unknown columns (e.g. _data) so their value is null, not missing",
+        Arrays.equals(
+            new String[] {"_display_name", "_data", "_size", "custom_col"},
+            AppUpdater.sanitizeProjection(
+                new String[] {"_display_name", "_data", "_size", "custom_col"})));
+    ok("sanitizeProjection drops null and blank column names (no null MatrixCursor column)",
+        Arrays.equals(
+            new String[] {"_data"},
+            AppUpdater.sanitizeProjection(new String[] {null, "", "   ", "_data"})));
+    ok("sanitizeProjection falls back to defaults when nothing usable remains",
+        Arrays.equals(defaults, AppUpdater.sanitizeProjection(new String[] {null, ""})));
+    String[] caller = {"_size"};
+    String[] copy = AppUpdater.sanitizeProjection(caller);
+    copy[0] = "changed";
+    ok("sanitizeProjection returns a fresh array (caller mutation does not leak back)",
+        "_size".equals(caller[0]));
+    String provider =
+        new String(
+            Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateProvider.java")),
+            StandardCharsets.UTF_8);
+    ok("UpdateProvider.query uses the sanitized projection and maps unknown columns to null",
+        provider.contains("String[] cols = AppUpdater.sanitizeProjection(projection);")
+            && !provider.contains("projection != null\n            ? projection")
+            && provider.contains("else row[i] = null;")
+            && provider.contains("MatrixCursor cursor = new MatrixCursor(cols, 1);"));
+
+    // ---- 12c. Honest watcher status when notifications are off ----
+    StatusParser.Status watching = StatusParser.parse(readyStatus());
+    StatusCheck.Env notifOff = senv(33, false, true, true, false, true, false);
+    StatusCheck.Env notifSwitchOff = senv(33, true, false, true, false, true, false);
+    StatusCheck.Row wOff = StatusCheck.evaluate(StatusCheck.ITEM_WATCH, watching, notifOff);
+    StatusCheck.Row wSwitch = StatusCheck.evaluate(StatusCheck.ITEM_WATCH, watching, notifSwitchOff);
+    StatusCheck.Row wOk =
+        StatusCheck.evaluate(StatusCheck.ITEM_WATCH, watching, senv(33, true, true, true, false, true, false));
+    ok("running watcher with POST_NOTIFICATIONS denied stays 'running' but warns honestly",
+        Boolean.TRUE.equals(wOff.on)
+            && "실행 중".equals(wOff.pill)
+            && wOff.tone == StatusCheck.Tone.WARNING
+            && wOff.message.contains("알림")
+            && wOff.message.contains("TRIGGERS")
+            && !wOff.message.contains("알림의 [끄기]"));
+    ok("running watcher with the app notification switch off also warns honestly",
+        Boolean.TRUE.equals(wSwitch.on)
+            && wSwitch.tone == StatusCheck.Tone.WARNING
+            && wSwitch.message.equals(wOff.message));
+    ok("running watcher with notifications usable keeps the success row and [Stop] hint",
+        Boolean.TRUE.equals(wOk.on)
+            && wOk.tone == StatusCheck.Tone.SUCCESS
+            && wOk.message.contains("알림의 [끄기]"));
+    ok("new honest notification-off strings exist in all six languages",
+        existingInAll("sc_watch_on_no_notif_msg") && existingInAll("watch_running_no_notif_body"));
+    String mainSrc = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    ok("TRIGGERS watch callout picks the honest body/tone from the notification state",
+        mainSrc.contains("boolean notifOk = notificationsUsable();")
+            && mainSrc.contains("Lang.t(notifOk ? \"watch_running_body\" : \"watch_running_no_notif_body\")")
+            && mainSrc.contains("private boolean notificationsUsable() {")
+            && mainSrc.contains("private boolean notificationPermissionGranted() {"));
+
+    // ---- 12d. Recreation mid-download takes the completion over ----
+    String center = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateCenter.java")), StandardCharsets.UTF_8);
+    ok("UpdateCenter tracks in-flight download and exposes adoptDownload to a recreated screen",
+        center.contains("static boolean isDownloadInFlight()")
+            && center.contains("static boolean adoptDownload(DownloadCallback cb)")
+            && center.contains("downloadInFlight = true;")
+            && center.contains("target = downloadCallback != null ? downloadCallback : cb;")
+            && center.contains("downloadInFlight = false;"));
+    int dlStart = center.indexOf("static void downloadAndVerify(");
+    ok("downloadAndVerify records the in-flight state before starting background work",
+        dlStart > 0
+            && center.indexOf("downloadInFlight = true;", dlStart) > dlStart
+            && center.indexOf("NET.execute(", dlStart) > center.indexOf("downloadInFlight = true;", dlStart));
+    ok("MainActivity adopts an in-flight download on create and shows the busy row",
+        mainSrc.contains("if (UpdateCenter.isDownloadInFlight()) {")
+            && mainSrc.contains("UpdateCenter.adoptDownload(this::handleUpdateDownloadResult);")
+            && mainSrc.contains("this::handleUpdateDownloadResult")
+            && mainSrc.contains("private void handleUpdateDownloadResult("));
+    ok("theme buttons refuse to recreate while an update check/download runs",
+        countOf(mainSrc, "|| updateBusy || updateChecking) return;") >= 3);
   }
 
   private static boolean TriggerRunnerSourceContains(String needle) throws IOException {

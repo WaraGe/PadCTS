@@ -505,13 +505,18 @@ public final class StatusCheck {
     }
     boolean on = st.watcherRunning && env.watcherServiceRunning;
     if (on) {
+      // v1.1.5 honest state: with notifications off (POST_NOTIFICATIONS denied on Android 13+,
+      // or this app's notification switch off) the running foreground service stays alive, but
+      // its notification — and the [Stop] action in it — is not shown in the drawer. Point the
+      // user to the in-app TRIGGERS button instead of an action they cannot see.
+      boolean notifOk = notificationsOk(env);
       return new Row(
           ITEM_WATCH,
           true,
           Lang.t("pill_running"),
-          Tone.SUCCESS,
+          notifOk ? Tone.SUCCESS : Tone.WARNING,
           Lang.t("sc_watch_on_title"),
-          Lang.t("sc_watch_on_msg"),
+          Lang.t(notifOk ? "sc_watch_on_msg" : "sc_watch_on_no_notif_msg"),
           Fix.NONE);
     }
     return new Row(
