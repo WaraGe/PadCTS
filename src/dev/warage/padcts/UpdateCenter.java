@@ -14,7 +14,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -286,30 +285,10 @@ final class UpdateCenter {
             }
             final String fileName = AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
             try {
-              File dir = UpdateProvider.updatesDir(app);
-              if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("cache dir");
-              // Clean older downloads so only the current verified APK stays in cache/updates.
-              File[] old = dir.listFiles();
-              if (old != null) {
-                for (File f : old) {
-                  String n = f.getName();
-                  if (!n.equals(fileName) && n.startsWith("PadCTS-") && n.endsWith(".apk")) {
-                    //noinspection ResultOfMethodCallIgnored
-                    f.delete();
-                  }
-                }
-              }
-              File tmp = new File(dir, fileName + ".part");
-              FileOutputStream out = new FileOutputStream(tmp);
-              try {
-                out.write(bytes);
-                out.getFD().sync();
-              } finally {
-                out.close();
-              }
-              File dest = new File(dir, fileName);
-              if (dest.exists() && !dest.delete()) throw new java.io.IOException("old file");
-              if (!tmp.renameTo(dest)) throw new java.io.IOException("rename failed");
+              // v1.1.4: atomic commit (tmp .part -> rename -> then drop older downloads). A
+              // failed write keeps the previously verified pending APK that the install
+              // screen may still be using, and leaves no partial file behind.
+              AppUpdater.storeVerifiedApk(UpdateProvider.updatesDir(app), fileName, bytes);
               prefs(app)
                   .edit()
                   .putString(KEY_PENDING_APK, fileName)

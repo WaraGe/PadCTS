@@ -4,7 +4,7 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
-> **v1.1.3** · 새 버전이 있는데 팝업에서 [나중에]를 눌러도 업데이트 카드에 **[업데이트 설치]** 버튼이 남아 한 번에 다시 설치할 수 있습니다. 재연결 중인 감시의 남은 시간은 이제 1초마다 줄어들고, 루트 생존 확인은 프로세스 이름에 공백·괄호가 있어도 `/proc/<pid>/stat` 상태를 정확히 읽으며 cgroup 동결(`do_freezer_trap`·`cgroup.events frozen 1`)도 침묵 정지로 감지합니다. 서명 비교는 키 회전 lineage(설치된 키가 APK 서명 이력에 포함)를 받아들입니다. 서명키는 기존 v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
+> **v1.1.4** · 디바운스로 거절된 중복 `onLongPress` 로그도 꼬리 시각을 갱신해 같은 프레스가 제미나이와 서클 투 서치로 이중 실행되던 문제를 고쳤고(참고 `OPD2515_CST`와 동일), `padcts.sh status`·`watch-status`도 멈춘·좀비·cgroup 동결 감시를 `watcher=stopped`로 정직하게 보고합니다. 업데이트 APK는 `.part`에 다 쓴 뒤 원자적으로 교체하고 옛 파일은 그다음에 지워, 저장 실패 시에도 대기 APK를 잃지 않습니다. GUIDE FAQ에 ColorOS 앱 빠른 동결(App Quick Freeze · `com.oplus.athena`) 대처를 추가했습니다. 서명키는 기존 v1.1.3·v1.1.2·v1.1.1·v1.1·v1.0.0·v0.3.x와 같은 원래 키(`baebebd3…66fdff`)입니다.
 
 하단 제스처 바를 길게 눌러 **서클 투 서치**를 열고, 전원 버튼을 길게 눌러 **Gemini**를 실행합니다. 버튼 동작을 바꾸고 싶지 않다면 빠른 설정 타일만 추가해도 됩니다.
 
@@ -60,8 +60,10 @@ PC로 여러 앱을 한 번에 설치하려면 [Windows 설치 명령과 단계�
 | 증상 | 확인할 내용 |
 |---|---|
 | 타일은 되는데 하단 바만 무반응 | 제스처 옵션이 켜져 있고 Breeno 상태가 ‘비활성화’인지 확인합니다. ‘없음’이면 아래 복구 절차를 따르세요. |
-| 오래 잠근 뒤 감시가 멈춤 | ColorOS에서 PadCTS의 백그라운드 활동과 자동 실행을 허용합니다. 앱을 다시 열어 감시 상태와 루트 권한을 확인하세요. |
+| 오래 잠근 뒤 감시가 멈춤 | ColorOS에서 PadCTS의 백그라운드 활동과 자동 실행을 허용하고, 설정 → 배터리의 앱 빠른 동결(App Quick Freeze)에서 빼세요(`com.oplus.athena` 비활성화는 RAM 확장·최근 앱 전체 닫기가 꺼질 수 있음). 앱을 다시 열어 감시 상태와 루트 권한을 확인하세요. |
 | 전원을 껐다 켠 뒤 실행되지 않음 | 임시 루팅을 다시 활성화하고 KernelSU 권한을 확인한 뒤 감시를 켜세요. 앱을 재설치할 필요는 없습니다. |
+
+**v1.1.4의 보완** · `LogLineMatcher.Gate`는 신선도 검사를 통과한 모든 `POWER` 줄(디바운스로 거절되는 중복 `onLongPress` 포함)에서 꼬리 시각을 갱신합니다. 이전에는 첫 줄만 갱신해 0.9~1.499초 뒤 중복 줄의 Breeno 꼬리가 1초 창 밖에서 HOME(서클 투 서치)으로 오발화했습니다. `padcts.sh status`·`watch-status`의 `is_watcher_runnable()`은 `/proc/<pid>/stat`(마지막 `)` 뒤 상태 문자)·`wchan`(`freez`)·`cgroup.events`(`frozen 1`)로 동결 감시를 `watcher=stopped`로 보고하며(Java `watchAliveScript`와 동일), `watch-stop`은 동결된 감시도 정리합니다. `AppUpdater.storeVerifiedApk`는 `.part` 기록·fsync → 원자적 rename → 옛 `PadCTS-*.apk`·`*.part` 정리 순으로 저장해 실패해도 이전 대기 APK를 지키고, GUIDE FAQ 9에 ColorOS App Quick Freeze(`com.oplus.athena`) 안내를 6개 언어로 넣었습니다.
 
 **v1.1.3의 보완** · 새 버전을 이미 알고 있으면(팝업에서 [나중에]를 누른 뒤에도) 업데이트 카드에 **[업데이트 설치 (v…)]** 버튼이 상시 표시됩니다. 누르면 최신 릴리스를 다시 확인해 바로 다운로드·SHA-256 검증·설치 화면으로 이어 갑니다. 재연결 중 콜아웃의 남은 시간이 1초마다 줄어들고(이전에는 60초 백오프 동안 ‘약 60초’로 정지), 화면이 꺼져 재확인을 미룰 때도 새 마감을 알립니다. 침묵 스톨 확인은 `/proc/<pid>/stat`의 마지막 `)` 뒤에서 상태 문자를 읽고(공백·괄호가 있는 프로세스 이름에서 `cut -f3`가 필드를 잘못 읽던 문제 수정), cgroup 동결(`wchan do_freezer_trap` 또는 `cgroup.events frozen 1`)도 정지로 판정합니다. 서명 비교는 키 회전 lineage(설치된 앱 서명이 APK 서명 이력에 포함)를 받아들입니다.
 

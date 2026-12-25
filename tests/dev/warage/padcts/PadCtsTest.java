@@ -4,6 +4,7 @@ package dev.warage.padcts;
 import dev.warage.padcts.helper.HelperProtocol;
 import dev.warage.padcts.helper.WarmDispatcher;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -578,11 +579,29 @@ public final class PadCtsTest {
     eq("stale power rejected", LogLineMatcher.STALE, g7.check(LogLineMatcher.POWER, t0 + 2999, t0 + 5000));
     eq("home after stale power accepted", LogLineMatcher.ACCEPT, g7.check(LogLineMatcher.HOME, t0 + 3100, t0 + 5000));
     eq("home duplicate within debounce", LogLineMatcher.DUPLICATE, g7.check(LogLineMatcher.HOME, t0 + 3200, t0 + 5000));
+    // v1.1.4: a duplicated onLongPress still has its own Breeno tail 2 ms later. The reference
+    // OPD2515_CST LogTrigger.Gate refreshes lastPower on every power marker (accepted or not), so
+    // the duplicate's tail stays suppressed. PadCTS v1.1.3 refreshed the tail only on accepted
+    // presses: a duplicate 900-1499 ms after the first press was rejected, and its tail (now >1 s
+    // after lastPower) was ACCEPTED as a HOME trigger — the same press fired Gemini and Circle to
+    // Search. Reproduced here, then fixed.
     LogLineMatcher.Gate g8 = new LogLineMatcher.Gate(t0, 5000);
-    eq("rejected duplicate power does not move the tail", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.POWER, t0, t0));
-    eq("second power inside debounce", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.POWER, t0 + 900, t0 + 900));
-    eq("power tail still suppressed after duplicate power line", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.HOME, t0 + 902, t0 + 902));
-    eq("real home long press 1.2s later is not swallowed by the duplicate line", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.HOME, t0 + 1200, t0 + 1200));
+    eq("first power long press accepted", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.POWER, t0, t0));
+    eq("duplicate power inside debounce", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.POWER, t0 + 1200, t0 + 1200));
+    eq("duplicate power tail (2 ms later, >1 s after the first) stays suppressed", LogLineMatcher.DUPLICATE, g8.check(LogLineMatcher.HOME, t0 + 1202, t0 + 1202));
+    eq("home long press after the latest power tail window is accepted", LogLineMatcher.ACCEPT, g8.check(LogLineMatcher.HOME, t0 + 2201, t0 + 2201));
+    LogLineMatcher.Gate g9 = new LogLineMatcher.Gate(t0, 5000);
+    eq("power accepted (g9)", LogLineMatcher.ACCEPT, g9.check(LogLineMatcher.POWER, t0, t0));
+    eq("second power inside debounce (g9)", LogLineMatcher.DUPLICATE, g9.check(LogLineMatcher.POWER, t0 + 900, t0 + 900));
+    eq("power tail still suppressed after duplicate power line", LogLineMatcher.DUPLICATE, g9.check(LogLineMatcher.HOME, t0 + 902, t0 + 902));
+    eq("home inside 1 s of the duplicate power line stays suppressed (reference parity)", LogLineMatcher.DUPLICATE, g9.check(LogLineMatcher.HOME, t0 + 1200, t0 + 1200));
+    // Replayed / stale power lines are still rejected before the tail rule sees them.
+    LogLineMatcher.Gate g10 = new LogLineMatcher.Gate(t0, 5000);
+    eq("before-session power rejected (g10)", LogLineMatcher.BEFORE_SESSION, g10.check(LogLineMatcher.POWER, t0 - 100, t0));
+    eq("tail after a replayed power line is still accepted", LogLineMatcher.ACCEPT, g10.check(LogLineMatcher.HOME, t0 + 2, t0 + 2));
+    LogLineMatcher.Gate g11 = new LogLineMatcher.Gate(t0, 2000);
+    eq("stale power rejected (g11)", LogLineMatcher.STALE, g11.check(LogLineMatcher.POWER, t0 + 2999, t0 + 5000));
+    eq("home after stale power accepted", LogLineMatcher.ACCEPT, g11.check(LogLineMatcher.HOME, t0 + 3100, t0 + 5000));
   }
 
   private static void watcherErrors() {
@@ -1939,6 +1958,7 @@ public final class PadCtsTest {
     for (String k : new String[] {"guide_summary", "guide_glance_body", "guide_diff_body",
         "guide_nohook_body", "guide_links_body", "guide_p1_body", "guide_p2_body", "guide_p3_body",
         "guide_p4_body", "guide_p5_body", "guide_p6_body", "guide_faq_1", "guide_faq_8",
+        "guide_faq_9",
         "guide_ps_body", "guide_ps_honest", "guide_ps_optional", "guide_ps_summary",
         "guide_ps_autolang", "guide_ps_options"}) {
       boolean differs = true;
@@ -1976,6 +1996,12 @@ public final class PadCtsTest {
             && mainSrc.contains("Lang.t(\"guide_faq_\" + i)")
             && mainSrc.contains("guide_ps_honest")
             && mainSrc.contains("guide_limit_title"));
+    ok("GUIDE FAQ 9 covers ColorOS App Quick Freeze / com.oplus.athena (v1.1.4)",
+        mainSrc.contains("for (int i = 1; i <= 9; i++) Views.caption(card, Lang.t(\"guide_faq_\" + i));")
+            && Lang.t("ko", "guide_faq_9").contains("App Quick Freeze")
+            && Lang.t("ko", "guide_faq_9").contains("com.oplus.athena")
+            && Lang.t("ko", "guide_faq_9").contains("pm disable-user --user 0 com.oplus.athena")
+            && Lang.t("en", "guide_faq_9").contains("com.oplus.athena"));
     ok("quick links open in the external browser, with clipboard fallback on failure",
         mainSrc.contains("new Intent(Intent.ACTION_VIEW, Uri.parse(link.url))")
             && mainSrc.contains("openGuideLink")
@@ -1991,15 +2017,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1.3/34 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.4/35 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1.3\"")
-            && manifest.contains("android:versionCode=\"34\""));
+            && manifest.contains("android:versionName=\"1.1.4\"")
+            && manifest.contains("android:versionCode=\"35\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2313,8 +2339,16 @@ public final class PadCtsTest {
     ok("script uses app_process", script.contains("app_process -Djava.class.path"));
     ok("script writes pidfile", script.contains("watch.pid"));
     ok("script validates a pidfile pid by its cmdline before trusting/killing it",
-        script.contains("is_watcher_pid()") && script.contains("/proc/$1/cmdline")
+        script.contains("is_watcher_pid()") && script.contains("\"$PROC/$1/cmdline\"")
             && script.contains("*logcat*|*padcts.sh*watch*"));
+    ok("script reports a stopped/zombie/cgroup-frozen watcher as stopped (v1.1.4, watchAliveScript parity)",
+        script.contains("is_watcher_runnable()")
+            && script.contains("watcher_running()")
+            && script.contains("case \"$_s\" in T|t|Z|X|x|'') return 1 ;; esac")
+            && script.contains("case \"$_w\" in *freez*) return 1 ;; esac")
+            && script.contains("grep -q '^frozen 1' \"$CGROUP$_cg/cgroup.events\"")
+            && script.contains("if watcher_running \"$pid\"; then")
+            && countOf(script, "if watcher_running \"$pid\"; then") == 2);
     ok("script treats an empty backup.env as absent", script.contains("-s \"$D/backup.env\""));
     ok("script checks backup", script.contains("backup.env"));
     ok("script includes market", script.contains("com.heytap.market"));
@@ -2323,8 +2357,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1.3", manifest.contains("android:versionName=\"1.1.3\""));
-    ok("manifest versionCode 34", manifest.contains("android:versionCode=\"34\""));
+    ok("manifest versionName 1.1.4", manifest.contains("android:versionName=\"1.1.4\""));
+    ok("manifest versionCode 35", manifest.contains("android:versionCode=\"35\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2943,9 +2977,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.3",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.4",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1.3\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.4\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3015,6 +3049,61 @@ public final class PadCtsTest {
     ok("isSha256Hex strict length/chars", AppUpdater.isSha256Hex("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
         && !AppUpdater.isSha256Hex("zzzz"));
 
+    // v1.1.4: commit a verified APK atomically — tmp first, then replace, then drop older files.
+    // A failed write must not delete the pending APK the install screen may still use.
+    ok("isSafeApkName accepts only PadCTS-<name>.apk",
+        AppUpdater.isSafeApkName("PadCTS-1.1.4.apk")
+            && !AppUpdater.isSafeApkName("../PadCTS-1.1.4.apk")
+            && !AppUpdater.isSafeApkName("PadCTS-../x.apk")
+            && !AppUpdater.isSafeApkName("PadCTS-1.1.4.apk.part")
+            && !AppUpdater.isSafeApkName("PadFont-1.1.4.apk")
+            && !AppUpdater.isSafeApkName(null));
+    File upDir = Files.createTempDirectory("padcts-updates").toFile();
+    File oldApk = new File(upDir, "PadCTS-1.1.3.apk");
+    Files.write(oldApk.toPath(), "OLD-VERIFIED".getBytes(StandardCharsets.UTF_8));
+    File stalePart = new File(upDir, "PadCTS-1.1.0.apk.part");
+    Files.write(stalePart.toPath(), "STALE".getBytes(StandardCharsets.UTF_8));
+    File keep = new File(upDir, "keep.txt");
+    Files.write(keep.toPath(), "KEEP".getBytes(StandardCharsets.UTF_8));
+    // Force the new .part write to fail (a directory cannot be opened for writing).
+    File blocker = new File(upDir, "PadCTS-1.1.4.apk.part");
+    ok("failing .part write: blocker directory created", blocker.mkdir() || blocker.isDirectory());
+    File blockerChild = new File(blocker, "x");
+    Files.write(blockerChild.toPath(), "X".getBytes(StandardCharsets.UTF_8));
+    boolean storeFailed = false;
+    try {
+      AppUpdater.storeVerifiedApk(upDir, "PadCTS-1.1.4.apk", "NEW-APK".getBytes(StandardCharsets.UTF_8));
+    } catch (java.io.IOException expected) {
+      storeFailed = true;
+    }
+    ok("storeVerifiedApk fails when the .part write fails", storeFailed);
+    ok("failed write keeps the previously verified pending APK (and older files)",
+        oldApk.isFile() && "OLD-VERIFIED".equals(new String(Files.readAllBytes(oldApk.toPath()), StandardCharsets.UTF_8))
+            && stalePart.isFile() && keep.isFile());
+    ok("failed write leaves no PadCTS-1.1.4.apk dest", !new File(upDir, "PadCTS-1.1.4.apk").exists());
+    blockerChild.delete();
+    blocker.delete();
+    // Normal commit: writes the new APK, then cleans old PadCTS-*.apk and stale *.part files.
+    File stored = AppUpdater.storeVerifiedApk(upDir, "PadCTS-1.1.4.apk", "NEW-APK".getBytes(StandardCharsets.UTF_8));
+    ok("storeVerifiedApk writes the exact bytes",
+        stored.isFile() && "NEW-APK".equals(new String(Files.readAllBytes(stored.toPath()), StandardCharsets.UTF_8)));
+    ok("storeVerifiedApk removes older APKs and stale .part files only after the commit",
+        !oldApk.exists() && !stalePart.exists() && !new File(upDir, "PadCTS-1.1.4.apk.part").exists());
+    ok("storeVerifiedApk leaves unrelated files alone", keep.isFile());
+    // Re-downloading the same version replaces the file atomically in place.
+    AppUpdater.storeVerifiedApk(upDir, "PadCTS-1.1.4.apk", "NEW-APK-2".getBytes(StandardCharsets.UTF_8));
+    ok("same-name commit replaces the bytes",
+        "NEW-APK-2".equals(new String(Files.readAllBytes(stored.toPath()), StandardCharsets.UTF_8)));
+    boolean unsafeRejected = false;
+    try {
+      AppUpdater.storeVerifiedApk(upDir, "../evil.apk", "X".getBytes(StandardCharsets.UTF_8));
+    } catch (java.io.IOException expected) {
+      unsafeRejected = true;
+    }
+    ok("storeVerifiedApk rejects an unsafe file name", unsafeRejected && !new File(upDir.getParentFile(), "evil.apk").exists());
+    for (File f : new File[] {stored, keep, upDir}) f.delete();
+
+
     // Release notes summary for the dialog.
     String summary = AppUpdater.summarizeBody("## Title\n\n- **Item** one\n- `code` two\n", 200);
     ok("summary strips markdown", summary.contains("Title") && summary.contains("• Item one") && summary.contains("• code two") && !summary.contains("**") && !summary.contains("##"));
@@ -3034,6 +3123,10 @@ public final class PadCtsTest {
     ok("UpdateCenter writes only into cache/updates after verification",
         center.indexOf("AppUpdater.verifySha256(bytes, expected)") > 0
             && center.indexOf("UpdateProvider.updatesDir(app)") > center.indexOf("AppUpdater.verifySha256(bytes, expected)"));
+    ok("UpdateCenter commits through AppUpdater.storeVerifiedApk after a failed write can keep the old APK (v1.1.4)",
+        center.contains("AppUpdater.storeVerifiedApk(UpdateProvider.updatesDir(app), fileName, bytes)")
+            && !center.contains("FileOutputStream")
+            && center.indexOf("AppUpdater.storeVerifiedApk") > center.indexOf("AppUpdater.verifySha256(bytes, expected)"));
     String provider = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateProvider.java")), StandardCharsets.UTF_8);
     ok("UpdateProvider serves only validated cache/updates/PadCTS-*.apk read-only",
         provider.contains("SAFE_APK = Pattern.compile(\"PadCTS-[0-9A-Za-z._-]+\\\\.apk\")")

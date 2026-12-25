@@ -2,6 +2,8 @@
 package dev.warage.padcts;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -43,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1.3";
+  public static final String USER_AGENT = "PadCTS/1.1.4";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -706,6 +708,72 @@ public final class AppUpdater {
     if (!isSha256Hex(expectedHex)) return false;
     String actual = sha256Hex(data);
     return actual.equalsIgnoreCase(expectedHex);
+  }
+
+  private static final Pattern SAFE_APK_NAME = Pattern.compile("PadCTS-[0-9A-Za-z._-]+\\.apk");
+
+  /** True for a plain "PadCTS-<version>.apk" file name with no path parts (same rule as UpdateProvider). */
+  public static boolean isSafeApkName(String name) {
+    return name != null && name.length() <= 96 && SAFE_APK_NAME.matcher(name).matches();
+  }
+
+  /**
+   * Writes SHA-256-verified update bytes into {@code dir} atomically (v1.1.4).
+   *
+   * <p>The bytes go to {@code <name>.part} first and are renamed over the destination only once
+   * the write and fsync finished, so the replacement is a single same-filesystem rename. Older
+   * {@code PadCTS-*.apk} files and stale {@code *.part} files are removed only <em>after</em> the
+   * new APK is in place: a failed write (storage full, I/O error) leaves the previously verified
+   * pending APK untouched and removes only the new partial file, instead of first deleting the
+   * old APK and then failing. UpdateCenter used to delete old downloads before writing, so a
+   * failed write lost the pending APK the install screen was about to use.
+   */
+  public static File storeVerifiedApk(File dir, String fileName, byte[] bytes) throws IOException {
+    if (dir == null || !isSafeApkName(fileName)) throw new IOException("unsafe update file name");
+    if (bytes == null || bytes.length == 0) throw new IOException("empty update");
+    if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache dir");
+    File tmp = new File(dir, fileName + ".part");
+    File dest = new File(dir, fileName);
+    try {
+      FileOutputStream out = new FileOutputStream(tmp);
+      try {
+        out.write(bytes);
+        out.getFD().sync();
+      } finally {
+        out.close();
+      }
+    } catch (IOException e) {
+      //noinspection ResultOfMethodCallIgnored
+      tmp.delete();
+      throw e;
+    }
+    if (!tmp.renameTo(dest)) {
+      // rename(2) replaces dest atomically on Android; fall back only if the rename refused.
+      if (dest.exists() && !dest.delete()) {
+        //noinspection ResultOfMethodCallIgnored
+        tmp.delete();
+        throw new IOException("old file");
+      }
+      if (!tmp.renameTo(dest)) {
+        //noinspection ResultOfMethodCallIgnored
+        tmp.delete();
+        throw new IOException("rename failed");
+      }
+    }
+    File[] old = dir.listFiles();
+    if (old != null) {
+      for (File f : old) {
+        String n = f.getName();
+        if (n.equals(fileName)) continue;
+        boolean oldApk = n.startsWith(APK_PREFIX) && n.endsWith(APK_SUFFIX);
+        boolean stalePart = n.endsWith(".part");
+        if (oldApk || stalePart) {
+          //noinspection ResultOfMethodCallIgnored
+          f.delete();
+        }
+      }
+    }
+    return dest;
   }
 
   // ---------------------------------------------------------------- release notes summary

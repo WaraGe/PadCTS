@@ -253,6 +253,17 @@ public final class LogLineMatcher {
       if (entry < watermark) return BEFORE_SESSION;
       if (now < entry) return FUTURE;
       if (now - entry > maxAge) return STALE;
+      // v1.1.4: remember every fresh power marker, including one the debounce below rejects.
+      // A duplicated onLongPress still has its own caller-1000 Breeno tail 2 ms later
+      // (OPD2515_CST's LogTrigger.Gate does the same); refreshing the tail only on accepted
+      // presses left the duplicate's tail outside the 1 s window of the first press, so it was
+      // accepted as a HOME (Circle to Search) trigger on top of the Gemini launch. Freshness is
+      // still checked first, so a replayed or stale POWER line can never poison a real home
+      // long press that follows it.
+      if (kind == POWER) {
+        powerSeen = true;
+        if (entry > lastPower || lastPower == 0) lastPower = entry;
+      }
       if (seen[kind] && entry - last[kind] < DEBOUNCE) return DUPLICATE;
       // A double press also emits the single-press line; it is part of the double, never a screen-off request.
       if (kind == POWER_SINGLE
@@ -264,12 +275,6 @@ public final class LogLineMatcher {
       // The power long press's own caller-1000 Breeno line is part of that press, never a home long press.
       if (kind == HOME && powerSeen && entry >= lastPower && entry - lastPower < POWER_TAIL) {
         return DUPLICATE;
-      }
-      // Remember a power long press only after it passed the freshness and dedupe checks, so a
-      // replayed or stale POWER line can never swallow a real home long press that follows it.
-      if (kind == POWER) {
-        powerSeen = true;
-        lastPower = entry;
       }
       seen[kind] = true;
       last[kind] = entry;

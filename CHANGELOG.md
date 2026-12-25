@@ -1,6 +1,15 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.3`과 그 이전(`v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.1.4`와 그 이전(`v1.1.3`, `v1.1.2`, `v1.1.1`, `v1.1`, `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.1.4)
+
+- **중복 `onLongPress` 줄의 꼬리 시각 갱신 (`LogLineMatcher.Gate`)** — 신선도 검사를 통과한 모든 `POWER` 줄(디바운스로 거절되는 중복 포함)에서 `lastPower`를 갱신합니다(참고 `OPD2515_CST` `LogTrigger.Gate`와 동일). 이전에는 수락된 줄만 갱신해, 첫 줄 0.9~1.499초 뒤 중복 줄의 `POWER_TAIL`(1초) 꼬리가 창 밖에서 `HOME`(서클 투 서치)으로 **오발화**할 수 있었습니다. 재생·오래된 `POWER` 줄은 여전히 꼬리 규칙 전에 거절됩니다.
+- **`padcts.sh` 동결 감시 정직 표시** — `is_watcher_runnable()`이 `/proc/<pid>/stat`의 마지막 `)` 뒤 상태 문자(`T`/`t`/`Z`/`X`/빈 값), `wchan`의 `freez`(`do_freezer_trap`), `cgroup.events`의 `frozen 1`이면 `watcher=stopped`로 보고합니다(`Commands.watchAliveScript()`와 동일 규칙, `PADCTS_PROC`/`PADCTS_CGROUP` 테스트 이음새). `watch-stop`은 `is_watcher_pid()`로 동결된 감시도 정리합니다.
+- **업데이트 APK 원자적 저장 (`AppUpdater.storeVerifiedApk`)** — `.part` 기록·fsync → 같은 파일시스템 rename으로 원자적 교체 → 그다음에 옛 `PadCTS-*.apk`·`*.part` 정리. `UpdateCenter.downloadAndVerify`가 이 경로를 쓰며, 저장 실패 시 이전에 검증한 대기 APK를 그대로 두고 새 부분 파일만 지웁니다. `isSafeApkName`은 `UpdateProvider`와 같은 규칙입니다.
+- **GUIDE FAQ 9 — ColorOS App Quick Freeze (`com.oplus.athena`)** — 6개 언어로 추가, GUIDE·README·docs/README 5개 언어 반영. 배터리 설정에서 PadCTS를 앱 빠른 동결에서 빼고 자동 실행·백그라운드 활동을 허용하며, `adb shell pm disable-user --user 0 com.oplus.athena`(되돌리기 `pm enable`)와 RAM 확장·최근 앱 전체 닫기 영향까지 안내합니다.
+- 버전: `v1.1.4` (`versionName="1.1.4"`, `versionCode="35"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.1.4`.
+- 테스트: `sh tests/run-tests.sh` 전체 통과 — JVM 1,145(+21) · `padcts.sh` 91(+11) · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107체크(합계 1,407체크).
 
 ## 변경점 (v1.1.3)
 

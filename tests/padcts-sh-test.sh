@@ -328,6 +328,64 @@ sleep 0.2
 kill -9 "$NEW_WARM" 2>/dev/null || true
 rm -f "$TMP/warm.in" "$TMP/warm.out" "$TMP/warm2.in" "$TMP/warm2.out" "$D/warm.pid"
 
+echo "[20] stopped / zombie / cgroup-frozen watcher is not reported as running (v1.1.4)"
+FAKEPROC="$TMP/proc"
+FAKECG="$TMP/cgroup"
+mkdir -p "$FAKEPROC" "$FAKECG/user.slice/freeze" "$FAKECG/user.slice/normal"
+sleep 30 &
+FROZEN_PID=$!
+mkdir -p "$FAKEPROC/$FROZEN_PID"
+printf 'logcat\000-b\000system\000' > "$FAKEPROC/$FROZEN_PID/cmdline"
+echo "$FROZEN_PID" > "$D/watch.pid"
+fake_proc() { # pid comm state wchan cgroup-line
+  printf '%s (%s) %s 1 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 100 1000 1
+' "$1" "$2" "$3" > "$FAKEPROC/$1/stat"
+  printf '%s\n' "$4" > "$FAKEPROC/$1/wchan"
+  printf '%s\n' "$5" > "$FAKEPROC/$1/cgroup"
+}
+printf 'populated 1\nfrozen 1\n' > "$FAKECG/user.slice/freeze/cgroup.events"
+printf 'populated 1\nfrozen 0\n' > "$FAKECG/user.slice/normal/cgroup.events"
+runp() { out=$(PADCTS_PROC="$FAKEPROC" PADCTS_CGROUP="$FAKECG" sh "$SCRIPT" "$@" 2>&1); rc=$?; }
+
+fake_proc "$FROZEN_PID" logcat S 0 '0::/user.slice/normal'
+runp watch-status
+if printf '%s\n' "$out" | grep -qxF "watcher=running" && printf '%s\n' "$out" | grep -qxF "watcher_pid=$FROZEN_PID"; then ok "normal S-state watcher → running"; else fail "normal watcher: $out"; fi
+runp status
+if printf '%s\n' "$out" | grep -qxF "watcher=running" && printf '%s\n' "$out" | grep -qxF "watcher_pid=$FROZEN_PID"; then ok "status reports a runnable watcher running"; else fail "status normal watcher: $out"; fi
+
+fake_proc "$FROZEN_PID" 'lg (x) y' S 0 '0::/user.slice/normal'
+runp watch-status
+if printf '%s\n' "$out" | grep -qxF "watcher=running"; then ok "comm with spaces and parentheses still parses the state letter"; else fail "comm parens watcher: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat S do_freezer_trap '0::/user.slice/normal'
+runp watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "wchan do_freezer_trap → stopped"; else fail "wchan freeze watcher: $out"; fi
+runp status
+if printf '%s\n' "$out" | grep -qxF "watcher=stopped" && ! printf '%s\n' "$out" | grep -q 'watcher_pid'; then ok "status wchan frozen → stopped, no pid"; else fail "status wchan freeze: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat S get_signal '0::/user.slice/freeze'
+runp watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "cgroup.events frozen 1 → stopped"; else fail "cgroup frozen watcher: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat S 0 '0::/user.slice/../user.slice/freeze'
+runp watch-status
+if printf '%s\n' "$out" | grep -qxF "watcher=running"; then ok "cgroup path with .. is ignored"; else fail "cgroup .. path: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat T 0 '0::/user.slice/normal'
+runp watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "SIGSTOP state T → stopped"; else fail "state T watcher: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat Z 0 '0::/user.slice/normal'
+runp watch-status
+if [ "$out" = "watcher=stopped" ]; then ok "zombie state Z → stopped"; else fail "state Z watcher: $out"; fi
+
+fake_proc "$FROZEN_PID" logcat S do_freezer_trap '0::/user.slice/normal'
+runp watch-stop
+if [ "$rc" -eq 0 ] && contains "$out" "watch-stopped pid=$FROZEN_PID"; then ok "watch-stop still names and kills a frozen watcher pid"; else fail "watch-stop frozen rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$FROZEN_PID" 2>/dev/null; then fail "frozen watcher still alive after watch-stop"; kill -9 "$FROZEN_PID" 2>/dev/null; else ok "watch-stop killed the frozen-state watcher"; fi
+rm -f "$D/watch.pid" "$FAKEPROC/$FROZEN_PID/cmdline" "$FAKEPROC/$FROZEN_PID/stat" "$FAKEPROC/$FROZEN_PID/wchan" "$FAKEPROC/$FROZEN_PID/cgroup"
+
 echo ""
 if [ "$fails" -gt 0 ]; then
   echo "FAIL: padcts.sh tests ($passes passed, $fails failed)" >&2

@@ -14,6 +14,9 @@
 set -eu
 
 D=${PADCTS_DIR:-/data/adb/padcts}
+# /proc and the cgroup v2 root exist so the desktop tests can supply a fake tree.
+PROC=${PADCTS_PROC:-/proc}
+CGROUP=${PADCTS_CGROUP:-/sys/fs/cgroup}
 DEX=$D/trigger-helper.dex
 PIDFILE=$D/watch.pid
 WARMPID=$D/warm.pid
@@ -32,11 +35,36 @@ is_disabled() { pm list packages -d 2>/dev/null | grep -q "^package:$1\$"; }
 is_watcher_pid() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
   kill -0 "$1" 2>/dev/null || return 1
-  _cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null || true)
+  _cmdline=$(tr '\000' ' ' < "$PROC/$1/cmdline" 2>/dev/null || true)
   case "$_cmdline" in
     *logcat*|*padcts.sh*watch*) return 0 ;;
   esac
   return 1
+}
+
+# v1.1.4: the watcher process can answer kill -0 and keep its watcher cmdline while it can no
+# longer deliver a single log line: SIGSTOP (state T), a zombie (Z), or the ColorOS Hans /
+# Android cached-apps cgroup freezer, whose frozen task still reads S with wchan do_freezer_trap
+# or a cgroup.events "frozen 1". Commands.watchAliveScript() already reports those as dead; the
+# root status script must agree instead of calling a frozen logcat "running".
+is_watcher_runnable() {
+  _p=$1
+  _st=$(cat "$PROC/$_p/stat" 2>/dev/null || true)
+  # comm (field 2) may contain spaces or parentheses: take the state letter after the last ") ".
+  _st=${_st##*) }
+  _s=${_st%% *}
+  case "$_s" in T|t|Z|X|x|'') return 1 ;; esac
+  _w=$(cat "$PROC/$_p/wchan" 2>/dev/null || true)
+  case "$_w" in *freez*) return 1 ;; esac
+  _cg=$(sed -n 's/^0:://p' "$PROC/$_p/cgroup" 2>/dev/null | head -n 1)
+  case "$_cg" in /*) ;; *) _cg= ;; esac
+  case "$_cg" in *..*|*' '*) _cg= ;; esac
+  if [ -n "$_cg" ] && grep -q '^frozen 1' "$CGROUP$_cg/cgroup.events" 2>/dev/null; then return 1; fi
+  return 0
+}
+
+watcher_running() {
+  is_watcher_pid "$1" && is_watcher_runnable "$1"
 }
 
 # Same PID-reuse guard for the resident warm helper: warm.pid is trusted only while its live
@@ -46,7 +74,7 @@ is_watcher_pid() {
 is_warm_pid() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
   kill -0 "$1" 2>/dev/null || return 1
-  _cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline" 2>/dev/null || true)
+  _cmdline=$(tr '\000' ' ' < "$PROC/$1/cmdline" 2>/dev/null || true)
   case "$_cmdline" in
     *padcts-warm*|*padcts.sh\ warm\ *) return 0 ;;
   esac
@@ -86,7 +114,7 @@ cmd_status() {
   printf 'google_disabled=%s\n' "$dis"
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    if is_watcher_pid "$pid"; then
+    if watcher_running "$pid"; then
       printf 'watcher=running\n'
       printf 'watcher_pid=%s\n' "$pid"
     else
@@ -197,7 +225,7 @@ cmd_warm_status() {
 cmd_watch_status() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
-    if is_watcher_pid "$pid"; then
+    if watcher_running "$pid"; then
       printf 'watcher=running\nwatcher_pid=%s\n' "$pid"
       return 0
     fi

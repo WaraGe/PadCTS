@@ -23,9 +23,10 @@
 - **应用内更新检查 (v1.1.1)** — 安装前比对已安装应用与下载 APK 的签名证书，签名密钥不同时明确提示（应用信息 → 卸载），不再让系统安装器报晦涩错误；[稍后] 改为 24 小时暂缓（不再永久跳过该版本）；检查失败 15 分钟后重试；清理已过期的待安装 APK。
 - **应用内图标 + 自动主题 (v1.1.1)** — 顶部标志跟随所选启动器图标（5 种）；主题新增 **自动（系统）**（跟随 `UI_MODE_NIGHT_MASK`），系统切换深色模式时画面、底部坞与 Liquid Glass 立即变色（6 种语言）。
 - **监视恢复 + 底部坞模糊/自动隐藏（v1.1）** — Breeno 日志监视意外中断时，以 1 秒→16 秒的间隔最多自动重试 5 次，亮屏时提前执行等待中的重试（用户主动关闭的监视不会自动开启）。底部胶囊栏后方加入真实模糊（API 31+），向下滚动时隐藏、向上滚动时重新出现。v1.1 使用与 v1.0.0 · v0.3.x 相同的原始签名密钥：v1.0.0 可直接覆盖更新，使用新密钥的 v1.0 需先卸载。
+- **重复电源键日志尾部、冻结监视诚实显示、更新 APK 原子保存（v1.1.4）** — `LogLineMatcher.Gate` 对每一条通过新鲜度检查的 `POWER` 行（包括被防抖拒绝的重复 `onLongPress`）都刷新 1 秒尾部时间（与 `OPD2515_CST` 相同），重复行的 Breeno 尾部不再在首行 1 秒之外误触发 HOME（即圈即搜）。`padcts.sh status` / `watch-status` 将停止（`T`）、僵尸（`Z`）或 cgroup 冻结（`do_freezer_trap`、`cgroup.events frozen 1`）的监视报告为 `watcher=stopped`（与 `watchAliveScript` 一致），`watch-stop` 仍会清理冻结的监视。验证过的更新 APK 先写入 `.part` 并 fsync、原子 rename 覆盖目标后才删除旧的 `PadCTS-*.apk` 与 `*.part`，写入失败也不会丢失之前验证好的待安装 APK。GUIDE FAQ 9 加入 ColorOS 应用快速冻结（`com.oplus.athena`）提示（6 种语言）。
 - **安装按钮、重连倒计时与 watchAlive 加固（v1.1.3）** — 已知有新版本时，UPDATE 卡片始终保留醒目的 [安装更新 (v…)] 按钮，点了“稍后”也不必再绕 [检查更新] → 弹窗 → [更新]：重新检查后直接下载、校验 SHA-256 并打开安装界面（与 PadFont v1.1.1+ 同等）。重连提示的剩余秒数现在每秒递减（此前整个 60 秒退避期间一直显示“约 60 秒”），息屏延后重试时也会广播新的截止时间。root 存活探测改为在 `/proc/<pid>/stat` 最后一个 `)` 之后读取状态字母（旧 `cut -f3` 在进程名含空格/括号时会读错字段），并把被 cgroup 冻结的进程（`wchan do_freezer_trap` 或 `cgroup.events frozen 1`）也判定为停滞。签名检查接受密钥轮换的 lineage（安装签名包含在 APK 的历史中）。
 - **更新回退 + 静默停滞看门狗（v1.1.2）** — GitHub API 返回 403（速率限制）时改用 `github.com/.../releases/latest` 302 标签回退构建资产 URL；API `digest` 与 `.sha256` 资产同时存在时必须一致才安装；签名比较使用支持密钥轮换的 `getSigningCertificateHistory()`；安装界面加入 `ClipData`、持久化“安装未知应用”设置往返状态，更新完成后立即清除残留的“新版本”标记。监视方面：`-T 1` 回放的历史行不再算作会话证明（仅 5 秒内的新日志行），亮屏时 45 秒无输出就执行 root 存活探测（`watch.pid` 存活、cmdline 仍为 logcat、`/proc` 状态非 T/Z），发现冻结或僵尸立即重连（`watch_reason_stalled`）；热助手启动失败后 60 秒才重试。
-版本：**v1.1.3**（与 v1.1.2 · v1.1.1 · v1.1 · v1.0.0 · v0.3.x 相同的原始签名密钥 · OPD2515 · ColorOS 17 实机验证完成 · Liquid Glass UI + 3 个标签页 · 应用内更新（弹窗·403 回退·SHA-256 交叉校验·签名检查·安装）· 自动主题 · 应用内图标 · 带停滞检测的无限重连）
+版本：**v1.1.4**（与 v1.1.3 · v1.1.2 · v1.1.1 · v1.1 · v1.0.0 · v0.3.x 相同的原始签名密钥 · OPD2515 · ColorOS 17 实机验证完成 · Liquid Glass UI + 3 个标签页 · 应用内更新（弹窗·403 回退·SHA-256 交叉校验·签名检查·安装·原子保存）· 自动主题 · 应用内图标 · 静默停滞看门狗（含 cgroup 冻结）· 实时重连倒计时 · 重复电源尾部修复 · 冻结监视诚实显示）
 
 ---
 
@@ -156,7 +157,7 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 - **不想 root？** 见 [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST)。
 - **与其他监视应用（如 OpdCTS）同时开启** 可能执行两次，只开一个。
 - **监视和磁贴只在屏幕开启且已解锁时工作。**
-- **若监视在后台停止**，检查 PadCTS 的电池优化/自动启动。
+- **若监视在后台停止**，检查 PadCTS 的电池优化/自动启动。 若仍经常中断，请在 设置 → 电池 中关闭 PadCTS 的**应用快速冻结（App Quick Freeze）**。若 ColorOS 通过 `com.oplus.athena` 冻结应用，可执行 `adb shell pm disable-user --user 0 com.oplus.athena`（内存扩展与最近任务一键清理会同时失效；恢复：`adb shell pm enable com.oplus.athena`）。
 
 ---
 

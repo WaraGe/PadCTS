@@ -1319,7 +1319,7 @@ public final class MainActivity extends Activity {
 
     Views.divider(card);
     Views.heading(card, Lang.t("guide_faq_title"));
-    for (int i = 1; i <= 8; i++) Views.caption(card, Lang.t("guide_faq_" + i));
+    for (int i = 1; i <= 9; i++) Views.caption(card, Lang.t("guide_faq_" + i));
 
     Views.divider(card);
     Views.heading(card, Lang.t("guide_ps_title"));
