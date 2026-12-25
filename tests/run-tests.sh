@@ -23,6 +23,8 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/RecentsHide.java \
   src/dev/warage/padcts/WarmClient.java \
   src/dev/warage/padcts/StatusCheck.java \
+  src/dev/warage/padcts/WatchPolicy.java \
+  src/dev/warage/padcts/ThemeMode.java \
   src/dev/warage/padcts/IconChoice.java \
   src/dev/warage/padcts/GuideLinks.java \
   src/dev/warage/padcts/AppUpdater.java \

@@ -4,7 +4,9 @@ package dev.warage.padcts;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -33,10 +35,19 @@ final class UpdateCenter {
   static final String KEY_LATEST_BODY = "latest_body";
   static final String KEY_LATEST_URL = "latest_html_url";
   static final String KEY_AVAILABLE = "available";
-  static final String KEY_SKIPPED_VERSION = "skipped_version";
   static final String KEY_LAST_ERROR = "last_error";
+  /** Whether the last check succeeded: a failed check retries after FAILED_RETRY_MS, not a day. */
+  static final String KEY_LAST_OK = "last_ok";
+  /** [나중에] snoozes the automatic prompt for the same version for SNOOZE_MS (not forever). */
+  static final String KEY_SNOOZE_VERSION = "snooze_version";
+  static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
   static final String KEY_PENDING_APK = "pending_apk";
   static final String KEY_PENDING_SHA = "pending_sha";
+
+  /** Result of comparing the installed app's signer with a downloaded APK (v1.1.1). */
+  static final int SIGNER_UNKNOWN = 0;
+  static final int SIGNER_MATCH = 1;
+  static final int SIGNER_MISMATCH = 2;
 
   private static final ExecutorService NET = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -86,16 +97,32 @@ final class UpdateCenter {
     return prefs(c).getString(KEY_LAST_ERROR, "");
   }
 
-  static String skippedVersion(Context c) {
-    return prefs(c).getString(KEY_SKIPPED_VERSION, "");
+  static String snoozedVersion(Context c) {
+    return prefs(c).getString(KEY_SNOOZE_VERSION, "");
   }
 
-  static void skipVersion(Context c, String version) {
-    prefs(c).edit().putString(KEY_SKIPPED_VERSION, version == null ? "" : version).apply();
+  /** [나중에]: holds back the automatic prompt for this version for 24 hours. */
+  static void snoozeVersion(Context c, String version) {
+    prefs(c)
+        .edit()
+        .putString(KEY_SNOOZE_VERSION, version == null ? "" : version)
+        .putLong(KEY_SNOOZE_UNTIL, System.currentTimeMillis() + AppUpdater.SNOOZE_MS)
+        .apply();
+  }
+
+  static boolean isSnoozed(Context c, String version) {
+    return AppUpdater.snoozeActive(
+        version,
+        prefs(c).getString(KEY_SNOOZE_VERSION, ""),
+        prefs(c).getLong(KEY_SNOOZE_UNTIL, 0L),
+        System.currentTimeMillis());
   }
 
   static boolean shouldAutoCheck(Context c) {
-    return AppUpdater.shouldAutoCheck(lastCheckedMs(c), System.currentTimeMillis());
+    return AppUpdater.shouldAutoCheck(
+        lastCheckedMs(c),
+        prefs(c).getBoolean(KEY_LAST_OK, true),
+        System.currentTimeMillis());
   }
 
   /** Installed app versionName, e.g. "1.0.0" (never null; "" when unreadable). */
@@ -118,7 +145,14 @@ final class UpdateCenter {
     String name = prefs(c).getString(KEY_PENDING_APK, "");
     if (name.isEmpty() || !UpdateProvider.isSafeName(name)) return "";
     File f = new File(UpdateProvider.updatesDir(c), name);
-    return f.isFile() ? name : "";
+    if (!f.isFile()) return "";
+    // Once the version is installed (or superseded), the cached APK is stale: forget it so the
+    // card does not keep offering an update that is already applied.
+    if (!AppUpdater.pendingStillUseful(name, currentVersion(c))) {
+      prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
+      return "";
+    }
+    return name;
   }
 
   static String pendingSha(Context c) {
@@ -143,6 +177,7 @@ final class UpdateCenter {
               prefs(app)
                   .edit()
                   .putLong(KEY_LAST_CHECK, now)
+                  .putBoolean(KEY_LAST_OK, false)
                   .putString(KEY_LAST_ERROR, r.error)
                   .apply();
               MAIN.post(
@@ -164,6 +199,7 @@ final class UpdateCenter {
                 .putString(KEY_LATEST_BODY, r.release.body)
                 .putString(KEY_LATEST_URL, r.release.htmlUrl)
                 .putBoolean(KEY_AVAILABLE, newer)
+                .putBoolean(KEY_LAST_OK, true)
                 .putString(KEY_LAST_ERROR, "")
                 .apply();
             MAIN.post(
@@ -273,6 +309,66 @@ final class UpdateCenter {
             if (cb != null) cb.onDownloaded(ok, fileName, sha, reasonKey, detail);
           }
         });
+  }
+
+  // ---------------------------------------------------------------- signer compatibility
+
+  /**
+   * Compares the signing certificates of the installed app with a downloaded update APK
+   * (v1.1.1). A different key means Android refuses the overwrite
+   * (INSTALL_FAILED_UPDATE_INCOMPATIBLE), e.g. when a re-signed build was installed; the screen
+   * then explains that the app must be uninstalled and installed fresh instead of failing in the
+   * system installer with a cryptic error.
+   */
+  static int signerState(Context c, String fileName) {
+    if (!UpdateProvider.isSafeName(fileName)) return SIGNER_UNKNOWN;
+    File f = new File(UpdateProvider.updatesDir(c), fileName);
+    if (!f.isFile()) return SIGNER_UNKNOWN;
+    String[] installed = installedSignerDigests(c);
+    String[] apk = archiveSignerDigests(c, f);
+    if (installed == null || apk == null) return SIGNER_UNKNOWN;
+    return AppUpdater.sameSignerSets(installed, apk) ? SIGNER_MATCH : SIGNER_MISMATCH;
+  }
+
+  private static String[] installedSignerDigests(Context c) {
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageInfo(
+                  c.getPackageName(),
+                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
+              : pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+      return signerDigests(info);
+    } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+      return null;
+    }
+  }
+
+  private static String[] archiveSignerDigests(Context c, File apk) {
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageArchiveInfo(
+                  apk.getAbsolutePath(),
+                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
+              : pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+      return signerDigests(info);
+    } catch (RuntimeException e) {
+      return null;
+    }
+  }
+
+  private static String[] signerDigests(PackageInfo info) {
+    if (info == null || info.signingInfo == null) return null;
+    Signature[] signers = info.signingInfo.getApkContentsSigners();
+    if (signers == null || signers.length == 0) return null;
+    String[] out = new String[signers.length];
+    for (int i = 0; i < signers.length; i++) {
+      out[i] = AppUpdater.sha256Hex(signers[i].toByteArray());
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- install

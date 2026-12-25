@@ -77,6 +77,8 @@ public final class StatusCheck {
     public final boolean canAskNotifAgain;
     public final boolean watcherServiceRunning;
     public final boolean warmAlive;
+    /** v1.1.1: the watcher is alive but its log bridge dropped and it is reconnecting. */
+    public final boolean watcherReconnecting;
 
     public Env(
         int sdkInt,
@@ -86,6 +88,26 @@ public final class StatusCheck {
         boolean canAskNotifAgain,
         boolean watcherServiceRunning,
         boolean warmAlive) {
+      this(
+          sdkInt,
+          notifPermissionGranted,
+          notificationsEnabled,
+          askedNotifBefore,
+          canAskNotifAgain,
+          watcherServiceRunning,
+          warmAlive,
+          false);
+    }
+
+    public Env(
+        int sdkInt,
+        boolean notifPermissionGranted,
+        boolean notificationsEnabled,
+        boolean askedNotifBefore,
+        boolean canAskNotifAgain,
+        boolean watcherServiceRunning,
+        boolean warmAlive,
+        boolean watcherReconnecting) {
       this.sdkInt = sdkInt;
       this.notifPermissionGranted = notifPermissionGranted;
       this.notificationsEnabled = notificationsEnabled;
@@ -93,6 +115,7 @@ public final class StatusCheck {
       this.canAskNotifAgain = canAskNotifAgain;
       this.watcherServiceRunning = watcherServiceRunning;
       this.warmAlive = warmAlive;
+      this.watcherReconnecting = watcherReconnecting;
     }
   }
 
@@ -468,6 +491,18 @@ public final class StatusCheck {
   }
 
   private static Row evaluateWatch(StatusParser.Status st, Env env) {
+    // v1.1.1 honest state: the service is alive but the bridge dropped and WatchPolicy is
+    // reconnecting. Saying "실행 중" here would hide exactly the problem the user reported.
+    if (env.watcherServiceRunning && env.watcherReconnecting) {
+      return new Row(
+          ITEM_WATCH,
+          false,
+          Lang.t("pill_reconnecting"),
+          Tone.WARNING,
+          Lang.t("sc_watch_reconnecting_title"),
+          Lang.t("sc_watch_reconnecting_msg"),
+          Fix.NONE);
+    }
     boolean on = st.watcherRunning && env.watcherServiceRunning;
     if (on) {
       return new Row(

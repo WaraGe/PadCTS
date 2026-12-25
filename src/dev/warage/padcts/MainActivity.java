@@ -203,6 +203,7 @@ public final class MainActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    registerWatchState();
     if (!WatcherService.running && WatcherService.isWanted(this)) {
       try { WatcherService.start(this); }
       catch (RuntimeException e) { problem = Lang.f("error_watch_start_failed", e.toString()); }
@@ -223,6 +224,43 @@ public final class MainActivity extends Activity {
     // left showing the state from before.
     if (!busy && !triggering && !watchBusy && !statusLoading) refreshStatusQuiet();
   }
+
+  @Override
+  protected void onPause() {
+    super.onPause();
+    if (!watchStateRegistered) return;
+    watchStateRegistered = false;
+    try {
+      unregisterReceiver(watchState);
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  /**
+   * WatcherService broadcasts every state change (starting / running / reconnecting) so an open
+   * screen shows the honest state right away instead of waiting for a manual refresh.
+   */
+  private void registerWatchState() {
+    if (watchStateRegistered) return;
+    try {
+      android.content.IntentFilter filter =
+          new android.content.IntentFilter(WatcherService.ACTION_STATE_CHANGED);
+      if (Build.VERSION.SDK_INT >= 33) registerReceiver(watchState, filter, Context.RECEIVER_NOT_EXPORTED);
+      else registerReceiver(watchState, filter);
+      watchStateRegistered = true;
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  private boolean watchStateRegistered;
+
+  private final android.content.BroadcastReceiver watchState =
+      new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+          if (status != null && !busy && !triggering && !watchBusy) render();
+        }
+      };
 
   @Override
   protected void onDestroy() {
@@ -302,6 +340,9 @@ public final class MainActivity extends Activity {
       restoredCheckItem = null;
     }
     styleSystemBars();
+    // v1.1.1: in automatic theme mode a system dark-mode switch arrives via onConfigurationChanged
+    // (no recreate), so every surface re-reads its palette here — frame, cards, dock and glass.
+    frame.setBackgroundColor(ink(R.color.op_background));
     frame.removeAllViews();
 
     LinearLayout shell = new LinearLayout(this);
@@ -365,7 +406,8 @@ public final class MainActivity extends Activity {
     bar.setGravity(Gravity.CENTER_VERTICAL);
     bar.setPadding(Views.dp(this, 16), Views.dp(this, 6), Views.dp(this, 4), 0);
     ImageView logo = new ImageView(this);
-    logo.setImageResource(R.drawable.ic_padcts);
+    // v1.1.1: the in-app logo follows the chosen launcher icon (same artwork as the alias).
+    logo.setImageResource(logoRes(iconChoice));
     logo.setContentDescription("PadCTS");
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(Views.dp(this, 28), Views.dp(this, 28));
@@ -396,6 +438,22 @@ public final class MainActivity extends Activity {
   }
 
   // ---------------------------------------------------------------- tabs (v1.0.0)
+
+  /** In-app top-bar logo for the chosen icon id: the same round launcher artwork as its alias. */
+  private static int logoRes(String id) {
+    switch (IconChoice.normalize(id)) {
+      case "indigo":
+        return R.mipmap.ic_launcher_indigo_round;
+      case "aurora":
+        return R.mipmap.ic_launcher_aurora_round;
+      case "titanium":
+        return R.mipmap.ic_launcher_titanium_round;
+      case "violet":
+        return R.mipmap.ic_launcher_violet_round;
+      default:
+        return R.mipmap.ic_launcher_round;
+    }
+  }
 
   private static String normalizeTab(String value) {
     return TAB_SETTINGS.equals(value) || TAB_GUIDE.equals(value) ? value : TAB_HOME;
@@ -658,7 +716,14 @@ public final class MainActivity extends Activity {
       }
     }
     return new StatusCheck.Env(
-        sdk, perm, enabled, asked, canAsk, WatcherService.running, WarmHelper.isAlive());
+        sdk,
+        perm,
+        enabled,
+        asked,
+        canAsk,
+        WatcherService.running,
+        WarmHelper.isAlive(),
+        WatcherService.reconnecting());
   }
 
   private boolean notificationsEnabled() {
@@ -884,7 +949,21 @@ public final class MainActivity extends Activity {
           Lang.t("watch_breeno_absent_title"),
           Lang.t("watch_breeno_absent_body"));
     }
-    if (status != null && watcherRunning(status)) {
+    if (WatcherService.reconnecting()) {
+      // v1.1.1 honest state: the service is alive, the log bridge dropped and WatchPolicy is
+      // reconnecting automatically (never gives up). Show attempt, next retry and last reason.
+      String reason = WatcherService.reasonText(this);
+      if (reason.isEmpty()) reason = Lang.t("watch_reason_unknown");
+      Views.callout(
+          card,
+          Views.Tone.WARNING,
+          Lang.t("watch_reconnecting_title"),
+          Lang.f(
+              "watch_reconnecting_body",
+              WatcherService.attemptCount(),
+              WatcherService.nextRetryInSeconds(),
+              reason));
+    } else if (status != null && watcherRunning(status)) {
       Views.callout(
           card,
           Views.Tone.SUCCESS,
@@ -966,18 +1045,45 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- THEME (v1.0.0 settings tab)
 
-  /** THEME card: dark / light choice with an immediate re-create (same guard as the top-bar icon). */
+  /** THEME card: dark / light / automatic (system) choice with an immediate re-create. */
   private void buildThemeCard(LinearLayout page) {
     LinearLayout card = Views.card(page);
     Views.cardHeader(card, "THEME", Lang.t("theme_title"), Lang.t("theme_summary"));
-    final boolean dark = ThemePreference.dark(this);
+    final String mode = ThemePreference.mode(this);
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
     rp.setMargins(0, Views.dp(this, 8), 0, 0);
     card.addView(row, rp);
-    Views.langChoiceCell(row, Lang.t("theme_dark"), dark, () -> onThemeChoice(true));
-    Views.langChoiceCell(row, Lang.t("theme_light"), !dark, () -> onThemeChoice(false));
+    Views.langChoiceCell(
+        row,
+        Lang.t("theme_dark"),
+        ThemeMode.DARK.equals(mode),
+        () -> onThemeModeChoice(ThemeMode.DARK));
+    Views.langChoiceCell(
+        row,
+        Lang.t("theme_light"),
+        ThemeMode.LIGHT.equals(mode),
+        () -> onThemeModeChoice(ThemeMode.LIGHT));
+    LinearLayout autoRow = new LinearLayout(this);
+    autoRow.setOrientation(LinearLayout.VERTICAL);
+    autoRow.setPadding(Views.dp(this, 3), 0, Views.dp(this, 3), 0);
+    card.addView(autoRow, new LinearLayout.LayoutParams(-1, -2));
+    Views.langChoiceCell(
+        autoRow,
+        Lang.t("theme_auto"),
+        ThemeMode.SYSTEM.equals(mode),
+        () -> onThemeModeChoice(ThemeMode.SYSTEM));
+    Views.caption(card, Lang.t("theme_auto_hint"));
+  }
+
+  private void onThemeModeChoice(String mode) {
+    // Same guard as the top-bar theme button: never recreate while an action is in flight.
+    if (busy || triggering || watchBusy || checkingItem != null) return;
+    final String chosen = ThemeMode.normalize(mode);
+    if (ThemePreference.mode(this).equals(chosen)) return;
+    ThemePreference.setMode(this, chosen);
+    recreate();
   }
 
   private void onThemeChoice(boolean dark) {
@@ -1302,7 +1408,22 @@ public final class MainActivity extends Activity {
       if (sha != null && !sha.isEmpty()) {
         Views.caption(card, Lang.f("update_sha_ok_caption", sha));
       }
-      if (!UpdateCenter.canInstall(this)) {
+      int signer = UpdateCenter.signerState(this, pending);
+      if (signer == UpdateCenter.SIGNER_MISMATCH) {
+        // v1.1.1: Android cannot overwrite an app signed with another key (e.g. the re-signed
+        // v1.0). Say so plainly and point to App info → Uninstall instead of letting the system
+        // installer fail with a cryptic error.
+        Views.callout(
+            card,
+            Views.Tone.WARNING,
+            Lang.t("update_signer_title"),
+            Lang.t("update_signer_body"));
+        LinearLayout sr = Views.actions(card);
+        Views.primaryButton(
+            sr, Lang.t("update_signer_app_info_btn"), () -> openAppDetails());
+        Views.button(
+            sr, Lang.t("update_signer_install_anyway_btn"), () -> launchPendingInstallForce());
+      } else if (!UpdateCenter.canInstall(this)) {
         Views.callout(
             card,
             Views.Tone.WARNING,
@@ -1349,7 +1470,7 @@ public final class MainActivity extends Activity {
           if (!alive()) return;
           if (!ok || release == null) return; // offline / 403: quiet skip
           if (TAB_SETTINGS.equals(tab)) render();
-          if (newer && !release.version.equals(UpdateCenter.skippedVersion(this))) {
+          if (newer && !UpdateCenter.isSnoozed(this, release.version)) {
             showUpdateDialog(release);
           }
         });
@@ -1399,7 +1520,7 @@ public final class MainActivity extends Activity {
         Lang.t("update_now"),
         Lang.t("update_later"),
         () -> startUpdateDownload(release),
-        () -> UpdateCenter.skipVersion(this, release.version));
+        () -> UpdateCenter.snoozeVersion(this, release.version));
   }
 
   /** Liquid Glass dialog: translucent tint, sheen, 1dp specular border and soft shadow. */
@@ -1542,6 +1663,24 @@ public final class MainActivity extends Activity {
       render();
       return;
     }
+    if (UpdateCenter.signerState(this, pending) == UpdateCenter.SIGNER_MISMATCH) {
+      updateNotice = Lang.t("update_signer_body");
+      updateNoticeError = true;
+      showSignerMismatchDialog();
+      return;
+    }
+    launchPendingInstallForce();
+  }
+
+  /** Opens the system install screen for the verified pending APK (no signer pre-check). */
+  private void launchPendingInstallForce() {
+    String pending = UpdateCenter.pendingApk(this);
+    if (pending.isEmpty()) {
+      updateNotice = Lang.t("update_no_apk");
+      updateNoticeError = true;
+      render();
+      return;
+    }
     if (!UpdateCenter.launchInstall(this, pending)) {
       updateNotice = Lang.f("update_install_failed", pending);
       updateNoticeError = true;
@@ -1551,6 +1690,32 @@ public final class MainActivity extends Activity {
     updateNotice = Lang.t("update_install_ready");
     updateNoticeError = false;
     render();
+  }
+
+  /** Explains the signature mismatch (different signing key) and offers App info → Uninstall. */
+  private void showSignerMismatchDialog() {
+    if (!alive()) return;
+    showGlassDialog(
+        Lang.t("update_signer_title"),
+        Lang.t("update_signer_body"),
+        Lang.t("update_signer_app_info_btn"),
+        Lang.t("update_later"),
+        this::openAppDetails,
+        null);
+  }
+
+  /** Opens this app's system App info screen, where the user can uninstall it before a fresh install. */
+  private void openAppDetails() {
+    try {
+      Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+      i.setData(Uri.parse("package:" + getPackageName()));
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+    } catch (RuntimeException e) {
+      updateNotice = Lang.f("update_install_failed", e.getMessage() == null ? "settings" : e.getMessage());
+      updateNoticeError = true;
+      render();
+    }
   }
 
   // ---------------------------------------------------------------- actions
@@ -1670,6 +1835,11 @@ public final class MainActivity extends Activity {
                 status = result.status;
                 statusReadError = result.error;
                 statusLoading = false;
+                // v1.1.1: after a reboot, resume a watch the user had turned on once temporary
+                // root and Google are working again (the saved choice survives the reboot).
+                if (WatcherService.resumeAfterBootIfWanted(MainActivity.this, result.status)) {
+                  postUiDelayed(this::refreshStatusQuiet, 900);
+                }
                 render();
               });
         });
@@ -1689,6 +1859,9 @@ public final class MainActivity extends Activity {
               () -> {
                 status = rr.status;
                 statusReadError = rr.error;
+                if (WatcherService.resumeAfterBootIfWanted(MainActivity.this, rr.status)) {
+                  postUiDelayed(this::refreshStatusQuiet, 900);
+                }
                 render();
               });
         });

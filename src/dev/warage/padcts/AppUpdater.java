@@ -34,15 +34,19 @@ public final class AppUpdater {
   /** Human-readable release page (also used for the manual link). */
   public static final String RELEASES_LATEST = "https://github.com/" + REPO + "/releases/latest";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.1";
+  public static final String USER_AGENT = "PadCTS/1.1.1";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
   public static final int DOWNLOAD_TIMEOUT_MS = 20000;
   /** Maximum APK size accepted from the update asset (sanity cap). */
   public static final int MAX_APK_BYTES = 20 * 1024 * 1024;
-  /** Automatic check interval: once a day. */
+  /** Automatic check interval: once a day after a successful check. */
   public static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
+  /** After a failed check (offline / 403), try again quietly this much sooner than a full day. */
+  public static final long FAILED_RETRY_MS = 15L * 60L * 1000L;
+  /** How long [나중에] (later) holds back the automatic prompt for the same version. */
+  public static final long SNOOZE_MS = 24L * 60L * 60L * 1000L;
 
   public static final String APK_PREFIX = "PadCTS-";
   public static final String APK_SUFFIX = ".apk";
@@ -79,6 +83,8 @@ public final class AppUpdater {
     public final String body;
     public final String htmlUrl;
     public final List<Asset> assets;
+    public final boolean prerelease;
+    public final boolean draft;
 
     public ReleaseInfo(
         String tag,
@@ -87,12 +93,26 @@ public final class AppUpdater {
         String body,
         String htmlUrl,
         List<Asset> assets) {
+      this(tag, version, name, body, htmlUrl, assets, false, false);
+    }
+
+    public ReleaseInfo(
+        String tag,
+        String version,
+        String name,
+        String body,
+        String htmlUrl,
+        List<Asset> assets,
+        boolean prerelease,
+        boolean draft) {
       this.tag = tag == null ? "" : tag;
       this.version = version == null ? "" : version;
       this.name = name == null ? "" : name;
       this.body = body == null ? "" : body;
       this.htmlUrl = htmlUrl == null ? "" : htmlUrl;
       this.assets = assets == null ? Collections.<Asset>emptyList() : assets;
+      this.prerelease = prerelease;
+      this.draft = draft;
     }
 
     /** First line of the release notes, for compact status text. */
@@ -203,9 +223,70 @@ public final class AppUpdater {
 
   /** True when the automatic daily check should run now. */
   public static boolean shouldAutoCheck(long lastCheckMs, long nowMs) {
+    return shouldAutoCheck(lastCheckMs, true, nowMs);
+  }
+
+  /**
+   * True when the automatic check should run now: a full day after a successful check, but only
+   * {@link #FAILED_RETRY_MS} after a failed one (offline / 403) so one transient error no longer
+   * hides a new release for 24 hours.
+   */
+  public static boolean shouldAutoCheck(long lastCheckMs, boolean lastCheckOk, long nowMs) {
     if (lastCheckMs <= 0L) return true;
     if (nowMs < lastCheckMs) return true; // clock moved back: check rather than wait forever
-    return nowMs - lastCheckMs >= CHECK_INTERVAL_MS;
+    return nowMs - lastCheckMs >= (lastCheckOk ? CHECK_INTERVAL_MS : FAILED_RETRY_MS);
+  }
+
+  /** True while [나중에] (later) holds back the automatic prompt for the same version. */
+  public static boolean snoozeActive(
+      String version, String snoozedVersion, long snoozedUntilMs, long nowMs) {
+    if (version == null || version.isEmpty() || snoozedVersion == null) return false;
+    if (!version.equals(snoozedVersion)) return false;
+    return snoozedUntilMs > 0L && nowMs < snoozedUntilMs && nowMs >= snoozedUntilMs - SNOOZE_MS;
+  }
+
+  /** Version inside a release APK file name ("PadCTS-1.1.1.apk" → "1.1.1"), or "". */
+  public static String versionFromApkName(String name) {
+    if (name == null) return "";
+    String n = name.trim();
+    if (!n.startsWith(APK_PREFIX) || !n.endsWith(APK_SUFFIX)) return "";
+    String v = n.substring(APK_PREFIX.length(), n.length() - APK_SUFFIX.length());
+    return v.trim();
+  }
+
+  /**
+   * True when a downloaded pending APK is still newer than the installed version. Once the user
+   * has installed it (same or older), the cached file is stale and the card must stop offering it.
+   */
+  public static boolean pendingStillUseful(String pendingFileName, String currentVersion) {
+    String pendingVersion = versionFromApkName(pendingFileName);
+    if (pendingVersion.isEmpty()) return false;
+    return isNewer(currentVersion, pendingVersion);
+  }
+
+  /**
+   * Compares the signing-certificate SHA-256 digests of the installed app and a downloaded APK
+   * (order-insensitive, case-insensitive). Android refuses to overwrite an app when the signer
+   * differs (INSTALL_FAILED_UPDATE_INCOMPATIBLE); the app checks first so it can say so plainly.
+   */
+  public static boolean sameSignerSets(String[] installed, String[] apk) {
+    if (installed == null || apk == null || installed.length == 0 || apk.length == 0) return false;
+    List<String> a = normalizedDigests(installed);
+    List<String> b = normalizedDigests(apk);
+    if (a.isEmpty() || b.isEmpty() || a.size() != b.size()) return false;
+    Collections.sort(a);
+    Collections.sort(b);
+    return a.equals(b);
+  }
+
+  private static List<String> normalizedDigests(String[] digests) {
+    List<String> out = new ArrayList<>();
+    for (String d : digests) {
+      if (d == null) continue;
+      String t = d.trim().toLowerCase(Locale.ROOT);
+      if (isSha256Hex(t)) out.add(t);
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- JSON parsing
@@ -227,6 +308,8 @@ public final class AppUpdater {
     String name = str(map.get("name"));
     String body = str(map.get("body"));
     String htmlUrl = str(map.get("html_url"));
+    boolean prerelease = bool(map.get("prerelease"));
+    boolean draft = bool(map.get("draft"));
     List<Asset> assets = new ArrayList<>();
     Object rawAssets = map.get("assets");
     if (rawAssets instanceof List) {
@@ -241,7 +324,20 @@ public final class AppUpdater {
         assets.add(new Asset(assetName, url, size, digest));
       }
     }
-    return new ReleaseInfo(tag, version, name, body, htmlUrl, Collections.unmodifiableList(assets));
+    return new ReleaseInfo(
+        tag,
+        version,
+        name,
+        body,
+        htmlUrl,
+        Collections.unmodifiableList(assets),
+        prerelease,
+        draft);
+  }
+
+  private static boolean bool(Object o) {
+    if (o instanceof Boolean) return (Boolean) o;
+    return o != null && "true".equalsIgnoreCase(String.valueOf(o));
   }
 
   private static String str(Object o) {
@@ -545,6 +641,7 @@ public final class AppUpdater {
       conn.setRequestMethod("GET");
       conn.setRequestProperty("User-Agent", USER_AGENT);
       conn.setRequestProperty("Accept", "application/vnd.github+json");
+      conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
       conn.setInstanceFollowRedirects(true);
       int code = conn.getResponseCode();
       if (code != HttpURLConnection.HTTP_OK) {

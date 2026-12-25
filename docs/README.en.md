@@ -19,8 +19,11 @@ A lightweight Android app that launches **Circle to Search and Gemini on the OPP
 
 - **Liquid Glass UI + 3 tabs (v1.0.0)** — translucent glass surfaces implemented with pure Android APIs (`LiquidGlassDrawable.java`: top→bottom sheen, 1dp specular gradient border, soft outer shadow, 200ms sliding selection indicator, zero allocations in `onDraw`, safe API 28–35 fallback). A floating capsule bottom navigation bar splits the screen into **Home (status · actions) / Settings / Guide**, and the page scrolls clear of the bar.
 - **In-app updates (v1.0.0)** — checks GitHub's latest release once a day on launch and shows a Liquid Glass pop-up (`[Later]` / `[Update]`) when a newer version exists. It downloads the APK and SHA-256 (API `digest` or `.sha256` asset), verifies the hash before writing to the app-private `cache/updates/`, guides you to `Settings → Install unknown apps` when needed, and opens the install screen with `ACTION_VIEW`. A non-exported `UpdateProvider` serves only `cache/updates/PadCTS-*.apk` read-only.
+- **Bridge rework + honest reconnect (v1.1.1)** — the Breeno log watcher never gives up now: a dropped `su logcat` bridge reconnects with a bounded 1s→60s backoff (60s forever), while the screen is off/locked it only rechecks every 60s and reconnects the moment the screen turns on or unlocks, a watchdog checks the reader thread and the resident helper, the notification/TRIGGERS/STATUS show "Reconnecting" with attempt and last reason, and a watch you turned on resumes after a reboot once root is back. Still `su -c logcat` — no READ_LOGS, no LogcatManager popup, 5 permissions, 0 hooks.
+- **In-app update audit (v1.1.1)** — the app checks the signer of the downloaded APK against the installed app and explains a signing-key mismatch (App info → Uninstall) instead of failing in the system installer; [Later] is a 24h snooze (it no longer skips a version forever); a failed check retries after 15 min; stale pending APKs are cleared.
+- **In-app icon + automatic theme (v1.1.1)** — the top-bar logo follows the chosen launcher icon (all 5 variants), and the theme card adds **Auto (system)** which follows `UI_MODE_NIGHT_MASK`; a system dark-mode switch re-colours the screen, dock and Liquid Glass right away (6 languages).
 - **Watcher recovery + dock blur/auto-hide (v1.1)** — if Breeno log monitoring drops unexpectedly, PadCTS retries up to 5 times with a 1s→16s backoff and brings a pending retry forward when the screen turns on (a watcher you turned off yourself stays off). The bottom capsule dock blurs the strip behind it (API 31+) and hides on scroll down, returning on scroll up. v1.1 is signed with the same original key as v1.0.0/v0.3.x: v1.0.0 updates in place, while the re-signed v1.0 must be uninstalled first.
-Version: **v1.1 (signing key restored)** (same original key as v1.0.0 · v0.3.x · verified on a real OPD2515 · ColorOS 17 device · Liquid Glass UI + 3 tabs · in-app updates (pop-up · SHA-256 verify · install) · includes the v1.0 improvements)
+Version: **v1.1.1** (same original key as v1.1 · v1.0.0 · v0.3.x · verified on a real OPD2515 · ColorOS 17 device · Liquid Glass UI + 3 tabs · in-app updates (pop-up · SHA-256 verify · signer check · install) · auto theme · in-app icon · unlimited watcher reconnect)
 
 ---
 
@@ -240,6 +243,13 @@ zipalign -c 4 PadCTS-1.0.0.apk
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34, moves through the Home, Settings and Guide tabs and checks card text as **Korean|English** pairs.
 
 ---
+
+## Changes (v1.1.1)
+
+- **Bridge rework compared with JngVedere/OPD2515_CST** — the 5-attempt give-up cap is gone; WatchPolicy reconnects forever with a 1s→2s→4s→8s→16s→30s→60s backoff (reset after a healthy session), defers `su` while the screen is off or locked (slow 60s recheck + instant ACTION_SCREEN_ON / ACTION_USER_PRESENT wake), runs a watchdog for the reader thread and the resident warm helper, reports off/starting/running/reconnecting honestly in the notification, TRIGGERS and STATUS rows, and resumes a saved watch after a reboot once temporary root works again.
+- **In-app update fixes** — signer-certificate comparison before the install screen (clear "different signing key" guidance + App info → Uninstall, no cryptic INSTALL_FAILED_UPDATE_INCOMPATIBLE), [Later] = 24h snooze, failed check retry after 15 min, stale pending APK cleanup, GitHub API version header.
+- **In-app icon and Auto (system) theme** — the top-bar logo follows the chosen icon; theme choices are Dark / Light / Auto (system) in six languages, and a system dark-mode change re-renders frame, system bars, dock and glass without recreating the activity.
+- Assets: `PadCTS-1.1.1.apk` + `PadCTS-1.1.1.apk.sha256` · versionName `1.1.1` · versionCode `32`.
 
 ## Changes (v1.1)
 

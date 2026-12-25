@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.warage.padcts;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -15,6 +16,8 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -27,15 +30,35 @@ import java.util.Set;
  * Optional, OFF-by-default foreground service that watches ColorOS system log lines through
  * {@code su logcat -b system} (no READ_LOGS permission, no ADB re-grant after reboot, no hook).
  *
- * <p>When Breeno is disabled, a bottom gesture-bar long press leaves a failed Breeno service start
- * line that SystemUI writes; a three-button home long press leaves the same line from UID 1000;
- * the power button long press leaves KEYLOG lines. Accepted events run the same su trigger plan
- * as the tiles. Lines and UIDs are classified in the pure-Java {@link LogLineMatcher}; raw log
- * text is never stored or sent anywhere.
+ * <p>v1.1.1 — bridge rework compared line by line with JngVedere/OPD2515_CST's LogSession:
+ *
+ * <ul>
+ *   <li><b>never gives up</b>: an unexpected drop (ColorOS game-mode/doze kill of logcat, a su
+ *       hiccup, a logd reset) schedules a reconnect with {@link WatchPolicy}'s bounded backoff
+ *       (1s → 60s, then 60s forever). The v1.1 loop stopped for good after 5 drops, which is why
+ *       the Breeno bridge kept ending up off;
+ *   <li><b>fast, honest reconnect</b>: state is exposed as off / starting / running /
+ *       reconnecting; the notification, the TRIGGERS card and the STATUS row say "재연결 중" with
+ *       the attempt number and last reason instead of claiming to run;
+ *   <li><b>screen-aware</b>: a drop while the screen is off or locked only leaves a slow 60s
+ *       recheck pending (no su while dozing); ACTION_SCREEN_ON / ACTION_USER_PRESENT reconnect at
+ *       once, and the log session itself stays open across screen changes;
+ *   <li><b>zombie cleanup</b>: every attempt runs watch-stop first (validated by
+ *       /proc/&lt;pid&gt;/cmdline) and restarts the resident warm helper, and a watchdog re-checks
+ *       the reader thread, the su process and the warm helper while running;
+ *   <li><b>boot resume</b>: a watch the user had turned on is resumed when the app is opened after
+ *       a reboot once temporary root is available again.
+ * </ul>
+ *
+ * <p>The log is still read with {@code su -c logcat}, so ColorOS's one-time LogcatManager consent
+ * popup never appears and READ_LOGS stays out of the manifest. Lines and UIDs are classified in
+ * the pure-Java {@link LogLineMatcher}; raw log text is never stored or sent anywhere.
  */
 public final class WatcherService extends Service {
   public static final String ACTION_START = "dev.warage.padcts.action.WATCH_START";
   public static final String ACTION_STOP = "dev.warage.padcts.action.WATCH_STOP";
+  /** App-local broadcast on every state change so an open screen re-renders honestly. */
+  static final String ACTION_STATE_CHANGED = "dev.warage.padcts.action.WATCH_STATE_CHANGED";
   public static final String KEY_WATCH_ON = "watch_on";
   public static final String KEY_LAST_EVENT = "watch_last";
   /** Detail stored next to KEY_LAST_EVENT when the value is EVENT_FINISHED_ERR. */
@@ -51,7 +74,22 @@ public final class WatcherService extends Service {
   private static final String CHANNEL = "padcts_watch";
   private static final int NOTIF_ID = 4701;
 
+  /** Honest watcher state shown by the notification and the UI. */
+  public static final int STATE_OFF = 0;
+  public static final int STATE_STARTING = 1;
+  public static final int STATE_RUNNING = 2;
+  public static final int STATE_RECONNECTING = 3;
+
+  /** True from onStartCommand until the service is destroyed or gives up (never on a drop). */
   static volatile boolean running;
+  static volatile int state = STATE_OFF;
+  /** Consecutive failed sessions (WatchPolicy counter); 0 while healthy. */
+  static volatile int attempts;
+  /** elapsedRealtime of the next scheduled reconnect, or 0 when none is pending. */
+  static volatile long nextRetryAt;
+  /** Lang key + argument describing why the last session ended (localized when displayed). */
+  static volatile String reasonKey;
+  static volatile String reasonArg;
 
   /**
    * Serializes watcher start, destroy cleanup and orphan cleanup. An old instance's retrying
@@ -67,38 +105,111 @@ public final class WatcherService extends Service {
   private static volatile int generation;
 
   private volatile Process proc;
+  private volatile Thread readerThread;
+  /** The current session delivered at least one line: the bridge is proven to work. */
+  private volatile boolean sawOutput;
+  private volatile long attemptStart;
+  private volatile int lastExitCode = -2;
+  /** Generation of the loop that currently owns the session (main-thread finishLoop guard). */
+  private volatile int loopGen = -1;
+  private int finishedGen = -1;
   private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-  private int failures;
   private boolean pending;
-  private long attemptStart;
-  private final Runnable reconnect = () -> {
-    if (!pending || this.stopping || !running || !isWanted(this)) return;
-    pending = false;
-    startLoop(++generation);
-  };
-  private final android.content.BroadcastReceiver wake = new android.content.BroadcastReceiver() {
-    @Override public void onReceive(Context c, Intent intent) {
-      if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && pending) {
-        main.removeCallbacks(reconnect);
-        reconnect.run();
-      }
-    }
-  };
-
-  private static int boot(Context c) {
-    return android.provider.Settings.Global.getInt(c.getContentResolver(),
-        android.provider.Settings.Global.BOOT_COUNT, -1);
-  }
-
-  private static void disable(Context c) {
-    c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE).edit()
-        .putBoolean(KEY_WATCH_ON, false).apply();
-  }
   private volatile boolean stopping;
   private volatile String lastError;
   private int systemUiUid = -1;
   private final Set<Integer> launcherUids = new HashSet<>();
   private int user;
+  private volatile boolean warmRestarting;
+
+  /** Reconnect runnable (main thread): starts a new su session when the screen allows it. */
+  private final Runnable reconnect = () -> {
+    if (!pending || stopping || !running) return;
+    if (!isWanted(this)) {
+      // The saved choice is gone (e.g. the user turned the watch off another way): stop cleanly.
+      pending = false;
+      nextRetryAt = 0;
+      running = false;
+      state = STATE_OFF;
+      notifyState();
+      stopSelf();
+      return;
+    }
+    pending = false;
+    nextRetryAt = 0;
+    if (!screenReady()) {
+      // Screen off / locked: do not fork su while dozing. The wake receiver reconnects at once
+      // on ACTION_SCREEN_ON / ACTION_USER_PRESENT; this slow recheck covers a missed broadcast.
+      scheduleRetry(this, WatchPolicy.SCREEN_OFF_RECHECK_MS);
+      return;
+    }
+    state = STATE_STARTING;
+    sawOutput = false;
+    updateNotification(Lang.t("watch_preparing"));
+    notifyState();
+    startLoop(++generation);
+  };
+
+  /** Wake immediately when the screen turns on or the lock screen is dismissed. */
+  private final android.content.BroadcastReceiver wake = new android.content.BroadcastReceiver() {
+    @Override public void onReceive(Context c, Intent intent) {
+      String action = intent == null ? null : intent.getAction();
+      if (!Intent.ACTION_SCREEN_ON.equals(action) && !Intent.ACTION_USER_PRESENT.equals(action)) return;
+      if (!pending || stopping || !running) return;
+      if (!screenReady()) return;
+      main.removeCallbacks(reconnect);
+      reconnect.run();
+    }
+  };
+
+  /**
+   * Main-thread watchdog while the service runs: a backstop for a reader thread that stopped
+   * without its finally running, and keeps the resident warm helper alive so the fast path does
+   * not silently degrade to the cold one-shot plan.
+   */
+  private final Runnable watchdog = new Runnable() {
+    @Override public void run() {
+      if (stopping || !running) return;
+      main.postDelayed(this, WATCHDOG_MS);
+      if (state == STATE_STARTING || state == STATE_RUNNING) {
+        Thread t = readerThread;
+        Process p = proc;
+        if (t != null && !t.isAlive()) {
+          finishLoop();
+          return;
+        }
+        if (p != null && !p.isAlive() && state == STATE_RUNNING) {
+          // The process exited but the reader has not reported yet: give it one more tick, then
+          // finish the session (finishLoop is idempotent per generation).
+          if (readerDeadTicks++ >= 2) finishLoop();
+        } else {
+          readerDeadTicks = 0;
+        }
+      } else if (state == STATE_RECONNECTING && !pending && !stopping && running) {
+        // Safety net: a reconnecting state must always have a pending retry.
+        scheduleRetry(WatcherService.this, WatchPolicy.SCREEN_OFF_RECHECK_MS);
+        return;
+      }
+      if (running && (state == STATE_RUNNING || state == STATE_STARTING)
+          && !WarmHelper.isAlive() && !warmRestarting) {
+        restartWarmHelper();
+      }
+    }
+  };
+  private int readerDeadTicks;
+  private static final long WATCHDOG_MS = 5000L;
+
+  private static int boot(Context c) {
+    return android.provider.Settings.Global.getInt(
+        c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1);
+  }
+
+  private static void disable(Context c) {
+    c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+        .edit()
+        .putBoolean(KEY_WATCH_ON, false)
+        .apply();
+  }
 
   public static boolean isWanted(Context c) {
     SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
@@ -116,12 +227,91 @@ public final class WatcherService extends Service {
     c.stopService(new Intent(c, WatcherService.class));
   }
 
+  // ---------------------------------------------------------------- honest state for the UI
+
+  /** True while the service is alive but the bridge dropped and a reconnect is scheduled/running. */
+  public static boolean reconnecting() {
+    return state == STATE_RECONNECTING;
+  }
+
+  public static int attemptCount() {
+    return attempts;
+  }
+
+  /** Seconds until the pending reconnect, rounded up (0 when none is pending). */
+  public static long nextRetryInSeconds() {
+    long at = nextRetryAt;
+    if (at <= 0) return 0L;
+    long left = at - SystemClock.elapsedRealtime();
+    return left <= 0 ? 0L : (left + 999L) / 1000L;
+  }
+
+  /** Localized reason the last session ended, or "" when nothing was recorded. */
+  public static String reasonText(Context c) {
+    String key = reasonKey;
+    if (key == null || key.isEmpty()) return "";
+    String arg = reasonArg == null ? "" : reasonArg;
+    return arg.isEmpty() ? Lang.t(key) : Lang.f(key, arg);
+  }
+
+  /**
+   * After a reboot the user's "watch on" choice survives, but temporary root is gone until
+   * Shark-en is run again. Once the app reads a status with working root and Google, the saved
+   * choice is resumed for the current boot (OPD2515_CST restores its log session the same way).
+   */
+  public static boolean resumeAfterBootIfWanted(Context c, StatusParser.Status st) {
+    if (st == null || !st.rootOk || !st.googleUsable()) return false;
+    SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
+    boolean wanted = prefs.getBoolean(KEY_WATCH_ON, false);
+    if (!wanted || prefs.getInt("watch_boot", -2) == boot(c) || running) return false;
+    prefs.edit().putInt("watch_boot", boot(c)).apply();
+    try {
+      start(c);
+    } catch (RuntimeException e) {
+      return false;
+    }
+    return true;
+  }
+
+  private static boolean screenReady(Context c) {
+    PowerManager power = c.getSystemService(PowerManager.class);
+    KeyguardManager keyguard = c.getSystemService(KeyguardManager.class);
+    boolean interactive = power == null || power.isInteractive();
+    boolean locked = keyguard != null && keyguard.isKeyguardLocked();
+    return WatchPolicy.mayAttemptNow(interactive, locked);
+  }
+
+  private boolean screenReady() {
+    return screenReady(this);
+  }
+
+  private void scheduleRetry(Context c, long delayMs) {
+    pending = true;
+    nextRetryAt = SystemClock.elapsedRealtime() + delayMs;
+    main.removeCallbacks(reconnect);
+    main.postDelayed(reconnect, delayMs);
+    updateNotification(reconnectingText(c));
+  }
+
+  private static String reconnectingText(Context c) {
+    return Lang.f("watch_notif_reconnecting", attempts);
+  }
+
+  private void notifyState() {
+    try {
+      sendBroadcast(new Intent(ACTION_STATE_CHANGED).setPackage(getPackageName()));
+    } catch (RuntimeException ignored) {
+    }
+  }
+
   @Override
   public void onCreate() {
     super.onCreate();
     Languages.apply(this);
     ensureChannel(this);
-    android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
+    android.content.IntentFilter filter = new android.content.IntentFilter();
+    filter.addAction(Intent.ACTION_SCREEN_ON);
+    filter.addAction(Intent.ACTION_USER_PRESENT);
     if (Build.VERSION.SDK_INT >= 33) registerReceiver(wake, filter, Context.RECEIVER_NOT_EXPORTED);
     else registerReceiver(wake, filter);
   }
@@ -169,17 +359,27 @@ public final class WatcherService extends Service {
     startForegroundCompat(Lang.t("watch_preparing"));
     if (!running) {
       running = true;
+      state = STATE_STARTING;
+      attempts = 0;
+      nextRetryAt = 0;
+      reasonKey = null;
+      reasonArg = null;
+      pending = false;
       final int gen = ++generation;
       getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
           .edit()
           .putInt("watch_boot", boot(this))
           .putBoolean(KEY_WATCH_ON, true)
           .apply();
+      main.removeCallbacks(watchdog);
+      main.postDelayed(watchdog, WATCHDOG_MS);
+      notifyState();
       startLoop(gen);
     } else {
       // Already running: restore the last-event notification text instead of leaving it on the
-      // "준비 중…" text that startForegroundCompat() just posted.
-      updateNotification(null);
+      // "준비 중…" text that startForegroundCompat() just posted (or the reconnect text).
+      if (state == STATE_RECONNECTING) updateNotification(reconnectingText(this));
+      else updateNotification(null);
     }
     return START_STICKY;
   }
@@ -199,9 +399,13 @@ public final class WatcherService extends Service {
   }
 
   private void startLoop(final int gen) {
-    attemptStart = android.os.SystemClock.elapsedRealtime();
+    attemptStart = SystemClock.elapsedRealtime();
+    loopGen = gen;
     stopping = false;
     lastError = null;
+    lastExitCode = -2;
+    sawOutput = false;
+    readerDeadTicks = 0;
     Thread t =
         new Thread(
             () -> {
@@ -251,7 +455,10 @@ public final class WatcherService extends Service {
                   stopWatcherProcessWithRetry(gen);
                   return;
                 }
-                readLoop();
+                // A logcat still alive after the settle window is the running bridge. When it
+                // exits earlier the read loop's finally reports the drop instead.
+                main.postDelayed(() -> markRunning(gen), WatchPolicy.START_SETTLE_MS);
+                readLoop(gen);
               } catch (Throwable failure) {
                 // A crash in this thread must never leave running=true with a dead reader:
                 // onStartCommand would then ignore every later start until the process dies.
@@ -269,19 +476,37 @@ public final class WatcherService extends Service {
             },
             "PadCtsWatch");
     t.setDaemon(true);
-
+    readerThread = t;
     t.start();
   }
 
-  private void readLoop() {
+  /** STARTING → RUNNING once the su/logcat process is still alive after the settle window. */
+  private void markRunning(int gen) {
+    if (stopping || gen != generation || state != STATE_STARTING) return;
+    Process p = proc;
+    if (p == null || !p.isAlive()) return;
+    state = STATE_RUNNING;
+    lastExitCode = -2;
+    updateNotification(null);
+    notifyState();
+  }
+
+  private void readLoop(int gen) {
     final Process p = proc;
     if (p == null) return;
     long started = System.currentTimeMillis();
     LogLineMatcher.Gate gate = new LogLineMatcher.Gate(started, LogLineMatcher.MAX_AGE);
+    int code = -2;
     try (BufferedReader br =
         new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
       String line;
       while (!stopping && (line = br.readLine()) != null) {
+        if (!sawOutput) {
+          // The first line proves the whole su → logcat → pipe path works. OpdCTS marks its
+          // logd session ACTIVE on the first system entry the same way.
+          sawOutput = true;
+          main.post(() -> markRunning(gen));
+        }
         long now = System.currentTimeMillis();
         LogLineMatcher.Event e =
             LogLineMatcher.parse(line, now, systemUiUid, launcherUids, user);
@@ -292,8 +517,14 @@ public final class WatcherService extends Service {
         if (gate.check(e.kind, e.timeMillis, now) != LogLineMatcher.ACCEPT) continue;
         handleEvent(e);
       }
+      try {
+        code = p.exitValue();
+      } catch (IllegalThreadStateException stillRunning) {
+        code = -1;
+      }
     } catch (IOException ignored) {
     }
+    lastExitCode = code;
   }
 
   private void notePotentialError(String line) {
@@ -468,39 +699,99 @@ public final class WatcherService extends Service {
     }
   }
 
+  /**
+   * Session end (main thread). Adopts OPD2515_CST's reconnect loop: a drop is never final while
+   * the user still wants the watcher — the failure counter only shapes the backoff (1s → 60s,
+   * reset after a healthy session) and the honest "재연결 중" state shown to the user.
+   */
   private void finishLoop() {
     if (stopping) return;
+    final int gen = loopGen;
+    if (gen < 0 || gen != generation) return;
+    if (finishedGen == gen) return;
+    finishedGen = gen;
     Process old = proc;
     proc = null;
     if (old != null && old.isAlive()) old.destroyForcibly();
     WarmHelper.stop();
-    if (android.os.SystemClock.elapsedRealtime() - attemptStart >= 60000L) failures = 0;
-    // Avoid repeated authorization prompts if temporary root has gone away.
-    if ((lastError == null || lastError.startsWith("logcat:")) && failures < 5) {
-      pending = true;
-      updateNotification(Lang.t("watch_preparing"));
-      main.postDelayed(reconnect, 1000L << failures++);
+    long ran = SystemClock.elapsedRealtime() - attemptStart;
+    boolean healthy = WatchPolicy.healthy(ran, sawOutput);
+    String err = lastError;
+    if (!WatchPolicy.shouldRetry(isWanted(this), stopping)) {
+      // Nothing left to keep alive (the user's choice is gone): stop for good and record why.
+      running = false;
+      state = STATE_OFF;
+      pending = false;
+      nextRetryAt = 0;
+      main.removeCallbacks(reconnect);
+      main.removeCallbacks(watchdog);
+      notifyState();
+      SharedPreferences.Editor ed =
+          getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+              .edit()
+              .putBoolean(KEY_WATCH_ON, false);
+      if (err == null) {
+        ed.putString(KEY_LAST_EVENT, EVENT_FINISHED).remove(KEY_LAST_EVENT_ARG);
+      } else {
+        ed.putString(KEY_LAST_EVENT, EVENT_FINISHED_ERR).putString(KEY_LAST_EVENT_ARG, err);
+      }
+      ed.apply();
+      stopSelf();
       return;
     }
-    running = false;
-    String err = lastError;
-    SharedPreferences.Editor ed =
-        getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_WATCH_ON, false);
-    if (err == null) {
-      ed.putString(KEY_LAST_EVENT, EVENT_FINISHED).remove(KEY_LAST_EVENT_ARG);
+    attempts = WatchPolicy.nextFailureCount(attempts, healthy);
+    if (err != null && !err.isEmpty()) {
+      reasonKey = "watch_reason_error";
+      reasonArg = err;
+    } else if (lastExitCode >= 0) {
+      reasonKey = "watch_reason_exit";
+      reasonArg = String.valueOf(lastExitCode);
     } else {
-      ed.putString(KEY_LAST_EVENT, EVENT_FINISHED_ERR).putString(KEY_LAST_EVENT_ARG, err);
+      reasonKey = "watch_reason_eof";
+      reasonArg = "";
     }
-    ed.apply();
-    stopSelf();
+    state = STATE_RECONNECTING;
+    boolean interactive;
+    boolean locked;
+    try {
+      PowerManager power = getSystemService(PowerManager.class);
+      KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+      interactive = power == null || power.isInteractive();
+      locked = keyguard != null && keyguard.isKeyguardLocked();
+    } catch (RuntimeException e) {
+      interactive = true;
+      locked = false;
+    }
+    long delay = WatchPolicy.retryDelayMs(attempts, interactive, locked);
+    scheduleRetry(this, delay);
+    notifyState();
+  }
+
+  /** Keeps the resident warm helper alive while the watcher runs (watchdog helper thread). */
+  private void restartWarmHelper() {
+    warmRestarting = true;
+    Thread t =
+        new Thread(
+            () -> {
+              try {
+                WarmHelper.start(WarmHelper.START_PING_TIMEOUT_MS);
+              } catch (Throwable ignored) {
+              } finally {
+                warmRestarting = false;
+              }
+            },
+            "PadCtsWarmCheck");
+    t.setDaemon(true);
+    t.start();
   }
 
   @Override
   public void onDestroy() {
     stopping = true;
     running = false;
+    state = STATE_OFF;
+    pending = false;
+    nextRetryAt = 0;
     final int gen = ++generation;
     final Process p = proc;
     proc = null;
@@ -509,7 +800,9 @@ public final class WatcherService extends Service {
     // backstop only while this generation still owns the slot.
     WarmHelper.stop();
     main.removeCallbacks(reconnect);
+    main.removeCallbacks(watchdog);
     unregisterReceiver(wake);
+    notifyState();
     Thread cleanup =
         new Thread(
             () -> {

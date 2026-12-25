@@ -38,6 +38,14 @@ final class IconChoice {
     String aliasSimpleName() {
       return aliasClassName.substring(aliasClassName.lastIndexOf('.') + 1);
     }
+
+    /**
+     * Legacy round launcher bitmap (res/mipmap-*&#47;{@code <name>.png}) the app draws as its own
+     * in-app logo for this variant (v1.1.1): the top bar logo follows the chosen launcher icon.
+     */
+    String logoResName() {
+      return "amber".equals(id) ? "ic_launcher_round" : "ic_launcher_" + id + "_round";
+    }
   }
 
   private static final Option[] OPTIONS = {
@@ -82,6 +90,11 @@ final class IconChoice {
 
   static String aliasClassName(String id) {
     return option(id).aliasClassName;
+  }
+
+  /** Resource name of the in-app logo bitmap for the chosen icon (e.g. ic_launcher_aurora_round). */
+  static String logoResName(String id) {
+    return option(id).logoResName();
   }
 
   static List<String> aliasClassNames() {

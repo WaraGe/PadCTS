@@ -101,6 +101,8 @@ public final class PadCtsTest {
     langChoice();
     guideCard();
     appUpdater();
+    watchRecovery();
+    themeAndIcon();
     liquidGlassAndTabs();
     assetConsistency();
 
@@ -1239,6 +1241,21 @@ public final class PadCtsTest {
             StatusCheck.evaluate(
                     StatusCheck.ITEM_WATCH, ready, senv(33, true, true, true, false, false, true))
                 .on));
+    // v1.1.1: a live service whose log bridge dropped and is reconnecting is shown honestly,
+    // not as "running" (the user reported the Breeno bridge cutting off).
+    StatusCheck.Env reconnectingEnv =
+        new StatusCheck.Env(33, true, true, true, false, true, true, true);
+    StatusCheck.Row rReconnect = StatusCheck.evaluate(StatusCheck.ITEM_WATCH, ready, reconnectingEnv);
+    ok("watch reconnecting row is honest (재연결 중, WARNING, not counted ready)",
+        Boolean.FALSE.equals(rReconnect.on)
+            && "재연결 중".equals(rReconnect.pill)
+            && rReconnect.tone == StatusCheck.Tone.WARNING
+            && rReconnect.message.contains("TRIGGERS"));
+    StatusCheck.Env reconnectingNoPid =
+        new StatusCheck.Env(33, true, true, true, false, true, true, true);
+    ok("reconnecting row wins even when the stale pidfile still says running",
+        "재연결 중".equals(
+            StatusCheck.evaluate(StatusCheck.ITEM_WATCH, broken, reconnectingNoPid).pill));
     // Orphan warm pid without our live pipe says 꺼짐 with the cleanup hint.
     StatusCheck.Row warmOrphan =
         StatusCheck.evaluate(
@@ -1970,15 +1987,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.1/31 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.1.1/32 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.1\"")
-            && manifest.contains("android:versionCode=\"31\""));
+            && manifest.contains("android:versionName=\"1.1.1\"")
+            && manifest.contains("android:versionCode=\"32\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2302,8 +2319,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.1", manifest.contains("android:versionName=\"1.1\""));
-    ok("manifest versionCode 31", manifest.contains("android:versionCode=\"31\""));
+    ok("manifest versionName 1.1.1", manifest.contains("android:versionName=\"1.1.1\""));
+    ok("manifest versionCode 32", manifest.contains("android:versionCode=\"32\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2920,9 +2937,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.1.1",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.1\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.1.1\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3030,6 +3047,57 @@ public final class PadCtsTest {
             && mainSrcContains("launchPendingInstall()")
             && mainSrcContains("waitingInstallPermission")
             && mainSrcContains("UpdateCenter.downloadAndVerify("));
+
+    // v1.1.1 update audit: failed-check retry, 24h snooze, stale pending APK, signer mismatch.
+    long t0 = 1800000000000L;
+    ok("failed check retries after FAILED_RETRY_MS, not a day",
+        AppUpdater.shouldAutoCheck(t0 - AppUpdater.FAILED_RETRY_MS - 1000L, false, t0)
+            && !AppUpdater.shouldAutoCheck(t0 - 5L * 60L * 1000L, false, t0)
+            && !AppUpdater.shouldAutoCheck(t0 - AppUpdater.FAILED_RETRY_MS + 1000L, false, t0));
+    ok("successful check still waits a full day",
+        !AppUpdater.shouldAutoCheck(t0 - AppUpdater.FAILED_RETRY_MS - 1000L, true, t0));
+    ok("snooze holds only the same version for 24h",
+        AppUpdater.snoozeActive("1.2.0", "1.2.0", t0 + 1000L, t0)
+            && !AppUpdater.snoozeActive("1.2.0", "1.2.0", t0 - 1L, t0)
+            && !AppUpdater.snoozeActive("1.2.1", "1.2.0", t0 + 1000L, t0)
+            && !AppUpdater.snoozeActive("1.2.0", "", t0 + 1000L, t0));
+    eq("apk name → version", "1.1.1", AppUpdater.versionFromApkName("PadCTS-1.1.1.apk"));
+    eq("non-apk name → empty version", "", AppUpdater.versionFromApkName("notes.txt"));
+    ok("pending APK is useful only while newer than installed",
+        AppUpdater.pendingStillUseful("PadCTS-1.1.1.apk", "1.1")
+            && !AppUpdater.pendingStillUseful("PadCTS-1.1.1.apk", "1.1.1")
+            && !AppUpdater.pendingStillUseful("PadCTS-1.0.apk", "1.1"));
+    String d1 = "baebebd35f79441fac798efea55058f0cc03a66b28c7115411dceee68f66fdff";
+    String d2 = "408e290b00000000000000000000000000000000000000000000000000fd239d";
+    ok("same signer sets match (case-insensitive, order-insensitive)",
+        AppUpdater.sameSignerSets(new String[] {d1}, new String[] {d1.toUpperCase(Locale.ROOT)})
+            && AppUpdater.sameSignerSets(new String[] {d1, d2}, new String[] {d2, d1}));
+    ok("different signer sets do not match (re-signed v1.0 key vs original key)",
+        !AppUpdater.sameSignerSets(new String[] {d1}, new String[] {d2})
+            && !AppUpdater.sameSignerSets(new String[] {d1}, new String[] {}));
+    ok("release JSON prerelease/draft flags parsed", !release.prerelease && !release.draft);
+    ok("GitHub API version header sent with Accept + User-Agent",
+        src.contains("setRequestProperty(\"X-GitHub-Api-Version\", \"2022-11-28\")")
+            && src.contains("setRequestProperty(\"Accept\", \"application/vnd.github+json\")"));
+    ok("UpdateCenter compares signers before the install screen",
+        center.contains("static int signerState(Context c, String fileName)")
+            && center.contains("getPackageArchiveInfo(")
+            && center.contains("GET_SIGNING_CERTIFICATES")
+            && center.contains("AppUpdater.sameSignerSets(installed, apk)")
+            && center.contains("SIGNER_MISMATCH"));
+    ok("UpdateCenter: snooze, failed-check retry flag and stale pending APK",
+        center.contains("AppUpdater.snoozeActive(")
+            && center.contains("putBoolean(KEY_LAST_OK, false)")
+            && center.contains("AppUpdater.pendingStillUseful(name, currentVersion(c))"));
+    ok("MainActivity shows signature mismatch guidance instead of a cryptic installer error",
+        mainSrcContains("UpdateCenter.signerState(this, pending) == UpdateCenter.SIGNER_MISMATCH")
+            && mainSrcContains("showSignerMismatchDialog()")
+            && mainSrcContains("Settings.ACTION_APPLICATION_DETAILS_SETTINGS")
+            && mainSrcContains("UpdateCenter.snoozeVersion(this, release.version)"));
+    ok("signer mismatch keys exist in all six languages",
+        existingInAll("update_signer_title") && existingInAll("update_signer_body")
+            && existingInAll("update_signer_app_info_btn")
+            && existingInAll("update_signer_install_anyway_btn"));
   }
 
   private static boolean mainSrcContains(String needle) throws IOException {
@@ -3037,6 +3105,151 @@ public final class PadCtsTest {
             Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")),
             StandardCharsets.UTF_8)
         .contains(needle);
+  }
+
+  /** True when the Lang key resolves to a translated string (not the key itself) in all six languages. */
+  private static boolean existingInAll(String key) {
+    for (String code : Lang.SUPPORTED) {
+      String v = Lang.t(code, key);
+      if (v == null || v.equals(key) || v.isEmpty()) return false;
+    }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- 10b. watcher reconnect (v1.1.1)
+
+  private static void watchRecovery() throws Exception {
+    System.out.println("[10b] watcher reconnect policy (WatchPolicy, v1.1.1)");
+    ok("WatchPolicy is pure Java",
+        !fileContains("src/dev/warage/padcts/WatchPolicy.java", "import android."));
+    eq("first retry 1s", 1000L, WatchPolicy.backoffMs(1));
+    eq("second retry 2s", 2000L, WatchPolicy.backoffMs(2));
+    eq("third retry 4s", 4000L, WatchPolicy.backoffMs(3));
+    eq("seventh retry 60s", 60000L, WatchPolicy.backoffMs(7));
+    eq("backoff capped at 60s (never stops)", 60000L, WatchPolicy.backoffMs(8));
+    eq("attempt 0 or negative treated as first", 1000L, WatchPolicy.backoffMs(0));
+    ok("healthy by output", WatchPolicy.healthy(1000L, true));
+    ok("healthy by long session", WatchPolicy.healthy(WatchPolicy.HEALTHY_SESSION_MS, false));
+    ok("short silent session is not healthy", !WatchPolicy.healthy(5000L, false));
+    eq("healthy session resets the counter to 1", 1, WatchPolicy.nextFailureCount(7, true));
+    eq("unhealthy session increments", 3, WatchPolicy.nextFailureCount(2, false));
+    eq("counter capped at MAX_ATTEMPTS", WatchPolicy.MAX_ATTEMPTS, WatchPolicy.nextFailureCount(WatchPolicy.MAX_ATTEMPTS, false));
+    ok("screen on + unlocked allows an attempt", WatchPolicy.mayAttemptNow(true, false));
+    ok("screen off or locked waits",
+        !WatchPolicy.mayAttemptNow(false, false) && !WatchPolicy.mayAttemptNow(true, true));
+    eq("screen usable → backoff", 4000L, WatchPolicy.retryDelayMs(3, true, false));
+    eq("screen off → slow recheck only", WatchPolicy.SCREEN_OFF_RECHECK_MS, WatchPolicy.retryDelayMs(1, false, false));
+    eq("locked → slow recheck only", WatchPolicy.SCREEN_OFF_RECHECK_MS, WatchPolicy.retryDelayMs(1, true, true));
+    ok("retries while wanted", WatchPolicy.shouldRetry(true, false));
+    ok("no retry when stopped or not wanted",
+        !WatchPolicy.shouldRetry(true, true) && !WatchPolicy.shouldRetry(false, false));
+
+    String w = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/WatcherService.java")), StandardCharsets.UTF_8);
+    ok("the old 5-attempt give-up cap is gone", !w.contains("failures < 5") && !w.contains("failures++"));
+    ok("reconnect uses WatchPolicy.retryDelayMs and never gives up while wanted",
+        w.contains("WatchPolicy.retryDelayMs(attempts, interactive, locked)")
+            && w.contains("WatchPolicy.shouldRetry(isWanted(this), stopping)")
+            && w.contains("attempts = WatchPolicy.nextFailureCount(attempts, healthy);"));
+    ok("honest states: off/starting/running/reconnecting + app-local state broadcast",
+        w.contains("STATE_OFF = 0") && w.contains("STATE_STARTING = 1") && w.contains("STATE_RUNNING = 2")
+            && w.contains("STATE_RECONNECTING = 3") && w.contains("ACTION_STATE_CHANGED")
+            && w.contains("public static boolean reconnecting()"));
+    ok("screen-on and unlock wake the pending reconnect at once",
+        w.contains("Intent.ACTION_SCREEN_ON") && w.contains("Intent.ACTION_USER_PRESENT")
+            && w.contains("main.removeCallbacks(reconnect);\n      reconnect.run();"));
+    ok("reconnecting notification and reason are localized through Lang",
+        w.contains("Lang.f(\"watch_notif_reconnecting\", attempts)")
+            && w.contains("reasonKey = \"watch_reason_error\"")
+            && w.contains("reasonKey = \"watch_reason_exit\"")
+            && w.contains("reasonKey = \"watch_reason_eof\""));
+    ok("watchdog checks the reader thread and keeps the resident warm helper alive",
+        w.contains("main.postDelayed(this, WATCHDOG_MS)") && w.contains("if (t != null && !t.isAlive())")
+            && w.contains("WarmHelper.isAlive()") && w.contains("restartWarmHelper()"));
+    ok("session output proves the bridge (sawOutput) and resets via WatchPolicy.healthy",
+        w.contains("sawOutput = true;") && w.contains("WatchPolicy.healthy(ran, sawOutput)")
+            && w.contains("WatchPolicy.START_SETTLE_MS"));
+    ok("boot resume after temporary root is available again",
+        w.contains("public static boolean resumeAfterBootIfWanted(Context c, StatusParser.Status st)")
+            && w.contains("prefs.edit().putInt(\"watch_boot\", boot(c)).apply();\n    try {\n      start(c);"));
+    ok("su logcat path kept (no READ_LOGS/logd socket): the LogcatManager popup stays away",
+        w.contains("Commands.watchScript()") && !w.contains("LocalSocket") && !w.contains("logdr")
+            && !fileContains("AndroidManifest.xml", "android.permission.READ_LOGS"));
+    String m = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    ok("UI shows the honest reconnect callout with attempt, next retry and reason",
+        m.contains("WatcherService.reconnecting()") && m.contains("WatcherService.nextRetryInSeconds()")
+            && m.contains("WatcherService.reasonText(this)")
+            && m.contains("\"watch_reconnecting_body\""));
+    ok("UI re-renders on watcher state broadcasts and resumes after boot",
+        m.contains("registerWatchState();") && m.contains("unregisterReceiver(watchState);")
+            && m.contains("WatcherService.resumeAfterBootIfWanted(MainActivity.this, result.status)"));
+    ok("StatusCheck gets the reconnecting flag from the service",
+        m.contains("WatcherService.reconnecting());\n  }"));
+    ok("watcher reconnect keys exist in all six languages",
+        existingInAll("pill_reconnecting") && existingInAll("watch_reconnecting_title")
+            && existingInAll("watch_reconnecting_body") && existingInAll("watch_notif_reconnecting")
+            && existingInAll("watch_reason_error") && existingInAll("watch_reason_exit")
+            && existingInAll("watch_reason_eof") && existingInAll("watch_reason_unknown")
+            && existingInAll("sc_watch_reconnecting_title") && existingInAll("sc_watch_reconnecting_msg"));
+  }
+
+  // ---------------------------------------------------------------- 10c. auto theme + in-app icon (v1.1.1)
+
+  private static void themeAndIcon() throws Exception {
+    System.out.println("[10c] automatic (system) theme + in-app icon (v1.1.1)");
+    ok("ThemeMode is pure Java",
+        !fileContains("src/dev/warage/padcts/ThemeMode.java", "import android."));
+    eq("legacy/unknown mode is dark", "dark", ThemeMode.normalize(null));
+    eq("normalize keeps system", "system", ThemeMode.normalize("system"));
+    eq("normalize keeps light", "light", ThemeMode.normalize("light"));
+    ok("dark mode is dark regardless of the system",
+        ThemeMode.isDark("dark", 0x11) && ThemeMode.isDark("dark", 0x21));
+    ok("light mode is light regardless of the system",
+        !ThemeMode.isDark("light", 0x21) && !ThemeMode.isDark("light", 0x11));
+    ok("system mode follows the system night flag",
+        ThemeMode.isDark("system", ThemeMode.NIGHT_YES)
+            && !ThemeMode.isDark("system", ThemeMode.NIGHT_NO)
+            && !ThemeMode.isDark("system", 0));
+    eq("manual dark overrides a light system uiMode (night bits replaced, type kept)",
+        0x21, ThemeMode.overrideUiMode("dark", 0x11));
+    eq("manual light overrides a dark system uiMode", 0x11, ThemeMode.overrideUiMode("light", 0x21));
+    eq("system mode leaves uiMode undefined so the activity follows the device",
+        0, ThemeMode.overrideUiMode("system", 0x21));
+    ok("theme keys exist in all six languages",
+        existingInAll("theme_auto") && existingInAll("theme_auto_hint") && existingInAll("theme_summary"));
+    ok("auto label names the system in Korean and English",
+        Lang.t("ko", "theme_auto").contains("자동(시스템)") && Lang.t("en", "theme_auto").contains("system"));
+
+    String main = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/MainActivity.java")), StandardCharsets.UTF_8);
+    ok("THEME card offers dark / light / automatic and recreates on change",
+        main.contains("ThemeMode.SYSTEM.equals(mode)") && main.contains("Lang.t(\"theme_auto\")")
+            && main.contains("ThemePreference.setMode(this, chosen);")
+            && main.contains("onThemeModeChoice(ThemeMode.SYSTEM)"));
+    ok("render() refreshes frame, system bars and glass after a system dark-mode change",
+        main.contains("frame.setBackgroundColor(ink(R.color.op_background));")
+            && main.contains("styleSystemBars();")
+            && main.contains("ThemePreference.override(base)")
+            && main.contains("onConfigurationChanged(Configuration newConfig)"));
+    String themePref =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/ThemePreference.java")), StandardCharsets.UTF_8);
+    ok("ThemePreference delegates the rules to ThemeMode and keeps the explicit dark/light setter",
+        themePref.contains("ThemeMode.isDark(mode(c), uiMode)")
+            && themePref.contains("ThemeMode.overrideUiMode(mode(base), ui)")
+            && themePref.contains("static void setDark(Context c, boolean dark)"));
+
+    eq("amber in-app logo", "ic_launcher_round", IconChoice.logoResName("amber"));
+    eq("indigo in-app logo", "ic_launcher_indigo_round", IconChoice.logoResName("indigo"));
+    eq("aurora in-app logo", "ic_launcher_aurora_round", IconChoice.logoResName("aurora"));
+    eq("titanium in-app logo", "ic_launcher_titanium_round", IconChoice.logoResName("titanium"));
+    eq("violet in-app logo", "ic_launcher_violet_round", IconChoice.logoResName("violet"));
+    ok("top-bar logo follows the chosen icon (not the fixed ic_padcts)",
+        main.contains("logo.setImageResource(logoRes(iconChoice))")
+            && main.contains("private static int logoRes(String id)")
+            && main.contains("R.mipmap.ic_launcher_aurora_round")
+            && !main.contains("logo.setImageResource(R.drawable.ic_padcts)"));
+    for (String id : new String[] {"amber", "indigo", "aurora", "titanium", "violet"}) {
+      ok("in-app logo bitmap exists for " + id,
+          fileSize("res/mipmap-xxxhdpi/" + IconChoice.logoResName(id) + ".png") > 500);
+    }
   }
 
   // ---------------------------------------------------------------- 11. Liquid Glass UI + tabs
