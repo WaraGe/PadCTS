@@ -42,9 +42,11 @@ KernelSU マネージャーの **[スーパーユーザー]** タブで PadCTS �
 SETUP で **[Google をデフォルトのアシスタントに設定]** と **[画面読み取りをオン]** を押し、通知権限を許可します。下部バー・電源ボタン長押しを使うには **[Breeno を無効にする]** の後、TRIGGERS で **Breeno ログ監視**をオンにします（任意）。TRIGGERS の **[かこって検索をテスト]**・**[Gemini をテスト]** とクイック設定タイル（'かこって検索 (CTS)'、'Gemini'）で動作を確認してください。
 
 ### ステップ 6 · 完全再起動後の復帰
-一時 root なので完全再起動すると root が解除されます。アプリと設定は残るので、Shark-en で一時 root をやり直し KernelSU で PadCTS を許可すればすぐ使えます。設定を変えるときは通常再起動ではなく**ソフトリブート（Soft Reboot）**を使ってください。
+一時 root なので完全再起動すると root が解除されます。アプリと設定は残るので、Shark-en で一時 root をやり直し KernelSU で PadCTS を許可すればすぐ使えます。設定を変えるときは通常再起動ではなく<strong>ソフトリブート（Soft Reboot）</strong>を使ってください。
 
 ## よくある質問・注意事項
+
+<div align="left">
 
 - **KernelSU を v3.3.2 以上に更新しないでください。** v3.3.1 を維持してください。
 - **Breeno が無効なのは正常です。** 削除せず無効化だけに。Breeno が「なし（削除済み）」なら上のコマンドで復元してから無効化します。
@@ -55,15 +57,21 @@ SETUP で **[Google をデフォルトのアシスタントに設定]** と **[�
 - **root なしで使いたい場合** [OPD2515_CST](https://github.com/JngVedere/OPD2515_CST) を参照してください。
 - **他の監視アプリ（OpdCTS など）** と同時にオンにすると二重実行になります。1 つだけにしてください。
 - **監視・タイル実行は画面がオンでロック解除されているときだけ動きます。**
-- **バックグラウンドで監視が止まる場合** バッテリー最適化・自動起動を確認してください。 それでもよく止まる場合は 設定 → バッテリー で PadCTS の**アプリクイックフリーズ（App Quick Freeze）**をオフにしてください。ColorOS が `com.oplus.athena` でアプリを凍結している端末では `adb shell pm disable-user --user 0 com.oplus.athena` で無効にできます（RAM 拡張と最近のアプリの一括終了は使えなくなります。戻すには `adb shell pm enable com.oplus.athena`）。
+- **バックグラウンドで監視が止まる場合** バッテリー最適化・自動起動を確認してください。 それでもよく止まる場合は 設定 → バッテリー で PadCTS の<strong>アプリクイックフリーズ（App Quick Freeze）</strong>をオフにしてください。ColorOS が `com.oplus.athena` でアプリを凍結している端末では `adb shell pm disable-user --user 0 com.oplus.athena` で無効にできます（RAM 拡張と最近のアプリの一括終了は使えなくなります。戻すには `adb shell pm enable com.oplus.athena`）。
+
+</div>
 
 ## 権限・セキュリティ
+
+<div align="left">
 
 - 要求する権限はちょうど **5 つ**：任意の Breeno ログ監視用 3 つ（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ アプリ内アップデート用 2 つ（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。
 - **`INTERNET` はアプリの更新確認・ダウンロードだけに使います。** GUIDE のリンクは従来どおり `Intent.ACTION_VIEW` で外部ブラウザを開きます。ダウンロードは GitHub 最新リリース JSON と APK・SHA-256 ファイルだけです。`READ_LOGS`・`WRITE_SECURE_SETTINGS`・外部ストレージ・アクセシビリティ権限はありません。
 - **更新ファイルは SHA-256 を検証してから**アプリ専用の `cache/updates/` へ保存し、非公開 `UpdateProvider`（exported=false）が `cache/updates/PadCTS-*.apk` のみ読み取り専用で提供します。未許可なら 設定 → 不明なアプリのインストール へ案内し、許可後に `ACTION_VIEW` で開きます。
 - **`su` 専用 · フック 0。** root は `su -c` コマンド実行だけに使います。
 - ログ本文は保存も外部送信もせず、構造化されたイベント種別だけを扱います。
+
+</div>
 
 <details>
 <summary>設定 · Windows</summary>
@@ -72,17 +80,27 @@ SETUP で **[Google をデフォルトのアシスタントに設定]** と **[�
 
 **PowerShell 5.1+（推奨）**
 
+<div align="left">
+
 ```powershell
 irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 ```
 
+</div>
+
 **Windows コマンド プロンプト (CMD)**
+
+<div align="left">
 
 ```cmd
 powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
 ```
 
+</div>
+
 スクリプトが行うこと:
+
+<div align="left">
 
 1. `adb` がなければ Google 公式の `platform-tools-latest-windows.zip` を `%LOCALAPPDATA%\PadTools\platform-tools` にダウンロード・展開します。
 2. `adb devices` で端末の接続を待ち、`unauthorized` ならタブレットの [USB デバッグを許可] ポップアップを案内します。
@@ -92,11 +110,17 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 6. 最後に **PASS / FAIL / SKIP / UNKNOWN のサマリー表**を表示します：`ADB · 端末接続 · Google アプリ · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google アシスタントの役割 · Breeno 無効化 · 通知 / バッテリー`。
 7. 一時フォルダーを整理し、**タブレットで自分で押す 4 ステップ**を案内します。
 
+</div>
+
 **出力言語**: PC の表示言語（`(Get-UICulture).TwoLetterISOLanguageName`）を自動判定して **한국어 · English · 中文 · 日本語 · Русский · ไทย** で案内します（それ以外は English）。固定するには：
+
+<div align="left">
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang ja
 ```
+
+</div>
 
 **オプション**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant`（最初の質問を飛ばして任意設定へ）· `-SkipConfigure` · `-Yes` · `-DryRun`（ダウンロード・インストールせず計画だけ表示）
 
@@ -114,6 +138,8 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 Android SDK（`platforms;android-35`、`build-tools;35.0.0`）と JDK 17 だけで十分です。Gradle 依存はありません。
 
+<div align="left">
+
 ```bash
 # 1) テスト: JVM（AppUpdater・Liquid Glass・6 言語を含む）+ padcts.sh + CI ヘルパー + スクリプト検査 + setup-unix flow
 sh tests/run-tests.sh
@@ -128,6 +154,8 @@ apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
 apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
 zipalign -c 4 PadCTS-1.0.0.apk
 ```
+
+</div>
 
 エミュレーター UI スモークテスト（`ci/emulator-smoke.sh`）は API 34 で実行し、ホーム・設定・ガイドのタブを移動しながらカード文言を **韓国語|英語** のペアで確認します。
 

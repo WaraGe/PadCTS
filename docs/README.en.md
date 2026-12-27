@@ -46,6 +46,8 @@ Temporary root is lost on a full reboot. Apps and settings stay, so root again w
 
 ## FAQ · Cautions
 
+<div align="left">
+
 - **Do not update KernelSU to v3.3.2 or newer.** Keep v3.3.1.
 - **Breeno being off is normal.** Disable it; do not uninstall it. If it is "Absent (removed)", restore it with the commands above and then disable it.
 - **If the bottom bar does nothing**, check that **Settings → System navigation → Gestures → "Touch and hold gesture guide bar to activate Breeno"** is ON. If off, no log appears even with `disabled-user`.
@@ -57,13 +59,19 @@ Temporary root is lost on a full reboot. Apps and settings stay, so root again w
 - **The watcher and tiles work only while the screen is on and unlocked.**
 - **If the watcher stops in the background**, check battery optimization / auto-launch for PadCTS. If the watcher keeps dropping out, also turn off **App Quick Freeze** for PadCTS under Settings → Battery. On devices where ColorOS freezes apps through `com.oplus.athena`, `adb shell pm disable-user --user 0 com.oplus.athena` disables it (RAM expansion and the recents close-all button stop working; undo with `adb shell pm enable com.oplus.athena`).
 
+</div>
+
 ## Permissions · Security
+
+<div align="left">
 
 - Requests exactly **5 permissions**: three for the optional Breeno log watcher (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) and two for in-app updates (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
 - **`INTERNET` is used only to check for and download app updates.** GUIDE links still open the external browser with `Intent.ACTION_VIEW`; the app downloads only the GitHub latest-release JSON and the APK / SHA-256 files. No `READ_LOGS`, `WRITE_SECURE_SETTINGS`, external storage or accessibility permission.
 - **An update file is written only after its SHA-256 is verified**, into app-private `cache/updates/`; the non-exported `UpdateProvider` serves only `cache/updates/PadCTS-*.apk` read-only. Without the install permission it guides to Settings → Install unknown apps, then opens `ACTION_VIEW` once allowed.
 - **`su` only · 0 hooks.** No Xposed, Vector, Zygisk or launcher hooks. Root is used only for `su -c` commands.
 - Raw log text is never stored or sent anywhere; only structured event kinds are handled.
+
+</div>
 
 <details>
 <summary>Setup · Windows</summary>
@@ -72,17 +80,27 @@ Connect the tablet to a PC **over USB**, turn on **USB debugging**, and run one 
 
 **PowerShell 5.1+ (recommended)**
 
+<div align="left">
+
 ```powershell
 irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 ```
 
+</div>
+
 **Windows Command Prompt (CMD)**
+
+<div align="left">
 
 ```cmd
 powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
 ```
 
+</div>
+
 What the script does:
+
+<div align="left">
 
 1. If `adb` is missing, downloads Google's official `platform-tools-latest-windows.zip` and extracts it to `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Waits for a device with `adb devices` and explains the [Allow USB debugging] popup when it sees `unauthorized`.
@@ -92,11 +110,17 @@ What the script does:
 6. Prints a **PASS / FAIL / SKIP / UNKNOWN summary table**: `ADB · Device connection · Google app · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google assistant role · Breeno disabled · Notifications / battery`.
 7. Removes the temporary folder and prints the **4 steps you must tap on the tablet** yourself.
 
+</div>
+
 **Output language**: auto-detects the PC display language (`(Get-UICulture).TwoLetterISOLanguageName`) and speaks **한국어 · English · 中文 · 日本語 · Русский · ไทย** (anything else falls back to English). To force a language:
+
+<div align="left">
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang en
 ```
+
+</div>
 
 **Options**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant` (run the optional settings without the first question) · `-SkipConfigure` · `-Yes` · `-DryRun` (print the plan only)
 
@@ -114,6 +138,8 @@ What the script does:
 
 Android SDK (`platforms;android-35`, `build-tools;35.0.0`) and JDK 17 are all you need. No Gradle dependencies.
 
+<div align="left">
+
 ```bash
 # 1) tests: JVM (AppUpdater, Liquid Glass, 6 languages) + padcts.sh + CI helper + script checks + setup-unix flow
 sh tests/run-tests.sh
@@ -128,6 +154,8 @@ apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
 apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
 zipalign -c 4 PadCTS-1.0.0.apk
 ```
+
+</div>
 
 The emulator UI smoke test (`ci/emulator-smoke.sh`) runs on API 34, moves through the Home, Settings and Guide tabs and checks card text as **Korean|English** pairs.
 

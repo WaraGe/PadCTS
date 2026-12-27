@@ -46,6 +46,8 @@
 
 ## Частые вопросы и предостережения
 
+<div align="left">
+
 - **Не обновляйте KernelSU до v3.3.2 или новее.** Держите v3.3.1.
 - **Отключённый Breeno — нормально.** Не удаляйте, только отключайте. Если он «нет (удалён)», сначала восстановите командами выше.
 - **Если нижняя панель не реагирует**, проверьте, что **Настройки → Системная навигация → Жесты → «Долгое нажатие на панель жестов для запуска Breeno»** ВКЛ.
@@ -57,13 +59,19 @@
 - **Наблюдение и плитки работают только при включённом экране и разблокировке.**
 - **Если наблюдение останавливается в фоне**, проверьте оптимизацию батареи и автозапуск. Если наблюдение всё равно часто прерывается, отключите **быструю заморозку приложений (App Quick Freeze)** для PadCTS в Настройки → Батарея. Если ColorOS замораживает приложения через `com.oplus.athena`, выполните `adb shell pm disable-user --user 0 com.oplus.athena` (расширение ОЗУ и кнопка «закрыть всё» перестанут работать; вернуть: `adb shell pm enable com.oplus.athena`).
 
+</div>
+
 ## Разрешения · Безопасность
+
+<div align="left">
 
 - Запрашивает ровно **5 разрешений**: три для необязательного наблюдения за журналом Breeno (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) и два для обновлений в приложении (`INTERNET`, `REQUEST_INSTALL_PACKAGES`).
 - **`INTERNET` используется только для проверки и загрузки обновлений.** Ссылки GUIDE по-прежнему открывают внешний браузер через `Intent.ACTION_VIEW`; приложение скачивает только JSON последнего релиза GitHub и файлы APK / SHA-256. Нет `READ_LOGS`, `WRITE_SECURE_SETTINGS`, внешнего хранилища и специальных возможностей.
 - **Файл обновления записывается только после проверки SHA-256** в приватный `cache/updates/`; неэкспортируемый `UpdateProvider` (exported=false) отдаёт только `cache/updates/PadCTS-*.apk` в режиме чтения. Без разрешения на установку ведёт в Настройки → Установка неизвестных приложений, затем открывает `ACTION_VIEW`.
 - **Только `su` · 0 хуков.** Root применяется только для `su -c` команд.
 - Сырой текст журналов не сохраняется и никуда не отправляется; обрабатываются только структурированные типы событий.
+
+</div>
 
 <details>
 <summary>Настройка · Windows</summary>
@@ -72,17 +80,27 @@
 
 **PowerShell 5.1+ (рекомендуется)**
 
+<div align="left">
+
 ```powershell
 irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 ```
 
+</div>
+
 **Командная строка Windows (CMD)**
+
+<div align="left">
 
 ```cmd
 powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
 ```
 
+</div>
+
 Что делает скрипт:
+
+<div align="left">
 
 1. Если `adb` нет, скачивает официальный `platform-tools-latest-windows.zip` Google и распаковывает в `%LOCALAPPDATA%\PadTools\platform-tools`.
 2. Ждёт устройство через `adb devices` и при `unauthorized` подсказывает нажать [Разрешить отладку по USB] на планшете.
@@ -92,11 +110,17 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 6. Печатает **итоговую таблицу PASS / FAIL / SKIP / UNKNOWN**: `ADB · Подключение устройства · Приложение Google · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Роль ассистента Google · Breeno отключён · Уведомления / батарея`.
 7. Удаляет временную папку и выводит **4 шага, которые нужно нажать на планшете**.
 
+</div>
+
 **Язык вывода**: автоматически определяется по языку интерфейса ПК (`(Get-UICulture).TwoLetterISOLanguageName`), поддерживаются **한국어 · English · 中文 · 日本語 · Русский · ไทย** (для остальных — English). Чтобы задать язык:
+
+<div align="left">
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang ru
 ```
+
+</div>
 
 **Параметры**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant` (без первого вопроса) · `-SkipConfigure` · `-Yes` · `-DryRun` (только показать план)
 
@@ -114,6 +138,8 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 Нужны только Android SDK (`platforms;android-35`, `build-tools;35.0.0`) и JDK 17. Без Gradle.
 
+<div align="left">
+
 ```bash
 # 1) тесты: JVM (AppUpdater, Liquid Glass, 6 языков) + padcts.sh + CI + скрипты + setup-unix flow
 sh tests/run-tests.sh
@@ -128,6 +154,8 @@ apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
 apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
 zipalign -c 4 PadCTS-1.0.0.apk
 ```
+
+</div>
 
 Эмуляторный смоук-тест UI (`ci/emulator-smoke.sh`) на API 34 проходит по вкладкам «Главная», «Настройки», «Руководство» и проверяет текст карточек парами **корейский|английский**.
 

@@ -46,6 +46,8 @@
 
 ## 常见问题 · 注意事项
 
+<div align="left">
+
 - **不要把 KernelSU 更新到 v3.3.2 以上。** 建议保持 v3.3.1。
 - **Breeno 被停用是正常的。** 不要卸载，只停用。若显示“不存在（已删除）”，先用上面的命令恢复再停用。
 - **底部导航栏无反应时**，确认 **设置 → 系统导航 → 手势 → “长按手势引导栏以激活 Breeno”** 已开启。
@@ -57,13 +59,19 @@
 - **监视和磁贴只在屏幕开启且已解锁时工作。**
 - **若监视在后台停止**，检查 PadCTS 的电池优化/自动启动。 若仍经常中断，请在 设置 → 电池 中关闭 PadCTS 的**应用快速冻结（App Quick Freeze）**。若 ColorOS 通过 `com.oplus.athena` 冻结应用，可执行 `adb shell pm disable-user --user 0 com.oplus.athena`（内存扩展与最近任务一键清理会同时失效；恢复：`adb shell pm enable com.oplus.athena`）。
 
+</div>
+
 ## 权限 · 安全
+
+<div align="left">
 
 - 恰好请求 **5 个权限**：可选的 Breeno 日志监视用 3 个（`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS`）+ 应用内更新用 2 个（`INTERNET`、`REQUEST_INSTALL_PACKAGES`）。
 - **`INTERNET` 只用于检查并下载应用更新。** GUIDE 链接仍用 `Intent.ACTION_VIEW` 打开外部浏览器；应用只下载 GitHub 最新发布 JSON 与 APK、SHA-256 文件。没有 `READ_LOGS`、`WRITE_SECURE_SETTINGS`、外部存储或无障碍权限。
 - **更新文件只有在 SHA-256 校验通过后**才写入应用私有的 `cache/updates/`；非导出 `UpdateProvider`（exported=false）只读提供 `cache/updates/PadCTS-*.apk`。无权限时引导到 设置 → 安装未知应用，允许后打开 `ACTION_VIEW`。
 - **仅 `su` · 0 个钩子。** root 仅用于 `su -c` 命令。
 - 不会保存或外传任何日志内容，只处理结构化的事件类型。
+
+</div>
 
 <details>
 <summary>设置 · Windows</summary>
@@ -72,17 +80,27 @@
 
 **PowerShell 5.1+（推荐）**
 
+<div align="left">
+
 ```powershell
 irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 ```
 
+</div>
+
 **Windows 命令提示符（CMD）**
+
+<div align="left">
 
 ```cmd
 powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
 ```
 
+</div>
+
 脚本会做的事：
+
+<div align="left">
 
 1. 若没有 `adb`，自动下载 Google 官方 `platform-tools-latest-windows.zip` 并解压到 `%LOCALAPPDATA%\PadTools\platform-tools`。
 2. 用 `adb devices` 等待设备连接，遇到 `unauthorized` 时提示在平板上点按 [允许 USB 调试] 弹窗。
@@ -92,11 +110,17 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 6. 最后输出 **PASS / FAIL / SKIP / UNKNOWN 汇总表**：`ADB · 设备连接 · Google 应用 · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · Google 助理角色 · Breeno 已停用 · 通知 / 电池`。
 7. 清理临时文件夹，并提示**必须在平板上亲自点按的 4 个步骤**。
 
+</div>
+
 **输出语言**：自动检测 PC 显示语言（`(Get-UICulture).TwoLetterISOLanguageName`），以 **한국어 · English · 中文 · 日本語 · Русский · ไทย** 显示（其他语言回退为 English）。要固定语言：
+
+<div align="left">
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang zh
 ```
+
+</div>
 
 **选项**：`-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant`（跳过第一个询问直接进入可选设置）· `-SkipConfigure` · `-Yes` · `-DryRun`（只输出计划）
 
@@ -114,6 +138,8 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 只需 Android SDK（`platforms;android-35`、`build-tools;35.0.0`）和 JDK 17，无 Gradle 依赖。
 
+<div align="left">
+
 ```bash
 # 1) 测试：JVM（含 AppUpdater、Liquid Glass、6 种语言）+ padcts.sh + CI 辅助 + 脚本检查 + setup-unix flow
 sh tests/run-tests.sh
@@ -128,6 +154,8 @@ apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
 apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
 zipalign -c 4 PadCTS-1.0.0.apk
 ```
+
+</div>
 
 模拟器 UI 冒烟测试（`ci/emulator-smoke.sh`）在 API 34 运行，依次切换首页、设置、指南标签页，以 **韩语|英语** 对检查卡片文本。
 

@@ -46,6 +46,8 @@ root ชั่วคราวจะหลุดเมื่อรีบูตเ
 
 ## คำถามที่พบบ่อย · ข้อควรระวัง
 
+<div align="left">
+
 - **อย่าอัปเดต KernelSU เป็น v3.3.2 ขึ้นไป** ควรคง v3.3.1
 - **Breeno ถูกปิดเป็นเรื่องปกติ** ห้ามลบ ให้ปิดใช้งานเท่านั้น หากขึ้น "ไม่มี (ถูกลบ)" ให้กู้คืนด้วยคำสั่งด้านบนก่อน
 - **หากแถบด้านล่างไม่ตอบสนอง** ตรวจว่า **การตั้งค่า → ระบบนำทาง → ท่าทาง → "กดแถบแนะนำท่าทางค้างเพื่อเปิด Breeno"** เปิดอยู่
@@ -57,13 +59,19 @@ root ชั่วคราวจะหลุดเมื่อรีบูตเ
 - **การเฝ้าดูและไทล์ทำงานเฉพาะเมื่อหน้าจอเปิดและปลดล็อก**
 - **หากตัวเฝ้าดูหยุดในเบื้องหลัง** ตรวจการประหยัดแบตเตอรี่/เปิดอัตโนมัติ หากยังหยุดบ่อย ให้ปิด **แอปแช่แข็งเร็ว (App Quick Freeze)** ของ PadCTS ในการตั้งค่า → แบตเตอรี่ หาก ColorOS แช่แข็งแอปผ่าน `com.oplus.athena` ให้รัน `adb shell pm disable-user --user 0 com.oplus.athena` (การขยาย RAM และปุ่มปิดทั้งหมดจะหยุดทำงานด้วย คืนค่า: `adb shell pm enable com.oplus.athena`)
 
+</div>
+
 ## สิทธิ์ · ความปลอดภัย
+
+<div align="left">
 
 - ขอสิทธิ์ทั้งหมด **5 รายการ**: ตัวเฝ้าดูบันทึก Breeno 3 รายการ (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`) + อัปเดตในแอป 2 รายการ (`INTERNET`, `REQUEST_INSTALL_PACKAGES`)
 - **ใช้ `INTERNET` เฉพาะการตรวจสอบและดาวน์โหลดอัปเดต** ลิงก์ GUIDE ยังเปิดเบราว์เซอร์ภายนอกด้วย `Intent.ACTION_VIEW` ดาวน์โหลดเฉพาะ JSON รีลีสล่าสุดของ GitHub กับไฟล์ APK / SHA-256 ไม่มี `READ_LOGS`, `WRITE_SECURE_SETTINGS`, ที่เก็บภายนอก หรือสิทธิ์การเข้าถึง
 - **บันทึกไฟล์อัปเดตหลังตรวจ SHA-256 เท่านั้น** ลงใน `cache/updates/` ส่วนตัว `UpdateProvider` แบบไม่ส่งออก (exported=false) ให้บริการเฉพาะ `cache/updates/PadCTS-*.apk` แบบอ่านอย่างเดียว หากไม่มีสิทธิ์ติดตั้งจะพาไป การตั้งค่า → ติดตั้งแอปที่ไม่รู้จัก แล้วเปิด `ACTION_VIEW`
 - **ใช้ `su` เท่านั้น · 0 ฮุก** root ใช้เพียงรันคำสั่ง `su -c`
 - ไม่เก็บหรือส่งบันทึกใด ๆ ออกไป ใช้เฉพาะประเภทเหตุการณ์แบบมีโครงสร้าง
+
+</div>
 
 <details>
 <summary>การตั้งค่า · Windows</summary>
@@ -72,17 +80,27 @@ root ชั่วคราวจะหลุดเมื่อรีบูตเ
 
 **PowerShell 5.1+ (แนะนำ)**
 
+<div align="left">
+
 ```powershell
 irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex
 ```
 
+</div>
+
 **พรอมต์คำสั่ง Windows (CMD)**
+
+<div align="left">
 
 ```cmd
 powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1 | iex"
 ```
 
+</div>
+
 สิ่งที่สคริปต์ทำ:
+
+<div align="left">
 
 1. หากไม่มี `adb` จะดาวน์โหลด `platform-tools-latest-windows.zip` ทางการของ Google และแตกไฟล์ไปที่ `%LOCALAPPDATA%\PadTools\platform-tools`
 2. รออุปกรณ์ด้วย `adb devices` หากเป็น `unauthorized` จะแนะนำหน้าต่าง [อนุญาตการดีบัก USB] บนแท็บเล็ต
@@ -92,11 +110,17 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 6. แสดง**ตารางสรุป PASS / FAIL / SKIP / UNKNOWN**: `ADB · การเชื่อมต่ออุปกรณ์ · แอป Google · KernelSU v3.3.1 · Shizuku · Shark-en v2.6.1 · PadCTS · บทบาทผู้ช่วย Google · ปิดใช้งาน Breeno · การแจ้งเตือน / แบตเตอรี่`
 7. ลบโฟลเดอร์ชั่วคราวและแสดง **4 ขั้นตอนที่ต้องแตะบนแท็บเล็ตเอง**
 
+</div>
+
 **ภาษาที่แสดง**: ตรวจภาษาของ PC (`(Get-UICulture).TwoLetterISOLanguageName`) โดยอัตโนมัติและแสดงเป็น **한국어 · English · 中文 · 日本語 · Русский · ไทย** (ภาษาอื่นใช้ English) หากต้องการล็อกภาษา:
+
+<div align="left">
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/WaraGe/PadCTS/main/tools/setup-windows.ps1))) -Lang th
 ```
+
+</div>
 
 **ตัวเลือก**: `-Lang ko|en|zh|ja|ru|th` · `-InstallPadFont` · `-SkipKernelSU` · `-SkipShizuku` · `-SkipShark` · `-Serial <id>` · `-ConfigureAssistant` (ข้ามคำถามแรกเข้าสู่การตั้งค่าแบบเลือกได้) · `-SkipConfigure` · `-Yes` · `-DryRun` (แสดงแผนโดยไม่ดาวน์โหลดหรือติดตั้ง)
 
@@ -114,6 +138,8 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/WaraGe/Pad
 
 ใช้เพียง Android SDK (`platforms;android-35`, `build-tools;35.0.0`) และ JDK 17 ไม่มีดีเพนเดนซี Gradle
 
+<div align="left">
+
 ```bash
 # 1) ทดสอบ: JVM (AppUpdater, Liquid Glass, 6 ภาษา) + padcts.sh + ตัวช่วย CI + ตรวจสคริปต์ + setup-unix flow
 sh tests/run-tests.sh
@@ -128,6 +154,8 @@ apksigner sign --ks /path/to/padcts-release.jks --ks-key-alias padcts \
 apksigner verify --verbose --print-certs PadCTS-1.0.0.apk
 zipalign -c 4 PadCTS-1.0.0.apk
 ```
+
+</div>
 
 สโมกเทสต์ UI บนอีมูเลเตอร์ (`ci/emulator-smoke.sh`) รันบน API 34 ไล่แท็บหน้าแรก ตั้งค่า คู่มือ และตรวจข้อความการ์ดเป็นคู่ **เกาหลี|อังกฤษ**
 
