@@ -12,17 +12,17 @@
 
 ## 准备（官方链接）
 
-| 准备物 | 必需 | 下载 / 链接 | 备注 |
-|---|---|---|---|
-| Google 应用 | ✅ | [Play 商店](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | 安装并登录。CTS 与 Gemini 通过它调用。 |
-| Shizuku | ✅ | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play 商店](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en 获取 root 时需要。 |
-| KernelSU | ✅ | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **不要更新到 v3.3.2 以上**（内核 LKM 版本不匹配可能导致软重启失效） |
-| Shark-en（临时 root） | ✅ | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | DCInside 原帖确认版本：**v2.6.1（固定）** — v2.6.10 会在平板安装步骤卡住 |
-| PadCTS | ✅ | [最新发布](https://github.com/WaraGe/PadCTS/releases/latest) | 本应用 |
-| PadFont（配套应用） | 可选 | [最新](https://github.com/WaraGe/PadFont/releases/latest) | 需要更改系统字体时 |
-| OPD2515_CST | 可选 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | 免 root 的替代方案 |
-| 参考原帖 | — | [DCInside 原始指南](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
-| Windows ADB | PC 安装时 | [Google 官方 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | 一键脚本会自动下载。 |
+| 准备物 | 下载 / 链接 · 备注 |
+| --- | --- |
+| Google 应用<br>必需 | [Play 商店](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox)<br>安装并登录。CTS 与 Gemini 通过它调用。 |
+| Shizuku<br>必需 | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play 商店](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)<br>Shark-en 获取 root 时需要。 |
+| KernelSU<br>必需 | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)<br>⚠️ **不要更新到 v3.3.2 以上**（内核 LKM 版本不匹配可能导致软重启失效） |
+| Shark-en（临时 root）<br>必需 | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1)<br>DCInside 原帖确认版本：**v2.6.1（固定）** — v2.6.10 会在平板安装步骤卡住 |
+| PadCTS<br>必需 | [最新发布](https://github.com/WaraGe/PadCTS/releases/latest)<br>本应用 |
+| PadFont（配套应用）<br>可选 | [最新](https://github.com/WaraGe/PadFont/releases/latest)<br>需要更改系统字体时 |
+| OPD2515_CST<br>可选 | [GitHub](https://github.com/JngVedere/OPD2515_CST)<br>免 root 的替代方案 |
+| 参考原帖<br>— | [DCInside 原始指南](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504)<br>OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB<br>PC 安装时 | [Google 官方 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)<br>一键脚本会自动下载。 |
 
 ## 手动安装 — 在平板上逐步操作
 

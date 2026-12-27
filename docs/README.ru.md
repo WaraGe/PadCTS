@@ -12,17 +12,17 @@
 
 ## Что нужно (официальные ссылки)
 
-| Что | Обязательно | Скачать / ссылка | Примечание |
-|---|---|---|---|
-| Приложение Google | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | Установите и войдите. CTS и Gemini запускаются через него. |
-| Shizuku | ✅ | [GitHub последний](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Нужен Shark-en для получения root. |
-| KernelSU | ✅ | [v3.3.1 фиксированная](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **Не обновляйте до v3.3.2+** (несовпадение LKM ядра может сломать Soft Reboot) |
-| Shark-en (временный root) | ✅ | [v2.6.1 закреплена](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | Версия из гайда DCInside: **v2.6.1 (закреплена)** — на 2.6.10 установка на планшете застревает |
-| PadCTS | ✅ | [Последний релиз](https://github.com/WaraGe/PadCTS/releases/latest) | Это приложение |
-| PadFont (парное приложение) | Необязательно | [Последний](https://github.com/WaraGe/PadFont/releases/latest) | Для смены системного шрифта |
-| OPD2515_CST | Необязательно | [GitHub](https://github.com/JngVedere/OPD2515_CST) | Альтернатива без root |
-| Оригинальный гайд | — | [Гайд DCInside](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
-| Windows ADB | Для установки с ПК | [Официальные platform-tools Google](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | Скрипт скачает их сам. |
+| Что | Скачать / ссылка · Примечание |
+| --- | --- |
+| Приложение Google<br>Обязательно | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox)<br>Установите и войдите. CTS и Gemini запускаются через него. |
+| Shizuku<br>Обязательно | [GitHub последний](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)<br>Нужен Shark-en для получения root. |
+| KernelSU<br>Обязательно | [v3.3.1 фиксированная](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)<br>⚠️ **Не обновляйте до v3.3.2+** (несовпадение LKM ядра может сломать Soft Reboot) |
+| Shark-en (временный root)<br>Обязательно | [v2.6.1 закреплена](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1)<br>Версия из гайда DCInside: **v2.6.1 (закреплена)** — на 2.6.10 установка на планшете застревает |
+| PadCTS<br>Обязательно | [Последний релиз](https://github.com/WaraGe/PadCTS/releases/latest)<br>Это приложение |
+| PadFont (парное приложение)<br>Необязательно | [Последний](https://github.com/WaraGe/PadFont/releases/latest)<br>Для смены системного шрифта |
+| OPD2515_CST<br>Необязательно | [GitHub](https://github.com/JngVedere/OPD2515_CST)<br>Альтернатива без root |
+| Оригинальный гайд<br>— | [Гайд DCInside](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504)<br>OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB<br>Для установки с ПК | [Официальные platform-tools Google](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)<br>Скрипт скачает их сам. |
 
 ## Ручная установка — по шагам на планшете
 

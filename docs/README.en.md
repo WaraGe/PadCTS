@@ -12,17 +12,17 @@ Hold the gesture bar for Circle to Search or the power button for Gemini. To lea
 
 ## Requirements (official links)
 
-| Item | Required | Download / link | Notes |
-|---|---|---|---|
-| Google app | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | Install and sign in. CTS and Gemini are launched through it. |
-| Shizuku | ✅ | [GitHub latest](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Needed by Shark-en to gain root. |
-| KernelSU | ✅ | [v3.3.1 pinned](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **Do not update to v3.3.2+** (kernel LKM mismatch can break Soft Reboot) |
-| Shark-en (temporary root) | ✅ | [v2.6.1 pinned](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | Version verified in the DCInside guide: **v2.6.1 (pinned)** — 2.6.10 stalls at the tablet install step |
-| PadCTS | ✅ | [Latest release](https://github.com/WaraGe/PadCTS/releases/latest) | This app |
-| PadFont (companion app) | Optional | [Latest](https://github.com/WaraGe/PadFont/releases/latest) | For changing the system font |
-| OPD2515_CST | Optional | [GitHub](https://github.com/JngVedere/OPD2515_CST) | Non-root alternative |
-| Reference guide | — | [Original DCInside guide](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
-| Windows ADB | For PC setup | [Official Google platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | The one-click script downloads it automatically. |
+| Item | Download / link · Notes |
+| --- | --- |
+| Google app<br>Required | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox)<br>Install and sign in. CTS and Gemini are launched through it. |
+| Shizuku<br>Required | [GitHub latest](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)<br>Needed by Shark-en to gain root. |
+| KernelSU<br>Required | [v3.3.1 pinned](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)<br>⚠️ **Do not update to v3.3.2+** (kernel LKM mismatch can break Soft Reboot) |
+| Shark-en (temporary root)<br>Required | [v2.6.1 pinned](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1)<br>Version verified in the DCInside guide: **v2.6.1 (pinned)** — 2.6.10 stalls at the tablet install step |
+| PadCTS<br>Required | [Latest release](https://github.com/WaraGe/PadCTS/releases/latest)<br>This app |
+| PadFont (companion app)<br>Optional | [Latest](https://github.com/WaraGe/PadFont/releases/latest)<br>For changing the system font |
+| OPD2515_CST<br>Optional | [GitHub](https://github.com/JngVedere/OPD2515_CST)<br>Non-root alternative |
+| Reference guide<br>— | [Original DCInside guide](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504)<br>OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB<br>For PC setup | [Official Google platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)<br>The one-click script downloads it automatically. |
 
 ## Manual install — step by step on the tablet
 

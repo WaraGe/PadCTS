@@ -12,17 +12,17 @@
 
 ## สิ่งที่ต้องเตรียม (ลิงก์ทางการ)
 
-| รายการ | จำเป็น | ดาวน์โหลด / ลิงก์ | หมายเหตุ |
-|---|---|---|---|
-| แอป Google | ✅ | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | ติดตั้งและลงชื่อเข้าใช้ CTS และ Gemini ถูกเรียกผ่านแอปนี้ |
-| Shizuku | ✅ | [GitHub ล่าสุด](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en ต้องใช้ตอนทำ root |
-| KernelSU | ✅ | [v3.3.1 ล็อกเวอร์ชัน](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **อย่าอัปเดตเป็น v3.3.2 ขึ้นไป** (LKM เคอร์เนลไม่ตรงอาจทำให้ Soft Reboot ใช้ไม่ได้) |
-| Shark-en (root ชั่วคราว) | ✅ | [v2.6.1 ล็อก](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | เวอร์ชันที่ยืนยันในคู่มือ DCInside: **v2.6.1 (ล็อกเวอร์ชัน)** — v2.6.10 ติดตอนติดตั้งบนแท็บเล็ต |
-| PadCTS | ✅ | [รีลิสต์ล่าสุด](https://github.com/WaraGe/PadCTS/releases/latest) | แอปนี้ |
-| PadFont (แอปคู่หู) | ไม่บังคับ | [ล่าสุด](https://github.com/WaraGe/PadFont/releases/latest) | เมื่อต้องการเปลี่ยนฟอนต์ระบบ |
-| OPD2515_CST | ไม่บังคับ | [GitHub](https://github.com/JngVedere/OPD2515_CST) | ทางเลือกที่ไม่ต้อง root |
-| คู่มือต้นฉบับ | — | [คู่มือ DCInside](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
-| Windows ADB | เมื่อใช้ PC | [platform-tools ทางการของ Google](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | สคริปต์คลิกเดียวจะดาวน์โหลดให้เอง |
+| รายการ | ดาวน์โหลด / ลิงก์ · หมายเหตุ |
+| --- | --- |
+| แอป Google<br>จำเป็น | [Play Store](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox)<br>ติดตั้งและลงชื่อเข้าใช้ CTS และ Gemini ถูกเรียกผ่านแอปนี้ |
+| Shizuku<br>จำเป็น | [GitHub ล่าสุด](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play Store](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)<br>Shark-en ต้องใช้ตอนทำ root |
+| KernelSU<br>จำเป็น | [v3.3.1 ล็อกเวอร์ชัน](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)<br>⚠️ **อย่าอัปเดตเป็น v3.3.2 ขึ้นไป** (LKM เคอร์เนลไม่ตรงอาจทำให้ Soft Reboot ใช้ไม่ได้) |
+| Shark-en (root ชั่วคราว)<br>จำเป็น | [v2.6.1 ล็อก](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1)<br>เวอร์ชันที่ยืนยันในคู่มือ DCInside: **v2.6.1 (ล็อกเวอร์ชัน)** — v2.6.10 ติดตอนติดตั้งบนแท็บเล็ต |
+| PadCTS<br>จำเป็น | [รีลิสต์ล่าสุด](https://github.com/WaraGe/PadCTS/releases/latest)<br>แอปนี้ |
+| PadFont (แอปคู่หู)<br>ไม่บังคับ | [ล่าสุด](https://github.com/WaraGe/PadFont/releases/latest)<br>เมื่อต้องการเปลี่ยนฟอนต์ระบบ |
+| OPD2515_CST<br>ไม่บังคับ | [GitHub](https://github.com/JngVedere/OPD2515_CST)<br>ทางเลือกที่ไม่ต้อง root |
+| คู่มือต้นฉบับ<br>— | [คู่มือ DCInside](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504)<br>OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB<br>เมื่อใช้ PC | [platform-tools ทางการของ Google](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)<br>สคริปต์คลิกเดียวจะดาวน์โหลดให้เอง |
 
 ## ติดตั้งเอง — ทำตามทีละขั้นบนแท็บเล็ต
 

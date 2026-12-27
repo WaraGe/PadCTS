@@ -12,17 +12,17 @@
 
 ## 準備物（公式リンク）
 
-| 準備物 | 必須 | ダウンロード / リンク | メモ |
-|---|---|---|---|
-| Google アプリ | ✅ | [Play ストア](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox) | インストールしてログイン。CTS・Gemini はこのアプリを通して呼び出されます。 |
-| Shizuku | ✅ | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play ストア](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) | Shark-en が root を取るときに必要です。 |
-| KernelSU | ✅ | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1) | ⚠️ **v3.3.2 以上へ更新しない**（カーネル LKM の不一致でソフトリブートが効かなくなることがある） |
-| Shark-en（一時 root） | ✅ | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1) | ディシィ原典の確認バージョン **v2.6.1（固定）** — v2.6.10 はタブレットのインストールで止まります |
-| PadCTS | ✅ | [最新リリース](https://github.com/WaraGe/PadCTS/releases/latest) | このアプリ |
-| PadFont（相棒アプリ） | 任意 | [最新](https://github.com/WaraGe/PadFont/releases/latest) | フォント変更が必要なとき |
-| OPD2515_CST | 任意 | [GitHub](https://github.com/JngVedere/OPD2515_CST) | root なしの代替案 |
-| 参考記事 | — | [ディシィ原典ガイド](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504) | OPD2515 ColorOS 17.0.1.201 CN |
-| Windows ADB | PC での作業時 | [Google 公式 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) | ワンクリックスクリプトが自動で取得します。 |
+| 準備物 | ダウンロード / リンク · メモ |
+| --- | --- |
+| Google アプリ<br>必須 | [Play ストア](https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox)<br>インストールしてログイン。CTS・Gemini はこのアプリを通して呼び出されます。 |
+| Shizuku<br>必須 | [GitHub 最新](https://github.com/RikkaApps/Shizuku/releases/latest) · [Play ストア](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)<br>Shark-en が root を取るときに必要です。 |
+| KernelSU<br>必須 | [v3.3.1 固定](https://github.com/tiann/KernelSU/releases/tag/v3.3.1)<br>⚠️ **v3.3.2 以上へ更新しない**（カーネル LKM の不一致でソフトリブートが効かなくなることがある） |
+| Shark-en（一時 root）<br>必須 | [v2.6.1 固定](https://github.com/kpgc10kai/Shark-en/releases/tag/v2.6.1)<br>ディシィ原典の確認バージョン **v2.6.1（固定）** — v2.6.10 はタブレットのインストールで止まります |
+| PadCTS<br>必須 | [最新リリース](https://github.com/WaraGe/PadCTS/releases/latest)<br>このアプリ |
+| PadFont（相棒アプリ）<br>任意 | [最新](https://github.com/WaraGe/PadFont/releases/latest)<br>フォント変更が必要なとき |
+| OPD2515_CST<br>任意 | [GitHub](https://github.com/JngVedere/OPD2515_CST)<br>root なしの代替案 |
+| 参考記事<br>— | [ディシィ原典ガイド](https://gall.dcinside.com/mgallery/board/view/?id=andtabcus&no=26504)<br>OPD2515 ColorOS 17.0.1.201 CN |
+| Windows ADB<br>PC での作業時 | [Google 公式 platform-tools](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)<br>ワンクリックスクリプトが自動で取得します。 |
 
 ## 手動インストール — タブレットで順番に
 
