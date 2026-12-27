@@ -1,3 +1,5 @@
+<div align="center">
+
 # PadCTS
 
 **한국어** | [English](docs/README.en.md) | [中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Русский](docs/README.ru.md) | [ไทย](docs/README.th.md)
@@ -86,3 +88,5 @@ PadCTS에서 **다시 확인**을 누르고 제스처 옵션을 확인하세요.
 - 설정에서 시스템·라이트·다크 테마, 투명도, 언어와 앱 아이콘을 바꿀 수 있습니다.
 - 길게 누르기가 자주 끊기면 홈의 **BACKGROUND** 카드에서 배터리 최적화와 자동 시작 설정을 확인하세요.
 - **설정 → 앱 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 같은 화면에서 실행 시 알림 팝업을 끌 수 있습니다.
+
+</div>
