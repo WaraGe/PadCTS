@@ -4,7 +4,9 @@
 
 [한국어](../README.md) | [English](README.en.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Русский](README.ru.md) | **ไทย**
 
-<img src="icon.png" width="108" align="right" alt="ไอคอน PadCTS" style="border-radius:24px;">
+<p align="center">
+  <img src="icon.png" width="108" alt="ไอคอน PadCTS" style="border-radius:24px;">
+</p>
 
 กดแถบท่าทางค้างไว้เพื่อใช้วงเพื่อค้นหา หรือกดปุ่มเปิดปิดค้างไว้เพื่อเปิด Gemini หากต้องการคงการทำงานเดิมของปุ่ม ให้ใช้ไทล์การตั้งค่าด่วน การเฝ้าดูบันทึก Breeno จำเป็นเฉพาะเมื่อใช้การกดค้าง แอปต้องใช้สิทธิ์รูทชั่วคราว
 

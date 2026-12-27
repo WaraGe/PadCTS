@@ -4,7 +4,9 @@
 
 [한국어](../README.md) | [English](README.en.md) | **中文** | [日本語](README.ja.md) | [Русский](README.ru.md) | [ไทย](README.th.md)
 
-<img src="icon.png" width="108" align="right" alt="PadCTS 图标" style="border-radius:24px;">
+<p align="center">
+  <img src="icon.png" width="108" alt="PadCTS 图标" style="border-radius:24px;">
+</p>
 
 长按底部手势条启动“圈定即搜”，长按电源键打开 Gemini。也可以使用快捷设置磁贴，保留按键原有功能。仅长按操作需要监听 Breeno 日志。应用需要临时 root 权限。
 

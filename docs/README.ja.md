@@ -4,7 +4,9 @@
 
 [한국어](../README.md) | [English](README.en.md) | [中文](README.zh.md) | **日本語** | [Русский](README.ru.md) | [ไทย](README.th.md)
 
-<img src="icon.png" width="108" align="right" alt="PadCTS アイコン" style="border-radius:24px;">
+<p align="center">
+  <img src="icon.png" width="108" alt="PadCTS アイコン" style="border-radius:24px;">
+</p>
 
 ジェスチャーバーの長押しで「かこって検索」、電源ボタンの長押しで Gemini を起動します。ボタンの動作を変えたくない場合はクイック設定タイルを使えます。Breeno ログの監視は長押し時のみ必要です。利用には一時的な root 権限が必要です。
 

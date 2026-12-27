@@ -4,7 +4,9 @@
 
 [한국어](../README.md) | [English](README.en.md) | [中文](README.zh.md) | [日本語](README.ja.md) | **Русский** | [ไทย](README.th.md)
 
-<img src="icon.png" width="108" align="right" alt="Значок PadCTS" style="border-radius:24px;">
+<p align="center">
+  <img src="icon.png" width="108" alt="Значок PadCTS" style="border-radius:24px;">
+</p>
 
 Удерживайте панель жестов для поиска по экрану или кнопку питания для запуска Gemini. Плитки быстрых настроек позволяют сохранить обычные действия кнопок. Наблюдение за журналом Breeno нужно только для долгого нажатия. Приложению требуется временный root.
 

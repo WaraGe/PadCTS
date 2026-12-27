@@ -4,7 +4,9 @@
 
 [한국어](../README.md) | **English** | [中文](README.zh.md) | [日本語](README.ja.md) | [Русский](README.ru.md) | [ไทย](README.th.md)
 
-<img src="icon.png" width="108" align="right" alt="PadCTS icon" style="border-radius:24px;">
+<p align="center">
+  <img src="icon.png" width="108" alt="PadCTS icon" style="border-radius:24px;">
+</p>
 
 Hold the gesture bar for Circle to Search or the power button for Gemini. To leave the buttons unchanged, use Quick Settings tiles. Only long presses need the Breeno log watcher. Temporary root is required.
 
