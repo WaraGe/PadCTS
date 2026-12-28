@@ -121,6 +121,7 @@ public final class PadCtsTest {
     twelfthRound();
     thirteenthRound();
     fourteenthRound();
+    fifteenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -1716,7 +1717,7 @@ public final class PadCtsTest {
             && mainSrc.contains("onConfigurationChanged(Configuration newConfig) {\n    super.onConfigurationChanged(newConfig);\n    String before = Lang.language();\n    Languages.apply(this);"));
     ok("MainActivity builds the LANGUAGE card: Auto + six self-named languages",
         mainSrc.contains("buildLanguageCard(")
-            && mainSrc.contains("\"LANGUAGE\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
+            && mainSrc.contains("\"settings.lang\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
             && mainSrc.contains("Lang.t(\"lang_auto\")")
             && mainSrc.contains("Lang.AUTO.equals(saved)")
             && mainSrc.contains("Lang.displayName(code)")
@@ -2028,15 +2029,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.5/45 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.6/46 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.5\"")
-            && manifest.contains("android:versionCode=\"45\""));
+            && manifest.contains("android:versionName=\"1.2.6\"")
+            && manifest.contains("android:versionCode=\"46\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2290,8 +2291,8 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v1.2.5, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
-          r.contains("v1.2.5")
+      ok("README has v1.2.6, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
+          r.contains("v1.2.6")
               && r.contains("Liquid Glass")
               && r.contains("OPD2515") && r.contains("ColorOS 17")
               && r.contains("com.heytap.speechassist")
@@ -2370,8 +2371,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.5", manifest.contains("android:versionName=\"1.2.5\""));
-    ok("manifest versionCode 45", manifest.contains("android:versionCode=\"45\""));
+    ok("manifest versionName 1.2.6", manifest.contains("android:versionName=\"1.2.6\""));
+    ok("manifest versionCode 46", manifest.contains("android:versionCode=\"46\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2577,7 +2578,7 @@ public final class PadCtsTest {
     ok(
         "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
         main.contains("buildRecentsCard(")
-            && main.contains("\"RECENTS\", Lang.t(\"recents_title\"), null")
+            && main.contains("\"settings.recents\", Lang.t(\"recents_title\"), null")
             && main.contains("Views.primaryButton(row, Lang.t(\"recents_enable_btn\"), () -> onHideToggle(true));")
             && main.contains("Views.button(row, Lang.t(\"recents_disable_btn\"), () -> onHideToggle(false));")
             && main.contains("Views.body(card, Lang.t(\"recents_body\"));"));
@@ -2754,11 +2755,17 @@ public final class PadCtsTest {
             && main.contains("statusCheckRow(card, StatusCheck.ITEM_MARKET, Lang.t(\"item_market\"), env);")
             && main.contains("statusCheckRow(card, StatusCheck.ITEM_WATCH, Lang.t(\"item_watch\"), env);")
             && main.contains("statusCheckRow(card, StatusCheck.ITEM_WARM, Lang.t(\"item_warm\"), env);"));
-    ok("MainActivity shows the readiness badge at the top of STATUS",
-        main.contains("Views.cardHeaderBadge(")
-            && main.contains("StatusCheck.readinessBadge(status, env)")
-            && main.contains("StatusCheck.allReady(status, env)")
-            && main.contains("Lang.t(\"status_checking_badge\")"));
+    ok("v1.2.6: MainActivity HOME shows the status hero (big headline + 1-line summary + one CTA)",
+        main.contains("Views.hero(")
+            && main.contains("StatusCheck.heroTitle(status, env)")
+            && main.contains("StatusCheck.heroSummary(status, env)")
+            && main.contains("Views.ctaButton(")
+            && main.contains("Lang.t(\"test_cts_btn\")"));
+    ok("v1.2.6: STATUS details keep the readiness badge helper and checking badge text in StatusCheck/Lang",
+        !Lang.t("ko", "badge_ready").equals("badge_ready")
+            && !Lang.t("ko", "status_checking_badge").equals("status_checking_badge")
+            && StatusCheck.readinessBadge(StatusParser.parse(""), new StatusCheck.Env(33, true, true, true, false, false, false)).contains("/7")
+            && StatusCheck.allReady(StatusParser.parse(""), new StatusCheck.Env(33, true, true, true, false, false, false)) == false);
     ok("row tap shows 확인 중… then re-checks through the busy guard",
         main.contains("private void onCheckItem(final String item) {")
             && main.contains("StatusCheck.canTap(busy, watchBusy, triggering, statusLoading, checkingItem != null)")
@@ -2803,12 +2810,17 @@ public final class PadCtsTest {
             && viewsSrc.contains("new RippleDrawable(")
             && viewsSrc.contains("ProgressBar")
             && viewsSrc.contains("row.setOnClickListener(v -> onClick.run());"));
-    ok("Views has the badge header and callout action button",
-        viewsSrc.contains("static void cardHeaderBadge(")
-            && viewsSrc.contains("static LinearLayout calloutAction(")
-            && viewsSrc.contains("cardHeaderBadge(card, \"STATUS\"") == false);
-    ok("STATUS header uses the badge variant from MainActivity",
-        main.contains("Views.cardHeaderBadge(") && main.contains("\"STATUS\","));
+    ok("v1.2.6: Views has the hero, capsule CTA, divider accordion with ? help and callout action button",
+        viewsSrc.contains("static TextView hero(")
+            && viewsSrc.contains("static Button ctaButton(")
+            && viewsSrc.contains("static LinearLayout sectionAccordion(")
+            && viewsSrc.contains("helpBtn.setText(\"?\");")
+            && viewsSrc.contains("static LinearLayout calloutAction("));
+    ok("v1.2.6: no English overline header remains in MainActivity (STATUS/DIAGNOSIS/TRIGGERS/SETUP/GUIDE gone)",
+        !main.contains("\"STATUS\",") && !main.contains("\"DIAGNOSIS\",")
+            && !main.contains("\"TRIGGERS\",") && !main.contains("\"SETUP\",")
+            && !main.contains("\"GUIDE\",") && !main.contains("\"BACKGROUND\",")
+            && !main.contains("\"LIQUID GLASS\","));
     ok("TriggerRunner records elapsed ms + route in the last-trigger summary and toast",
         TriggerRunnerSourceContains("TriggerPlan.outcomeHeadline(kind, outcome.success, outcome.viaId, outcome.elapsedMs)")
             && TriggerRunnerSourceContains("outcome.elapsedMs")
@@ -2949,7 +2961,7 @@ public final class PadCtsTest {
                 < main.indexOf("render();\n    refreshStatus();"));
     ok("MainActivity builds the ICON · 앱 아이콘 card with five preview cells",
         main.contains("buildIconCard(")
-            && main.contains("\"ICON\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
+            && main.contains("\"settings.icon\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
             && main.contains("final java.util.List<IconChoice.Option> options = IconChoice.options();")
             && main.contains("Views.iconChoiceCell(")
             && main.contains("R.drawable.ic_icon_preview_amber")
@@ -2991,9 +3003,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.5",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.6",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.5\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.6\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3782,8 +3794,8 @@ public final class PadCtsTest {
         glass.contains("public static LiquidGlassDrawable card(")
             && glass.contains("public static LiquidGlassDrawable capsule(")
             && glass.contains("public static LiquidGlassDrawable dialog("));
-    ok("cards and dialog use Liquid Glass",
-        viewsSrc.contains("card.setBackground(LiquidGlassDrawable.card(c));")
+    ok("detail panels and dialog use Liquid Glass",
+        viewsSrc.contains("panel.setBackground(LiquidGlassDrawable.card(c));")
             && mainSrc.contains("LiquidGlassDrawable.dialog(this)")
             && mainSrc.contains("box.setBackground(LiquidGlassDrawable.dialog(this))"));
     ok("MainActivity has three tabs in a native Liquid Glass tab bar with sliding indicator",
@@ -3793,17 +3805,23 @@ public final class PadCtsTest {
             && mainSrc.contains("new LiquidGlassTabBar(")
             && mainSrc.contains("lastRenderedTabIndex,\n        current,\n        animateIndicator,")
             && mainSrc.contains("navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;"));
-    ok("HOME / SETTINGS / GUIDE tab builders present",
+    ok("HOME / SETTINGS / GUIDE tab builders present (v1.2.6 hero + divider accordions)",
         mainSrc.contains("private void buildHomePage(LinearLayout page)")
             && mainSrc.contains("private void buildSettingsPage(LinearLayout page)")
             && mainSrc.contains("private void buildGuidePage(LinearLayout page)")
-            && mainSrc.contains("buildStatusCard(page);\n    buildDiagnosisCard(page);\n    buildTriggersCard(page);\n    buildBackgroundCard(page);\n    buildSetupCard(page);")
-            && mainSrc.contains("Views.accordion(page, \"theme\", \"THEME\"")
-            && mainSrc.contains("Views.accordion(page, \"glass\", \"LIQUID GLASS\"")
-            && mainSrc.contains("Views.accordion(page, \"lang\", \"LANGUAGE\"")
-            && mainSrc.contains("Views.accordion(page, \"icon\", \"ICON\"")
-            && mainSrc.contains("Views.accordion(page, \"recents\", \"RECENTS\"")
-            && mainSrc.contains("Views.accordion(page, \"update\", \"UPDATE\""));
+            && mainSrc.contains("Views.hero(")
+            && mainSrc.contains("Views.ctaButton(")
+            && mainSrc.contains("buildStatusCard(statusPanel);")
+            && mainSrc.contains("buildDiagnosisCard(diagPanel);")
+            && mainSrc.contains("buildTriggersCard(triggersPanel);")
+            && mainSrc.contains("buildBackgroundCard(bgPanel);")
+            && mainSrc.contains("buildSetupCard(setupPanel);")
+            && mainSrc.contains("\"settings.theme\", Lang.t(\"theme_title\"), Lang.t(\"theme_summary\")")
+            && mainSrc.contains("\"settings.glass\", Lang.t(\"glass_title\"), Lang.t(\"glass_summary\")")
+            && mainSrc.contains("\"settings.lang\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
+            && mainSrc.contains("\"settings.icon\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
+            && mainSrc.contains("\"settings.recents\", Lang.t(\"recents_title\"), null")
+            && mainSrc.contains("\"settings.update\", Lang.t(\"update_title\"), Lang.t(\"update_summary\")"));
     ok("ScrollView pages reserve the floating capsule bar height (bottom padding 136dp)",
         viewsSrc.contains("NAV_BAR_HEIGHT_DP = TabBarMotion.BAR_HEIGHT_DP")
             && viewsSrc.contains("PAGE_BOTTOM_DP = 136")
@@ -4564,10 +4582,10 @@ public final class PadCtsTest {
 
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.5 / versionCode 45",
-        manifest.contains("android:versionName=\"1.2.5\"")
-            && manifest.contains("android:versionCode=\"45\""));
-    ok("CHANGELOG.md records v1.2.5 above v1.2.4 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
+    ok("manifest is v1.2.6 / versionCode 46",
+        manifest.contains("android:versionName=\"1.2.6\"")
+            && manifest.contains("android:versionCode=\"46\""));
+    ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.3)")
@@ -4611,10 +4629,10 @@ public final class PadCtsTest {
     for (String path : readmePaths) {
       // 2026-12-28 README rewrite: the six READMEs keep the 6-language link row, the version note and
       // the CHANGELOG link; full version history lives in CHANGELOG.md and GUIDE-v1.0.md.
-      if (!fileContains(path, "v1.2.5") || !fileContains(path, "CHANGELOG.md") || !fileContains(path, "한국어")
+      if (!fileContains(path, "v1.2.6") || !fileContains(path, "CHANGELOG.md") || !fileContains(path, "한국어")
           || !fileContains(path, "Русский") || !fileContains(path, "ไทย")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.2.5, the 6-language link row and the CHANGELOG link", 0, readmeMissing);
+    eq("all six READMEs carry v1.2.6, the 6-language link row and the CHANGELOG link", 0, readmeMissing);
     ok("CHANGELOG.md and GUIDE-v1.0.md keep the full v1.2.5 .. v1.1.7 version history",
         fileContains("GUIDE-v1.0.md", "v1.2.5") && fileContains("GUIDE-v1.0.md", "v1.2.4")
             && fileContains("GUIDE-v1.0.md", "v1.1.7")
@@ -4826,7 +4844,7 @@ public final class PadCtsTest {
             && mainSrc.contains("UpdatePopup.shouldShowDialog(")
             && mainSrc.contains("UpdateCenter.isSnoozed(this, release.version)"));
     ok("MainActivity: HOME has the BACKGROUND settings card with guarded intents and fallback",
-        mainSrc.contains("private void buildBackgroundCard(LinearLayout page)")
+        mainSrc.contains("private void buildBackgroundCard(LinearLayout card)")
             && mainSrc.contains("BackgroundSettings.autostartCandidates()")
             && mainSrc.contains("new ComponentName(target[0], target[1])")
             && mainSrc.contains("startExternalSettings(")
@@ -4860,11 +4878,12 @@ public final class PadCtsTest {
             && glassSrc.contains("public static void previewCardTransparency(int percent)")
             && glassSrc.contains("GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
             && glassSrc.contains("WeakReference<LiquidGlassDrawable>"));
-    ok("v1.2.5 spacing: dock margin 16 dp, page bottom 136 dp, footer top 24 dp, 24 dp card padding",
+    ok("v1.2.6 spacing: dock margin 16 dp, page bottom 136 dp, footer top 24 dp, 24/16 dp panel padding",
         viewsSrc.contains("PAGE_BOTTOM_DP = 136")
             && viewsSrc.contains("NAV_BAR_MARGIN_DP = TabBarMotion.BAR_MARGIN_DP")
             && TabBarMotion.BAR_MARGIN_DP == 16
-            && viewsSrc.contains("dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_BLOCK_DP),\n        dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_SECTION_DP));")
+            && UiTokens.PANEL_PAD_H_DP == 24 && UiTokens.PANEL_PAD_V_DP == 16
+            && viewsSrc.contains("dp(c, UiTokens.PANEL_PAD_H_DP),\n        dp(c, UiTokens.PANEL_PAD_V_DP),\n        dp(c, UiTokens.PANEL_PAD_H_DP),\n        dp(c, UiTokens.PANEL_PAD_V_DP));")
             && mainSrc.contains("lp.setMargins(0, Views.dp(this, Views.SPACE_SECTION_DP), 0, 0);")
             && mainSrc.contains("GlassDock.wrap(scroll, bottomNav(), 4)"));
 
@@ -4997,9 +5016,10 @@ public final class PadCtsTest {
         opacitySrc.contains("FLOOR_ALPHA = {0, 0, 255}")
             && glassSrc.contains("fillPaint.setColor(withAlpha(fillRgb, fillAlpha));")
             && gradientsOnlyInCapsuleHighlights(glassSrc));
-    ok("v1.2.5: flat hairline border — pure white glass on light, pure black glass on dark, 1 dp ink/white hairline",
-        glassSrc.contains("fillRgb = 0x000000;") && glassSrc.contains("fillRgb = 0xFFFFFF;")
-            && glassSrc.contains("borderColor = 0x59E7EBF0;") && glassSrc.contains("borderColor = 0x3D14202C;"));
+    ok("v1.2.6: flat surface + hairline — #F5F6F8/#141414 panel and #E8EAED/#262626 hairline; capsule keeps ink/white hairline",
+        glassSrc.contains("fillRgb = UiTokens.surface(dark) & 0x00FFFFFF;")
+            && glassSrc.contains("borderColor = UiTokens.hairline(dark);")
+            && glassSrc.contains("capsuleBorder = 0x59E7EBF0;") && glassSrc.contains("capsuleBorder = 0x3D14202C;"));
 
     // ---- 17b. Dock backdrop blur follows dock transparency, 100 % = none, dirty-only v1.2.2 ----
     ok("v1.2.5: dock backdrop blur (12 dp RenderEffect) is removed — clear translucent capsule, content behind stays sharp; auto-hide kept",
@@ -5242,12 +5262,14 @@ public final class PadCtsTest {
             + String.format(java.util.Locale.ROOT, "%.2f", contrast(lTrack, lBg)) + " / dark "
             + String.format(java.util.Locale.ROOT, "%.2f", contrast(dTrack, dBg)) + ")",
         contrast(lTrack, lBg) >= 2.2 && contrast(dTrack, dBg) >= 2.2);
-    ok("v1.2.5 steering: selected pill is a crisp inverted crystal pill (near-white in dark, ink in light) with white specular rim + high-contrast label",
-        glassSrc.contains("indicatorFill = 0xF2E7EBF0") && glassSrc.contains("indicatorFill = 0xE614202C")
-            && glassSrc.contains("indicatorBorder = 0xE6FFFFFF") && glassSrc.contains("indicatorBorder = 0xCCFFFFFF")
+    ok("v1.2.6: selected pill is translucent crystal glass (light ink 0.09–0.14 / dark white 0.18–0.26) — no opaque inverted pill",
+        !glassSrc.contains("0xF2E7EBF0") && !glassSrc.contains("0xE614202C")
+            && glassSrc.contains("UiTokens.crystalPillAlpha(dark, percent)")
+            && glassSrc.contains("pillBorder = 0xB3FFFFFF;") && glassSrc.contains("pillBorder = 0xCCFFFFFF;")
             && glassSrc.contains("selectedTabTextColor(boolean dark)")
-            && contrast(0xFFFFFFFF, 0x14202C) >= 4.5
-            && contrast(0x0B0E13, 0xF2F5FA) >= 4.5);
+            && UiTokens.selectedTabInk(false) == 0xFF111111 && UiTokens.selectedTabInk(true) == 0xFFFFFFFF
+            && contrast(UiTokens.selectedTabInk(false), 0xF5F6F8) >= 4.5
+            && contrast(UiTokens.selectedTabInk(true), 0x141414) >= 4.5);
 
     // ---- 18d. 6-language UI detail budgets (360 dp ~ wide) ----
     double maxAutoLabel = 0;
@@ -5280,7 +5302,7 @@ public final class PadCtsTest {
             + maxBgKey + " " + Math.round(maxBgBtn) + "dp ≤ "
             + Math.round(3 * NarrowLayout.cardButtonTextWidthDp(360)) + "dp)",
         maxBgBtn <= 3 * NarrowLayout.cardButtonTextWidthDp(360));
-    int bgStart = mainSrc.indexOf("private void buildBackgroundCard(LinearLayout page)");
+    int bgStart = mainSrc.indexOf("private void buildBackgroundCard(LinearLayout card)");
     int bgEnd = mainSrc.indexOf("private String batteryOptimizationStateText", bgStart);
     String bgBlock = bgStart >= 0 && bgEnd > bgStart ? mainSrc.substring(bgStart, bgEnd) : "";
     ok("v1.2.2: BACKGROUND's 3 shortcuts are one tidy vertical group (primary battery + 2 tonal, 3-line wrap)",
@@ -5615,9 +5637,11 @@ public final class PadCtsTest {
         !motionSrc.contains("import android."));
 
     // ---- 21b. Flat glass (zero gradient) + pure #FFFFFF / #000000 background ----
-    ok("v1.2.5 steering: LiquidGlassDrawable keeps the solid fill + 1 dp hairline + 2 shadows; alpha LinearGradient only inside the capsule UIGlass specular rim/lens",
+    ok("v1.2.6: LiquidGlassDrawable keeps the flat surface + 1 dp hairline + 2 shadows; alpha LinearGradient only inside the capsule crystal rim/lens",
         !glassSrc.contains("sheenPaint") && !glassSrc.contains("bouncePaint")
-            && glassSrc.contains("fillRgb = 0x000000;") && glassSrc.contains("fillRgb = 0xFFFFFF;")
+            && glassSrc.contains("fillRgb = UiTokens.surface(dark) & 0x00FFFFFF;")
+            && glassSrc.contains("borderColor = UiTokens.hairline(dark);")
+            && glassSrc.contains("UiTokens.crystalCapsuleAlpha(dark, percent)")
             && glassSrc.contains("borderWidth = Math.max(1f, dp(1f));")
             && glassSrc.contains("shadowPaint") && glassSrc.contains("contactPaint")
             && glassSrc.contains("canvas.clipOutPath(glassPath);")
@@ -5669,34 +5693,38 @@ public final class PadCtsTest {
         viewsSrc.contains("row.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
             && viewsSrc.contains("cell.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
             && countOf(viewsSrc, "setMinimumHeight(dp(c, TOUCH_MIN_DP));") >= 5);
-    ok("v1.2.5: spacing is derived from the 8/16/24 tokens, not odd literals",
-        viewsSrc.contains("dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_BLOCK_DP),\n        dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_SECTION_DP));")
-            && viewsSrc.contains("p.setMargins(0, 0, 0, dp(c, SPACE_SECTION_DP));")
+    ok("v1.2.6: spacing is derived from the 8/16/24 tokens, not odd literals",
+        viewsSrc.contains("dp(c, UiTokens.PANEL_PAD_H_DP),\n        dp(c, UiTokens.PANEL_PAD_V_DP),\n        dp(c, UiTokens.PANEL_PAD_H_DP),\n        dp(c, UiTokens.PANEL_PAD_V_DP));")
             && viewsSrc.contains("p.setMargins(0, dp(c, SPACE_SECTION_DP), 0, dp(c, SPACE_BLOCK_DP));")
-            && viewsSrc.contains("int side = wide(c) ? SPACE_SECTION_DP : SPACE_BLOCK_DP;"));
+            && viewsSrc.contains("int side = wide(c) ? SPACE_SECTION_DP : SPACE_BLOCK_DP;")
+            && UiTokens.isSpacingScale(UiTokens.PANEL_PAD_H_DP) && UiTokens.isSpacingScale(UiTokens.PANEL_PAD_V_DP));
     ok("v1.2.5: left alignment axis — top bar uses the same 16/24 dp page side padding",
         mainSrc.contains("int side = Views.dp(this, Views.wide(this) ? Views.SPACE_SECTION_DP : Views.SPACE_BLOCK_DP);"));
     ok("v1.2.5: callouts are flat (no filled box inside a card) so text starts on the card left axis",
         viewsSrc.contains("box.setBackground(null);")
             && !viewsSrc.contains("new LinearLayout.LayoutParams(dp(c, 4), -1)"));
-    ok("v1.2.5: overline uses the neutral muted colour (accent reserved for the core CTA)",
-        viewsSrc.contains("TextView t = styled(parent, value, LABEL, R.color.op_text_muted, true);"));
-    ok("v1.2.5: SETTINGS uses six accordion sections (theme/glass/lang/icon/recents/update)",
-        viewsSrc.contains("static LinearLayout accordion(")
-            && viewsSrc.contains("final String pref = \"open.settings.\" + key;")
-            && mainSrc.contains("Views.accordion(page, \"theme\", \"THEME\"")
-            && mainSrc.contains("Views.accordion(page, \"glass\", \"LIQUID GLASS\"")
-            && mainSrc.contains("Views.accordion(page, \"lang\", \"LANGUAGE\"")
-            && mainSrc.contains("Views.accordion(page, \"icon\", \"ICON\"")
-            && mainSrc.contains("Views.accordion(page, \"recents\", \"RECENTS\"")
-            && mainSrc.contains("Views.accordion(page, \"update\", \"UPDATE\"")
+    ok("v1.2.6: the ? help toggle uses the neutral secondary tone (accent reserved for the one hero CTA)",
+        viewsSrc.contains("helpBtn.setTextColor(color(c, R.color.op_text_secondary));")
+            && viewsSrc.contains("helpBtn.setMinWidth(dp(c, TOUCH_MIN_DP));")
+            && viewsSrc.contains("helpBtn.setMinHeight(dp(c, TOUCH_MIN_DP));"));
+    ok("v1.2.6: SETTINGS uses six divider-row accordions with persisted state (no English overlines)",
+        viewsSrc.contains("static LinearLayout sectionAccordion(")
+            && viewsSrc.contains("final String pref = \"open.\" + key;")
+            && mainSrc.contains("Views.rowDivider(page);")
+            && mainSrc.contains("\"settings.theme\", Lang.t(\"theme_title\"), Lang.t(\"theme_summary\")")
+            && mainSrc.contains("\"settings.glass\", Lang.t(\"glass_title\"), Lang.t(\"glass_summary\")")
+            && mainSrc.contains("\"settings.lang\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
+            && mainSrc.contains("\"settings.icon\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
+            && mainSrc.contains("\"settings.recents\", Lang.t(\"recents_title\"), null")
+            && mainSrc.contains("\"settings.update\", Lang.t(\"update_title\"), Lang.t(\"update_summary\")")
             && mainSrc.contains("private void buildThemeCard(LinearLayout card)")
             && mainSrc.contains("private void buildGlassCard(LinearLayout card)")
             && mainSrc.contains("private void buildUpdateCard(LinearLayout card)"));
-    ok("v1.2.5: TRIGGERS keeps one accent CTA (CTS test primary, watcher start tonal)",
-        mainSrc.contains("Views.primaryButton(row, Lang.t(\"test_cts_btn\"), () -> runTrigger(TriggerPlan.KIND_CTS))")
+    ok("v1.2.6: the single accent CTA is the HOME hero Circle-to-Search test; Gemini test and watcher start stay tonal",
+        mainSrc.contains("Views.ctaButton(\n            ctaBlock, Lang.t(\"test_cts_btn\"), () -> runTrigger(TriggerPlan.KIND_CTS))")
             && mainSrc.contains("Views.button(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
-            && mainSrc.contains("Views.button(row, Lang.t(\"test_gemini_btn\"), () -> runTrigger(TriggerPlan.KIND_GEMINI))"));
+            && mainSrc.contains("Views.button(row, Lang.t(\"test_gemini_btn\"), () -> runTrigger(TriggerPlan.KIND_GEMINI))")
+            && !mainSrc.contains("Views.primaryButton(row, Lang.t(\"test_cts_btn\")"));
     ok("v1.2.5: UPDATE check button is tonal when an install action exists (install stays the accent CTA)",
         mainSrc.contains("installAction\n            ? Views.button(row, checkLabel, () -> onUpdateCheckClick())\n            : Views.primaryButton(row, checkLabel, () -> onUpdateCheckClick());"));
     int iconStrokes = 0;
@@ -5808,7 +5836,7 @@ public final class PadCtsTest {
                 new StatusCheck.Env(33, true, true, true, false, false, false, false))
             .nextItem.equals(Lang.t("item_watch")));
     ok("v1.2.5: HOME DIAGNOSIS card asks tile and bottom bar separately and offers the read-only run",
-        mainSrc.contains("Views.cardHeader(card, \"DIAGNOSIS\", Lang.t(\"diag_title\"), Lang.t(\"diag_summary\"));")
+        mainSrc.contains("\"home.diag\", Lang.t(\"diag_title\"), Lang.t(\"diag_summary\")")
             && mainSrc.contains("addDiagQuestion(card, true, Lang.t(\"diag_q_tile\"), 0);")
             && mainSrc.contains("addDiagQuestion(card, false, Lang.t(\"diag_q_bar\"), Views.SPACE_SECTION_DP);")
             && mainSrc.contains("Lang.t(\"diag_run_btn\")")
@@ -5818,7 +5846,7 @@ public final class PadCtsTest {
             && mainSrc.contains("KEY_DIAG_TILE = \"diag_tile\"")
             && mainSrc.contains("KEY_DIAG_BAR = \"diag_bar\"")
             && mainSrc.contains("KEY_DIAG_LAST_MS = \"diag_last_ms\"")
-            && mainSrc.contains("buildDiagnosisCard(page);"));
+            && mainSrc.contains("buildDiagnosisCard(diagPanel);"));
     int runDiagAt = mainSrc.indexOf("private void runDiagnosis() {");
     int runDiagEnd = runDiagAt >= 0 ? mainSrc.indexOf("// ---------------------------------------------------------------- STATUS checklist helpers", runDiagAt) : -1;
     String runDiag = runDiagAt >= 0 && runDiagEnd > runDiagAt ? mainSrc.substring(runDiagAt, runDiagEnd) : "";
@@ -5981,17 +6009,386 @@ public final class PadCtsTest {
     eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
-    ok("v1.2.5: manifest versionName 1.2.5 / versionCode 45 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.5\"")
-            && manifest.contains("android:versionCode=\"45\"")
+    ok("v1.2.6: manifest versionName 1.2.6 / versionCode 46 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.6\"")
+            && manifest.contains("android:versionCode=\"46\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    ok("v1.2.5: AppUpdater UA is PadCTS/1.2.5 and compares 1.2.5 newer than 1.2.4",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.5")
-            && AppUpdater.isNewer("1.2.4", "1.2.5")
-            && !AppUpdater.isNewer("1.2.5", "1.2.4")
-            && !AppUpdater.isNewer("1.2.5", "1.2.5"));
+    ok("v1.2.6: AppUpdater UA is PadCTS/1.2.6 and compares 1.2.6 newer than 1.2.5",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.6")
+            && AppUpdater.isNewer("1.2.5", "1.2.6")
+            && !AppUpdater.isNewer("1.2.6", "1.2.5")
+            && !AppUpdater.isNewer("1.2.6", "1.2.6"));
+  }
+
+  // ---------------------------------------------------------------- 22. 15th round (v1.2.6)
+
+  /**
+   * v1.2.6: clear crystal glass tab bar (outer capsule + selection pill both translucent, no
+   * opaque inverted pill), Nothing OS · Apple Settings screen redesign (34 sp status hero,
+   * single capsule CTA, 1 dp divider rows + collapsed accordions with "?" help, no English
+   * overlines / nested cards), five reference-skill audit fixes (RootRunner.failureDetail
+   * sanitizer variant, accessibility of dividers/help, 6-language hero budgets) and docs.
+   */
+  private static void fifteenthRound() throws Exception {
+    System.out.println("[22] v1.2.6: crystal glass, Nothing OS hero redesign, skills-5 audit fixes");
+    Lang.setLanguage("ko");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String glassSrc = read("src/dev/warage/padcts/LiquidGlassDrawable.java");
+    String tabBarSrc = read("src/dev/warage/padcts/LiquidGlassTabBar.java");
+    String tokensSrc = read("src/dev/warage/padcts/UiTokens.java");
+    String diagSrc = read("src/dev/warage/padcts/Diagnostics.java");
+    String rootSrc = read("src/dev/warage/padcts/RootRunner.java");
+    String manifest = read("AndroidManifest.xml");
+
+    // ---- 22a. UiTokens: crystal glass alpha ranges, concentric radii, spacing/touch, hero ----
+    ok("v1.2.6: UiTokens is pure Java (no Android imports)", !tokensSrc.contains("import android."));
+    eq("v1.2.6: concentric tab pill = outer 28 − padding 4 = 24", 24, UiTokens.tabPillRadiusDp());
+    ok("v1.2.6: concentric helper satisfies UiTokens.isConcentric",
+        UiTokens.isConcentric(28, 4, 24) && !UiTokens.isConcentric(28, 4, 23)
+            && UiTokens.concentric(10, 14) == 0);
+    ok("v1.2.6: spacing scale is only 0 / 8 / 16 / 24 dp",
+        UiTokens.isSpacingScale(0) && UiTokens.isSpacingScale(8)
+            && UiTokens.isSpacingScale(16) && UiTokens.isSpacingScale(24)
+            && !UiTokens.isSpacingScale(4) && !UiTokens.isSpacingScale(12) && !UiTokens.isSpacingScale(20));
+    ok("v1.2.6: minimum touch target is 48 × 48 dp",
+        UiTokens.meetsTouchTarget(48, 48) && !UiTokens.meetsTouchTarget(47, 48)
+            && !UiTokens.meetsTouchTarget(48, 47) && UiTokens.MIN_TOUCH_DP == 48);
+    eq("v1.2.6: outer capsule light glass 0 % = 0.35 (89), 100 % = 0.22 (56)", "89,56",
+        UiTokens.crystalCapsuleAlpha(false, 0) + "," + UiTokens.crystalCapsuleAlpha(false, 100));
+    eq("v1.2.6: outer capsule dark glass 0 % = 0.14 (36), 100 % = 0.08 (20)", "36,20",
+        UiTokens.crystalCapsuleAlpha(true, 0) + "," + UiTokens.crystalCapsuleAlpha(true, 100));
+    eq("v1.2.6: selection pill light ink 0 % = 0.14 (36), 100 % = 0.09 (23)", "36,23",
+        UiTokens.crystalPillAlpha(false, 0) + "," + UiTokens.crystalPillAlpha(false, 100));
+    eq("v1.2.6: selection pill dark white 0 % = 0.26 (66), 100 % = 0.18 (46)", "66,46",
+        UiTokens.crystalPillAlpha(true, 0) + "," + UiTokens.crystalPillAlpha(true, 100));
+    boolean rangesOk = true, monotonic = true;
+    for (int p = 0; p <= 100; p++) {
+      int cl = UiTokens.crystalCapsuleAlpha(false, p);
+      int cd = UiTokens.crystalCapsuleAlpha(true, p);
+      int pl = UiTokens.crystalPillAlpha(false, p);
+      int pd = UiTokens.crystalPillAlpha(true, p);
+      if (cl < 56 || cl > 89 || cd < 20 || cd > 36 || pl < 23 || pl > 36 || pd < 46 || pd > 66) rangesOk = false;
+      if (p > 0) {
+        int pp = p - 1;
+        if (UiTokens.crystalCapsuleAlpha(false, pp) < cl || UiTokens.crystalCapsuleAlpha(true, pp) < cd
+            || UiTokens.crystalPillAlpha(false, pp) < pl || UiTokens.crystalPillAlpha(true, pp) < pd) monotonic = false;
+      }
+    }
+    ok("v1.2.6: every 0–100 % value stays inside the 0.22–0.35 / 0.08–0.14 / 0.09–0.14 / 0.18–0.26 ranges", rangesOk);
+    ok("v1.2.6: crystal alpha never increases as the transparency slider rises (monotonic)", monotonic);
+    ok("v1.2.6: clamping keeps out-of-range percents inside the ranges",
+        UiTokens.crystalCapsuleAlpha(false, -50) == 89 && UiTokens.crystalCapsuleAlpha(false, 999) == 56
+            && UiTokens.crystalPillAlpha(true, -1) == 66 && UiTokens.crystalPillAlpha(true, 500) == 46);
+    ok("v1.2.6: selection pill is never an opaque inverted pill (max alpha 0.26 / 0.14)",
+        UiTokens.crystalPillAlpha(true, 0) <= 66 && UiTokens.crystalPillAlpha(false, 0) <= 36);
+    ok("v1.2.6: crystal tint RGB — capsule white, pill light ink / dark white",
+        UiTokens.crystalCapsuleRgb(false) == 0xFFFFFF && UiTokens.crystalCapsuleRgb(true) == 0xFFFFFF
+            && UiTokens.crystalPillRgb(false) == 0x000000 && UiTokens.crystalPillRgb(true) == 0xFFFFFF);
+    ok("v1.2.6: selected tab ink light #111111 / dark #FFFFFF with ≥ 4.5:1 on the worst-case pill",
+        UiTokens.selectedTabInk(false) == 0xFF111111 && UiTokens.selectedTabInk(true) == 0xFFFFFFFF
+            && contrast(UiTokens.selectedTabInk(false),
+                UiTokens.compositeOver((UiTokens.crystalPillAlpha(false, 0) << 24) | 0x000000, 0xFFFFFFFF)) >= 4.5
+            && contrast(UiTokens.selectedTabInk(true),
+                UiTokens.compositeOver((UiTokens.crystalPillAlpha(true, 0) << 24) | 0xFFFFFF, 0xFF000000)) >= 4.5);
+    ok("v1.2.6: crystal tier — hardware accelerated = crystal, software = opaque fallback",
+        UiTokens.crystalTier(true) == UiTokens.GLASS_CRYSTAL
+            && UiTokens.crystalTier(false) == UiTokens.GLASS_OPAQUE_FALLBACK);
+    ok("v1.2.6: pure #FFFFFF/#000000 canvas, #F5F6F8/#141414 surface, #E8EAED/#262626 hairline",
+        UiTokens.canvas(false) == 0xFFFFFFFF && UiTokens.canvas(true) == 0xFF000000
+            && UiTokens.surface(false) == 0xFFF5F6F8 && UiTokens.surface(true) == 0xFF141414
+            && UiTokens.hairline(false) == 0xFFE8EAED && UiTokens.hairline(true) == 0xFF262626);
+    ok("v1.2.6: hero headline token is 34 sp inside the 32–36 sp range with −0.02em tracking",
+        UiTokens.HERO_SP == 34f && UiTokens.HERO_SP >= UiTokens.HERO_MIN_SP
+            && UiTokens.HERO_SP <= UiTokens.HERO_MAX_SP && UiTokens.HERO_MIN_SP == 32f
+            && UiTokens.HERO_MAX_SP == 36f && Math.abs(UiTokens.HERO_LETTER_SPACING + 0.02f) < 1e-6);
+
+    // ---- 22b. LiquidGlassDrawable / LiquidGlassTabBar crystal glass contracts ----
+    ok("v1.2.6: outer capsule and selection pill both use the crystal alpha formulas (no opaque pill constants)",
+        glassSrc.contains("UiTokens.crystalCapsuleAlpha(dark, percent)")
+            && glassSrc.contains("UiTokens.crystalPillAlpha(dark, percent)")
+            && glassSrc.contains("indicatorPaint.setColor((pillA << 24) | UiTokens.crystalPillRgb(dark));")
+            && !glassSrc.contains("0xF2E7EBF0") && !glassSrc.contains("0xE614202C"));
+    ok("v1.2.6: capsule border per style, panel surface + hairline, dialog stays opaque",
+        glassSrc.contains("capsuleBorder = 0x59E7EBF0;") && glassSrc.contains("capsuleBorder = 0x3D14202C;")
+            && glassSrc.contains("pillBorder = 0xCCFFFFFF;") && glassSrc.contains("pillBorder = 0xB3FFFFFF;")
+            && glassSrc.contains("borderPaint.setColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor);")
+            && glassSrc.contains("fillRgb = UiTokens.surface(dark) & 0x00FFFFFF;")
+            && glassSrc.contains("borderColor = UiTokens.hairline(dark);")
+            && glassSrc.contains("STYLE_DIALOG, density(c), GlassOpacity.DIALOG_PERCENT"));
+    ok("v1.2.6: 1.5 dp specular rim / 1.25 dp pill rim from UiTokens; crystal tier gates the highlights",
+        glassSrc.contains("dp(UiTokens.SPECULAR_RIM_DP)") && glassSrc.contains("dp(UiTokens.PILL_RIM_DP)")
+            && glassSrc.contains("UiTokens.crystalTier(canvas.isHardwareAccelerated())")
+            && glassSrc.contains("boolean crystal =") && glassSrc.contains("if (crystal) {"));
+    ok("v1.2.6: alpha LinearGradient stays confined to the capsule highlight builder (4 gradients, 4 null resets)",
+        gradientsOnlyInCapsuleHighlights(glassSrc));
+    ok("v1.2.6: selectedTabTextColor delegates to UiTokens.selectedTabInk",
+        glassSrc.contains("return UiTokens.selectedTabInk(dark);"));
+    ok("v1.2.6: LiquidGlassTabBar keeps drag/magnify 1.07/spring snap/haptics and selected ink vs muted labels",
+        tabBarSrc.contains("LiquidGlassDrawable.selectedTabTextColor")
+            && tabBarSrc.contains("R.color.op_text_muted") && !tabBarSrc.contains("R.color.op_primary")
+            && tabBarSrc.contains("TabBarMotion.GRAB_SCALE")
+            && tabBarSrc.contains("performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)")
+            && tabBarSrc.contains("performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)")
+            && tabBarSrc.contains("TabBarMotion.springStep("));
+
+    // ---- 22c. Nothing OS · Apple Settings redesign source contracts ----
+    ok("v1.2.6: HOME uses the hero + one capsule CTA; old card/accordion/cardHeader helpers are gone",
+        mainSrc.contains("Views.hero(") && mainSrc.contains("Views.ctaButton(")
+            && !mainSrc.contains("Views.card(") && !mainSrc.contains("Views.accordion(")
+            && !mainSrc.contains("cardHeader") && !mainSrc.contains("Views.disclosure(")
+            && !viewsSrc.contains("static LinearLayout card(")
+            && !viewsSrc.contains("static LinearLayout accordion(")
+            && !viewsSrc.contains("static void cardHeader("));
+    ok("v1.2.6: every English overline (STATUS/DIAGNOSIS/TRIGGERS/SETUP/BACKGROUND/GUIDE/settings) is gone",
+        !mainSrc.contains("\"STATUS\",") && !mainSrc.contains("\"DIAGNOSIS\",")
+            && !mainSrc.contains("\"TRIGGERS\",") && !mainSrc.contains("\"SETUP\",")
+            && !mainSrc.contains("\"BACKGROUND\",") && !mainSrc.contains("\"GUIDE\",")
+            && !mainSrc.contains("\"LIQUID GLASS\",") && !mainSrc.contains("\"LANGUAGE\",")
+            && !mainSrc.contains("\"THEME\",") && !mainSrc.contains("\"ICON\",")
+            && !mainSrc.contains("\"RECENTS\",") && !mainSrc.contains("\"UPDATE\","));
+    ok("v1.2.6: Views has hero (34 sp), capsule CTA (56 dp / 28 radius), 1 dp divider row and ? help accordion",
+        viewsSrc.contains("TypedValue.COMPLEX_UNIT_SP, UiTokens.HERO_SP")
+            && viewsSrc.contains("UiTokens.CTA_HEIGHT_DP") && viewsSrc.contains("UiTokens.CTA_RADIUS_DP")
+            && viewsSrc.contains("Math.max(1, dp(c, 1))") && viewsSrc.contains("static void rowDivider(")
+            && viewsSrc.contains("static LinearLayout sectionAccordion(")
+            && viewsSrc.contains("helpBtn.setText(\"?\")") && viewsSrc.contains("helpView.setVisibility("));
+    ok("v1.2.6: hero headline is bold with tight tracking, max 2 lines, live region; summary max 2 lines",
+        viewsSrc.contains("Typeface.create(\"sans-serif\", Typeface.BOLD)")
+            && viewsSrc.contains("setLetterSpacing(UiTokens.HERO_LETTER_SPACING)")
+            && viewsSrc.contains("setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE)")
+            && viewsSrc.contains("h.setMaxLines(2)") && viewsSrc.contains("sum.setMaxLines(2)"));
+    ok("v1.2.6: divider rows and the ? help toggle are accessible (decorative divider, 48 dp help, descriptions + tooltip)",
+        viewsSrc.contains("line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)")
+            && viewsSrc.contains("helpBtn.setMinWidth(dp(c, TOUCH_MIN_DP))")
+            && viewsSrc.contains("helpBtn.setMinHeight(dp(c, TOUCH_MIN_DP))")
+            && viewsSrc.contains("helpBtn.setContentDescription(Lang.f(\"a11y_help_show\", title))")
+            && viewsSrc.contains("helpBtn.setTooltipText(")
+            && viewsSrc.contains("Lang.f(show ? \"a11y_help_hide\" : \"a11y_help_show\", title)"));
+    ok("v1.2.6: HOME sections are divider-row accordions (status/diag/triggers/bg/setup) with persisted state",
+        mainSrc.contains("\"home.status\", Lang.t(\"status_details_row\"), Lang.t(\"status_summary\")")
+            && mainSrc.contains("\"home.diag\", Lang.t(\"diag_title\"), Lang.t(\"diag_summary\")")
+            && mainSrc.contains("\"home.triggers\", Lang.t(\"triggers_title\"), Lang.t(\"triggers_summary\")")
+            && mainSrc.contains("\"home.bg\", Lang.t(\"bg_title\"), Lang.t(\"bg_summary\")")
+            && mainSrc.contains("\"home.setup\", Lang.t(\"setup_title\"), Lang.t(\"setup_summary\")")
+            && viewsSrc.contains("final String pref = \"open.\" + key;"));
+    ok("v1.2.6: all features are preserved (9 status rows + tap recheck, diagnosis, Gemini test, watcher, background shortcuts, setup actions, recents, theme/glass/lang/icon/update)",
+        countOf(mainSrc, "statusCheckRow(card, StatusCheck.ITEM_") == 9
+            && mainSrc.contains("addDiagQuestion(card, true, Lang.t(\"diag_q_tile\"), 0);")
+            && mainSrc.contains("addDiagQuestion(card, false, Lang.t(\"diag_q_bar\"), Views.SPACE_SECTION_DP);")
+            && mainSrc.contains("Lang.t(\"diag_run_btn\")")
+            && mainSrc.contains("Views.button(row, Lang.t(\"test_gemini_btn\"), () -> runTrigger(TriggerPlan.KIND_GEMINI))")
+            && mainSrc.contains("Views.button(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
+            && mainSrc.contains("private void buildBackgroundCard(LinearLayout card)")
+            && mainSrc.contains("private void buildSetupCard(LinearLayout card)")
+            && mainSrc.contains("private void buildRecentsCard(LinearLayout card)")
+            && mainSrc.contains("private void buildThemeCard(LinearLayout card)")
+            && mainSrc.contains("private void buildGlassCard(LinearLayout card)")
+            && mainSrc.contains("private void buildLanguageCard(LinearLayout card)")
+            && mainSrc.contains("private void buildIconCard(LinearLayout card)")
+            && mainSrc.contains("private void buildUpdateCard(LinearLayout card)"));
+    ok("v1.2.6: GUIDE page is divider accordions (overview/tips/links/steps/faq/ps/limits) keeping FAQ 1–11 and PC ADB commands",
+        mainSrc.contains("\"guide.overview\", Lang.t(\"guide_glance_title\"), Lang.t(\"guide_summary\")")
+            && mainSrc.contains("\"guide.tips\", Lang.t(\"guide_tips_title\")")
+            && mainSrc.contains("\"guide.links\", Lang.t(\"guide_links_title\")")
+            && mainSrc.contains("\"guide.steps\", Lang.t(\"guide_steps_title\")")
+            && mainSrc.contains("\"guide.faq\", Lang.t(\"guide_faq_title\")")
+            && mainSrc.contains("for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t(\"guide_faq_\" + i));")
+            && mainSrc.contains("\"guide.ps\", Lang.t(\"guide_ps_title\")")
+            && mainSrc.contains("GuideLinks.PS_COMMAND") && mainSrc.contains("GuideLinks.CMD_COMMAND")
+            && mainSrc.contains("\"guide.limits\", Lang.t(\"guide_limit_title\")"));
+    ok("v1.2.6: status check rows and accordion content sit on dividers without nested card boxes",
+        mainSrc.contains("Views.rowDivider(card);")
+            && mainSrc.contains("Views.rowDivider(page);")
+            && viewsSrc.contains("panel.setBackground(LiquidGlassDrawable.card(c));")
+            && !viewsSrc.contains("card.setPadding("));
+
+    // ---- 22d. StatusCheck hero (pure Java) ----
+    String goodStatus =
+        "su=1\ngoogle_installed=1\ngoogle_enabled=1\nassistant=" + Commands.GOOGLE_ASSISTANT
+            + "\nvoice_interaction_service=" + Commands.GOOGLE_ASSISTANT
+            + "\nassist_structure_enabled=1\nassist_screenshot_enabled=1\nbreeno_state=disabled"
+            + "\nmarket_state=enabled\ngoogle_disabled=\ngoogle_frozen=0\nwatcher=running\nwarm=running\nbackup=absent\n";
+    StatusParser.Status stGood = StatusParser.parse(goodStatus);
+    StatusCheck.Env envGood = new StatusCheck.Env(33, true, true, true, false, true, true, false);
+    ok("v1.2.6 hero: a fully ready status → '정상 동작 중' + ready summary + SUCCESS tone",
+        StatusCheck.heroReady(stGood, envGood)
+            && StatusCheck.heroTitle(stGood, envGood).equals(Lang.t("hero_ready"))
+            && StatusCheck.heroSummary(stGood, envGood).equals(Lang.t("hero_summary_ready"))
+            && StatusCheck.heroTone(stGood, envGood) == StatusCheck.Tone.SUCCESS
+            && StatusCheck.needCount(stGood, envGood) == 0);
+    StatusParser.Status stNoRoot = StatusParser.parse("");
+    ok("v1.2.6 hero: no su → '설정 필요' + root summary + DANGER tone",
+        !StatusCheck.heroReady(stNoRoot, envGood)
+            && StatusCheck.heroTitle(stNoRoot, envGood).equals(Lang.t("hero_need_root"))
+            && StatusCheck.heroSummary(stNoRoot, envGood).equals(Lang.t("hero_summary_root"))
+            && StatusCheck.heroTone(stNoRoot, envGood) == StatusCheck.Tone.DANGER);
+    ok("v1.2.6 hero: status null (loading) → '확인 중…' + loading summary + INFO tone",
+        StatusCheck.heroTitle(null, envGood).equals(Lang.t("hero_checking"))
+            && StatusCheck.heroSummary(null, envGood).equals(Lang.t("status_loading_caption"))
+            && StatusCheck.heroTone(null, envGood) == StatusCheck.Tone.INFO
+            && StatusCheck.needCount(null, envGood) == 0);
+    StatusParser.Status stScreenOff = StatusParser.parse(goodStatus.replace("assist_structure_enabled=1", "assist_structure_enabled=0"));
+    ok("v1.2.6 hero: one missing core item → '확인 필요 1건' + '먼저 확인: 화면 읽기' + WARNING tone",
+        StatusCheck.needCount(stScreenOff, envGood) == 1
+            && StatusCheck.heroTitle(stScreenOff, envGood).equals(Lang.f("hero_need_count", 1))
+            && StatusCheck.heroTitle(stScreenOff, envGood).equals("확인 필요 1건")
+            && StatusCheck.firstIssueItem(stScreenOff, envGood).equals(StatusCheck.ITEM_SCREEN)
+            && StatusCheck.heroSummary(stScreenOff, envGood)
+                .equals(Lang.f("hero_summary_issue", Lang.t("item_screen")))
+            && StatusCheck.heroTone(stScreenOff, envGood) == StatusCheck.Tone.WARNING);
+    StatusParser.Status stFrozen = StatusParser.parse(goodStatus.replace("google_frozen=0", "google_frozen=1"));
+    ok("v1.2.6 hero: a system-frozen Google app counts as one item to check and shows the frozen summary",
+        !StatusCheck.heroReady(stFrozen, envGood)
+            && StatusCheck.heroTitle(stFrozen, envGood).equals("확인 필요 1건")
+            && StatusCheck.heroSummary(stFrozen, envGood).equals(Lang.t("hero_summary_frozen")));
+    StatusParser.Status stFrozenScreenOff = StatusParser.parse(
+        goodStatus.replace("google_frozen=0", "google_frozen=1").replace("assist_structure_enabled=1", "assist_structure_enabled=0"));
+    eq("v1.2.6 hero: frozen + one missing core item = 2 items to check", 2,
+        StatusCheck.needCount(stFrozenScreenOff, envGood));
+    StatusParser.Status stBreenoAbsent = StatusParser.parse(goodStatus.replace("breeno_state=disabled", "breeno_state=absent"));
+    ok("v1.2.6 hero: only optional/unknown gaps → generic check label + partial summary (never a duplicate line)",
+        !StatusCheck.heroReady(stBreenoAbsent, envGood)
+            && StatusCheck.needCount(stBreenoAbsent, envGood) == 0
+            && StatusCheck.heroTitle(stBreenoAbsent, envGood).equals(Lang.t("hero_need_generic"))
+            && StatusCheck.heroSummary(stBreenoAbsent, envGood).equals(Lang.t("hero_summary_partial"))
+            && !StatusCheck.heroSummary(stBreenoAbsent, envGood).equals(StatusCheck.heroTitle(stBreenoAbsent, envGood)));
+    ok("v1.2.6 hero: firstIssueItem falls back to null when ready or unknowable",
+        StatusCheck.firstIssueItem(stGood, envGood) == null && StatusCheck.firstIssueItem(null, envGood) == null);
+
+    // ---- 22e. skills-5 audit: RootRunner.failureDetail (shared sanitizer variant) ----
+    ok("v1.2.6 audit: RootRunner.failureDetail routes stderr and launch errors through Diagnostics",
+        rootSrc.contains("Diagnostics.tail(combined(), 300)")
+            && rootSrc.contains("Diagnostics.clip(launchError, 300)")
+            && !rootSrc.contains("detail.substring(detail.length() - 300)"));
+    eq("v1.2.6 audit: Diagnostics.tail keeps the last characters after stripping ANSI escapes",
+        "…def", Diagnostics.tail("abc\u001b[31mdef", 4));
+    eq("v1.2.6 audit: Diagnostics.tail never starts on a low surrogate (keeps the emoji pair intact)",
+        "…cd", Diagnostics.tail("ab\uD83D\uDE00cd", 4));
+    eq("v1.2.6 audit: Diagnostics.tail returns short text unchanged (cleaned)",
+        "ok", Diagnostics.tail("o\u001b[0mk", 10));
+    eq("v1.2.6 audit: Diagnostics.tail max 1 is a single ellipsis", "…", Diagnostics.tail("abcdef", 1));
+    eq("v1.2.6 audit: Diagnostics.clip drops a high surrogate instead of cutting an emoji pair",
+        "ab…", Diagnostics.clip("ab\uD83D\uDE00cd", 4));
+    RootRunner.Result launchFail =
+        new RootRunner.Result(false, "boom\u001b[31mred", -1, false, "", "");
+    eq("v1.2.6 audit: RootRunner launch error is sanitized", "boomred", launchFail.failureDetail());
+    RootRunner.Result stderrFail =
+        new RootRunner.Result(true, null, 1, false, "", "first\n\u001b[31mpermission denied\u001b[0m");
+    eq("v1.2.6 audit: RootRunner su stderr is sanitized", "first permission denied", stderrFail.failureDetail());
+    RootRunner.Result timeout = new RootRunner.Result(true, null, -1, true, "", "");
+    eq("v1.2.6 audit: timed-out command keeps the localized timeout text", Lang.t("root_err_timeout"), timeout.failureDetail());
+    RootRunner.Result silentExit = new RootRunner.Result(true, null, 3, false, "", "");
+    eq("v1.2.6 audit: silent failure reports the exit code", "exit code 3", silentExit.failureDetail());
+    StringBuilder longErr = new StringBuilder();
+    for (int i = 0; i < 400; i++) longErr.append('x');
+    longErr.append(" \u001b[31mTAIL\u001b[0m");
+    String tailDetail = new RootRunner.Result(true, null, 1, false, "", longErr.toString()).failureDetail();
+    ok("v1.2.6 audit: long failureDetail keeps the tail, starts with an ellipsis and stays ≤ 300 chars",
+        tailDetail.startsWith("…") && tailDetail.endsWith("TAIL")
+            && tailDetail.length() <= 300 && !tailDetail.contains("\u001b"));
+
+    // ---- 22f. 6-language hero/help strings + width budgets ----
+    String[] v126Keys = {
+      "hero_checking", "hero_ready", "hero_need_root", "hero_need_count", "hero_need_generic",
+      "hero_summary_root", "hero_summary_ready", "hero_summary_issue", "hero_summary_frozen",
+      "hero_summary_partial", "status_details_row", "a11y_help_show", "a11y_help_hide",
+      "guide_help_title"
+    };
+    int missingV126 = 0;
+    for (String code : codes) {
+      for (String k : v126Keys) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingV126++;
+      }
+    }
+    eq("v1.2.6: all " + v126Keys.length + " new hero/help strings exist in all 6 languages", 0, missingV126);
+    int copy126 = 0;
+    for (String code : codes) {
+      if ("ko".equals(code)) continue;
+      for (String k : new String[] {"hero_ready", "hero_need_root", "hero_summary_ready", "status_details_row"}) {
+        if (Lang.t(code, k).equals(Lang.t("ko", k))) copy126++;
+      }
+    }
+    eq("v1.2.6: new hero strings are localized (not Korean copy-paste) in the other 5 languages", 0, copy126);
+    double heroBudget = 2.0 * (360 - 2 * UiTokens.PAGE_SIDE_DP - 48.0); // 2 lines minus refresh button
+    int heroOver = 0;
+    String heroWorst = "";
+    for (String code : codes) {
+      String[] headlines = {
+        Lang.t(code, "hero_ready"),
+        Lang.t(code, "hero_need_root"),
+        Lang.t(code, "hero_need_count").replace("{1}", "12"),
+        Lang.t(code, "hero_checking")
+      };
+      for (String h : headlines) {
+        double w = estWidthDp(h, UiTokens.HERO_SP);
+        if (w > heroOver) { heroOver = (int) Math.ceil(w); heroWorst = code + ":" + h; }
+        if (w > heroBudget) heroOver = 100000;
+      }
+      if (estWidthDp(Lang.t(code, "hero_summary_ready"), 15f) > 2.0 * (360 - 2 * UiTokens.PAGE_SIDE_DP)) {
+        heroWorst = "summary:" + code;
+        heroOver = 100000;
+      }
+    }
+    ok("v1.2.6: 6-language hero headlines fit inside 2 lines at 360 dp (max " + heroWorst + " " + heroOver + "dp ≤ " + Math.round(heroBudget) + "dp)",
+        heroOver <= heroBudget);
+    double titleBudget = 2.0 * (360 - 2 * UiTokens.PAGE_SIDE_DP - 48 - 24);
+    int titleOver = 0;
+    String titleWorst = "";
+    for (String code : codes) {
+      for (String k : new String[] {
+        "status_details_row", "diag_title", "triggers_title", "bg_title", "setup_title",
+        "theme_title", "glass_title", "lang_title", "icon_title", "recents_title", "update_title",
+        "guide_glance_title", "guide_tips_title", "guide_links_title", "guide_steps_title",
+        "guide_faq_title", "guide_ps_title", "guide_limit_title"
+      }) {
+        double w = estWidthDp(Lang.t(code, k), 17f);
+        if (w > titleOver) { titleOver = (int) Math.ceil(w); titleWorst = code + ":" + k; }
+      }
+    }
+    ok("v1.2.6: 6-language accordion titles fit in 2 lines beside the 48 dp ? and chevron at 360 dp ("
+            + titleWorst + " " + titleOver + "dp ≤ " + Math.round(titleBudget) + "dp)",
+        titleOver <= titleBudget);
+
+    // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
+    ok("v1.2.6: manifest 1.2.6 / 46 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.6\"") && manifest.contains("android:versionCode=\"46\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
+    ok("v1.2.6: CHANGELOG has a v1.2.6 section above v1.2.5 and v1.2.5 release notes stay",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
+            && fileContains("docs/releases/v1.2.5.md", "PadCTS v1.2.5"));
+    ok("v1.2.6: docs/releases/v1.2.6.md records the APK, versionCode 46, tests and v1.2.7 candidates",
+        fileSize("docs/releases/v1.2.6.md") > 800
+            && fileContains("docs/releases/v1.2.6.md", "PadCTS v1.2.6")
+            && fileContains("docs/releases/v1.2.6.md", "PadCTS-1.2.6.apk")
+            && fileContains("docs/releases/v1.2.6.md", "versionCode `46`")
+            && fileContains("docs/releases/v1.2.6.md", "v1.2.7"));
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int staleReadme = 0, badUnits = 0;
+    for (String r : readmes) {
+      String text = read(r);
+      if (!text.contains("1.2.6")) staleReadme++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
+    }
+    eq("v1.2.6: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.6", 0, staleReadme);
+    eq("v1.2.6: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    int mibDocs = 0;
+    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.6.md"};
+    for (String f : docFiles) {
+      String text = read(f);
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
+    }
+    eq("v1.2.6: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
   }
 
   private static boolean springConverges(float from, float velocity, float target, float maxMs) {

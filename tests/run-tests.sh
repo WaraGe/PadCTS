@@ -31,6 +31,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/SingleFlight.java \
   src/dev/warage/padcts/NarrowLayout.java \
   src/dev/warage/padcts/GlassOpacity.java \
+  src/dev/warage/padcts/UiTokens.java \
   src/dev/warage/padcts/GlassSliderTrack.java \
   src/dev/warage/padcts/TabBarMotion.java \
   src/dev/warage/padcts/PathDiagnosis.java \

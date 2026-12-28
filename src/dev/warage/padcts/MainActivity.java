@@ -51,11 +51,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * PadCTS v1.2 — Liquid Glass UI with three tabs in a floating capsule navigation bar:
- * HOME (STATUS checklist, TRIGGERS — one-tap tests and the Breeno watcher, BACKGROUND settings
- * shortcuts, SETUP), SETTINGS (theme, Liquid Glass 0–100 % transparency, language, icon, recents
- * hiding, in-app update with a launch popup toggle) and GUIDE (beginner guide + the two
- * tips verified on the OPD2515 · ColorOS 17 device).
+ * PadCTS v1.2.6 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
+ * crystal glass capsule navigation bar (blur 0 %, translucent capsule + translucent selection
+ * pill):
+ * HOME (34 sp status hero + one-line summary + the single Circle to Search test CTA; status
+ * details, diagnosis, triggers/watcher, background shortcuts and setup inside 1 dp divider rows +
+ * collapsed accordions with "?" help), SETTINGS (theme, Liquid Glass 0–100 % transparency,
+ * language, icon, recents hiding, in-app update as plain divider rows) and GUIDE (beginner guide,
+ * tips, links, steps, FAQ, PC ADB one-click and honest limits).
  * No Xposed, Vector, Zygisk or launcher hooks — only temporary root (su).
  */
 public final class MainActivity extends Activity {
@@ -622,47 +625,220 @@ public final class MainActivity extends Activity {
     buildHomePage(page);
   }
 
-  /** HOME tab: status checklist, one-tap tests + watcher, background settings, core SETUP actions. */
+  /**
+   * HOME tab (v1.2.6 Nothing OS · Apple Settings redesign): a pure-background status hero
+   * (34 sp bold headline + one-line summary) and ONE core one-tap action (Circle to Search test).
+   * Status details, diagnosis, triggers/watcher, background shortcuts and setup actions sit inside
+   * 1 dp divider rows + collapsed accordions ("자세히 보기") / "?" help — every feature is kept.
+   */
   private void buildHomePage(LinearLayout page) {
-    Views.header(
-        page,
-        Lang.t("app_tagline"),
-        Lang.t("app_summary"),
-        this::onRefreshClick);
+    StatusCheck.Env env = checkEnv();
+    Views.hero(
+        page, StatusCheck.heroTitle(status, env), StatusCheck.heroSummary(status, env), this::onRefreshClick);
 
-    buildStatusCard(page);
-    buildDiagnosisCard(page);
-    buildTriggersCard(page);
-    buildBackgroundCard(page);
-    buildSetupCard(page);
+    boolean rooted = status != null && status.rootOk;
+    boolean googleUsable = status != null && status.googleUsable();
+    boolean canTrigger = !busy && !triggering && rooted && googleUsable;
+
+    LinearLayout ctaBlock = new LinearLayout(this);
+    ctaBlock.setOrientation(LinearLayout.VERTICAL);
+    page.addView(ctaBlock, new LinearLayout.LayoutParams(-1, -2));
+    Button cta =
+        Views.ctaButton(
+            ctaBlock, Lang.t("test_cts_btn"), () -> runTrigger(TriggerPlan.KIND_CTS));
+    cta.setEnabled(canTrigger);
+    cta.setAlpha(canTrigger ? 1f : 0.45f);
+    if (!rooted) {
+      Views.caption(ctaBlock, Lang.t("trigger_need_root"));
+    } else if (!googleUsable) {
+      Views.caption(ctaBlock, Lang.t("trigger_need_google"));
+    }
+    // Live trigger feedback stays right under the hero CTA.
+    if (triggering) {
+      addBusyRow(ctaBlock, Lang.f("trigger_running", TriggerRunner.kindLabel(triggeringKind)));
+    }
+    if (triggerHeadline != null && !triggerHeadline.isEmpty()) {
+      Views.callout(
+          ctaBlock,
+          triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING,
+          Lang.t(triggerSucceeded ? "trigger_result_title" : "trigger_fail_title"),
+          triggerHeadline);
+    }
+    if (triggerOutput != null && !triggerOutput.isEmpty()) {
+      Views.output(ctaBlock, triggerOutput);
+    }
+
+    Views.divider(page);
+
+    LinearLayout statusPanel =
+        Views.sectionAccordion(
+            page, "home.status", Lang.t("status_details_row"), Lang.t("status_summary"), false);
+    buildStatusCard(statusPanel);
+    Views.rowDivider(page);
+
+    LinearLayout diagPanel =
+        Views.sectionAccordion(
+            page, "home.diag", Lang.t("diag_title"), Lang.t("diag_summary"), false);
+    buildDiagnosisCard(diagPanel);
+    Views.rowDivider(page);
+
+    LinearLayout triggersPanel =
+        Views.sectionAccordion(
+            page, "home.triggers", Lang.t("triggers_title"), Lang.t("triggers_summary"), false);
+    buildTriggersCard(triggersPanel);
+    Views.rowDivider(page);
+
+    LinearLayout bgPanel =
+        Views.sectionAccordion(
+            page, "home.bg", Lang.t("bg_title"), Lang.t("bg_summary"), false);
+    buildBackgroundCard(bgPanel);
+    Views.rowDivider(page);
+
+    LinearLayout setupPanel =
+        Views.sectionAccordion(
+            page, "home.setup", Lang.t("setup_title"), Lang.t("setup_summary"), false);
+    buildSetupCard(setupPanel);
     footer(page);
   }
 
   /**
-   * SETTINGS tab (v1.2.5): every section is a compact accordion card so all settings fit on one
-   * screen; collapsed by default and the open state is remembered per section.
+   * SETTINGS tab (v1.2.6): plain list rows separated by 1 dp dividers (no English overlines, no
+   * nested card boxes). Each section is a collapsed accordion with a "?" help toggle whose state
+   * is remembered under "open.settings.<key>".
    */
   private void buildSettingsPage(LinearLayout page) {
-    Views.header(page, Lang.t("settings_title"), Lang.t("settings_summary"), null);
+    Views.header(page, Lang.t("settings_title"), null, null);
     buildThemeCard(
-        Views.accordion(page, "theme", "THEME", Lang.t("theme_title"), Lang.t("theme_summary"), false));
+        Views.sectionAccordion(
+            page, "settings.theme", Lang.t("theme_title"), Lang.t("theme_summary"), false));
+    Views.rowDivider(page);
     buildGlassCard(
-        Views.accordion(page, "glass", "LIQUID GLASS", Lang.t("glass_title"), Lang.t("glass_summary"), false));
+        Views.sectionAccordion(
+            page, "settings.glass", Lang.t("glass_title"), Lang.t("glass_summary"), false));
+    Views.rowDivider(page);
     buildLanguageCard(
-        Views.accordion(page, "lang", "LANGUAGE", Lang.t("lang_title"), Lang.t("lang_summary"), false));
+        Views.sectionAccordion(
+            page, "settings.lang", Lang.t("lang_title"), Lang.t("lang_summary"), false));
+    Views.rowDivider(page);
     buildIconCard(
-        Views.accordion(page, "icon", "ICON", Lang.t("icon_title"), Lang.t("icon_summary"), false));
+        Views.sectionAccordion(
+            page, "settings.icon", Lang.t("icon_title"), Lang.t("icon_summary"), false));
+    Views.rowDivider(page);
     buildRecentsCard(
-        Views.accordion(page, "recents", "RECENTS", Lang.t("recents_title"), null, false));
+        Views.sectionAccordion(
+            page, "settings.recents", Lang.t("recents_title"), null, false));
+    Views.rowDivider(page);
     buildUpdateCard(
-        Views.accordion(page, "update", "UPDATE", Lang.t("update_title"), Lang.t("update_summary"), false));
+        Views.sectionAccordion(
+            page, "settings.update", Lang.t("update_title"), Lang.t("update_summary"), false));
     footer(page);
   }
 
-  /** GUIDE tab: the detailed beginner guide with the two tips verified on the device. */
+  /**
+   * GUIDE tab (v1.2.6): the same detailed guide, reorganised into 1 dp divider rows + collapsed
+   * accordions with "?" help — no English overline, no nested card boxes. Every link, tip, step,
+   * FAQ, PC ADB command and honest limit is preserved.
+   */
   private void buildGuidePage(LinearLayout page) {
-    Views.header(page, Lang.t("guide_title"), Lang.t("guide_summary"), null);
-    buildGuideCard(page);
+    Views.header(page, Lang.t("guide_title"), null, null);
+    Views.divider(page);
+
+    LinearLayout overview =
+        Views.sectionAccordion(
+            page, "guide.overview", Lang.t("guide_glance_title"), Lang.t("guide_summary"), false);
+    Views.body(overview, Lang.t("guide_glance_body"));
+    Views.heading(overview, Lang.t("guide_diff_title"));
+    Views.body(overview, Lang.t("guide_diff_body"));
+    Views.callout(
+        overview, Views.Tone.SUCCESS, Lang.t("guide_nohook_title"), Lang.t("guide_nohook_body"));
+    Views.rowDivider(page);
+
+    // v1.0.0: the two must-know tips verified on the OPD2515 · ColorOS 17 device.
+    LinearLayout card =
+        Views.sectionAccordion(
+            page, "guide.tips", Lang.t("guide_tips_title"), null, false);
+    guideStep(card, "guide_tip_breeno_title", "guide_tip_breeno_body");
+    Views.output(card, Lang.t("guide_tip_breeno_cmd1"));
+    Views.output(card, Lang.t("guide_tip_breeno_cmd2"));
+    LinearLayout tipCopyRow = Views.actions(card);
+    Views.button(
+        tipCopyRow,
+        Lang.t("guide_tip_copy_btn"),
+        () ->
+            copyWithToast(
+                Lang.t("guide_tip_breeno_cmd1") + "\n" + Lang.t("guide_tip_breeno_cmd2"),
+                "guide_tip_copied_toast",
+                "guide_tip_copy_failed"));
+    guideStep(card, "guide_tip_gesture_title", "guide_tip_gesture_body");
+    Views.rowDivider(page);
+
+    card = Views.sectionAccordion(page, "guide.links", Lang.t("guide_links_title"), null, false);
+    Views.body(card, Lang.t("guide_links_body"));
+    java.util.List<GuideLinks.Link> links = GuideLinks.quickLinks();
+    for (int i = 0; i < links.size(); i += 2) {
+      LinearLayout linkRow = Views.actions(card);
+      for (int j = i; j < i + 2 && j < links.size(); j++) {
+        final GuideLinks.Link link = links.get(j);
+        Views.button(linkRow, Lang.t(link.labelKey), () -> openGuideLink(link));
+      }
+    }
+    Views.rowDivider(page);
+
+    card = Views.sectionAccordion(page, "guide.steps", Lang.t("guide_steps_title"), null, false);
+    guideStep(card, "guide_p1_title", "guide_p1_body");
+    guideStep(card, "guide_p2_title", "guide_p2_body");
+    guideStep(card, "guide_p3_title", "guide_p3_body");
+    guideStep(card, "guide_p4_title", "guide_p4_body");
+    guideStep(card, "guide_p5_title", "guide_p5_body");
+    guideStep(card, "guide_p6_title", "guide_p6_body");
+    Views.rowDivider(page);
+
+    card = Views.sectionAccordion(page, "guide.faq", Lang.t("guide_faq_title"), null, false);
+    for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t("guide_faq_" + i));
+    Views.rowDivider(page);
+
+    card = Views.sectionAccordion(page, "guide.ps", Lang.t("guide_ps_title"), null, false);
+    Views.body(card, Lang.t("guide_ps_body"));
+    Views.caption(card, Lang.t("guide_ps_cmd_ps"));
+    Views.output(card, GuideLinks.PS_COMMAND);
+    LinearLayout psCopyRow = Views.actions(card);
+    Views.button(
+        psCopyRow,
+        Lang.t("guide_ps_copy_btn"),
+        () ->
+            copyWithToast(
+                GuideLinks.PS_COMMAND, "guide_ps_copied_toast", "guide_ps_copy_failed"));
+    Views.caption(card, Lang.t("guide_ps_cmd_cmd"));
+    Views.output(card, GuideLinks.CMD_COMMAND);
+    LinearLayout cmdCopyRow = Views.actions(card);
+    Views.button(
+        cmdCopyRow,
+        Lang.t("guide_ps_copy_btn"),
+        () ->
+            copyWithToast(
+                GuideLinks.CMD_COMMAND, "guide_ps_copied_cmd_toast", "guide_ps_copy_failed"));
+    Views.caption(
+        card, Lang.f("guide_ps_autolang", GuideLinks.psLangCommand(Lang.language())));
+    Views.body(card, Lang.t("guide_ps_optional"));
+    Views.body(card, Lang.t("guide_ps_summary"));
+    Views.body(card, Lang.t("guide_ps_options"));
+    Views.callout(card, Views.Tone.WARNING, null, Lang.t("guide_ps_honest"));
+    Views.rowDivider(page);
+
+    card = Views.sectionAccordion(page, "guide.limits", Lang.t("guide_limit_title"), null, false);
+    Views.body(card, Lang.t("guide_limit_body"));
+    Views.callout(
+        card,
+        Views.Tone.INFO,
+        Lang.t("guide_preverify_title"),
+        Lang.t("guide_preverify_body"));
+    Views.heading(card, Lang.t("guide_notes_title"));
+    Views.caption(card, Lang.t("guide_notes_1"));
+    Views.caption(card, Lang.t("guide_notes_2"));
+    Views.caption(card, Lang.t("guide_notes_3"));
+    Views.caption(card, Lang.t("guide_notes_4"));
+    Views.caption(card, Lang.t("guide_notes_5"));
+    Views.caption(card, Lang.t("guide_notes_6"));
     footer(page);
   }
 
@@ -699,33 +875,26 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- STATUS
 
-  private void buildStatusCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
+  /** STATUS details inside the "상태 자세히 보기" accordion panel (hero shows the headline). */
+  private void buildStatusCard(LinearLayout card) {
     StatusCheck.Env env = checkEnv();
-    boolean loading = status == null;
-    boolean allReady = !loading && StatusCheck.allReady(status, env);
-    String badgeText = loading ? Lang.t("status_checking_badge") : StatusCheck.readinessBadge(status, env);
-    TextView badge =
-        Views.chip(
-            this,
-            badgeText,
-            allReady ? R.color.op_success : R.color.op_text_secondary,
-            allReady ? R.color.op_success_container : R.color.op_surface_high);
-    Views.cardHeaderBadge(
-        card,
-        "STATUS",
-        badge,
-        Lang.t("status_title"),
-        Lang.t("status_summary"));
 
     statusCheckRow(card, StatusCheck.ITEM_ROOT, Lang.t("item_root"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_NOTIF, Lang.t("item_notif"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_GOOGLE, Lang.t("item_google"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_ASSISTANT, Lang.t("item_assistant"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_SCREEN, Lang.t("item_screen"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_BREENO, Lang.t("item_breeno"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_MARKET, Lang.t("item_market"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_WATCH, Lang.t("item_watch"), env);
+    Views.rowDivider(card);
     statusCheckRow(card, StatusCheck.ITEM_WARM, Lang.t("item_warm"), env);
 
     if (checkResult != null) {
@@ -788,9 +957,7 @@ public final class MainActivity extends Activity {
    * shows the last checked time plus ordered findings (tile-only → gesture/Breeno first; both
    * fail → common prerequisites first).
    */
-  private void buildDiagnosisCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "DIAGNOSIS", Lang.t("diag_title"), Lang.t("diag_summary"));
+  private void buildDiagnosisCard(LinearLayout card) {
 
     addDiagQuestion(card, true, Lang.t("diag_q_tile"), 0);
     addDiagQuestion(card, false, Lang.t("diag_q_bar"), Views.SPACE_SECTION_DP);
@@ -1044,13 +1211,7 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- SETUP
 
-  private void buildSetupCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(
-        card,
-        "SETUP",
-        Lang.t("setup_title"),
-        Lang.t("setup_summary"));
+  private void buildSetupCard(LinearLayout card) {
     if (busy) addBusyRow(card, busyText);
     if (notice != null) Views.callout(card, Views.Tone.SUCCESS, Lang.t("done_title"), notice);
     if (problem != null) Views.callout(card, Views.Tone.DANGER, Lang.t("problem_title"), problem);
@@ -1140,40 +1301,15 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- TRIGGERS
 
-  private void buildTriggersCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(
-        card,
-        "TRIGGERS",
-        Lang.t("triggers_title"),
-        Lang.t("triggers_summary"));
-
+  private void buildTriggersCard(LinearLayout card) {
     boolean rooted = status != null && status.rootOk;
     boolean googleUsable = status != null && status.googleUsable();
     boolean canTrigger = !busy && !triggering && rooted && googleUsable;
-
-    if (triggering) {
-      addBusyRow(card, Lang.f("trigger_running", TriggerRunner.kindLabel(triggeringKind)));
-    }
-    if (triggerHeadline != null && !triggerHeadline.isEmpty()) {
-      Views.callout(
-          card,
-          triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING,
-          Lang.t(triggerSucceeded ? "trigger_result_title" : "trigger_fail_title"),
-          triggerHeadline);
-    }
-    if (triggerOutput != null && !triggerOutput.isEmpty()) {
-      Views.output(card, triggerOutput);
-    }
     SharedPreferences prefs = getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
     String last = prefs.getString(TriggerRunner.KEY_LAST_TRIGGER, null);
     if (last != null) Views.caption(card, Lang.f("last_trigger_caption", last));
 
     LinearLayout row = Views.actions(card);
-    Button ctsBtn =
-        Views.primaryButton(row, Lang.t("test_cts_btn"), () -> runTrigger(TriggerPlan.KIND_CTS));
-    ctsBtn.setEnabled(canTrigger);
-    ctsBtn.setAlpha(canTrigger ? 1f : 0.45f);
     Button gemBtn =
         Views.button(row, Lang.t("test_gemini_btn"), () -> runTrigger(TriggerPlan.KIND_GEMINI));
     gemBtn.setEnabled(canTrigger);
@@ -1653,111 +1789,6 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- GUIDE
 
-  /**
-   * Detailed beginner guide (v0.2.9): overview and the Ember difference, quick links to every
-   * required app (opened in the external browser — PadCTS keeps its 3 permissions and no INTERNET),
-   * a 6-step guide, FAQ, the PC (ADB) one-click PowerShell/CMD commands with copy buttons, and the
-   * honest limits.
-   */
-  private void buildGuideCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "GUIDE", Lang.t("guide_title"), Lang.t("guide_summary"));
-
-    Views.heading(card, Lang.t("guide_glance_title"));
-    Views.body(card, Lang.t("guide_glance_body"));
-    Views.heading(card, Lang.t("guide_diff_title"));
-    Views.body(card, Lang.t("guide_diff_body"));
-    Views.callout(
-        card, Views.Tone.SUCCESS, Lang.t("guide_nohook_title"), Lang.t("guide_nohook_body"));
-
-    // v1.0.0: the two must-know tips verified on the OPD2515 · ColorOS 17 device today.
-    Views.divider(card);
-    Views.heading(card, Lang.t("guide_tips_title"));
-    guideStep(card, "guide_tip_breeno_title", "guide_tip_breeno_body");
-    Views.output(card, Lang.t("guide_tip_breeno_cmd1"));
-    Views.output(card, Lang.t("guide_tip_breeno_cmd2"));
-    LinearLayout tipCopyRow = Views.actions(card);
-    Views.button(
-        tipCopyRow,
-        Lang.t("guide_tip_copy_btn"),
-        () ->
-            copyWithToast(
-                Lang.t("guide_tip_breeno_cmd1") + "\n" + Lang.t("guide_tip_breeno_cmd2"),
-                "guide_tip_copied_toast",
-                "guide_tip_copy_failed"));
-    guideStep(card, "guide_tip_gesture_title", "guide_tip_gesture_body");
-
-    Views.divider(card);
-    Views.heading(card, Lang.t("guide_links_title"));
-    Views.body(card, Lang.t("guide_links_body"));
-    java.util.List<GuideLinks.Link> links = GuideLinks.quickLinks();
-    for (int i = 0; i < links.size(); i += 2) {
-      LinearLayout linkRow = Views.actions(card);
-      for (int j = i; j < i + 2 && j < links.size(); j++) {
-        final GuideLinks.Link link = links.get(j);
-        Views.button(linkRow, Lang.t(link.labelKey), () -> openGuideLink(link));
-      }
-    }
-
-    Views.divider(card);
-    Views.heading(card, Lang.t("guide_steps_title"));
-    guideStep(card, "guide_p1_title", "guide_p1_body");
-    guideStep(card, "guide_p2_title", "guide_p2_body");
-    guideStep(card, "guide_p3_title", "guide_p3_body");
-    guideStep(card, "guide_p4_title", "guide_p4_body");
-    guideStep(card, "guide_p5_title", "guide_p5_body");
-    guideStep(card, "guide_p6_title", "guide_p6_body");
-
-    Views.divider(card);
-    Views.heading(card, Lang.t("guide_faq_title"));
-    for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t("guide_faq_" + i));
-
-    Views.divider(card);
-    Views.heading(card, Lang.t("guide_ps_title"));
-    Views.body(card, Lang.t("guide_ps_body"));
-    Views.caption(card, Lang.t("guide_ps_cmd_ps"));
-    Views.output(card, GuideLinks.PS_COMMAND);
-    LinearLayout psCopyRow = Views.actions(card);
-    Views.button(
-        psCopyRow,
-        Lang.t("guide_ps_copy_btn"),
-        () ->
-            copyWithToast(
-                GuideLinks.PS_COMMAND, "guide_ps_copied_toast", "guide_ps_copy_failed"));
-    Views.caption(card, Lang.t("guide_ps_cmd_cmd"));
-    Views.output(card, GuideLinks.CMD_COMMAND);
-    LinearLayout cmdCopyRow = Views.actions(card);
-    Views.button(
-        cmdCopyRow,
-        Lang.t("guide_ps_copy_btn"),
-        () ->
-            copyWithToast(
-                GuideLinks.CMD_COMMAND, "guide_ps_copied_cmd_toast", "guide_ps_copy_failed"));
-    Views.caption(
-        card, Lang.f("guide_ps_autolang", GuideLinks.psLangCommand(Lang.language())));
-    Views.body(card, Lang.t("guide_ps_optional"));
-    Views.body(card, Lang.t("guide_ps_summary"));
-    Views.body(card, Lang.t("guide_ps_options"));
-    Views.callout(card, Views.Tone.WARNING, null, Lang.t("guide_ps_honest"));
-
-    Views.callout(
-        card, Views.Tone.WARNING, Lang.t("guide_limit_title"), Lang.t("guide_limit_body"));
-
-    Views.callout(
-        card,
-        Views.Tone.INFO,
-        Lang.t("guide_preverify_title"),
-        Lang.t("guide_preverify_body"));
-
-    LinearLayout more = Views.disclosure(card, Lang.t("guide_notes_title"), "guide.notes", false);
-    Views.caption(more, Lang.t("guide_notes_1"));
-    Views.caption(more, Lang.t("guide_notes_2"));
-    Views.caption(more, Lang.t("guide_notes_3"));
-    Views.caption(more, Lang.t("guide_notes_4"));
-    Views.caption(more, Lang.t("guide_notes_5"));
-    Views.caption(more, Lang.t("guide_notes_6"));
-  }
-
   /** One numbered step of the detailed guide: a bold heading followed by its explanation. */
   private void guideStep(LinearLayout card, String titleKey, String bodyKey) {
     Views.heading(card, Lang.t(titleKey));
@@ -1808,9 +1839,7 @@ public final class MainActivity extends Activity {
    * system App info screen. Every intent is started defensively and falls back to App info, so a
    * missing or permission-guarded ColorOS activity can never crash the screen.
    */
-  private void buildBackgroundCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "BACKGROUND", Lang.t("bg_title"), Lang.t("bg_summary"));
+  private void buildBackgroundCard(LinearLayout card) {
     Views.caption(card, batteryOptimizationStateText());
     // v1.2.2: the three shortcuts share one tidy full-width button group with even spacing and
     // a clear hierarchy — battery-optimisation exemption (the main action) is filled primary,

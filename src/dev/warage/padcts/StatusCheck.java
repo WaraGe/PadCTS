@@ -591,4 +591,81 @@ public final class StatusCheck {
   public static boolean allReady(StatusParser.Status st, Env env) {
     return st != null && readyCount(st, env) == CORE_ITEMS.size();
   }
+
+  // ---------------------------------------------------------------- v1.2.6 status hero
+
+  /** Localized checklist label key for one core item id. */
+  static String itemLabelKey(String item) {
+    if (ITEM_ROOT.equals(item)) return "item_root";
+    if (ITEM_NOTIF.equals(item)) return "item_notif";
+    if (ITEM_GOOGLE.equals(item)) return "item_google";
+    if (ITEM_ASSISTANT.equals(item)) return "item_assistant";
+    if (ITEM_SCREEN.equals(item)) return "item_screen";
+    if (ITEM_BREENO.equals(item)) return "item_breeno";
+    if (ITEM_MARKET.equals(item)) return "item_market";
+    if (ITEM_WATCH.equals(item)) return "item_watch";
+    if (ITEM_WARM.equals(item)) return "item_warm";
+    return item;
+  }
+
+  /** First core item that needs attention (on == false), or null when none does. */
+  public static String firstIssueItem(StatusParser.Status st, Env env) {
+    if (st == null) return null;
+    for (String item : CORE_ITEMS) {
+      if (Boolean.FALSE.equals(evaluate(item, st, env).on)) return item;
+    }
+    return null;
+  }
+
+  /**
+   * How many things need the user's attention right now: every core item marked not-ready
+   * ({@code on == false}) plus one when the Google app is system-frozen (dispatch ok but no
+   * screen). Unknown / not-applicable rows (on == null) are not counted.
+   */
+  public static int needCount(StatusParser.Status st, Env env) {
+    if (st == null) return 0;
+    int n = 0;
+    for (String item : CORE_ITEMS) {
+      if (Boolean.FALSE.equals(evaluate(item, st, env).on)) n++;
+    }
+    if (st.rootOk && StatusParser.isGoogleFrozen(st.googleFrozen)) n++;
+    return n;
+  }
+
+  /** True when the status snapshot is fully ready and the Google app is not frozen. */
+  public static boolean heroReady(StatusParser.Status st, Env env) {
+    return allReady(st, env) && !StatusParser.isGoogleFrozen(st.googleFrozen);
+  }
+
+  /**
+   * v1.2.6 status hero headline: "Checking…" while loading, "Setup needed" without su,
+   * "Working normally" when ready, otherwise "N to check" (or the generic check-needed text when
+   * the only gaps are optional/unknown items).
+   */
+  public static String heroTitle(StatusParser.Status st, Env env) {
+    if (st == null) return Lang.t("hero_checking");
+    if (!st.rootOk) return Lang.t("hero_need_root");
+    if (heroReady(st, env)) return Lang.t("hero_ready");
+    int n = needCount(st, env);
+    return n > 0 ? Lang.f("hero_need_count", n) : Lang.t("hero_need_generic");
+  }
+
+  /** v1.2.6 one-line summary under the hero headline. */
+  public static String heroSummary(StatusParser.Status st, Env env) {
+    if (st == null) return Lang.t("status_loading_caption");
+    if (!st.rootOk) return Lang.t("hero_summary_root");
+    if (heroReady(st, env)) return Lang.t("hero_summary_ready");
+    if (StatusParser.isGoogleFrozen(st.googleFrozen)) return Lang.t("hero_summary_frozen");
+    String issue = firstIssueItem(st, env);
+    if (issue != null) return Lang.f("hero_summary_issue", Lang.t(itemLabelKey(issue)));
+    return Lang.t("hero_summary_partial");
+  }
+
+  /** Tone for the hero: SUCCESS when ready, DANGER without su, WARNING when something needs work. */
+  public static Tone heroTone(StatusParser.Status st, Env env) {
+    if (st == null) return Tone.INFO;
+    if (!st.rootOk) return Tone.DANGER;
+    if (heroReady(st, env)) return Tone.SUCCESS;
+    return Tone.WARNING;
+  }
 }

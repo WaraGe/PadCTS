@@ -51,14 +51,20 @@ public final class RootRunner {
       return o + "\n" + e;
     }
 
-    /** Short, user-presentable reason the command failed. */
+    /**
+     * Short, user-presentable reason the command failed. v1.2.6 audit: su / shell stderr is
+     * untrusted device output and goes through the shared Diagnostics sanitizer before it reaches
+     * a callout, a toast or a stored log line (same root cause as the v1.2.5 CtsRepository fix —
+     * this shared helper was the remaining unsanitized entry point).
+     */
     public String failureDetail() {
       if (!launched) {
-        return launchError == null ? Lang.t("root_err_no_launch") : launchError;
+        return launchError == null
+            ? Lang.t("root_err_no_launch")
+            : Diagnostics.clip(launchError, 300);
       }
       if (timedOut) return Lang.t("root_err_timeout");
-      String detail = combined();
-      if (detail.length() > 300) detail = detail.substring(detail.length() - 300);
+      String detail = Diagnostics.tail(combined(), 300);
       return detail.isEmpty() ? ("exit code " + exitCode) : detail;
     }
   }

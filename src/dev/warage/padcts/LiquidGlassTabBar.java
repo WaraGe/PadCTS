@@ -17,18 +17,19 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Native Liquid Glass floating bottom tab bar (v1.2.5), pure Android Java.
+ * Native Liquid Glass floating bottom tab bar (v1.2.6), pure Android Java.
  *
  * <p>Core ideas from {@code Kashifstar151/rn-liquid-glass-bottom-tabs}, re-implemented on plain
- * {@code View}s with no external dependency and no new permission. v1.2.5 steering (iPhone
- * UIGlassEffect feedback):
+ * {@code View}s with no external dependency and no new permission. v1.2.6 clear crystal glass
+ * (same formula as PayCal v0.4.2):
  * <ul>
- *   <li>a <b>clear translucent capsule glass</b> ({@link LiquidGlassDrawable}) — no backdrop blur
- *       (the old 12 dp RenderEffect was removed, so content behind the bar stays sharp) + pure
- *       white/black flat tint + 1 dp hairline + a white <b>specular rim highlight</b> and top
- *       <b>lens highlight</b>, 28 dp outer radius;</li>
- *   <li>a <b>crisp inverted selection pill</b> (ink pill + white label in light mode, near-white
- *       crystal pill + ink label in dark mode) with its own specular rim/lens;</li>
+ *   <li>a <b>clear translucent outer capsule</b> ({@link LiquidGlassDrawable}) — no backdrop blur
+ *       (content behind the bar stays sharp) + white glass tint (light 0.22–0.35 / dark
+ *       0.08–0.14) + 1 dp hairline + a 1.5 dp white <b>specular rim</b> and top <b>lens
+ *       highlight</b>, 28 dp outer radius;</li>
+ *   <li>a <b>translucent crystal selection pill</b> — light ink glass 0.09–0.14 / dark white
+ *       glass 0.18–0.26, never an opaque inverted pill — with its own 1.25 dp specular rim and
+ *       top lens; selected icon/label ink is light {@code #111111} / dark {@code #FFFFFF};</li>
  *   <li>a <b>draggable droplet pill</b>: press a tab and drag horizontally — the 24 dp inner pill
  *       (concentric 28 − 4) follows the finger across tabs;</li>
  *   <li><b>magnify on grab</b>: the pill and the tab under it scale to 1.07 (1.06–1.08 lens
@@ -112,7 +113,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
     this.currentIndex = Math.max(0, Math.min(count - 1, selectedIndex));
     this.pos = currentIndex;
 
-    // Flat capsule glass: outer radius 28 dp, 4 dp inner padding → inner pill radius 24 dp.
+    // Clear crystal capsule glass: outer radius 28 dp, 4 dp inner padding → inner pill radius 24 dp.
     int start = Math.max(0, Math.min(count - 1, startIndex));
     glass = LiquidGlassDrawable.capsule(c, start, count);
     glass.setIndicator(currentIndex, count, animateIndicator);

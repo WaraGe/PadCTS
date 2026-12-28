@@ -84,7 +84,25 @@ public final class Diagnostics {
     String s = clean(raw);
     if (max <= 0 || s.length() <= max) return s;
     if (max == 1) return "…";
-    return s.substring(0, max - 1).trim() + "…";
+    int end = max - 1;
+    // Never split a surrogate pair at the cut point (drop the high half instead).
+    if (end > 0 && Character.isHighSurrogate(s.charAt(end - 1))) end--;
+    return s.substring(0, end).trim() + "…";
+  }
+
+  /**
+   * v1.2.6 audit: cleans then keeps the LAST {@code max} characters (ellipsis at the front).
+   * Shell/su errors usually put the real reason at the end of stderr; cutting the raw tail
+   * before cleaning could also leave half of an ANSI escape sequence on screen.
+   */
+  public static String tail(String raw, int max) {
+    String s = clean(raw);
+    if (max <= 0 || s.length() <= max) return s;
+    if (max == 1) return "…";
+    int start = s.length() - (max - 1);
+    // Never start on a low surrogate half.
+    if (start > 0 && Character.isLowSurrogate(s.charAt(start))) start++;
+    return "…" + s.substring(start);
   }
 
   /** Removes ESC-introduced sequences (CSI, OSC, two-char escapes) in one pass. */
