@@ -51,9 +51,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * PadCTS v1.2.6 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
+ * PadCTS v1.2.7 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
  * crystal glass capsule navigation bar (blur 0 %, translucent capsule + translucent selection
- * pill):
+ * pill). v1.2.7 keeps the accordion (`open.*`) and "?" help (`help.*`) state, restores the
+ * reading position with a section anchor (ScrollAnchor, anchorIndex/anchorOffset in the saved
+ * instance state) across rotation / dark-mode recreation / row re-checks, and auto-sizes the
+ * large-font status hero (HeroFit):
  * HOME (34 sp status hero + one-line summary + the single Circle to Search test CTA; status
  * details, diagnosis, triggers/watcher, background shortcuts and setup inside 1 dp divider rows +
  * collapsed accordions with "?" help), SETTINGS (theme, Liquid Glass 0–100 % transparency,
@@ -105,6 +108,12 @@ public final class MainActivity extends Activity {
    * attached, so reading scroll.getScrollY() (always 0 before layout) would drop the offset.
    */
   private int pendingScrollY;
+  /**
+   * v1.2.7: section anchor (child index + offset) that survives rotation, dark-mode recreation and
+   * re-renders whose line wrapping changes the pixel offset. Captured from the live page in
+   * onSaveInstanceState() and at the start of render().
+   */
+  private ScrollAnchor.Anchor pendingAnchor;
 
   private StatusParser.Status status;
   private boolean statusLoading;
@@ -187,6 +196,11 @@ public final class MainActivity extends Activity {
       String checkItem = state.getString("checkResultItem");
       if (isCheckItem(checkItem)) restoredCheckItem = checkItem;
       pendingScrollY = state.getInt("scrollY", 0);
+      if (state.containsKey("anchorIndex")) {
+        pendingAnchor =
+            new ScrollAnchor.Anchor(
+                state.getInt("anchorIndex", 0), state.getInt("anchorOffset", 0));
+      }
       tab = normalizeTab(state.getString("tab"));
       lastRenderedTabIndex = tabIndex(tab);
       updateNotice = state.getString("updateNotice");
@@ -242,6 +256,12 @@ public final class MainActivity extends Activity {
             : (checkResult == null ? null : checkResult.item);
     out.putString("checkResultItem", pendingCheckItem);
     out.putInt("scrollY", currentScrollY());
+    ScrollAnchor.Anchor anchorNow = liveAnchor();
+    if (anchorNow == null) anchorNow = pendingAnchor;
+    if (anchorNow != null) {
+      out.putInt("anchorIndex", anchorNow.index);
+      out.putInt("anchorOffset", anchorNow.offset);
+    }
     out.putString("tab", tab);
     out.putString("updateNotice", updateNotice);
     out.putBoolean("updateNoticeError", updateNoticeError);
@@ -435,8 +455,34 @@ public final class MainActivity extends Activity {
     return pendingScrollY;
   }
 
+  /**
+   * v1.2.7: anchor of the top visible section in the currently laid-out page (null before the
+   * first layout). Used instead of a raw pixel offset so a re-render keeps the same section in
+   * view when the page width or a row's height changes.
+   */
+  private ScrollAnchor.Anchor liveAnchor() {
+    if (scroll == null || scroll.getHeight() <= 0 || scroll.getChildCount() == 0) return null;
+    View child = scroll.getChildAt(0);
+    if (!(child instanceof ViewGroup)) return null;
+    ViewGroup page = (ViewGroup) child;
+    int n = page.getChildCount();
+    if (n == 0) return null;
+    int[] tops = new int[n];
+    int[] bottoms = new int[n];
+    for (int i = 0; i < n; i++) {
+      View v = page.getChildAt(i);
+      tops[i] = v.getTop();
+      bottoms[i] = v.getBottom();
+    }
+    return ScrollAnchor.capture(tops, bottoms, scroll.getScrollY());
+  }
+
   private void render() {
-    int oldY = scrollToTopNext ? 0 : currentScrollY();
+    boolean toTop = scrollToTopNext;
+    int oldY = toTop ? 0 : currentScrollY();
+    ScrollAnchor.Anchor oldAnchor = toTop ? null : liveAnchor();
+    if (oldAnchor == null && !toTop) oldAnchor = pendingAnchor;
+    pendingAnchor = oldAnchor;
     scrollToTopNext = false;
     pendingScrollY = oldY;
     // A STATUS tap callout carried across recreate() (theme toggle): re-evaluate its item against
@@ -485,7 +531,8 @@ public final class MainActivity extends Activity {
     animateIndicator = false;
 
     final ScrollView target = scroll;
-    if (oldY > 0) {
+    final ScrollAnchor.Anchor anchor = oldAnchor;
+    if (anchor != null || oldY > 0) {
       // ScrollView.scrollTo() clamps to the laid-out height of the view and its child. When this
       // render() runs on an already attached screen (status refresh, quiet refresh, language/icon
       // switch), View.post() executes before the next traversal's measure/layout pass: the
@@ -493,6 +540,9 @@ public final class MainActivity extends Activity {
       // the top. Apply the offset once, right after the new ScrollView's first layout instead —
       // the listener also covers the onCreate()/recreate() path, where it fires at that first
       // traversal after layout.
+      // v1.2.7: prefer the section anchor (child index + offset) over the raw pixel offset so a
+      // rotation (different line wrapping) or a re-checked row whose height changed keeps the
+      // same section at the top; fall back to oldY when there is no anchor.
       target.addOnLayoutChangeListener(
           new View.OnLayoutChangeListener() {
             @Override
@@ -509,7 +559,22 @@ public final class MainActivity extends Activity {
               target.removeOnLayoutChangeListener(this);
               // A newer render may have replaced this ScrollView before it was laid out; that
               // render registers its own listener, so a stale one must not move the current one.
-              if (target == scroll) target.scrollTo(0, oldY);
+              if (target != scroll) return;
+              int y = oldY;
+              View pageView = target.getChildAt(0);
+              if (anchor != null && pageView instanceof ViewGroup) {
+                ViewGroup pageGroup = (ViewGroup) pageView;
+                if (pageGroup.getChildCount() > 0) {
+                  int idx = Math.min(anchor.index, pageGroup.getChildCount() - 1);
+                  y =
+                      ScrollAnchor.restore(
+                          anchor,
+                          pageGroup.getChildAt(idx).getTop(),
+                          pageGroup.getHeight(),
+                          target.getHeight());
+                }
+              }
+              target.scrollTo(0, y);
             }
           });
     }
@@ -525,6 +590,8 @@ public final class MainActivity extends Activity {
     // v1.1.1: the in-app logo follows the chosen launcher icon (same artwork as the alias).
     logo.setImageResource(logoRes(iconChoice));
     logo.setContentDescription("PadCTS");
+    // v1.2.7: decorative — the brand TextView beside it already reads "PadCTS" to TalkBack.
+    logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(Views.dp(this, 28), Views.dp(this, 28));
     lp.setMargins(0, 0, Views.dp(this, Views.SPACE_TIGHT_DP), 0);
@@ -2426,6 +2493,7 @@ public final class MainActivity extends Activity {
     busyRow.setGravity(Gravity.CENTER_VERTICAL);
     busyRow.setPadding(0, Views.dp(this, 4), 0, Views.dp(this, 4));
     ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+    pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     pb.setIndeterminateTintList(ColorStateList.valueOf(ink(R.color.op_primary)));
     busyRow.addView(pb, new LinearLayout.LayoutParams(Views.dp(this, 24), Views.dp(this, 24)));
     TextView bt = new TextView(this);

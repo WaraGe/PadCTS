@@ -188,6 +188,9 @@ final class Views {
   /**
    * v1.2.6 status hero on the pure #FFFFFF/#000000 background: one 34 sp bold headline
    * (32–36 sp range, −0.02em) + optional refresh button (48 × 48 dp) and a 1–2 line summary.
+   * v1.2.7: auto-sizes between {@link HeroFit#minEffectiveSp(float)} and
+   * {@link HeroFit#maxEffectiveSp(float)} so a large system font (1.3–2.0×) or a narrow window
+   * never clips or over-wraps the headline beyond two lines.
    */
   static TextView hero(LinearLayout page, String headline, String summary, Runnable refresh) {
     Context c = page.getContext();
@@ -197,7 +200,17 @@ final class Views {
     top.setGravity(Gravity.CENTER_VERTICAL);
     TextView h = new TextView(c);
     h.setText(headline);
+    float fontScale = c.getResources().getConfiguration().fontScale;
     h.setTextSize(TypedValue.COMPLEX_UNIT_SP, UiTokens.HERO_SP);
+    // v1.2.7: 34 sp capped at 1.3× font growth (44.2 sp) and auto-shrunk to 28 sp to fit 2 lines.
+    int heroMinSp = HeroFit.minTextSizeSp(fontScale);
+    int heroMaxSp = HeroFit.maxTextSizeSp(fontScale);
+    if (heroMaxSp > heroMinSp) {
+      h.setAutoSizeTextTypeUniformWithConfiguration(
+          heroMinSp, heroMaxSp, 1, TypedValue.COMPLEX_UNIT_SP);
+    } else {
+      h.setTextSize(TypedValue.COMPLEX_UNIT_SP, heroMaxSp);
+    }
     h.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
     h.setLetterSpacing(UiTokens.HERO_LETTER_SPACING);
     h.setTextColor(color(c, R.color.op_text));
@@ -264,6 +277,7 @@ final class Views {
   static void divider(LinearLayout parent) {
     Context c = parent.getContext();
     View line = new View(c);
+    line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     line.setBackgroundColor(color(c, R.color.op_outline));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1)));
     p.setMargins(0, dp(c, SPACE_SECTION_DP), 0, dp(c, SPACE_BLOCK_DP));
@@ -582,6 +596,7 @@ final class Views {
       row.addView(words, wp);
       if (checking) {
         ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+        pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
         LinearLayout.LayoutParams ppb = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
         ppb.setMargins(0, 0, dp(c, 8), 0);
@@ -596,6 +611,7 @@ final class Views {
       row.addView(name, np);
       if (checking) {
         ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleSmall);
+        pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         pb.setIndeterminateTintList(ColorStateList.valueOf(color(c, R.color.op_primary)));
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(c, 18), dp(c, 18));
         pp.setMargins(0, 0, dp(c, 8), 0);
@@ -1015,6 +1031,10 @@ final class Views {
         c.getSharedPreferences("ui", Context.MODE_PRIVATE);
     final String pref = "open." + key;
     final boolean open = prefs.getBoolean(pref, openByDefault);
+    // v1.2.7: the "?" help open state persists too, so a re-render (rotation, dark-mode switch,
+    // row re-check, language change, process recreation) no longer closes an open help text.
+    final String helpPref = "help." + key;
+    final boolean helpOpen = help != null && !help.isEmpty() && prefs.getBoolean(helpPref, false);
 
     LinearLayout block = new LinearLayout(c);
     block.setOrientation(LinearLayout.VERTICAL);
@@ -1028,6 +1048,9 @@ final class Views {
     LinearLayout tap = new LinearLayout(c);
     tap.setOrientation(LinearLayout.HORIZONTAL);
     tap.setGravity(Gravity.CENTER_VERTICAL);
+    // v1.2.7 TalkBack: explicit traversal order — accordion header (title/expand) → ? help →
+    // help text → the expanded panel — instead of relying on the default tree order.
+    tap.setId(View.generateViewId());
     tap.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     tap.setClickable(true);
     tap.setFocusable(true);
@@ -1049,10 +1072,14 @@ final class Views {
         open ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
     header.addView(tap, new LinearLayout.LayoutParams(0, -2, 1f));
 
+    int lastHeaderId = tap.getId();
     final TextView helpView;
     if (help != null && !help.isEmpty()) {
       final TextView helpBtn = new TextView(c);
-      helpBtn.setText("?");
+      helpBtn.setId(View.generateViewId());
+      helpBtn.setAccessibilityTraversalAfter(lastHeaderId);
+      lastHeaderId = helpBtn.getId();
+      helpBtn.setText(helpOpen ? "×" : "?");
       helpBtn.setTextSize(CAPTION + 2);
       helpBtn.setTypeface(medium());
       helpBtn.setTextColor(color(c, R.color.op_text_secondary));
@@ -1066,14 +1093,18 @@ final class Views {
               ColorStateList.valueOf(color(c, R.color.op_outline)),
               null,
               rounded(c, 0xffffffff, 24)));
-      helpBtn.setContentDescription(Lang.f("a11y_help_show", title));
-      helpBtn.setTooltipText(Lang.f("a11y_help_show", title));
+      helpBtn.setContentDescription(
+          Lang.f(helpOpen ? "a11y_help_hide" : "a11y_help_show", title));
+      helpBtn.setTooltipText(
+          Lang.f(helpOpen ? "a11y_help_hide" : "a11y_help_show", title));
       helpView = new TextView(c);
+      helpView.setId(View.generateViewId());
+      helpView.setAccessibilityTraversalAfter(helpBtn.getId());
       helpView.setText(help);
       helpView.setTextSize(CAPTION);
       helpView.setTextColor(color(c, R.color.op_text_secondary));
       helpView.setLineSpacing(0, 1.15f);
-      helpView.setVisibility(View.GONE);
+      helpView.setVisibility(helpOpen ? View.VISIBLE : View.GONE);
       helpBtn.setOnClickListener(
           v -> {
             boolean show = helpView.getVisibility() != View.VISIBLE;
@@ -1082,6 +1113,7 @@ final class Views {
             helpBtn.setContentDescription(
                 Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
             helpBtn.setTooltipText(Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
+            prefs.edit().putBoolean(helpPref, show).apply();
           });
       header.addView(
           helpBtn, new LinearLayout.LayoutParams(dp(c, TOUCH_MIN_DP), dp(c, TOUCH_MIN_DP)));
@@ -1099,9 +1131,13 @@ final class Views {
       LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
       hp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
       block.addView(helpView, hp);
+      lastHeaderId = helpView.getId();
     }
 
     LinearLayout panel = new LinearLayout(c);
+    panel.setId(View.generateViewId());
+    panel.setAccessibilityTraversalAfter(lastHeaderId);
+    panel.setAccessibilityPaneTitle(title);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setBackground(LiquidGlassDrawable.card(c));
     panel.setPadding(

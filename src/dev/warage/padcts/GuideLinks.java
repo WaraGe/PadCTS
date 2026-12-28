@@ -104,12 +104,22 @@ public final class GuideLinks {
     return QUICK_LINKS;
   }
 
-  /** True for an http(s) URL; used before handing a URL to the system browser. */
+  /**
+   * True for an https URL that is safe to hand to the system browser (v1.2.7 audit: https only —
+   * no cleartext http — and rejects whitespace, control characters and invisible format
+   * characters that could smuggle a second line or mask the real destination).
+   */
   public static boolean isWebUrl(String url) {
-    return url != null
-        && (url.startsWith("https://") || url.startsWith("http://"))
-        && url.length() > "https://".length()
-        && !url.contains(" ")
-        && !url.contains("\n");
+    if (url == null || !url.startsWith("https://") || url.length() <= "https://".length()) {
+      return false;
+    }
+    for (int i = 0; i < url.length(); i++) {
+      char c = url.charAt(i);
+      if (c <= 0x20 || c == 0x7f || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+        return false;
+      }
+      if (Character.getType(c) == Character.FORMAT) return false;
+    }
+    return true;
   }
 }

@@ -38,8 +38,8 @@ import java.util.Map;
  *       rim</b> and a top <b>lens highlight</b> — the only place in the app that uses an alpha
  *       {@link LinearGradient}, confined to the rim/lens paints;</li>
  *   <li>sliding selection pill (radius 24 dp = outer 28 − padding 4): <b>translucent glass</b>,
- *       never an opaque inverted pill — light = ink glass {@code rgba(0,0,0,0.09~0.14)}, dark =
- *       white glass {@code rgba(255,255,255,0.18~0.26)} + {@code 1.25 dp} specular rim + top
+ *       never an opaque inverted pill — light = ink glass {@code rgba(0,0,0,0.10~0.14)}, dark =
+ *       white glass {@code rgba(255,255,255,0.20~0.26)} + {@code 1.25 dp} specular rim + top
  *       lens;</li>
  *   <li>selected tab icon/label ink: light {@code #111111} / dark {@code #FFFFFF}
  *       ({@link UiTokens#selectedTabInk(boolean)}); unselected labels use the muted text tone;</li>

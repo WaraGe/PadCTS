@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.6`과 그 이전(`v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.7`과 그 이전(`v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.7)
+
+- **상태/설정 유지 (`Views`, `MainActivity`, `ScrollAnchor`)** — `?` 도움말 열림 상태를 `ui` SharedPreferences `help.<key>`에 저장해 회전·다크모드 전환·항목 탭 재확인·언어 변경·프로세스 재생성 뒤에도 `×` 아이콘과 도움말 본문이 그대로 복원됩니다(아코디언 `open.<key>` 유지). 픽셀 오프셋만 복원하던 스크롤은 순수 Java `ScrollAnchor`로 **맨 위에 보이는 섹션 인덱스 + 오프셋**을 `onSaveInstanceState`의 `anchorIndex`/`anchorOffset`에 저장·복원해, 화면 회전으로 줄바꿈이 바뀌거나 상태 9행 재확인으로 행 높이가 달라져도 보던 섹션이 화면 맨 위에 고정됩니다.
+- **큰 글꼴 대응 히어로 자동 축소 (`HeroFit`, `Views`)** — 34 sp 히어로가 큰 글꼴(1.3~2.0×)·좁은 창에서 잘리거나 2줄을 넘지 않도록 `setAutoSizeTextTypeUniformWithConfiguration`으로 자동 축소합니다. 시스템 글꼴 배율은 최대 1.3×까지만 반영(상한 44.2 sp), 좁은 폭에서는 28 sp 하한까지 줄어들며, fontScale별 TextView SP 값(1× 28~34, 1.5× 19~29, 2× 14~22)을 `HeroFit`이 계산합니다. 6개 언어 히어로 모두 28 sp 하한에서 360 dp 2줄 예산 안에 들어옵니다.
+- **TalkBack 포커스 순서·장식 뷰 정리 (`Views`, `MainActivity`)** — 아코디언 헤더에 ID와 `setAccessibilityTraversalAfter` 체인을 명시해 **제목/펼치기 → `?` → 도움말 본문 → 펼친 패널** 순서로 읽고, 패널에 `setAccessibilityPaneTitle(title)`을 지정했습니다. 페이지 구분선·체크 행 스피너 2곳·실행 중 스피너·상단 바 로고·chevron을 `IMPORTANT_FOR_ACCESSIBILITY_NO`로 정리했습니다.
+- **크리스탈 유리 탭바 유지 + 경계 틱 햅틱·알약 알파 미세 정돈 (`UiTokens`, `TabBarMotion`, `LiquidGlassTabBar`)** — v1.2.6의 서리 블러 0 %·불투명 알약 0 %·전체 반투명 크리스탈 유리(1.5/1.25 dp 스펙큘러 림 + 상단 렌즈)·`1.07×` 확대·스프링 스냅을 유지합니다. 드래그 중 알약이 탭 슬롯 경계를 넘을 때마다 `CLOCK_TICK` 햅틱(`TabBarMotion.crossedBoundary`, 최소 45 ms 간격)을 추가하고, 선택 알약 알파 하한을 라이트 23→26(0.10)·다크 46→51(0.20)로 올려 대비를 소폭 보강했습니다(디자인 범위 유지, 단조 감소·4.5:1 이상).
+- **참고 스킬 5종 심층 감사 — 보안 변형 3곳 수정** — `Diagnostics`가 보이지 않는 문자를 `Character.FORMAT`(Cf) 단일 규칙으로 제거하고 U+2028/U+2029를 공백으로 접으며 `clip(max ≤ 0)`은 빈 문자열을 반환합니다. `GuideLinks.isWebUrl`은 https 전용 + 공백·제어·format 문자 거부로 강화했고, `AppUpdater.downloadBytes`와 모든 리다이렉트 홉은 `isAllowedDownloadUrl`로 https GitHub 릴리스 호스트만 허용합니다.
+- **해외 ColorOS/CTS 동향** — OPD2515 중국 `OPD2515_17.0.2.300(CN01)`(C.10, 2026-12-01 보안 패치)은 Breeno·제스처 변경 없이 AI 링크 방지 보호 등을 추가했습니다. 글로벌 ColorOS 17 12월 일정에 Pad 5·Pad 3가 올랐고 글로벌 Pad Mini(OPD2516)는 아직 목록 밖이며, 중국롬 서클 투 서치는 계속 Google 앱·기본 어시스턴트·화면 접근 의존이라 PadCTS 경로가 유효합니다(상세는 릴리스 노트).
+- 버전: `v1.2.7` (`versionName="1.2.7"`, `versionCode="47"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.7` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,317,018 bytes · SHA-256 `b2427bf94bab961105292de0c18f513889d053859d13f5f9fe436f27fc74b37c`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,626(+신규 `sixteenthRound`) · `padcts.sh` 106 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 1,903체크.
+- 릴리스 노트: [docs/releases/v1.2.7.md](docs/releases/v1.2.7.md)
 
 ## 변경점 (v1.2.6)
 

@@ -27,14 +27,16 @@ import android.widget.TextView;
  *       (content behind the bar stays sharp) + white glass tint (light 0.22–0.35 / dark
  *       0.08–0.14) + 1 dp hairline + a 1.5 dp white <b>specular rim</b> and top <b>lens
  *       highlight</b>, 28 dp outer radius;</li>
- *   <li>a <b>translucent crystal selection pill</b> — light ink glass 0.09–0.14 / dark white
- *       glass 0.18–0.26, never an opaque inverted pill — with its own 1.25 dp specular rim and
+ *   <li>a <b>translucent crystal selection pill</b> — light ink glass 0.10–0.14 / dark white
+ *       glass 0.20–0.26 (v1.2.7 contrast floor), never an opaque inverted pill — with its own
+ *       1.25 dp specular rim and
  *       top lens; selected icon/label ink is light {@code #111111} / dark {@code #FFFFFF};</li>
  *   <li>a <b>draggable droplet pill</b>: press a tab and drag horizontally — the 24 dp inner pill
  *       (concentric 28 − 4) follows the finger across tabs;</li>
  *   <li><b>magnify on grab</b>: the pill and the tab under it scale to 1.07 (1.06–1.08 lens
  *       range) the moment it is grabbed, with haptic feedback, and tabs flex as the pill passes
- *       over them;</li>
+ *       over them — v1.2.7 adds a light {@code CLOCK_TICK} haptic each time the dragged pill
+ *       crosses a tab boundary (throttled by {@link TabBarMotion#BOUNDARY_HAPTIC_MIN_MS});</li>
  *   <li><b>spring snap</b>: releasing integrates a damped spring
  *       ({@link TabBarMotion#springStep}) to the nearest tab with a small fling bias; tapping a
  *       tab still selects it directly through the cell's click listener.</li>
@@ -64,6 +66,8 @@ public final class LiquidGlassTabBar extends FrameLayout {
   private float velocitySlotsPerMs;
   private boolean dragging;
   private boolean grabbed;
+  /** v1.2.7: event time of the last drag boundary tick (throttle for CLOCK_TICK haptics). */
+  private long lastBoundaryTickMs = -1L;
 
   // Spring snap loop.
   private float snapPos;
@@ -179,6 +183,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
         velocitySlotsPerMs = 0f;
         dragging = false;
         snapping = false;
+        lastBoundaryTickMs = -1L;
         removeCallbacks(snapFrame);
         beginGrab();
         return false; // let the cell receive DOWN so a plain tap still clicks it
@@ -243,6 +248,14 @@ public final class LiquidGlassTabBar extends FrameLayout {
     }
     lastX = x;
     lastT = now;
+    // v1.2.7: a light boundary tick haptic when the dragged pill passes into the next tab slot.
+    int crossed = TabBarMotion.crossedBoundary(pos, next);
+    if (crossed >= 0
+        && (lastBoundaryTickMs < 0
+            || now - lastBoundaryTickMs >= TabBarMotion.BOUNDARY_HAPTIC_MIN_MS)) {
+      performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+      lastBoundaryTickMs = now;
+    }
     pos = next;
     glass.setIndicatorPosition(pos);
     applyRipple(pos);

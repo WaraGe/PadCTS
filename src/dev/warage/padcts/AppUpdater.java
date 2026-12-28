@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.2.6";
+  public static final String USER_AGENT = "PadCTS/1.2.7";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -1040,12 +1040,40 @@ public final class AppUpdater {
     }
   }
 
+  /**
+   * v1.2.7 audit: update downloads (and every redirect hop) must be https on GitHub's release
+   * hosts only — the asset URL comes from GitHub's API JSON / release naming rule and redirects
+   * to {@code release-assets.githubusercontent.com}. Rejects other schemes, hosts, user-info and
+   * unusual ports so a tampered redirect cannot pull bytes from an unrelated server.
+   */
+  public static boolean isAllowedDownloadUrl(String url) {
+    if (url == null) return false;
+    try {
+      URL u = new URL(url);
+      if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+      if (u.getUserInfo() != null) return false;
+      int port = u.getPort();
+      if (port != -1 && port != 443) return false;
+      String host = u.getHost();
+      if (host == null || host.isEmpty()) return false;
+      host = host.toLowerCase(Locale.ROOT);
+      return host.equals("github.com")
+          || host.equals("api.github.com")
+          || host.equals("objects.githubusercontent.com")
+          || host.equals("release-assets.githubusercontent.com")
+          || host.endsWith(".githubusercontent.com");
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   /** Downloads a URL into memory (redirects followed, timeout, size cap). Never throws. */
   public static byte[] downloadBytes(String url) {
     HttpURLConnection conn = null;
     try {
       String target = url;
       for (int hop = 0; hop < 5; hop++) {
+        if (!isAllowedDownloadUrl(target)) return null;
         URL u = new URL(target);
         conn = (HttpURLConnection) u.openConnection();
         conn.setConnectTimeout(TIMEOUT_MS);

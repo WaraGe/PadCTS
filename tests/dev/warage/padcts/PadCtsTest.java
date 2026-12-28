@@ -122,6 +122,7 @@ public final class PadCtsTest {
     thirteenthRound();
     fourteenthRound();
     fifteenthRound();
+    sixteenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -1811,8 +1812,9 @@ public final class PadCtsTest {
             && mainSrc.contains("if (scroll != null && scroll.getHeight() > 0) return scroll.getScrollY();")
             && mainSrc.contains("return pendingScrollY;"));
     ok("render() keeps the restored offset across onCreate's second render before layout and drops a stale posted scrollTo",
-        mainSrc.contains("  private void render() {\n    int oldY = scrollToTopNext ? 0 : currentScrollY();\n    scrollToTopNext = false;\n    pendingScrollY = oldY;")
-            && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);")
+        mainSrc.contains("  private void render() {\n    boolean toTop = scrollToTopNext;\n    int oldY = toTop ? 0 : currentScrollY();\n    ScrollAnchor.Anchor oldAnchor = toTop ? null : liveAnchor();\n    if (oldAnchor == null && !toTop) oldAnchor = pendingAnchor;\n    pendingAnchor = oldAnchor;\n    scrollToTopNext = false;\n    pendingScrollY = oldY;")
+            && mainSrc.contains("if (target != scroll) return;")
+            && mainSrc.contains("target.scrollTo(0, y);")
             && !mainSrc.contains("pendingScrollY = 0;")
             && !mainSrc.contains("target.post(")
             && !mainSrc.contains("scroll.post(() -> scroll.scrollTo(0, oldY));"));
@@ -1821,11 +1823,12 @@ public final class PadCtsTest {
     // clamps to the laid-out height (0px), so the page jumped to the top. Apply the offset in an
     // OnLayoutChangeListener right after the rebuilt ScrollView has been laid out, once.
     ok("restored scroll offset is applied after the rebuilt ScrollView is laid out, not in a pre-layout post()",
-        mainSrc.contains("if (oldY > 0) {")
+        mainSrc.contains("if (anchor != null || oldY > 0) {")
             && mainSrc.contains("target.addOnLayoutChangeListener(")
             && mainSrc.contains("new View.OnLayoutChangeListener()")
             && mainSrc.contains("target.removeOnLayoutChangeListener(this);")
-            && mainSrc.contains("if (target == scroll) target.scrollTo(0, oldY);"));
+            && mainSrc.contains("ScrollAnchor.restore(")
+            && mainSrc.contains("target.scrollTo(0, y);"));
     ok("theme toggle is the recreate path this offset restore covers",
         mainSrc.contains("ThemePreference.setDark(this, !dark);\n              recreate();"));
     // v0.2.7: a STATUS tap callout, the trigger result headline and the ICON notice/error are
@@ -2029,15 +2032,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.6/46 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.7/47 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.6\"")
-            && manifest.contains("android:versionCode=\"46\""));
+            && manifest.contains("android:versionName=\"1.2.7\"")
+            && manifest.contains("android:versionCode=\"47\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2371,8 +2374,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.6", manifest.contains("android:versionName=\"1.2.6\""));
-    ok("manifest versionCode 46", manifest.contains("android:versionCode=\"46\""));
+    ok("manifest versionName 1.2.7", manifest.contains("android:versionName=\"1.2.7\""));
+    ok("manifest versionCode 47", manifest.contains("android:versionCode=\"47\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2814,7 +2817,7 @@ public final class PadCtsTest {
         viewsSrc.contains("static TextView hero(")
             && viewsSrc.contains("static Button ctaButton(")
             && viewsSrc.contains("static LinearLayout sectionAccordion(")
-            && viewsSrc.contains("helpBtn.setText(\"?\");")
+            && viewsSrc.contains("helpBtn.setText(helpOpen ? \"×\" : \"?\");")
             && viewsSrc.contains("static LinearLayout calloutAction("));
     ok("v1.2.6: no English overline header remains in MainActivity (STATUS/DIAGNOSIS/TRIGGERS/SETUP/GUIDE gone)",
         !main.contains("\"STATUS\",") && !main.contains("\"DIAGNOSIS\",")
@@ -3003,9 +3006,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.6",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.7",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.6\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.7\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4582,9 +4585,9 @@ public final class PadCtsTest {
 
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.6 / versionCode 46",
-        manifest.contains("android:versionName=\"1.2.6\"")
-            && manifest.contains("android:versionCode=\"46\""));
+    ok("manifest is v1.2.7 / versionCode 47",
+        manifest.contains("android:versionName=\"1.2.7\"")
+            && manifest.contains("android:versionCode=\"47\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6009,17 +6012,17 @@ public final class PadCtsTest {
     eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
-    ok("v1.2.6: manifest versionName 1.2.6 / versionCode 46 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.6\"")
-            && manifest.contains("android:versionCode=\"46\"")
+    ok("v1.2.7: manifest versionName 1.2.7 / versionCode 47 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.7\"")
+            && manifest.contains("android:versionCode=\"47\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    ok("v1.2.6: AppUpdater UA is PadCTS/1.2.6 and compares 1.2.6 newer than 1.2.5",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.6")
-            && AppUpdater.isNewer("1.2.5", "1.2.6")
-            && !AppUpdater.isNewer("1.2.6", "1.2.5")
-            && !AppUpdater.isNewer("1.2.6", "1.2.6"));
+    ok("v1.2.7: AppUpdater UA is PadCTS/1.2.7 and compares 1.2.7 newer than 1.2.6",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.7")
+            && AppUpdater.isNewer("1.2.6", "1.2.7")
+            && !AppUpdater.isNewer("1.2.7", "1.2.6")
+            && !AppUpdater.isNewer("1.2.7", "1.2.7"));
   }
 
   // ---------------------------------------------------------------- 22. 15th round (v1.2.6)
@@ -6061,9 +6064,9 @@ public final class PadCtsTest {
         UiTokens.crystalCapsuleAlpha(false, 0) + "," + UiTokens.crystalCapsuleAlpha(false, 100));
     eq("v1.2.6: outer capsule dark glass 0 % = 0.14 (36), 100 % = 0.08 (20)", "36,20",
         UiTokens.crystalCapsuleAlpha(true, 0) + "," + UiTokens.crystalCapsuleAlpha(true, 100));
-    eq("v1.2.6: selection pill light ink 0 % = 0.14 (36), 100 % = 0.09 (23)", "36,23",
+    eq("v1.2.7: selection pill light ink 0 % = 0.14 (36), 100 % = 0.10 (26)", "36,26",
         UiTokens.crystalPillAlpha(false, 0) + "," + UiTokens.crystalPillAlpha(false, 100));
-    eq("v1.2.6: selection pill dark white 0 % = 0.26 (66), 100 % = 0.18 (46)", "66,46",
+    eq("v1.2.7: selection pill dark white 0 % = 0.26 (66), 100 % = 0.20 (51)", "66,51",
         UiTokens.crystalPillAlpha(true, 0) + "," + UiTokens.crystalPillAlpha(true, 100));
     boolean rangesOk = true, monotonic = true;
     for (int p = 0; p <= 100; p++) {
@@ -6071,7 +6074,7 @@ public final class PadCtsTest {
       int cd = UiTokens.crystalCapsuleAlpha(true, p);
       int pl = UiTokens.crystalPillAlpha(false, p);
       int pd = UiTokens.crystalPillAlpha(true, p);
-      if (cl < 56 || cl > 89 || cd < 20 || cd > 36 || pl < 23 || pl > 36 || pd < 46 || pd > 66) rangesOk = false;
+      if (cl < 56 || cl > 89 || cd < 20 || cd > 36 || pl < 26 || pl > 36 || pd < 51 || pd > 66) rangesOk = false;
       if (p > 0) {
         int pp = p - 1;
         if (UiTokens.crystalCapsuleAlpha(false, pp) < cl || UiTokens.crystalCapsuleAlpha(true, pp) < cd
@@ -6082,7 +6085,7 @@ public final class PadCtsTest {
     ok("v1.2.6: crystal alpha never increases as the transparency slider rises (monotonic)", monotonic);
     ok("v1.2.6: clamping keeps out-of-range percents inside the ranges",
         UiTokens.crystalCapsuleAlpha(false, -50) == 89 && UiTokens.crystalCapsuleAlpha(false, 999) == 56
-            && UiTokens.crystalPillAlpha(true, -1) == 66 && UiTokens.crystalPillAlpha(true, 500) == 46);
+            && UiTokens.crystalPillAlpha(true, -1) == 66 && UiTokens.crystalPillAlpha(true, 500) == 51);
     ok("v1.2.6: selection pill is never an opaque inverted pill (max alpha 0.26 / 0.14)",
         UiTokens.crystalPillAlpha(true, 0) <= 66 && UiTokens.crystalPillAlpha(false, 0) <= 36);
     ok("v1.2.6: crystal tint RGB — capsule white, pill light ink / dark white",
@@ -6155,7 +6158,8 @@ public final class PadCtsTest {
             && viewsSrc.contains("UiTokens.CTA_HEIGHT_DP") && viewsSrc.contains("UiTokens.CTA_RADIUS_DP")
             && viewsSrc.contains("Math.max(1, dp(c, 1))") && viewsSrc.contains("static void rowDivider(")
             && viewsSrc.contains("static LinearLayout sectionAccordion(")
-            && viewsSrc.contains("helpBtn.setText(\"?\")") && viewsSrc.contains("helpView.setVisibility("));
+            && viewsSrc.contains("helpBtn.setText(helpOpen ? \"×\" : \"?\")")
+            && viewsSrc.contains("helpView.setVisibility("));
     ok("v1.2.6: hero headline is bold with tight tracking, max 2 lines, live region; summary max 2 lines",
         viewsSrc.contains("Typeface.create(\"sans-serif\", Typeface.BOLD)")
             && viewsSrc.contains("setLetterSpacing(UiTokens.HERO_LETTER_SPACING)")
@@ -6165,8 +6169,9 @@ public final class PadCtsTest {
         viewsSrc.contains("line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)")
             && viewsSrc.contains("helpBtn.setMinWidth(dp(c, TOUCH_MIN_DP))")
             && viewsSrc.contains("helpBtn.setMinHeight(dp(c, TOUCH_MIN_DP))")
-            && viewsSrc.contains("helpBtn.setContentDescription(Lang.f(\"a11y_help_show\", title))")
+            && viewsSrc.contains("helpBtn.setContentDescription(")
             && viewsSrc.contains("helpBtn.setTooltipText(")
+            && viewsSrc.contains("Lang.f(helpOpen ? \"a11y_help_hide\" : \"a11y_help_show\", title)")
             && viewsSrc.contains("Lang.f(show ? \"a11y_help_hide\" : \"a11y_help_show\", title)"));
     ok("v1.2.6: HOME sections are divider-row accordions (status/diag/triggers/bg/setup) with persisted state",
         mainSrc.contains("\"home.status\", Lang.t(\"status_details_row\"), Lang.t(\"status_summary\")")
@@ -6355,8 +6360,8 @@ public final class PadCtsTest {
         titleOver <= titleBudget);
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
-    ok("v1.2.6: manifest 1.2.6 / 46 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.6\"") && manifest.contains("android:versionCode=\"46\"")
+    ok("v1.2.7: manifest 1.2.7 / 47 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.7\"") && manifest.contains("android:versionCode=\"47\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6389,6 +6394,262 @@ public final class PadCtsTest {
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
     }
     eq("v1.2.6: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
+  }
+
+  private static void sixteenthRound() throws Exception {
+    System.out.println("[23] v1.2.7: state preservation, large-font hero, tab haptics, skills-5 audit");
+    Lang.setLanguage("ko");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String tabBarSrc = read("src/dev/warage/padcts/LiquidGlassTabBar.java");
+    String motionSrc = read("src/dev/warage/padcts/TabBarMotion.java");
+    String tokensSrc = read("src/dev/warage/padcts/UiTokens.java");
+    String diagSrc = read("src/dev/warage/padcts/Diagnostics.java");
+    String guideSrc = read("src/dev/warage/padcts/GuideLinks.java");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String heroFitSrc = read("src/dev/warage/padcts/HeroFit.java");
+    String anchorSrc = read("src/dev/warage/padcts/ScrollAnchor.java");
+    String manifest = read("AndroidManifest.xml");
+
+    // ---- 23a. HeroFit: 28 sp floor, 34 sp × 1.3 ceiling, SP conversion ----
+    ok("v1.2.7: HeroFit is pure Java with 28 sp floor and 1.3× (44.2 sp) ceiling",
+        !heroFitSrc.contains("import android.") && HeroFit.MIN_SP == 28f
+            && HeroFit.MAX_GROWTH == 1.3f
+            && Math.abs(HeroFit.MAX_EFFECTIVE_SP - 44.2f) < 0.001f);
+    ok("v1.2.7: hero base size stays 34 sp, 1.0× scale renders 34 sp max and 28 sp floor",
+        Math.abs(HeroFit.maxEffectiveSp(1.0f) - 34f) < 0.001f
+            && Math.abs(HeroFit.minEffectiveSp(1.0f) - 28f) < 0.001f);
+    ok("v1.2.7: 1.15× renders 39.1 sp, 1.3× hits the 44.2 sp cap, 2.0× stays capped at 44.2 sp",
+        Math.abs(HeroFit.maxEffectiveSp(1.15f) - 39.1f) < 0.01f
+            && Math.abs(HeroFit.maxEffectiveSp(1.3f) - 44.2f) < 0.01f
+            && Math.abs(HeroFit.maxEffectiveSp(2.0f) - 44.2f) < 0.001f
+            && Math.abs(HeroFit.minEffectiveSp(2.0f) - 28f) < 0.001f);
+    ok("v1.2.7: a smaller system font (0.8×) shrinks the hero to 27.2 sp and never below its own base",
+        Math.abs(HeroFit.maxEffectiveSp(0.8f) - 27.2f) < 0.01f
+            && Math.abs(HeroFit.minEffectiveSp(0.8f) - 27.2f) < 0.01f
+            && Math.abs(HeroFit.maxEffectiveSp(0.7f) - 23.8f) < 0.01f
+            && Math.abs(HeroFit.minEffectiveSp(0.7f) - 23.8f) < 0.01f);
+    boolean heroMonotonic = true, heroFloorOk = true, heroCapped = true;
+    float prevMax = -1f;
+    for (int i = 50; i <= 300; i++) {
+      float fs = i / 100f;
+      float mx = HeroFit.maxEffectiveSp(fs);
+      float mn = HeroFit.minEffectiveSp(fs);
+      if (mx < prevMax - 1e-4f || mn > mx + 1e-4f) heroMonotonic = false;
+      if (mx > HeroFit.MAX_EFFECTIVE_SP + 1e-4f) heroCapped = false;
+      if (fs >= 1.0f && mn < 28f - 1e-4f) heroFloorOk = false;
+      prevMax = mx;
+    }
+    ok("v1.2.7: rendered hero size is monotonic in font scale, floor ≥ 28 sp for scales ≥ 1.0× and never above 44.2 sp",
+        heroMonotonic && heroFloorOk && heroCapped);
+    ok("v1.2.7: fontScale is defensive (NaN/≤0 → 1×, clamped to 0.5–3.0×)",
+        HeroFit.fontScale(Float.NaN) == 1f && HeroFit.fontScale(0f) == 1f
+            && HeroFit.fontScale(-2f) == 1f && HeroFit.fontScale(99f) == 3f
+            && HeroFit.fontScale(0.1f) == 0.5f);
+    ok("v1.2.7: SP values passed to TextView undo the font scale — 1×: 28–34 sp, 2×: 14–22 sp",
+        HeroFit.minTextSizeSp(1.0f) == 28 && HeroFit.maxTextSizeSp(1.0f) == 34
+            && HeroFit.minTextSizeSp(2.0f) == 14 && HeroFit.maxTextSizeSp(2.0f) == 22
+            && HeroFit.minTextSizeSp(1.5f) == 19 && HeroFit.maxTextSizeSp(1.5f) == 29);
+    boolean spRangeOk = true;
+    for (int i = 50; i <= 300; i++) {
+      float fs = i / 100f;
+      if (HeroFit.minTextSizeSp(fs) < 1 || HeroFit.maxTextSizeSp(fs) < HeroFit.minTextSizeSp(fs)) spRangeOk = false;
+      if (Math.abs(HeroFit.spValue(HeroFit.maxEffectiveSp(fs), fs) * HeroFit.fontScale(fs)
+              - HeroFit.maxEffectiveSp(fs)) > 1e-3f) spRangeOk = false;
+    }
+    ok("v1.2.7: every font scale yields a valid auto-size range (min ≥ 1, max ≥ min, exact SP conversion)", spRangeOk);
+    ok("v1.2.7: Views.hero uses TextView auto-size with HeroFit bounds while keeping 34 sp base, 2 lines and live region",
+        viewsSrc.contains("heroMinSp = HeroFit.minTextSizeSp(fontScale)")
+            && viewsSrc.contains("heroMaxSp = HeroFit.maxTextSizeSp(fontScale)")
+            && viewsSrc.contains("setAutoSizeTextTypeUniformWithConfiguration(")
+            && viewsSrc.contains("TypedValue.COMPLEX_UNIT_SP, UiTokens.HERO_SP")
+            && viewsSrc.contains("h.setMaxLines(2)")
+            && viewsSrc.contains("setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE)"));
+    double fitBudget = 2.0 * (360 - 2 * UiTokens.PAGE_SIDE_DP - 48.0);
+    int heroMinOver = 0;
+    String heroMinWorst = "";
+    for (String code : codes) {
+      String[] headlines = {
+        Lang.t(code, "hero_ready"),
+        Lang.t(code, "hero_need_root"),
+        Lang.t(code, "hero_need_count").replace("{1}", "12"),
+        Lang.t(code, "hero_checking")
+      };
+      for (String h : headlines) {
+        double w = estWidthDp(h, HeroFit.MIN_SP);
+        if (w > heroMinOver) { heroMinOver = (int) Math.ceil(w); heroMinWorst = code + ":" + h; }
+      }
+    }
+    ok("v1.2.7: at the 28 sp floor every 6-language hero headline fits in 2 lines at 360 dp (max "
+            + heroMinWorst + " " + heroMinOver + "dp ≤ " + Math.round(fitBudget) + "dp)",
+        heroMinOver <= fitBudget);
+
+    // ---- 23b. state: help state persisted, scroll anchor, Bundle round trip ----
+    ok("v1.2.7: sectionAccordion persists the ? help state under help.<key> and restores × + visible help",
+        viewsSrc.contains("final String helpPref = \"help.\" + key;")
+            && viewsSrc.contains("prefs.getBoolean(helpPref, false)")
+            && viewsSrc.contains("prefs.edit().putBoolean(helpPref, show).apply();")
+            && viewsSrc.contains("helpView.setVisibility(helpOpen ? View.VISIBLE : View.GONE)")
+            && viewsSrc.contains("helpBtn.setText(helpOpen ? \"×\" : \"?\")"));
+    ok("v1.2.7: TalkBack traversal order is explicit — header title/expand → ? help → help text → expanded panel",
+        viewsSrc.contains("tap.setId(View.generateViewId());")
+            && viewsSrc.contains("helpBtn.setId(View.generateViewId());")
+            && viewsSrc.contains("helpBtn.setAccessibilityTraversalAfter(lastHeaderId);")
+            && viewsSrc.contains("helpView.setAccessibilityTraversalAfter(helpBtn.getId());")
+            && viewsSrc.contains("panel.setAccessibilityTraversalAfter(lastHeaderId);")
+            && viewsSrc.contains("panel.setAccessibilityPaneTitle(title);"));
+    ok("v1.2.7: decorative views are hidden from TalkBack (page divider, both row spinners, busy spinner, top-bar logo, chevron)",
+        viewsSrc.contains("static void divider(LinearLayout parent) {\n    Context c = parent.getContext();\n    View line = new View(c);\n    line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);")
+            && countOf(viewsSrc, "pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)") == 2
+            && mainSrc.contains("logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);")
+            && countOf(mainSrc, "pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO)") == 1
+            && viewsSrc.contains("chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);"));
+    ok("v1.2.7: ScrollAnchor is pure Java and captures the first visible child + offset",
+        !anchorSrc.contains("import android.") && ScrollAnchor.capture(null, null, 0) == null
+            && ScrollAnchor.capture(new int[0], new int[0], 0) == null);
+    int[] tops = {0, 300, 900, 1500};
+    int[] bottoms = {300, 900, 1500, 2000};
+    eq("v1.2.7 anchor: scrollY 650 → child 1, offset 350", new ScrollAnchor.Anchor(1, 350),
+        ScrollAnchor.capture(tops, bottoms, 650));
+    eq("v1.2.7 anchor: top of page → child 0, offset 0", new ScrollAnchor.Anchor(0, 0),
+        ScrollAnchor.capture(tops, bottoms, 0));
+    eq("v1.2.7 anchor: negative scroll clamps to top", new ScrollAnchor.Anchor(0, 0),
+        ScrollAnchor.capture(tops, bottoms, -40));
+    eq("v1.2.7 anchor: past the last child anchors to the last child", new ScrollAnchor.Anchor(3, 3500),
+        ScrollAnchor.capture(tops, bottoms, 5000));
+    eq("v1.2.7 anchor: exact child top → that child with offset 0", new ScrollAnchor.Anchor(2, 0),
+        ScrollAnchor.capture(tops, bottoms, 900));
+    eq("v1.2.7 anchor restore: childTop 320 + offset 350 = 670", 670,
+        ScrollAnchor.restore(new ScrollAnchor.Anchor(1, 350), 320, 2000, 800));
+    eq("v1.2.7 anchor restore: clamped to the new scrollable range", 200,
+        ScrollAnchor.restore(new ScrollAnchor.Anchor(1, 350), 320, 1000, 800));
+    eq("v1.2.7 anchor restore: null anchor → 0", 0,
+        ScrollAnchor.restore(null, 400, 2000, 800));
+    eq("v1.2.7 anchor restore: content shorter than viewport clamps to 0", 0,
+        ScrollAnchor.restore(new ScrollAnchor.Anchor(0, 0), 0, 500, 800));
+    ok("v1.2.7: MainActivity saves anchorIndex/anchorOffset and restores the section anchor after layout",
+        mainSrc.contains("out.putInt(\"anchorIndex\", anchorNow.index);")
+            && mainSrc.contains("out.putInt(\"anchorOffset\", anchorNow.offset);")
+            && mainSrc.contains("state.containsKey(\"anchorIndex\")")
+            && mainSrc.contains("ScrollAnchor.capture(tops, bottoms, scroll.getScrollY())")
+            && mainSrc.contains("ScrollAnchor.restore(")
+            && mainSrc.contains("target.scrollTo(0, y);")
+            && mainSrc.contains("pendingScrollY = oldY;"));
+
+    // ---- 23c. crystal tab bar maintained + boundary haptic + alpha floor ----
+    ok("v1.2.7: drag boundary helper reports the crossed tab boundary only when an integer boundary is crossed",
+        TabBarMotion.crossedBoundary(0.2f, 0.99f) == -1
+            && TabBarMotion.crossedBoundary(0.99f, 1.01f) == 1
+            && TabBarMotion.crossedBoundary(1.2f, 0.8f) == 1
+            && TabBarMotion.crossedBoundary(0.2f, 2.1f) == 2
+            && TabBarMotion.crossedBoundary(1.0f, 1.0f) == -1
+            && TabBarMotion.crossedBoundary(Float.NaN, 1f) == -1
+            && TabBarMotion.crossedBoundary(-0.5f, 0.5f) == -1);
+    ok("v1.2.7: LiquidGlassTabBar ticks CLOCK_TICK on a boundary crossing (throttled) while keeping v1.2.6 crystal keep-set",
+        tabBarSrc.contains("int crossed = TabBarMotion.crossedBoundary(pos, next);")
+            && countOf(tabBarSrc, "performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)") == 2
+            && tabBarSrc.contains("TabBarMotion.BOUNDARY_HAPTIC_MIN_MS")
+            && tabBarSrc.contains("lastBoundaryTickMs = -1L;")
+            && TabBarMotion.BOUNDARY_HAPTIC_MIN_MS > 0L && TabBarMotion.BOUNDARY_HAPTIC_MIN_MS <= 120L
+            && motionSrc.contains("public static int crossedBoundary(float prevPos, float nextPos)")
+            && tabBarSrc.contains("TabBarMotion.GRAB_SCALE")
+            && tabBarSrc.contains("TabBarMotion.springStep(")
+            && tabBarSrc.contains("TabBarMotion.positionAt("));
+    ok("v1.2.7: crystal pill alpha floor raised a touch inside the design range (light 26 ≥ 0.10, dark 51 ≥ 0.20)",
+        UiTokens.PILL_LIGHT_ALPHA_MIN == 26 && UiTokens.PILL_LIGHT_ALPHA_MAX == 36
+            && UiTokens.PILL_DARK_ALPHA_MIN == 51 && UiTokens.PILL_DARK_ALPHA_MAX == 66
+            && UiTokens.PILL_LIGHT_ALPHA_MIN >= 23 && UiTokens.PILL_LIGHT_ALPHA_MAX <= 36
+            && UiTokens.PILL_DARK_ALPHA_MIN >= 46 && UiTokens.PILL_DARK_ALPHA_MAX <= 66
+            && UiTokens.crystalPillAlpha(false, 100) == 26 && UiTokens.crystalPillAlpha(true, 100) == 51);
+    ok("v1.2.7: capsule and pill remain translucent crystal glass (no opaque pill constants, alpha still bounded 0–100 %)",
+        tokensSrc.contains("public static int crystalCapsuleAlpha(boolean dark, int percent)")
+            && tokensSrc.contains("public static int crystalPillAlpha(boolean dark, int percent)")
+            && !tokensSrc.contains("0xF2E7EBF0") && !tokensSrc.contains("0xE614202C")
+            && UiTokens.crystalCapsuleAlpha(false, 0) == 89 && UiTokens.crystalCapsuleAlpha(true, 0) == 36
+            && contrast(UiTokens.selectedTabInk(false),
+                UiTokens.compositeOver((UiTokens.crystalPillAlpha(false, 100) << 24) | 0x000000, 0xFFFFFFFF)) >= 4.5
+            && contrast(UiTokens.selectedTabInk(true),
+                UiTokens.compositeOver((UiTokens.crystalPillAlpha(true, 100) << 24) | 0xFFFFFF, 0xFF000000)) >= 4.5);
+
+    // ---- 23d. skills-5 audit: Diagnostics FORMAT rule, https-only guide links, GitHub-only downloads ----
+    ok("v1.2.7 audit: Diagnostics uses Character.FORMAT as the single invisible-character rule",
+        diagSrc.contains("Character.getType(c) == Character.FORMAT")
+            && Diagnostics.isUnsafe('\u2060') && Diagnostics.isUnsafe('\u061C')
+            && Diagnostics.isUnsafe('\u180E') && Diagnostics.isUnsafe('\uFEFF')
+            && Diagnostics.isUnsafe('\u202E') && Diagnostics.isUnsafe('\u200B')
+            && !Diagnostics.isUnsafe('a') && !Diagnostics.isUnsafe('가'));
+    eq("v1.2.7 audit: Diagnostics.clean strips word joiner / Arabic letter mark / Mongolian vowel separator",
+        "AB", Diagnostics.clean("A\u2060\u061C\u180EB"));
+    eq("v1.2.7 audit: Unicode line/paragraph separators collapse to a space",
+        "a b c", Diagnostics.clean("a\u2028b\u2029c"));
+    eq("v1.2.7 audit: Diagnostics.clip with max ≤ 0 is empty", "", Diagnostics.clip("abcdef", 0));
+    eq("v1.2.7 audit: Diagnostics.clip with negative max is empty", "", Diagnostics.clip("abcdef", -3));
+    ok("v1.2.7 audit: GuideLinks accepts only https URLs without whitespace/control/format characters",
+        guideSrc.contains("!url.startsWith(\"https://\")")
+            && !GuideLinks.isWebUrl("http://example.com")
+            && !GuideLinks.isWebUrl("https://example.com/\u200B")
+            && !GuideLinks.isWebUrl("https://example.com/\tx")
+            && !GuideLinks.isWebUrl("https://example.com/\u2028x")
+            && GuideLinks.isWebUrl("https://github.com/WaraGe/PadCTS")
+            && GuideLinks.isWebUrl(GuideLinks.GOOGLE_APP));
+    int badGuide = 0;
+    for (GuideLinks.Link l : GuideLinks.quickLinks()) if (!GuideLinks.isWebUrl(l.url)) badGuide++;
+    eq("v1.2.7 audit: all 10 guide quick links still pass the stricter https check", 0, badGuide);
+    ok("v1.2.7 audit: AppUpdater downloads allow only https GitHub release hosts (redirects included)",
+        updaterSrc.contains("public static boolean isAllowedDownloadUrl(String url)")
+            && updaterSrc.contains("if (!isAllowedDownloadUrl(target)) return null;")
+            && !AppUpdater.isAllowedDownloadUrl("http://github.com/WaraGe/PadCTS/x.apk")
+            && !AppUpdater.isAllowedDownloadUrl("https://evil.example/PadCTS-1.2.7.apk")
+            && !AppUpdater.isAllowedDownloadUrl("https://github.com.evil.example/x.apk")
+            && !AppUpdater.isAllowedDownloadUrl("https://user@github.com/x.apk")
+            && !AppUpdater.isAllowedDownloadUrl("https://github.com:8443/x.apk")
+            && !AppUpdater.isAllowedDownloadUrl("file:///etc/passwd")
+            && !AppUpdater.isAllowedDownloadUrl(null)
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.2.7/PadCTS-1.2.7.apk")
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://release-assets.githubusercontent.com/github-production-release-asset/1/2")
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://objects.githubusercontent.com/github-production-release-asset/1/2"));
+
+    // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
+    ok("v1.2.7: manifest 1.2.7 / 47 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.7\"") && manifest.contains("android:versionCode=\"47\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
+    eq("v1.2.7: AppUpdater User-Agent is PadCTS/1.2.7", "PadCTS/1.2.7", AppUpdater.USER_AGENT);
+    ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
+            && fileContains("docs/releases/v1.2.6.md", "PadCTS v1.2.6"));
+    ok("v1.2.7: docs/releases/v1.2.7.md records the APK, versionCode 47, tests, ColorOS trend and v1.2.8 candidates",
+        fileSize("docs/releases/v1.2.7.md") > 1200
+            && fileContains("docs/releases/v1.2.7.md", "PadCTS v1.2.7")
+            && fileContains("docs/releases/v1.2.7.md", "PadCTS-1.2.7.apk")
+            && fileContains("docs/releases/v1.2.7.md", "versionCode `47`")
+            && fileContains("docs/releases/v1.2.7.md", "OPD2515_17.0.2.300")
+            && fileContains("docs/releases/v1.2.7.md", "v1.2.8"));
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int staleReadme = 0, badUnits = 0;
+    for (String r : readmes) {
+      String text = read(r);
+      if (!text.contains("1.2.7")) staleReadme++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
+    }
+    eq("v1.2.7: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.7", 0, staleReadme);
+    eq("v1.2.7: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    int mibDocs = 0;
+    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.7.md"};
+    for (String f : docFiles) {
+      String text = read(f);
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
+    }
+    eq("v1.2.7: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
   }
 
   private static boolean springConverges(float from, float velocity, float target, float maxMs) {

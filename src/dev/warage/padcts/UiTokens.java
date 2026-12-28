@@ -22,7 +22,9 @@ package dev.warage.padcts;
  * and the sliding selection pill are translucent glass (no opaque inverted pill):
  * <ul>
  *   <li>outer capsule: light white 0.22–0.35, dark white 0.08–0.14</li>
- *   <li>selection pill: light ink 0.09–0.14, dark white 0.18–0.26</li>
+ *   <li>selection pill: light ink 0.10–0.14, dark white 0.20–0.26 (v1.2.7 raised the floor a
+ *       touch for stronger contrast on the device while staying inside the 0.09–0.14 / 0.18–0.26
+ *       design range)</li>
  *   <li>selected tab ink: light {@code #111111}, dark {@code #FFFFFF}</li>
  * </ul>
  * Pure Java so the desktop JVM tests cover the alpha ranges, contrast and tokens.
@@ -130,11 +132,11 @@ public final class UiTokens {
   /** Dark outer capsule white glass alpha: 0.08–0.14. */
   public static final int CAPSULE_DARK_ALPHA_MIN = 20;
   public static final int CAPSULE_DARK_ALPHA_MAX = 36;
-  /** Light selection pill ink glass alpha: 0.09–0.14. */
-  public static final int PILL_LIGHT_ALPHA_MIN = 23;
+  /** Light selection pill ink glass alpha: 0.10–0.14 (v1.2.7 floor 23 → 26, still ≤ 0.14). */
+  public static final int PILL_LIGHT_ALPHA_MIN = 26;
   public static final int PILL_LIGHT_ALPHA_MAX = 36;
-  /** Dark selection pill white glass alpha: 0.18–0.26. */
-  public static final int PILL_DARK_ALPHA_MIN = 46;
+  /** Dark selection pill white glass alpha: 0.20–0.26 (v1.2.7 floor 46 → 51, still ≤ 0.26). */
+  public static final int PILL_DARK_ALPHA_MIN = 51;
   public static final int PILL_DARK_ALPHA_MAX = 66;
   /** Selected tab icon/label ink: light #111111 / dark #FFFFFF. */
   public static final int SELECTED_INK_LIGHT = 0xFF111111;
@@ -158,7 +160,7 @@ public final class UiTokens {
 
   /**
    * Selection pill translucent glass alpha (0..255): never an opaque inverted pill.
-   * Light = ink 0.09–0.14, dark = white 0.18–0.26.
+   * Light = ink 0.10–0.14, dark = white 0.20–0.26 (design range 0.09–0.14 / 0.18–0.26).
    */
   public static int crystalPillAlpha(boolean dark, int percent) {
     int p = GlassOpacity.clamp(percent);

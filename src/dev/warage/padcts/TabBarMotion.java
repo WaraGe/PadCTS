@@ -49,6 +49,8 @@ public final class TabBarMotion {
   public static final float SPRING_MASS = 0.8f;
   /** A release fling faster than this (tab slots per ms) snaps to the next tab in that direction. */
   public static final float FLING_SLOTS_PER_MS = 0.0012f;
+  /** v1.2.7: minimum gap between drag boundary tick haptics (ms) so fast drags stay light. */
+  public static final long BOUNDARY_HAPTIC_MIN_MS = 45L;
 
   /** Concentric corner formula: inner radius = outer radius − padding, clamped at 0. */
   public static int innerRadius(int outerRadius, int padding) {
@@ -114,6 +116,19 @@ public final class TabBarMotion {
     }
     int target = Math.round(biased);
     return Math.max(0, Math.min(count - 1, target));
+  }
+
+  /**
+   * v1.2.7: the tab boundary crossed when the dragged pill moves from {@code prevPos} to
+   * {@code nextPos} (a continuous 0 … count−1 slot position). Returns the boundary index k
+   * (between slot k−1 and k, 1 … count−1), or −1 when no integer boundary was crossed.
+   */
+  public static int crossedBoundary(float prevPos, float nextPos) {
+    if (Float.isNaN(prevPos) || Float.isNaN(nextPos) || prevPos == nextPos) return -1;
+    int a = (int) Math.floor(prevPos);
+    int b = (int) Math.floor(nextPos);
+    int boundary = Math.max(a, b);
+    return boundary >= 1 ? boundary : -1;
   }
 
   /** Scale applied the moment the pill is grabbed (1.07, inside the 1.06–1.08 lens range). */

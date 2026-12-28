@@ -14,6 +14,11 @@ package dev.warage.padcts;
  * diagnostic string now goes through {@link #clean(String)}, which removes escape sequences in
  * a fixed-point loop (so nested or malformed escapes cannot slip through) and discards all
  * remaining control, format, bidi and zero-width characters before collapsing whitespace.
+ *
+ * <p>v1.2.7 audit: the unsafe-character list now uses {@link Character#FORMAT} as its single
+ * rule for invisible format characters (bidi overrides/isolates, zero-width space/joiners, word
+ * joiner, soft hyphen, BOM, Mongolian vowel separator…) instead of enumerating a subset, and
+ * Unicode line/paragraph separators (U+2028/U+2029) are collapsed to a space like newlines.
  */
 public final class Diagnostics {
   /** Default maximum length of a diagnostic line. */
@@ -25,12 +30,10 @@ public final class Diagnostics {
   public static boolean isUnsafe(char c) {
     if (c < 0x20 || c == 0x7f) return true; // C0 controls incl. ESC, \r, \n, \t, NUL
     if (c >= 0x80 && c <= 0x9f) return true; // C1 controls
-    // Bidirectional overrides/isolates and zero-width format characters (Trojan Source style).
-    if (c >= 0x202A && c <= 0x202E) return true;
-    if (c >= 0x2066 && c <= 0x2069) return true;
-    if (c == 0x200B || c == 0x200C || c == 0x200D || c == 0x200E || c == 0x200F) return true;
-    if (c == 0xFEFF || c == 0x00AD) return true;
-    return false;
+    // Every Unicode FORMAT character (Cf): bidi overrides/isolates, zero-width space/joiners,
+    // word joiner, soft hyphen, BOM, Mongolian vowel separator, etc. — one rule instead of a
+    // partial list (Trojan Source style masking).
+    return Character.getType(c) == Character.FORMAT;
   }
 
   /**
@@ -52,7 +55,14 @@ public final class Diagnostics {
     boolean pendingSpace = false;
     for (int i = 0; i < s.length(); i++) {
       char c = s.charAt(i);
-      if (c == '\n' || c == '\r' || c == '\t' || c == ' ' || c == 0x00A0 || c == 0x3000) {
+      if (c == '\n'
+          || c == '\r'
+          || c == '\t'
+          || c == ' '
+          || c == 0x00A0
+          || c == 0x3000
+          || c == 0x2028
+          || c == 0x2029) {
         if (out.length() > 0) pendingSpace = true;
         continue;
       }
@@ -82,7 +92,8 @@ public final class Diagnostics {
   /** Cleans then clips to {@code max} characters (appending an ellipsis when cut). */
   public static String clip(String raw, int max) {
     String s = clean(raw);
-    if (max <= 0 || s.length() <= max) return s;
+    if (max <= 0) return "";
+    if (s.length() <= max) return s;
     if (max == 1) return "…";
     int end = max - 1;
     // Never split a surrogate pair at the cut point (drop the high half instead).
