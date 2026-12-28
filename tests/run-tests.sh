@@ -32,6 +32,9 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/NarrowLayout.java \
   src/dev/warage/padcts/GlassOpacity.java \
   src/dev/warage/padcts/GlassSliderTrack.java \
+  src/dev/warage/padcts/TabBarMotion.java \
+  src/dev/warage/padcts/PathDiagnosis.java \
+  src/dev/warage/padcts/Diagnostics.java \
   src/dev/warage/padcts/UpdatePopup.java \
   src/dev/warage/padcts/BackgroundSettings.java \
   src/dev/warage/padcts/Lang.java \

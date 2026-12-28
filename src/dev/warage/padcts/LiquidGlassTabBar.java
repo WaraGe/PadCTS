@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.warage.padcts;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Native Liquid Glass floating bottom tab bar (v1.2.5), pure Android Java.
+ *
+ * <p>Core ideas from {@code Kashifstar151/rn-liquid-glass-bottom-tabs}, re-implemented on plain
+ * {@code View}s with no external dependency and no new permission. v1.2.5 steering (iPhone
+ * UIGlassEffect feedback):
+ * <ul>
+ *   <li>a <b>clear translucent capsule glass</b> ({@link LiquidGlassDrawable}) — no backdrop blur
+ *       (the old 12 dp RenderEffect was removed, so content behind the bar stays sharp) + pure
+ *       white/black flat tint + 1 dp hairline + a white <b>specular rim highlight</b> and top
+ *       <b>lens highlight</b>, 28 dp outer radius;</li>
+ *   <li>a <b>crisp inverted selection pill</b> (ink pill + white label in light mode, near-white
+ *       crystal pill + ink label in dark mode) with its own specular rim/lens;</li>
+ *   <li>a <b>draggable droplet pill</b>: press a tab and drag horizontally — the 24 dp inner pill
+ *       (concentric 28 − 4) follows the finger across tabs;</li>
+ *   <li><b>magnify on grab</b>: the pill and the tab under it scale to 1.07 (1.06–1.08 lens
+ *       range) the moment it is grabbed, with haptic feedback, and tabs flex as the pill passes
+ *       over them;</li>
+ *   <li><b>spring snap</b>: releasing integrates a damped spring
+ *       ({@link TabBarMotion#springStep}) to the nearest tab with a small fling bias; tapping a
+ *       tab still selects it directly through the cell's click listener.</li>
+ * </ul>
+ */
+public final class LiquidGlassTabBar extends FrameLayout {
+
+  /** Selection changes (tap on a cell or a completed drag release). */
+  public interface Listener {
+    void onTabSelected(int index);
+  }
+
+  private final String[] tabs;
+  private final LinearLayout row;
+  private final LiquidGlassDrawable glass;
+  private final Listener listener;
+  private final float density;
+  private final int count;
+  private int currentIndex;
+
+  // Drag state.
+  private float downX;
+  private float downY;
+  private float pos;
+  private float lastX;
+  private long lastT;
+  private float velocitySlotsPerMs;
+  private boolean dragging;
+  private boolean grabbed;
+
+  // Spring snap loop.
+  private float snapPos;
+  private float snapVel;
+  private int snapTarget;
+  private long snapLastNs;
+  private boolean snapping;
+  private ValueAnimator grabAnim;
+  private float grabFrom = 1f;
+
+  private final Runnable snapFrame =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!snapping) return;
+          long now = System.nanoTime();
+          float dtMs = Math.max(0f, (now - snapLastNs) / 1_000_000f);
+          snapLastNs = now;
+          TabBarMotion.SpringStep step =
+              TabBarMotion.springStep(snapPos, snapVel, snapTarget, dtMs);
+          snapPos = step.position;
+          snapVel = step.velocity;
+          glass.setIndicatorPosition(snapPos);
+          applyRipple(snapPos);
+          if (TabBarMotion.settled(snapPos, snapVel, snapTarget)) {
+            finishSnap();
+          } else {
+            postOnAnimation(this);
+          }
+        }
+      };
+
+  public LiquidGlassTabBar(
+      Context c,
+      String[] tabs,
+      int[] icons,
+      String[] labels,
+      int startIndex,
+      int selectedIndex,
+      boolean animateIndicator,
+      Listener listener) {
+    super(c);
+    this.tabs = tabs;
+    this.listener = listener;
+    this.count = tabs.length;
+    this.density = getResources().getDisplayMetrics().density;
+    this.currentIndex = Math.max(0, Math.min(count - 1, selectedIndex));
+    this.pos = currentIndex;
+
+    // Flat capsule glass: outer radius 28 dp, 4 dp inner padding → inner pill radius 24 dp.
+    int start = Math.max(0, Math.min(count - 1, startIndex));
+    glass = LiquidGlassDrawable.capsule(c, start, count);
+    glass.setIndicator(currentIndex, count, animateIndicator);
+    setBackground(glass);
+    setClipToPadding(false);
+    setClipChildren(false);
+
+    row = new LinearLayout(c);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    // 4 dp shadow inset + 4 dp concentric inner padding on every side → the 48 dp tall pill and
+    // the 48 dp tall tab cells line up exactly inside the 56 dp capsule glass.
+    int pad = Views.dp(c, 8);
+    row.setPadding(pad, pad, pad, pad);
+    addView(row, new LayoutParams(-1, -1));
+
+    for (int i = 0; i < count; i++) {
+      final int index = i;
+      final boolean selected = i == currentIndex;
+      final String label = labels[i];
+      LinearLayout cell = new LinearLayout(c);
+      cell.setOrientation(LinearLayout.VERTICAL);
+      cell.setGravity(Gravity.CENTER);
+      cell.setClickable(true);
+      cell.setFocusable(true);
+      cell.setContentDescription(
+          Lang.f(selected ? "a11y_tab_selected" : "a11y_tab_unselected", label));
+      cell.setForeground(
+          new RippleDrawable(
+              ColorStateList.valueOf(c.getColor(R.color.op_outline)),
+              null,
+              Views.rounded(c, 0xffffffff, LiquidGlassDrawable.INNER_PILL_RADIUS_DP)));
+      cell.setOnClickListener(v -> selectByTap(index));
+      int selectedColor = LiquidGlassDrawable.selectedTabTextColor(ThemePreference.dark(c));
+      int tabColor = selected ? selectedColor : c.getColor(R.color.op_text_muted);
+      ImageView icon = new ImageView(c);
+      icon.setImageResource(icons[i]);
+      icon.setImageTintList(ColorStateList.valueOf(tabColor));
+      icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      cell.addView(icon, new LinearLayout.LayoutParams(Views.dp(c, 22), Views.dp(c, 22)));
+      TextView text = new TextView(c);
+      text.setText(label);
+      text.setTextSize(11);
+      text.setTypeface(Views.medium());
+      text.setSingleLine(true);
+      text.setEllipsize(TextUtils.TruncateAt.END);
+      text.setGravity(Gravity.CENTER);
+      text.setTextColor(tabColor);
+      LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+      tp.setMargins(0, Views.dp(c, 2), 0, 0);
+      cell.addView(text, tp);
+      row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+    }
+  }
+
+  @Override
+  public boolean onInterceptTouchEvent(MotionEvent ev) {
+    switch (ev.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN:
+        downX = ev.getX();
+        downY = ev.getY();
+        lastX = downX;
+        lastT = ev.getEventTime();
+        velocitySlotsPerMs = 0f;
+        dragging = false;
+        snapping = false;
+        removeCallbacks(snapFrame);
+        beginGrab();
+        return false; // let the cell receive DOWN so a plain tap still clicks it
+      case MotionEvent.ACTION_MOVE:
+        if (!dragging
+            && TabBarMotion.dragged(downX, ev.getX(), density)
+            && Math.abs(ev.getX() - downX) >= Math.abs(ev.getY() - downY)) {
+          dragging = true;
+          if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+          lastX = ev.getX();
+          lastT = ev.getEventTime();
+          return true; // intercept the rest of the gesture for drag-to-select
+        }
+        return false;
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL:
+        // A plain tap: the child cell's click listener fires; just release the grab scale.
+        if (!dragging) endGrab();
+        return false;
+      default:
+        return false;
+    }
+  }
+
+  @Override
+  public boolean onTouchEvent(MotionEvent ev) {
+    switch (ev.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN:
+        return true;
+      case MotionEvent.ACTION_MOVE:
+        if (!dragging) return true;
+        track(ev);
+        return true;
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL:
+        if (dragging) {
+          dragging = false;
+          track(ev);
+          if (ev.getActionMasked() == MotionEvent.ACTION_CANCEL) velocitySlotsPerMs = 0f;
+          int target = TabBarMotion.snapTarget(pos, velocitySlotsPerMs, count);
+          startSnap(target);
+        } else {
+          endGrab();
+        }
+        return true;
+      default:
+        return super.onTouchEvent(ev);
+    }
+  }
+
+  /** Converts a touch x to a continuous slot position and updates the pill + ripple. */
+  private void track(MotionEvent ev) {
+    float x = ev.getX();
+    float innerX = x - Views.dp(getContext(), 8);
+    float innerW = Math.max(1f, getWidth() - Views.dp(getContext(), 16));
+    float next = TabBarMotion.positionAt(innerX, innerW, count);
+    long now = ev.getEventTime();
+    long dt = now - lastT;
+    if (dt > 0) {
+      float v = (next - pos) / (float) dt;
+      velocitySlotsPerMs = velocitySlotsPerMs * 0.4f + v * 0.6f;
+    }
+    lastX = x;
+    lastT = now;
+    pos = next;
+    glass.setIndicatorPosition(pos);
+    applyRipple(pos);
+  }
+
+  private void selectByTap(int index) {
+    endGrab();
+    if (index == currentIndex) return;
+    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    if (listener != null) listener.onTabSelected(index);
+  }
+
+  /** Magnify on grab: the pill and the tab under it grow to 1.07 (lens) with a haptic tick. */
+  private void beginGrab() {
+    if (grabbed) return;
+    grabbed = true;
+    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+    animateGrabScale(TabBarMotion.GRAB_SCALE, 120L);
+    applyRipple(pos);
+  }
+
+  private void endGrab() {
+    if (!grabbed) return;
+    grabbed = false;
+    animateGrabScale(TabBarMotion.REST_SCALE, 160L);
+    resetCellScales();
+  }
+
+  private void animateGrabScale(float target, long duration) {
+    if (grabAnim != null) grabAnim.cancel();
+    grabFrom = glass.indicatorScale();
+    if (Math.abs(grabFrom - target) < 0.0005f) {
+      glass.setIndicatorScale(target);
+      return;
+    }
+    grabAnim = ValueAnimator.ofFloat(grabFrom, target);
+    grabAnim.setDuration(duration);
+    grabAnim.setInterpolator(new DecelerateInterpolator());
+    grabAnim.addUpdateListener(
+        a -> glass.setIndicatorScale(((Float) a.getAnimatedValue()).floatValue()));
+    grabAnim.start();
+  }
+
+  /** Ripple/flex: tabs near the passing pill scale toward 1.07, far tabs stay at rest. */
+  private void applyRipple(float indicatorPos) {
+    if (!grabbed) {
+      resetCellScales();
+      return;
+    }
+    for (int i = 0; i < row.getChildCount(); i++) {
+      float s = TabBarMotion.rippleScale(indicatorPos, i);
+      View cell = row.getChildAt(i);
+      cell.setScaleX(s);
+      cell.setScaleY(s);
+    }
+  }
+
+  private void resetCellScales() {
+    for (int i = 0; i < row.getChildCount(); i++) {
+      View cell = row.getChildAt(i);
+      cell.setScaleX(1f);
+      cell.setScaleY(1f);
+    }
+  }
+
+  private void startSnap(int target) {
+    if (grabAnim != null) grabAnim.cancel();
+    snapping = true;
+    snapTarget = target;
+    snapPos = pos;
+    // springStep's velocity unit is slots per second (dt is applied in seconds).
+    snapVel = Math.max(-4f, Math.min(4f, velocitySlotsPerMs * 1000f));
+    snapLastNs = System.nanoTime();
+    removeCallbacks(snapFrame);
+    postOnAnimation(snapFrame);
+  }
+
+  private void finishSnap() {
+    snapping = false;
+    pos = snapTarget;
+    glass.setIndicatorPosition(snapTarget);
+    endGrab();
+    if (snapTarget != currentIndex) {
+      currentIndex = snapTarget;
+      performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+      if (listener != null) listener.onTabSelected(snapTarget);
+    } else {
+      glass.setIndicator(snapTarget, count, false);
+    }
+  }
+
+  @Override
+  protected void onDetachedFromWindow() {
+    super.onDetachedFromWindow();
+    snapping = false;
+    removeCallbacks(snapFrame);
+    if (grabAnim != null) {
+      grabAnim.cancel();
+      grabAnim = null;
+    }
+  }
+
+  /** Tab ids in order (for accessibility / tests). */
+  public String[] tabIds() {
+    return tabs;
+  }
+
+  /** Current pill index. */
+  public int currentIndex() {
+    return currentIndex;
+  }
+
+  /** Current continuous pill position. */
+  public float currentPosition() {
+    return pos;
+  }
+
+  /** True while the pill is grabbed/pressed (magnify-on-grab active). */
+  public boolean isGrabbed() {
+    return grabbed;
+  }
+}

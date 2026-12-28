@@ -72,22 +72,22 @@ public final class NarrowLayout {
    */
   public static final int STACK_PILL_BELOW_DP = WIDE_MIN_DP;
 
-  /** Horizontal padding of the page body for the given screen width (Views.page: 16 / 28 dp). */
+  /** Horizontal padding of the page body for the given screen width (Views.page: 16 / 24 dp). */
   public static int pageSideDp(int screenWidthDp) {
-    return screenWidthDp >= WIDE_MIN_DP ? 28 : 16;
+    return screenWidthDp >= WIDE_MIN_DP ? 24 : 16;
   }
 
-  /** Width of a card's inner content area (page side padding + card 20 dp padding on both sides, v1.2). */
+  /** Width of a card's inner content area (page side padding + card 24 dp padding on both sides). */
   public static float cardContentWidthDp(int screenWidthDp) {
-    return screenWidthDp - 2f * pageSideDp(screenWidthDp) - 2f * 20f;
+    return screenWidthDp - 2f * pageSideDp(screenWidthDp) - 2f * 24f;
   }
 
   /**
-   * Label width beside the ON/OFF Switch in {@code Views.toggleRow} (v1.2): card content minus the
-   * Switch (~52 dp) and its 12 dp left margin. The label may wrap up to 3 lines.
+   * Label width beside the ON/OFF Switch in {@code Views.toggleRow} (v1.2.5): card content minus
+   * the Switch (~52 dp) and its 16 dp left margin. The label may wrap up to 3 lines.
    */
   public static float toggleLabelWidthDp(int screenWidthDp) {
-    return cardContentWidthDp(screenWidthDp) - 52f - 12f;
+    return cardContentWidthDp(screenWidthDp) - 52f - 16f;
   }
 
   /** Width of one of the two 0 % / 100 % endpoint labels under the transparency slider. */
@@ -96,16 +96,16 @@ public final class NarrowLayout {
   }
 
   /**
-   * Text width of a full-width vertical choice cell (v1.2.2 — LANGUAGE/THEME Auto rows): card
-   * content minus cell padding 16 dp, cell margins 6 dp and the selected check badge 16 + 6 dp.
+   * Text width of a full-width vertical choice cell (LANGUAGE/THEME Auto rows, v1.2.5): card
+   * content minus cell side padding 8 dp and the selected check badge 16 + 8 dp.
    */
   public static float autoCellTextWidthDp(int screenWidthDp) {
-    return cardContentWidthDp(screenWidthDp) - 16f - 6f - 22f;
+    return cardContentWidthDp(screenWidthDp) - 8f - 24f;
   }
 
-  /** Text width inside a full-width card button (button 20 dp side padding on both sides). */
+  /** Text width inside a full-width card button (button 16 dp side padding on both sides). */
   public static float cardButtonTextWidthDp(int screenWidthDp) {
-    return cardContentWidthDp(screenWidthDp) - 40f;
+    return cardContentWidthDp(screenWidthDp) - 32f;
   }
 
   /** Gap left between the footer text and the top of the floating dock at the end of the scroll. */
@@ -116,7 +116,7 @@ public final class NarrowLayout {
   /** Mirrors of the layout metrics in {@code Views} (kept here so this pure-Java rule is testable). */
   public static final int PAGE_BOTTOM_DP = 136;
   public static final int DOCK_HEIGHT_DP = 64;
-  public static final int DOCK_MARGIN_DP = 14;
+  public static final int DOCK_MARGIN_DP = 16;
 
   /** 5 icon columns on full-width screens, 3 columns in narrow windows. */
   public static int iconColumns(int screenWidthDp) {
@@ -124,13 +124,13 @@ public final class NarrowLayout {
   }
 
   /**
-   * Label width inside one icon cell: the row gives every cell an equal weight, each cell has
-   * 2 dp left/right margins (iconChoiceCell) and 2 dp left/right padding.
+   * Label width inside one icon cell: each cell has 4 dp left/right margins (= 8 dp gutter between
+   * adjacent cells) and no horizontal padding (v1.2.5: padding removed to keep the 411 dp 3-up
+   * one-line label budget).
    */
   public static float iconCellContentWidthDp(int screenWidthDp, int columns) {
     if (columns <= 0) return 0f;
-    float cell = (cardContentWidthDp(screenWidthDp) - 4f * columns) / columns;
-    return cell - 4f;
+    return (cardContentWidthDp(screenWidthDp) - 8f * columns) / columns;
   }
 
   /** Number of language cells per row: 3 on the full-width grid, 2 in a 360–409 dp window. */
@@ -141,17 +141,23 @@ public final class NarrowLayout {
   }
 
   /**
-   * Content width inside one language cell (langChoiceCell: 3 dp margins + 8 dp padding on both
-   * sides). A selected cell loses another 22 dp for its 16 dp check badge and 6 dp gap.
+   * Content width inside one language cell (langChoiceCell: 4 dp margins + 4 dp side padding →
+   * 8 dp gutter between adjacent cells). A selected cell loses another 24 dp for its 16 dp check
+   * badge and 8 dp gap.
    */
   public static float languageCellContentWidthDp(int screenWidthDp, int columns) {
     if (columns <= 0) return 0f;
-    return (cardContentWidthDp(screenWidthDp) - 6f * columns) / columns - 16f;
+    return (cardContentWidthDp(screenWidthDp) - 8f * columns) / columns - 8f;
   }
 
-  /** Text width left for a label in a selected language cell (check badge 16 + 6 dp gap). */
+  /** Text width left for a label in a selected language cell (check badge 16 + 8 dp gap). */
+  public static float selectedTextOffsetDp() {
+    return 24f;
+  }
+
+  /** Text width left for a label in a selected language cell (check badge 16 + 8 dp gap). */
   public static float languageSelectedTextWidthDp(int screenWidthDp, int columns) {
-    return Math.max(0f, languageCellContentWidthDp(screenWidthDp, columns) - 22f);
+    return Math.max(0f, languageCellContentWidthDp(screenWidthDp, columns) - selectedTextOffsetDp());
   }
 
   /** True when a STATUS checklist row should put its state pill under the label (narrow window). */
@@ -160,11 +166,11 @@ public final class NarrowLayout {
   }
 
   /**
-   * Label width in a stacked narrow STATUS row: card content − row padding 10 (6 + 4) − words
-   * right margin 8 − refresh cue 24 (16 dp icon + 6 + 2 dp margins).
+   * Label width in a stacked narrow STATUS row: card content − row padding 8 (4 + 4) − words
+   * right margin 8 − refresh cue 28 (16 dp icon + 8 + 4 dp margins).
    */
   public static float stackedCheckWordsWidthDp(int screenWidthDp) {
-    return cardContentWidthDp(screenWidthDp) - 10f - 8f - 24f;
+    return cardContentWidthDp(screenWidthDp) - 8f - 8f - 28f;
   }
 
   /**
@@ -176,12 +182,12 @@ public final class NarrowLayout {
     return Math.max(0f, window - 56f);
   }
 
-  /** Text width left for one button in a horizontal k-up dialog button row (18 dp side padding). */
+  /** Text width left for one button in a horizontal k-up dialog button row (16 dp side padding). */
   public static float dialogButtonTextBudgetDp(int screenWidthDp, int columns) {
     if (columns <= 0) return 0f;
     float inner = dialogInnerWidthDp(screenWidthDp);
     float button = (inner - 8f * columns) / columns;
-    return button - 36f;
+    return button - 32f;
   }
 
   /** True when a Liquid Glass dialog should stack its two buttons full width (narrow window). */
@@ -190,10 +196,11 @@ public final class NarrowLayout {
   }
 
   /**
-   * Width of one cell in the floating 3-tab Liquid Glass capsule (bottomNav): the capsule is
-   * min(520, screen − 40) wide minus its 8 dp row padding, split into 3 equal cells.
+   * Width of one cell in the floating 3-tab Liquid Glass capsule (LiquidGlassTabBar): the bar is
+   * min(520, screen − 40) wide, its inner row has 8 dp padding on both sides (4 dp shadow inset +
+   * 4 dp concentric inner padding), split into 3 equal cells.
    */
   public static float tabCellWidthDp(int screenWidthDp) {
-    return (Math.min(520f, screenWidthDp - 40f) - 8f) / 3f;
+    return (Math.min(520f, screenWidthDp - 40f) - 16f) / 3f;
   }
 }

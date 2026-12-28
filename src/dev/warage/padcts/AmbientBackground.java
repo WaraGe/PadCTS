@@ -4,45 +4,40 @@ package dev.warage.padcts;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
- * Clean neutral app background behind the glass (v1.2.2).
+ * Pure solid app background behind the glass (v1.2.5).
  *
- * <p>v1.2.1 painted a coloured sky/lavender/silver gradient with three radial orbs. That looked
- * gaudy and dated, so v1.2.2 strips every coloured gradient and orb: light mode is a calm neutral
- * off-white ({@code #F7F8FA} → {@code #F5F6F8}) and dark mode a deep neutral charcoal
- * ({@code #101216} → {@code #0C0E12}), like stock iOS / Android. The clear glass dock and cards
- * still have something neutral to distinguish their border and rim against, while no hue ever
- * tints the UI.
+ * <p>Standing rule: no colour gradients, no decorative orbs — light mode is pure {@code #FFFFFF}
+ * and dark mode is pure {@code #000000}. v1.2.2 had already removed the coloured gradient and
+ * orbs but kept a near-white/near-black two-stop gradient; v1.2.5 makes it one flat colour so the
+ * low-alpha Liquid Glass surfaces and their 1 dp hairlines sit on the cleanest possible base.
  *
- * <p>The shader is built once per bounds change; {@link #draw(Canvas)} allocates nothing. Pure
- * gradient drawing — no blur filter, no RenderEffect, safe on API 28–35.
+ * <p>{@link #draw(Canvas)} allocates nothing (one solid Paint, no shader). Safe on API 28–35.
  */
 final class AmbientBackground extends Drawable {
-  /** Light mode: clean neutral white/off-white palette (top → bottom). */
-  public static final int LIGHT_TOP = 0xFFF7F8FA;
-  public static final int LIGHT_BOTTOM = 0xFFF5F6F8;
-  /** Dark mode: clean deep neutral charcoal palette (top → bottom). */
-  public static final int DARK_TOP = 0xFF101216;
-  public static final int DARK_BOTTOM = 0xFF0C0E12;
+  /** Light mode: pure white (#FFFFFF). */
+  public static final int LIGHT_SOLID = 0xFFFFFFFF;
+  /** Dark mode: pure black (#000000). */
+  public static final int DARK_SOLID = 0xFF000000;
 
-  private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final int topColor;
-  private final int bottomColor;
+  private final Paint basePaint = new Paint();
+  private final int color;
   private int width;
   private int height;
 
   AmbientBackground(Context c) {
-    boolean dark = ThemePreference.dark(c);
-    topColor = dark ? DARK_TOP : LIGHT_TOP;
-    bottomColor = dark ? DARK_BOTTOM : LIGHT_BOTTOM;
+    color = ThemePreference.dark(c) ? DARK_SOLID : LIGHT_SOLID;
     basePaint.setStyle(Paint.Style.FILL);
-    basePaint.setDither(true);
+    basePaint.setColor(color);
+  }
+
+  /** The solid colour this background paints. */
+  int color() {
+    return color;
   }
 
   @Override
@@ -50,19 +45,6 @@ final class AmbientBackground extends Drawable {
     super.setBounds(left, top, right, bottom);
     width = Math.max(1, right - left);
     height = Math.max(1, bottom - top);
-    rebuild();
-  }
-
-  private void rebuild() {
-    basePaint.setShader(
-        new LinearGradient(
-            0f,
-            0f,
-            0f,
-            height,
-            new int[] {topColor, bottomColor},
-            new float[] {0f, 1f},
-            Shader.TileMode.CLAMP));
   }
 
   @Override

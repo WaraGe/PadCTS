@@ -21,6 +21,12 @@ public final class StatusParser {
     public final String breenoState;
     public final String marketState;
     public final List<String> googleDisabled;
+    /**
+     * v1.2.5: Google app process freeze probe from padcts.sh — "1" frozen (stopped or frozen by
+     * the ColorOS cgroup freezer), "0" running and not frozen, "unknown" when no Google process
+     * was found or /proc could not be read.
+     */
+    public final String googleFrozen;
     public final boolean watcherRunning;
     /** padcts.sh warm.pid points at a live padcts-warm helper (v0.1.12+). */
     public final boolean warmRunning;
@@ -40,6 +46,7 @@ public final class StatusParser {
       this.breenoState = valueOr(raw.get("breeno_state"), Commands.BREENO_ABSENT);
       this.marketState = valueOr(raw.get("market_state"), "absent");
       this.googleDisabled = splitCsv(raw.get("google_disabled"));
+      this.googleFrozen = normalizeFrozen(raw.get("google_frozen"));
       this.watcherRunning = "running".equals(raw.get("watcher"));
       this.warmRunning = "running".equals(raw.get("warm"));
       this.backupPresent = "present".equals(raw.get("backup"));
@@ -101,6 +108,19 @@ public final class StatusParser {
   public static Status parse(String output) {
     Map<String, String> raw = Commands.parseKeyValues(output);
     return new Status(raw, "1".equals(raw.get("su")));
+  }
+
+  /** "1" frozen / "0" running normally / "unknown" for missing or unexpected values. */
+  static String normalizeFrozen(String v) {
+    if (v == null) return "unknown";
+    String t = v.trim();
+    if ("1".equals(t) || "0".equals(t)) return t;
+    return "unknown";
+  }
+
+  /** True only when the status explicitly reports the Google app as frozen by the system. */
+  public static boolean isGoogleFrozen(String probe) {
+    return "1".equals(normalizeFrozen(probe));
   }
 
   private static String valueOr(String v, String fallback) {

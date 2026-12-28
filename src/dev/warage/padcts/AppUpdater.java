@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.2.4";
+  public static final String USER_AGENT = "PadCTS/1.2.5";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -351,8 +351,12 @@ public final class AppUpdater {
     if (json == null) return null;
     Object root;
     try {
-      root = new JsonParser(json).parseValue();
+      // v1.2.5 strict parser: the whole document must be one JSON value (no trailing garbage),
+      // literals/numbers/escapes/strings/duplicate keys are validated strictly, nesting is capped.
+      root = new JsonParser(json).parseDocument();
     } catch (RuntimeException e) {
+      return null;
+    } catch (StackOverflowError e) {
       return null;
     }
     if (!(root instanceof Map)) return null;
@@ -410,51 +414,74 @@ public final class AppUpdater {
     return 0L;
   }
 
-  /** Minimal recursive-descent JSON reader (objects → LinkedHashMap, arrays → ArrayList). */
+  /** Minimal strict recursive-descent JSON reader (objects → LinkedHashMap, arrays → ArrayList). */
   private static final class JsonParser {
+    private static final int MAX_DEPTH = 64;
     private final String s;
     private int i;
+    private int depth;
 
     JsonParser(String s) {
       this.s = s;
     }
 
+    /** Parses exactly one JSON value and rejects any trailing non-whitespace token. */
+    Object parseDocument() {
+      Object v = parseValue();
+      ws();
+      if (i != s.length()) throw new IllegalArgumentException("trailing data at " + i);
+      return v;
+    }
+
     Object parseValue() {
       ws();
       if (i >= s.length()) throw new IllegalArgumentException("empty JSON");
-      char c = s.charAt(i);
-      switch (c) {
-        case '{':
-          return object();
-        case '[':
-          return array();
-        case '"':
-          return string();
-        case 't':
-          expect("true");
-          return Boolean.TRUE;
-        case 'f':
-          expect("false");
-          return Boolean.FALSE;
-        case 'n':
-          expect("null");
-          return null;
-        default:
-          return number();
+      if (++depth > MAX_DEPTH) throw new IllegalArgumentException("nesting too deep");
+      try {
+        char c = s.charAt(i);
+        switch (c) {
+          case '{':
+            return object();
+          case '[':
+            return array();
+          case '"':
+            return string();
+          case 't':
+            expectWord("true");
+            return Boolean.TRUE;
+          case 'f':
+            expectWord("false");
+            return Boolean.FALSE;
+          case 'n':
+            expectWord("null");
+            return null;
+          default:
+            return number();
+        }
+      } finally {
+        depth--;
       }
     }
 
     private void ws() {
       while (i < s.length()) {
         char c = s.charAt(i);
-        if (c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\uFEFF') i++;
+        if (c == ' ' || c == '\n' || c == '\r' || c == '\t') i++;
         else break;
       }
     }
 
-    private void expect(String word) {
+    /** A literal must be followed by a JSON delimiter (or end) — "trueX" is not true. */
+    private void expectWord(String word) {
       if (!s.startsWith(word, i)) throw new IllegalArgumentException("bad literal at " + i);
-      i += word.length();
+      int end = i + word.length();
+      if (end < s.length()) {
+        char c = s.charAt(end);
+        if (!(c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == ',' || c == ']' || c == '}')) {
+          throw new IllegalArgumentException("bad literal at " + i);
+        }
+      }
+      i = end;
     }
 
     private Map<String, Object> object() {
@@ -470,6 +497,7 @@ public final class AppUpdater {
         if (i >= s.length() || s.charAt(i) != '"')
           throw new IllegalArgumentException("expected key at " + i);
         String key = string();
+        if (map.containsKey(key)) throw new IllegalArgumentException("duplicate key " + key);
         ws();
         if (i >= s.length() || s.charAt(i) != ':')
           throw new IllegalArgumentException("expected : at " + i);
@@ -507,6 +535,7 @@ public final class AppUpdater {
       while (i < s.length()) {
         char c = s.charAt(i++);
         if (c == '"') return sb.toString();
+        if (c < 0x20) throw new IllegalArgumentException("raw control char in string at " + (i - 1));
         if (c != '\\') {
           sb.append(c);
           continue;
@@ -540,11 +569,13 @@ public final class AppUpdater {
             break;
           case 'u':
             if (i + 4 > s.length()) throw new IllegalArgumentException("bad \\u escape");
-            try {
-              sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
-            } catch (NumberFormatException ex) {
-              throw new IllegalArgumentException("bad \\u escape");
+            int code = 0;
+            for (int k = 0; k < 4; k++) {
+              int d = Character.digit(s.charAt(i + k), 16);
+              if (d < 0) throw new IllegalArgumentException("bad \\u escape");
+              code = (code << 4) | d;
             }
+            sb.append((char) code);
             i += 4;
             break;
           default:
@@ -554,19 +585,41 @@ public final class AppUpdater {
       throw new IllegalArgumentException("unterminated string");
     }
 
+    /** Strict JSON number grammar: -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)? */
     private Object number() {
       int start = i;
-      while (i < s.length()) {
-        char c = s.charAt(i);
-        if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E') i++;
-        else break;
+      if (i < s.length() && s.charAt(i) == '-') i++;
+      if (i >= s.length()) throw new IllegalArgumentException("bad number at " + start);
+      char c = s.charAt(i);
+      if (c == '0') {
+        i++;
+        if (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') {
+          throw new IllegalArgumentException("leading zero at " + start);
+        }
+      } else if (c >= '1' && c <= '9') {
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+      } else {
+        throw new IllegalArgumentException("unexpected char at " + start);
       }
-      if (start == i) throw new IllegalArgumentException("unexpected char at " + i);
+      boolean real = false;
+      if (i < s.length() && s.charAt(i) == '.') {
+        real = true;
+        i++;
+        int fracStart = i;
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        if (i == fracStart) throw new IllegalArgumentException("bad fraction at " + start);
+      }
+      if (i < s.length() && (s.charAt(i) == 'e' || s.charAt(i) == 'E')) {
+        real = true;
+        i++;
+        if (i < s.length() && (s.charAt(i) == '+' || s.charAt(i) == '-')) i++;
+        int expStart = i;
+        while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++;
+        if (i == expStart) throw new IllegalArgumentException("bad exponent at " + start);
+      }
       String n = s.substring(start, i);
       try {
-        if (n.indexOf('.') < 0 && n.indexOf('e') < 0 && n.indexOf('E') < 0) {
-          return Long.valueOf(Long.parseLong(n));
-        }
+        if (!real) return Long.valueOf(Long.parseLong(n));
         return Double.valueOf(Double.parseDouble(n));
       } catch (NumberFormatException e) {
         throw new IllegalArgumentException("bad number " + n);
@@ -734,11 +787,20 @@ public final class AppUpdater {
     return actual.equalsIgnoreCase(expectedHex);
   }
 
-  private static final Pattern SAFE_APK_NAME = Pattern.compile("PadCTS-[0-9A-Za-z._-]+\\.apk");
+  private static final Pattern SAFE_APK_NAME =
+      Pattern.compile("PadCTS-[0-9A-Za-z](?:[0-9A-Za-z._-]{0,80}[0-9A-Za-z])?\\.apk");
 
-  /** True for a plain "PadCTS-<version>.apk" file name with no path parts (same rule as UpdateProvider). */
+  /**
+   * True for a plain "PadCTS-<version>.apk" file name with no path parts (same rule as
+   * UpdateProvider, which delegates here). v1.2.5 audit: the version part must start and end with
+   * an ASCII letter/digit, may not contain "..", and the name must be its own base name — so
+   * "PadCTS-..apk", "PadCTS-.apk", "PadCTS-1..2.apk" and any path separator are rejected.
+   */
   public static boolean isSafeApkName(String name) {
-    return name != null && name.length() <= 96 && SAFE_APK_NAME.matcher(name).matches();
+    if (name == null || name.length() > 96) return false;
+    if (name.indexOf("..") >= 0) return false;
+    if (!SAFE_APK_NAME.matcher(name).matches()) return false;
+    return new File(name).getName().equals(name);
   }
 
   /**

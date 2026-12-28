@@ -11,7 +11,6 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.regex.Pattern;
 
 /**
  * App-private ContentProvider for the in-app updater (v1.0.0).
@@ -23,8 +22,6 @@ import java.util.regex.Pattern;
  * no user files, no directory traversal.
  */
 public final class UpdateProvider extends ContentProvider {
-
-  private static final Pattern SAFE_APK = Pattern.compile("PadCTS-[0-9A-Za-z._-]+\\.apk");
 
   /** Directory that holds downloaded update APKs (app cache only). */
   static File updatesDir(Context c) {
@@ -40,9 +37,9 @@ public final class UpdateProvider extends ContentProvider {
         .build();
   }
 
-  /** True for a plain "PadCTS-….apk" file name (no slashes, no ".."). */
+  /** True for a plain "PadCTS-….apk" file name (v1.2.5: the same single rule as AppUpdater). */
   static boolean isSafeName(String name) {
-    return name != null && SAFE_APK.matcher(name).matches();
+    return AppUpdater.isSafeApkName(name);
   }
 
   /**

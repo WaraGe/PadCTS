@@ -24,6 +24,8 @@ public final class TriggerRunner {
   public static final String PREFS = "padcts";
   public static final String KEY_LAST_TRIGGER = "last_trigger";
   public static final String KEY_LAST_TRIGGER_LOG = "last_trigger_log";
+  /** v1.2.5: wall-clock time of the last accepted trigger, for the 2.5 s spacing rule. */
+  public static final String KEY_LAST_TRIGGER_MS = "last_trigger_ms";
   public static final String EXTRA_KIND = "kind";
 
   public interface Callback {
@@ -51,6 +53,22 @@ public final class TriggerRunner {
           boolean locked = keyguard != null && keyguard.isKeyguardLocked();
           CtsRepository.TriggerOutcome outcome;
           List<String> log = new ArrayList<>();
+          // v1.2.5: distinct tests must be at least 2.5 s apart (joeyandu/ColorGoogle guide:
+          // duplicate power markers are suppressed without shortening that interval). A tap that
+          // arrives inside the cooldown is refused honestly instead of firing a second overlay.
+          SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+          long nowMs = System.currentTimeMillis();
+          long lastMs = prefs.getLong(KEY_LAST_TRIGGER_MS, 0L);
+          if (TriggerPlan.cooldownRemainingMs(lastMs, nowMs) > 0) {
+            log.add(Lang.t("trigger_interval_wait"));
+            outcome = new CtsRepository.TriggerOutcome(false, null, null, log, 0L);
+            final CtsRepository.TriggerOutcome cooldownOutcome = outcome;
+            MAIN.post(
+                () -> {
+                  if (callback != null) callback.done(cooldownOutcome);
+                });
+            return;
+          }
           if (!interactive) {
             log.add(Lang.t("tr_screen_off"));
             outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
@@ -90,6 +108,7 @@ public final class TriggerRunner {
         .edit()
         .putString(KEY_LAST_TRIGGER, summary)
         .putString(KEY_LAST_TRIGGER_LOG, String.join("\n", outcome.log))
+        .putLong(KEY_LAST_TRIGGER_MS, System.currentTimeMillis())
         .apply();
   }
 
@@ -104,7 +123,7 @@ public final class TriggerRunner {
           : Lang.f("toast_ok_path", name, via, ms, path);
     }
     String reason = outcome.log.isEmpty() ? Lang.t("tr_not_run") : outcome.log.get(0);
-    if (reason.length() > 80) reason = reason.substring(0, 80) + "…";
+    reason = Diagnostics.clip(reason, 80);
     return Lang.f("toast_fail", name, reason);
   }
 }

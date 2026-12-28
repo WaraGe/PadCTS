@@ -18,6 +18,24 @@ import java.util.List;
  */
 public final class TriggerPlan {
   public static final String KIND_CTS = "cts", KIND_GEMINI = "gemini";
+  /**
+   * v1.2.5: minimum spacing between distinct tests (joeyandu/ColorGoogle validation guide: leave
+   * at least 2.5 seconds between distinct tests so duplicate power markers and the OEM service
+   * tail are suppressed without shortening the interval).
+   */
+  public static final long MIN_TEST_INTERVAL_MS = 2500L;
+
+  /** Remaining cooldown in ms (0 when a trigger may run now). Clock rollback counts as 0. */
+  public static long cooldownRemainingMs(long lastMs, long nowMs) {
+    if (lastMs <= 0L || nowMs < lastMs) return 0L;
+    long elapsed = nowMs - lastMs;
+    return elapsed >= MIN_TEST_INTERVAL_MS ? 0L : MIN_TEST_INTERVAL_MS - elapsed;
+  }
+
+  /** True when enough time has passed since the last accepted trigger. */
+  public static boolean intervalOk(long lastMs, long nowMs) {
+    return cooldownRemainingMs(lastMs, nowMs) == 0L;
+  }
   public static final String STEP_WARM = "warm", STEP_DIRECT = "direct", STEP_HANDOFF = "handoff",
       STEP_VOICE = "voice", STEP_ASSIST = "assist", STEP_BARD = "bard", STEP_SEARCH = "search";
 

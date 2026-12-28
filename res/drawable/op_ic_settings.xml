@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Design icon "settings" (Apache-2.0, see THIRD_PARTY_NOTICES.md). Tinted at runtime. -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- PadCTS line icon set (v1.2.5): 24 dp grid, 2 dp stroke, round caps/joins — one set, one weight. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-  <path android:fillColor="#FFFFFFFF" android:pathData="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+  <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,8.5 A3.5,3.5 0 1 1 11.99,8.5 Z"/>
+  <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M19.4,13.5 L21,12 L19.4,10.5 L19.1,8.4 L17.3,7.0 L17.6,4.9 L15.6,4.1 L14.5,4.6 L13.0,3.0 L11.0,4.4 L9.0,3.0 L7.5,4.6 L5.4,4.1 L4.4,4.9 L3.7,7.0 L1.9,8.4 L2.6,10.5 L1.0,12 L2.6,13.5 L2.9,15.6 L4.7,17.0 L4.4,19.1 L6.4,19.9 L7.5,19.4 L9.0,21.0 L11.0,19.6 L13.0,21.0 L14.5,19.4 L16.6,19.9 L17.6,19.1 L18.3,17.0 L20.1,15.6 Z"/>
 </vector>

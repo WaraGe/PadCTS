@@ -41,14 +41,31 @@ final class Views {
   /** Type scale, in sp. */
   static final int DISPLAY = 26, TITLE = 20, HEADING = 17, BODY = 15, CAPTION = 13, LABEL = 12;
 
+  /**
+   * Spacing scale (v1.2.5, @leem0gi "여백 5대 공식"): spacing uses only 8 / 16 / 24 dp —
+   * {@link #SPACE_TIGHT_DP} inside one group (label + value, title + description), 16 dp for a
+   * block, {@link #SPACE_SECTION_DP} between different groups/sections. 4 dp is kept only for
+   * micro padding inside capsules/chips, grid gutters and hairlines.
+   */
+  static final int SPACE_TIGHT_DP = 8;
+  static final int SPACE_BLOCK_DP = 16;
+  static final int SPACE_SECTION_DP = 24;
+  /** Minimum touch target for every button/cell (Material accessibility). */
+  static final int TOUCH_MIN_DP = 48;
+  static final int GRID_DP = 4;
+
   private static final int READABLE_WIDTH = 960;
 
-  /** Floating Liquid Glass capsule navigation bar (v1.0.0, spacing refined in v1.2) metrics, in dp. */
-  static final int NAV_BAR_HEIGHT_DP = 64;
-  static final int NAV_BAR_MARGIN_DP = 14;
+  /** Floating Liquid Glass capsule tab bar metrics (v1.2.5: mirrors TabBarMotion). */
+  static final int NAV_BAR_HEIGHT_DP = TabBarMotion.BAR_HEIGHT_DP;
+  static final int NAV_BAR_MARGIN_DP = TabBarMotion.BAR_MARGIN_DP;
+  /** Outer capsule radius 28 dp − inner padding 4 dp = concentric 24 dp selection pill. */
+  static final int NAV_OUTER_RADIUS_DP = TabBarMotion.OUTER_RADIUS_DP;
+  static final int NAV_INNER_PADDING_DP = TabBarMotion.INNER_PADDING_DP;
+  static final int NAV_INNER_RADIUS_DP = TabBarMotion.INNER_RADIUS_DP;
   /**
    * Bottom padding of every tab page so content scrolls clear of the floating capsule bar with
-   * generous breathing room under the footer (v1.2: 108 → 136 dp).
+   * generous breathing room under the footer (64 bar + 16 margin = 80 dp dock + 56 dp gap = 136 dp).
    */
   static final int PAGE_BOTTOM_DP = 136;
 
@@ -88,9 +105,10 @@ final class Views {
   static LinearLayout page(Context c) {
     LinearLayout l = new Clamped(c, dp(c, READABLE_WIDTH));
     l.setOrientation(LinearLayout.VERTICAL);
-    int side = wide(c) ? 28 : 16;
+    // Left alignment axis (v1.2.5): 16 dp narrow / 24 dp wide — the same axis top bar and cards use.
+    int side = wide(c) ? SPACE_SECTION_DP : SPACE_BLOCK_DP;
     // v1.0.0: reserve the height of the floating Liquid Glass capsule navigation bar.
-    l.setPadding(dp(c, side), dp(c, 10), dp(c, side), dp(c, PAGE_BOTTOM_DP));
+    l.setPadding(dp(c, side), dp(c, SPACE_TIGHT_DP), dp(c, side), dp(c, PAGE_BOTTOM_DP));
     return l;
   }
 
@@ -128,13 +146,13 @@ final class Views {
     }
   }
 
-  /** Buttons side by side on wide screens, stacked on phones. */
+  /** Buttons side by side on wide screens, stacked on phones (16 dp above the group). */
   static LinearLayout actions(LinearLayout parent) {
     Context c = parent.getContext();
     LinearLayout row = new LinearLayout(c);
     row.setOrientation(wide(c) ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, dp(c, 8), 0, 0);
+    p.setMargins(0, dp(c, SPACE_BLOCK_DP), 0, 0);
     parent.addView(row, p);
     return row;
   }
@@ -149,7 +167,7 @@ final class Views {
     LinearLayout column = new LinearLayout(c);
     column.setOrientation(LinearLayout.VERTICAL);
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, dp(c, 8), 0, 0);
+    p.setMargins(0, dp(c, SPACE_BLOCK_DP), 0, 0);
     parent.addView(column, p);
     return column;
   }
@@ -158,11 +176,17 @@ final class Views {
     Context c = parent.getContext();
     LinearLayout card = new LinearLayout(c);
     card.setOrientation(LinearLayout.VERTICAL);
-    // v1.0.0: Liquid Glass card surface (translucent tint, sheen, 1dp specular border, soft shadow).
+    // v1.2.5: flat Liquid Glass card (solid low-alpha white/black tint + 1 dp hairline, 24 dp
+    // radius, one elevation level). Spacing on the 8/16/24 scale: 24/16/24/24 padding, 24 dp gap
+    // between sections; every child text starts at the same left axis (card padding left).
     card.setBackground(LiquidGlassDrawable.card(c));
-    card.setPadding(dp(c, 20), dp(c, 18), dp(c, 20), dp(c, 20));
+    card.setPadding(
+        dp(c, SPACE_SECTION_DP),
+        dp(c, SPACE_BLOCK_DP),
+        dp(c, SPACE_SECTION_DP),
+        dp(c, SPACE_SECTION_DP));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, 0, 0, dp(c, 18));
+    p.setMargins(0, 0, 0, dp(c, SPACE_SECTION_DP));
     parent.addView(card, p);
     return card;
   }
@@ -172,7 +196,7 @@ final class Views {
     View line = new View(c);
     line.setBackgroundColor(color(c, R.color.op_outline));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(c, 1)));
-    p.setMargins(0, dp(c, 16), 0, dp(c, 12));
+    p.setMargins(0, dp(c, SPACE_SECTION_DP), 0, dp(c, SPACE_BLOCK_DP));
     parent.addView(line, p);
   }
 
@@ -193,33 +217,33 @@ final class Views {
 
   static TextView title(LinearLayout parent, String value) {
     TextView t = styled(parent, value, TITLE, R.color.op_text, true);
-    t.setPadding(0, 0, 0, dp(parent.getContext(), 4));
+    t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP));
     return t;
   }
 
   static TextView heading(LinearLayout parent, String value) {
     TextView t = styled(parent, value, HEADING, R.color.op_text, true);
-    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 4));
+    t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP));
     return t;
   }
 
   static TextView body(LinearLayout parent, String value) {
     TextView t = styled(parent, value, BODY, R.color.op_text_secondary, false);
-    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 6));
+    t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP));
     return t;
   }
 
   static TextView caption(LinearLayout parent, String value) {
     TextView t = styled(parent, value, CAPTION, R.color.op_text_muted, false);
-    t.setPadding(0, dp(parent.getContext(), 2), 0, dp(parent.getContext(), 2));
+    t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP / 2));
     return t;
   }
 
-  /** Small all-caps label above a heading. */
+  /** Small all-caps label above a heading (neutral: the accent colour is reserved for the one CTA). */
   static TextView overline(LinearLayout parent, String value) {
-    TextView t = styled(parent, value, LABEL, R.color.op_primary, true);
+    TextView t = styled(parent, value, LABEL, R.color.op_text_muted, true);
     t.setLetterSpacing(0.08f);
-    t.setPadding(0, 0, 0, dp(parent.getContext(), 4));
+    t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP / 2));
     return t;
   }
 
@@ -233,10 +257,10 @@ final class Views {
     t.setTextColor(color(c, R.color.op_text_secondary));
     t.setTextIsSelectable(true);
     t.setBackground(rounded(c, color(c, R.color.op_surface_high), 12));
-    t.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
+    t.setPadding(dp(c, SPACE_BLOCK_DP), dp(c, SPACE_TIGHT_DP), dp(c, SPACE_BLOCK_DP), dp(c, SPACE_TIGHT_DP));
     t.setLineSpacing(0, 1.15f);
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, dp(c, 8), 0, dp(c, 4));
+    p.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, dp(c, SPACE_TIGHT_DP));
     parent.addView(t, p);
     return t;
   }
@@ -252,12 +276,12 @@ final class Views {
     t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
     if (summary != null) {
       TextView s = styled(words, summary, BODY, R.color.op_text_secondary, false);
-      s.setPadding(0, dp(c, 4), 0, 0);
+      s.setPadding(0, dp(c, SPACE_TIGHT_DP), 0, 0);
     }
     row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
     if (refresh != null) row.addView(iconButton(c, R.drawable.op_ic_refresh, Lang.t("a11y_refresh"), refresh));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, 0, 0, dp(c, 20));
+    p.setMargins(0, 0, 0, dp(c, SPACE_SECTION_DP));
     page.addView(row, p);
   }
 
@@ -267,7 +291,7 @@ final class Views {
     title(card, title);
     if (summary != null && !summary.isEmpty()) {
       TextView s = styled(card, summary, BODY, R.color.op_text_secondary, false);
-      s.setPadding(0, 0, 0, dp(card.getContext(), 4));
+      s.setPadding(0, 0, 0, dp(card.getContext(), SPACE_TIGHT_DP));
     }
   }
 
@@ -281,14 +305,14 @@ final class Views {
     ov.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
     if (badge != null) {
       LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-      bp.setMargins(dp(c, 8), 0, 0, 0);
+      bp.setMargins(dp(c, SPACE_TIGHT_DP), 0, 0, 0);
       row.addView(badge, bp);
     }
     card.addView(row, new LinearLayout.LayoutParams(-1, -2));
     title(card, title);
     if (summary != null && !summary.isEmpty()) {
       TextView s = styled(card, summary, BODY, R.color.op_text_secondary, false);
-      s.setPadding(0, 0, 0, dp(c, 4));
+      s.setPadding(0, 0, 0, dp(c, SPACE_TIGHT_DP));
     }
   }
 
@@ -335,17 +359,18 @@ final class Views {
             ColorStateList.valueOf((textColor & 0x00ffffff) | 0x33000000),
             rounded(c, fill, 16),
             null));
-    b.setMinHeight(dp(c, 50));
-    b.setMinimumHeight(dp(c, 50));
-    b.setPadding(dp(c, 20), dp(c, 12), dp(c, 20), dp(c, 12));
+    b.setMinHeight(dp(c, TOUCH_MIN_DP));
+    b.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    b.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
     b.setOnClickListener(v -> action.run());
     LinearLayout.LayoutParams p;
     if (l.getOrientation() == LinearLayout.HORIZONTAL) {
+      // Adjacent buttons keep at least 8 dp between them (v1.2.5 spacing rule).
       p = new LinearLayout.LayoutParams(0, -2, 1);
-      p.setMargins(0, dp(c, 5), dp(c, 8), dp(c, 5));
+      p.setMargins(0, 0, dp(c, SPACE_TIGHT_DP), 0);
     } else {
       p = new LinearLayout.LayoutParams(-1, -2);
-      p.setMargins(0, dp(c, 5), 0, dp(c, 5));
+      p.setMargins(0, 0, 0, dp(c, SPACE_TIGHT_DP));
     }
     l.addView(b, p);
     return b;
@@ -387,7 +412,7 @@ final class Views {
     LinearLayout row = new LinearLayout(c);
     row.setOrientation(LinearLayout.HORIZONTAL);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setMinimumHeight(dp(c, 52));
+    row.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     LinearLayout words = new LinearLayout(c);
     words.setOrientation(LinearLayout.VERTICAL);
     TextView name = new TextView(c);
@@ -404,22 +429,22 @@ final class Views {
       s.setTextSize(CAPTION);
       s.setTextColor(color(c, R.color.op_text_secondary));
       s.setLineSpacing(0f, 1.15f);
-      s.setPadding(0, dp(c, 3), 0, 0);
+      s.setPadding(0, dp(c, SPACE_TIGHT_DP), 0, 0);
       words.addView(s, new LinearLayout.LayoutParams(-1, -2));
     }
     LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1f);
-    wp.setMargins(0, 0, dp(c, 12), 0);
+    wp.setMargins(0, 0, dp(c, SPACE_BLOCK_DP), 0);
     row.addView(words, wp);
     Switch sw = new Switch(c);
     sw.setChecked(checked);
     sw.setText("");
-    sw.setMinHeight(dp(c, 48));
-    sw.setMinimumHeight(dp(c, 48));
+    sw.setMinHeight(dp(c, TOUCH_MIN_DP));
+    sw.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     sw.setContentDescription(label);
     sw.setOnCheckedChangeListener(listener);
     row.addView(sw, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-    rp.setMargins(0, dp(c, 6), 0, dp(c, 4));
+    rp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, dp(c, SPACE_TIGHT_DP));
     parent.addView(row, rp);
     return sw;
   }
@@ -450,13 +475,13 @@ final class Views {
     t.setEllipsize(TextUtils.TruncateAt.END);
     t.setGravity(Gravity.CENTER_VERTICAL);
     t.setBackground(rounded(c, bg, 999));
-    t.setPadding(dp(c, 10), dp(c, 4), dp(c, 12), dp(c, 4));
+    t.setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4));
     GradientDrawable dot = new GradientDrawable();
     dot.setShape(GradientDrawable.OVAL);
     dot.setColor(fg);
     dot.setSize(dp(c, 8), dp(c, 8));
     t.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-    t.setCompoundDrawablePadding(dp(c, 6));
+    t.setCompoundDrawablePadding(dp(c, 4));
     return t;
   }
 
@@ -465,13 +490,13 @@ final class Views {
     Context c = parent.getContext();
     LinearLayout row = new LinearLayout(c);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setMinimumHeight(dp(c, 40));
+    row.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     TextView name = new TextView(c);
     name.setText(label);
     name.setTextSize(BODY);
     name.setTextColor(color(c, R.color.op_text));
     LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
-    np.setMargins(0, 0, dp(c, 12), 0);
+    np.setMargins(0, 0, dp(c, SPACE_BLOCK_DP), 0);
     row.addView(name, np);
     TextView state = pill(c, on, value);
     row.addView(state, new LinearLayout.LayoutParams(-2, -2));
@@ -494,8 +519,8 @@ final class Views {
         NarrowLayout.stackCheckPill(c.getResources().getConfiguration().screenWidthDp);
     LinearLayout row = new LinearLayout(c);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setMinimumHeight(dp(c, 46));
-    row.setPadding(dp(c, 6), dp(c, stacked ? 6 : 0), dp(c, 4), dp(c, stacked ? 6 : 0));
+    row.setMinimumHeight(dp(c, 48));
+    row.setPadding(dp(c, 4), dp(c, stacked ? 8 : 0), dp(c, 4), dp(c, stacked ? 8 : 0));
     row.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
@@ -519,7 +544,7 @@ final class Views {
       name.setMaxLines(2);
       words.addView(name, new LinearLayout.LayoutParams(-1, -2));
       LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
-      pp.setMargins(0, dp(c, 4), 0, 0);
+      pp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
       words.addView(statePill, pp);
       LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
       wp.setMargins(0, 0, dp(c, 8), 0);
@@ -549,16 +574,16 @@ final class Views {
       row.addView(refreshCue(c));
     }
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-    rp.setMargins(0, dp(c, 1), 0, dp(c, 1));
+    rp.setMargins(0, 0, 0, 0);
     parent.addView(row, rp);
     return row;
   }
 
-  /** Small muted refresh icon at the right of a checklist row (16 dp, 6 dp left margin). */
+  /** Small muted refresh icon at the right of a checklist row (16 dp, 8 dp left margin). */
   private static ImageView refreshCue(Context c) {
     ImageView cue = icon(c, R.drawable.op_ic_refresh, color(c, R.color.op_text_muted), 16);
     LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
-    cp.setMargins(dp(c, 6), 0, dp(c, 2), 0);
+    cp.setMargins(dp(c, SPACE_TIGHT_DP), 0, dp(c, 4), 0);
     cue.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     cue.setLayoutParams(cp);
     return cue;
@@ -575,7 +600,7 @@ final class Views {
     cell.setOrientation(LinearLayout.VERTICAL);
     cell.setGravity(Gravity.CENTER_HORIZONTAL);
     cell.setMinimumHeight(dp(c, 88));
-    cell.setPadding(dp(c, 2), dp(c, 8), dp(c, 2), dp(c, 8));
+    cell.setPadding(0, dp(c, 8), 0, dp(c, 8));
     // v1.2.1: an unselected choice is still clearly a button — visible soft fill + 1dp outline in
     // both themes (light mode used to leave it as invisible floating text).
     GradientDrawable bg = new GradientDrawable();
@@ -605,7 +630,7 @@ final class Views {
     ImageView icon = new ImageView(c);
     icon.setImageResource(previewRes);
     icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-    icon.setBackground(rounded(c, 0xffffffff, 13));
+    icon.setBackground(rounded(c, 0xffffffff, 12));
     icon.setClipToOutline(true);
     icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     box.addView(icon, new FrameLayout.LayoutParams(px, px));
@@ -635,11 +660,12 @@ final class Views {
     name.setGravity(Gravity.CENTER);
     name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text_secondary));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.setMargins(0, dp(c, 6), 0, 0);
+    lp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
     cell.addView(name, lp);
 
+    // Grid gutter: 4 dp per side = 8 dp between adjacent cells (v1.2.5 spacing rule).
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
-    rp.setMargins(dp(c, 2), 0, dp(c, 2), 0);
+    rp.setMargins(dp(c, 4), 0, dp(c, 4), 0);
     row.addView(cell, rp);
     return cell;
   }
@@ -654,8 +680,9 @@ final class Views {
     LinearLayout cell = new LinearLayout(c);
     cell.setOrientation(LinearLayout.HORIZONTAL);
     cell.setGravity(Gravity.CENTER);
-    cell.setMinimumHeight(dp(c, 46));
-    cell.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 8));
+    cell.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    // 8 dp top/bottom, 4 dp side padding (micro padding); the grid gutter adds 4 dp per side.
+    cell.setPadding(dp(c, 4), dp(c, 8), dp(c, 4), dp(c, 8));
     // v1.2.1: every choice cell (theme dark/light/auto, language, auto) keeps a visible fill and
     // border when unselected, so light mode's second THEME button ("라이트") never looks gone.
     GradientDrawable bg = new GradientDrawable();
@@ -686,7 +713,7 @@ final class Views {
       check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
       LinearLayout.LayoutParams cp =
           new LinearLayout.LayoutParams(dp(c, 16), dp(c, 16));
-      cp.setMargins(0, 0, dp(c, 6), 0);
+      cp.setMargins(0, 0, dp(c, SPACE_TIGHT_DP), 0);
       cell.addView(check, cp);
     }
     TextView name = new TextView(c);
@@ -701,7 +728,8 @@ final class Views {
     if (row.getOrientation() == LinearLayout.HORIZONTAL) {
       name.setSingleLine(true);
       lp = new LinearLayout.LayoutParams(0, -2, 1f);
-      lp.setMargins(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
+      // Grid gutter 4 dp per side = 8 dp between adjacent cells.
+      lp.setMargins(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
     } else {
       // v1.1.8: a full-width cell (Auto in a narrow Views.actions row, Theme's Auto row). Thai
       // "อัตโนมัติ (ภาษาของอุปกรณ์)" is 294 dp at 15 sp and does not fit the ~254 dp left at 360 dp
@@ -709,7 +737,7 @@ final class Views {
       name.setSingleLine(false);
       name.setMaxLines(2);
       lp = new LinearLayout.LayoutParams(-1, -2);
-      lp.setMargins(0, dp(c, 6), 0, 0);
+      lp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
     }
     row.addView(cell, lp);
     return cell;
@@ -854,56 +882,51 @@ final class Views {
     t.setTypeface(medium());
     t.setTextColor(color(c, fgRes));
     t.setBackground(rounded(c, color(c, bgRes), 999));
-    t.setPadding(dp(c, 10), dp(c, 5), dp(c, 10), dp(c, 5));
+    t.setPadding(dp(c, 8), dp(c, 4), dp(c, 8), dp(c, 4));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-    p.setMargins(0, dp(c, 4), dp(c, 6), 0);
+    p.setMargins(0, dp(c, 4), dp(c, 8), 0);
     t.setLayoutParams(p);
     return t;
   }
 
   // ---- Explanations ----
 
-  /** Highlighted note with an icon: information, caution or a problem that needs attention. */
+  /**
+   * Highlighted note with a tone-coloured title. v1.2.5: flat inline notice — no filled box and
+   * no icon inset, so its text starts on the card's single left alignment axis and there are no
+   * nested boxes inside a card. Child order: one vertical words view [title, body] — see
+   * {@link #calloutBody}.
+   */
   static LinearLayout callout(LinearLayout parent, Tone tone, String title, String text) {
     Context c = parent.getContext();
-    int fg, bg, glyph;
+    int fg;
     switch (tone) {
       case WARNING:
         fg = R.color.op_warning;
-        bg = R.color.op_warning_container;
-        glyph = R.drawable.op_ic_warning;
         break;
       case DANGER:
         fg = R.color.op_danger;
-        bg = R.color.op_danger_container;
-        glyph = R.drawable.op_ic_warning;
         break;
       case SUCCESS:
         fg = R.color.op_success;
-        bg = R.color.op_success_container;
-        glyph = R.drawable.op_ic_check_circle;
         break;
       default:
         fg = R.color.op_primary;
-        bg = R.color.op_primary_container;
-        glyph = R.drawable.op_ic_info;
     }
     LinearLayout box = new LinearLayout(c);
-    box.setBackground(rounded(c, color(c, bg), 14));
-    box.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));
-    ImageView i = icon(c, glyph, color(c, fg), 20);
-    ((LinearLayout.LayoutParams) i.getLayoutParams()).setMargins(0, dp(c, 1), dp(c, 12), 0);
-    box.addView(i);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setBackground(null);
+    box.setPadding(0, dp(c, 0), 0, 0);
     LinearLayout words = new LinearLayout(c);
     words.setOrientation(LinearLayout.VERTICAL);
     if (title != null) {
       TextView t = styled(words, title, BODY, fg, true);
-      t.setPadding(0, 0, 0, dp(c, 2));
+      t.setPadding(0, 0, 0, dp(c, 4));
     }
     styled(words, text, CAPTION + 1, R.color.op_text, false);
-    box.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+    box.addView(words, new LinearLayout.LayoutParams(-1, -2));
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-    p.setMargins(0, dp(c, 8), 0, dp(c, 8));
+    p.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, dp(c, SPACE_TIGHT_DP));
     parent.addView(box, p);
     return box;
   }
@@ -914,11 +937,19 @@ final class Views {
    * countdown — without rebuilding the page. Null when the box does not have that shape.
    */
   static TextView calloutBody(LinearLayout box) {
-    if (box == null || box.getChildCount() < 2) return null;
-    View words = box.getChildAt(1);
-    if (!(words instanceof ViewGroup) || ((ViewGroup) words).getChildCount() < 2) return null;
-    View body = ((ViewGroup) words).getChildAt(1);
-    return body instanceof TextView ? (TextView) body : null;
+    if (box == null || box.getChildCount() < 1) return null;
+    View words = box.getChildAt(0);
+    if (!(words instanceof ViewGroup)) return null;
+    ViewGroup group = (ViewGroup) words;
+    if (group.getChildCount() >= 2) {
+      View body = group.getChildAt(1);
+      return body instanceof TextView ? (TextView) body : null;
+    }
+    if (group.getChildCount() == 1) {
+      View body = group.getChildAt(0);
+      return body instanceof TextView ? (TextView) body : null;
+    }
+    return null;
   }
 
   /** Callout with a tonal action button under its text (e.g. "알림 설정 열기"). */
@@ -930,13 +961,90 @@ final class Views {
       String actionLabel,
       Runnable action) {
     LinearLayout box = callout(parent, tone, title, text);
-    if (actionLabel != null && action != null && box.getChildCount() > 1) {
-      LinearLayout words = (LinearLayout) box.getChildAt(1);
+    if (actionLabel != null && action != null && box.getChildCount() > 0) {
+      LinearLayout words = (LinearLayout) box.getChildAt(0);
       Button b = button(words, actionLabel, action);
       b.setMinHeight(dp(parent.getContext(), 40));
       b.setMinimumHeight(dp(parent.getContext(), 40));
     }
     return box;
+  }
+
+  /**
+   * Collapsible settings card (v1.2.5 accordion): the SETTINGS tab lists every section as a
+   * compact accordion card (header row: overline, title, one-line summary, chevron) so all of
+   * the app's settings fit on one screen. Tapping the header expands/collapses the body; the
+   * open state is remembered under "open.settings.<key>" in the "ui" preferences.
+   */
+  static LinearLayout accordion(
+      LinearLayout parent,
+      String key,
+      String overline,
+      String title,
+      String summary,
+      boolean openByDefault) {
+    Context c = parent.getContext();
+    android.content.SharedPreferences prefs =
+        c.getSharedPreferences("ui", Context.MODE_PRIVATE);
+    final String pref = "open.settings." + key;
+    final boolean open = prefs.getBoolean(pref, openByDefault);
+
+    LinearLayout card = new LinearLayout(c);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setBackground(LiquidGlassDrawable.card(c));
+    card.setPadding(
+        dp(c, SPACE_SECTION_DP), dp(c, SPACE_BLOCK_DP), dp(c, SPACE_SECTION_DP), dp(c, SPACE_BLOCK_DP));
+    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+    // Accordion items are one group → 8 dp between them (section spacing lives outside the list).
+    cp.setMargins(0, 0, 0, dp(c, SPACE_TIGHT_DP));
+    parent.addView(card, cp);
+
+    LinearLayout header = new LinearLayout(c);
+    header.setOrientation(LinearLayout.HORIZONTAL);
+    header.setGravity(Gravity.CENTER_VERTICAL);
+    header.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    header.setClickable(true);
+    header.setFocusable(true);
+    header.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            null,
+            rounded(c, 0xffffffff, 16)));
+    LinearLayout words = new LinearLayout(c);
+    words.setOrientation(LinearLayout.VERTICAL);
+    overline(words, overline);
+    heading(words, title);
+    if (summary != null && !summary.isEmpty()) {
+      TextView s = styled(words, summary, CAPTION, R.color.op_text_secondary, false);
+      s.setPadding(0, dp(c, SPACE_TIGHT_DP), 0, 0);
+    }
+    LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1f);
+    wp.setMargins(0, 0, dp(c, SPACE_TIGHT_DP), 0);
+    header.addView(words, wp);
+    ImageView chevron =
+        icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_text_secondary), 24);
+    header.addView(chevron);
+    card.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+    LinearLayout content = new LinearLayout(c);
+    content.setOrientation(LinearLayout.VERTICAL);
+    content.setVisibility(open ? View.VISIBLE : View.GONE);
+    chevron.setRotation(open ? 180 : 0);
+    header.setContentDescription(
+        open ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
+    header.setOnClickListener(
+        v -> {
+          boolean show = content.getVisibility() != View.VISIBLE;
+          content.setVisibility(show ? View.VISIBLE : View.GONE);
+          chevron.animate().rotation(show ? 180 : 0).setDuration(150).start();
+          header.setContentDescription(
+              show ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
+          prefs.edit().putBoolean(pref, show).apply();
+        });
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+    lp.setMargins(0, dp(c, SPACE_BLOCK_DP), 0, 0);
+    card.addView(content, lp);
+    return content;
   }
 
   /** Collapsible section; its open/closed state is remembered under the given key. */
@@ -948,7 +1056,7 @@ final class Views {
     String pref = "open." + key;
     LinearLayout row = new LinearLayout(c);
     row.setGravity(Gravity.CENTER_VERTICAL);
-    row.setMinimumHeight(dp(c, 44));
+    row.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     row.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
@@ -958,9 +1066,9 @@ final class Views {
     label.setText(title);
     label.setTextSize(BODY);
     label.setTypeface(medium());
-    label.setTextColor(color(c, R.color.op_primary));
+    label.setTextColor(color(c, R.color.op_text));
     row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-    ImageView chevron = icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_primary), 24);
+    ImageView chevron = icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_text_muted), 24);
     row.addView(chevron);
     LinearLayout content = new LinearLayout(c);
     content.setOrientation(LinearLayout.VERTICAL);
@@ -979,7 +1087,7 @@ final class Views {
           prefs.edit().putBoolean(pref, show).apply();
         });
     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-    rp.setMargins(0, dp(c, 8), 0, 0);
+    rp.setMargins(0, dp(c, SPACE_BLOCK_DP), 0, 0);
     parent.addView(row, rp);
     parent.addView(content, new LinearLayout.LayoutParams(-1, -2));
     return content;

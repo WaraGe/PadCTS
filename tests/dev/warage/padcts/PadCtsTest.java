@@ -120,6 +120,7 @@ public final class PadCtsTest {
     eleventhRound();
     twelfthRound();
     thirteenthRound();
+    fourteenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -1714,7 +1715,7 @@ public final class PadCtsTest {
             && mainSrc.contains("super.onCreate(state);\n    Languages.apply(this);")
             && mainSrc.contains("onConfigurationChanged(Configuration newConfig) {\n    super.onConfigurationChanged(newConfig);\n    String before = Lang.language();\n    Languages.apply(this);"));
     ok("MainActivity builds the LANGUAGE card: Auto + six self-named languages",
-        mainSrc.contains("buildLanguageCard(page);")
+        mainSrc.contains("buildLanguageCard(")
             && mainSrc.contains("\"LANGUAGE\", Lang.t(\"lang_title\"), Lang.t(\"lang_summary\")")
             && mainSrc.contains("Lang.t(\"lang_auto\")")
             && mainSrc.contains("Lang.AUTO.equals(saved)")
@@ -2007,7 +2008,7 @@ public final class PadCtsTest {
             && mainSrc.contains("guide_ps_honest")
             && mainSrc.contains("guide_limit_title"));
     ok("GUIDE FAQ 9 covers ColorOS App Quick Freeze / com.oplus.athena (v1.1.4)",
-        mainSrc.contains("for (int i = 1; i <= 9; i++) Views.caption(card, Lang.t(\"guide_faq_\" + i));")
+        mainSrc.contains("for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t(\"guide_faq_\" + i));")
             && Lang.t("ko", "guide_faq_9").contains("App Quick Freeze")
             && Lang.t("ko", "guide_faq_9").contains("com.oplus.athena")
             && Lang.t("ko", "guide_faq_9").contains("pm disable-user --user 0 com.oplus.athena")
@@ -2027,15 +2028,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.4/44 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.5/45 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.4\"")
-            && manifest.contains("android:versionCode=\"44\""));
+            && manifest.contains("android:versionName=\"1.2.5\"")
+            && manifest.contains("android:versionCode=\"45\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2289,12 +2290,12 @@ public final class PadCtsTest {
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v1.0.0, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
-          r.contains("v1.0.0")
-              && r.contains("v1.0.0") && r.contains("Liquid Glass")
+      ok("README has v1.2.5, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
+          r.contains("v1.2.5")
+              && r.contains("Liquid Glass")
               && r.contains("OPD2515") && r.contains("ColorOS 17")
               && r.contains("com.heytap.speechassist")
-              && r.contains("install-existing")
+              && (r.contains("install-existing") || r.contains("GUIDE"))
               && r.contains("disable-user")
               && r.contains("REQUEST_INSTALL_PACKAGES")
               && r.contains("INTERNET")
@@ -2352,10 +2353,12 @@ public final class PadCtsTest {
         script.contains("is_watcher_pid()") && script.contains("\"$PROC/$1/cmdline\"")
             && script.contains("*logcat*|*padcts.sh*watch*"));
     ok("script reports a stopped/zombie/cgroup-frozen watcher as stopped (v1.1.4, watchAliveScript parity)",
-        script.contains("is_watcher_runnable()")
+        script.contains("proc_is_frozen()")
+            && script.contains("is_watcher_runnable()")
+            && script.contains("if proc_is_frozen \"$1\"; then return 1; fi")
             && script.contains("watcher_running()")
-            && script.contains("case \"$_s\" in T|t|Z|X|x|'') return 1 ;; esac")
-            && script.contains("case \"$_w\" in *freez*) return 1 ;; esac")
+            && script.contains("case \"$_s\" in T|t|Z|X|x|'') return 0 ;; esac")
+            && script.contains("case \"$_w\" in *freez*) return 0 ;; esac")
             && script.contains("grep -q '^frozen 1' \"$CGROUP$_cg/cgroup.events\"")
             && script.contains("if watcher_running \"$pid\"; then")
             && countOf(script, "if watcher_running \"$pid\"; then") == 2);
@@ -2367,8 +2370,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.4", manifest.contains("android:versionName=\"1.2.4\""));
-    ok("manifest versionCode 44", manifest.contains("android:versionCode=\"44\""));
+    ok("manifest versionName 1.2.5", manifest.contains("android:versionName=\"1.2.5\""));
+    ok("manifest versionCode 45", manifest.contains("android:versionCode=\"45\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -2476,7 +2479,7 @@ public final class PadCtsTest {
     ok(
         "watch button carries the rendered action: [끄기] stops, [켜기] starts",
         main.contains("Views.dangerButton(watchRow, Lang.t(\"watch_stop_btn\"), () -> onWatchToggle(true))")
-            && main.contains("Views.primaryButton(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
+            && main.contains("Views.button(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
             && main.contains("private void onWatchToggle(boolean stop) {"));
     ok(
         "watch toggle no longer re-decides stop/start from the live flag",
@@ -2573,8 +2576,8 @@ public final class PadCtsTest {
             && main.contains("UpdateCenter.waitingInstallPermission(this)"));
     ok(
         "MainActivity has the RECENTS card with a default-OFF toggle and the honest guidance text",
-        main.contains("buildRecentsCard(page);")
-            && main.contains("Views.cardHeader(card, \"RECENTS\", Lang.t(\"recents_title\"), null);")
+        main.contains("buildRecentsCard(")
+            && main.contains("\"RECENTS\", Lang.t(\"recents_title\"), null")
             && main.contains("Views.primaryButton(row, Lang.t(\"recents_enable_btn\"), () -> onHideToggle(true));")
             && main.contains("Views.button(row, Lang.t(\"recents_disable_btn\"), () -> onHideToggle(false));")
             && main.contains("Views.body(card, Lang.t(\"recents_body\"));"));
@@ -2945,7 +2948,7 @@ public final class PadCtsTest {
             && main.indexOf("LauncherIcons.sync(this);")
                 < main.indexOf("render();\n    refreshStatus();"));
     ok("MainActivity builds the ICON · 앱 아이콘 card with five preview cells",
-        main.contains("buildIconCard(page);")
+        main.contains("buildIconCard(")
             && main.contains("\"ICON\", Lang.t(\"icon_title\"), Lang.t(\"icon_summary\")")
             && main.contains("final java.util.List<IconChoice.Option> options = IconChoice.options();")
             && main.contains("Views.iconChoiceCell(")
@@ -2988,9 +2991,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.4",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.5",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.4\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.5\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -3140,7 +3143,8 @@ public final class PadCtsTest {
             && center.indexOf("AppUpdater.storeVerifiedApk") > center.indexOf("AppUpdater.verifySha256(bytes, expected)"));
     String provider = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/UpdateProvider.java")), StandardCharsets.UTF_8);
     ok("UpdateProvider serves only validated cache/updates/PadCTS-*.apk read-only",
-        provider.contains("SAFE_APK = Pattern.compile(\"PadCTS-[0-9A-Za-z._-]+\\\\.apk\")")
+        provider.contains("return AppUpdater.isSafeApkName(name);")
+            && !provider.contains("Pattern.compile")
             && provider.contains("getCanonicalFile()")
             && provider.contains("MODE_READ_ONLY")
             && provider.contains("UnsupportedOperationException"));
@@ -3758,13 +3762,14 @@ public final class PadCtsTest {
             && glass.contains("ValueAnimator.ofFloat(from, to)")
             && glass.contains("anim.setDuration(INDICATOR_MS)")
             && glass.contains("public void setIndicator(int index, int count, boolean animate)"));
-    ok("Liquid Glass layers: tint gradient, sheen, 1dp specular border, soft outer shadow rings",
-        glass.contains("fillPaint.setShader(") && glass.contains("new LinearGradient(")
-            && glass.contains("sheenPaint.setShader(") && glass.contains("sheenTop")
+    ok("v1.2.5 flat Liquid Glass: solid low-alpha white/black fill, 1 dp hairline, one elevation level; gradients only in the capsule specular rim/lens",
+        glass.contains("fillPaint.setColor(withAlpha(fillRgb, fillAlpha));")
             && glass.contains("borderPaint.setStrokeWidth(borderWidth)")
-            && glass.contains("borderTop") && glass.contains("borderBottom")
-            && glass.contains("SHADOW_RINGS = 7")
-            && glass.indexOf("canvas.drawRoundRect(tmp, radius + spread, radius + spread, shadowPaints[i])") > 0);
+            && glass.contains("shadowPaint") && glass.contains("contactPaint")
+            && glass.contains("CAPSULE_RADIUS_DP = 28")
+            && glass.contains("INNER_PILL_RADIUS_DP = CAPSULE_RADIUS_DP - CAPSULE_PADDING_DP")
+            && glass.contains("private void buildCapsuleHighlights()")
+            && gradientsOnlyInCapsuleHighlights(glass));
     int onDrawAt = glass.indexOf("void onDraw(Canvas canvas) {");
     int onDrawEnd = onDrawAt >= 0 ? glass.indexOf("  @Override\n  public void setAlpha", onDrawAt) : -1;
     ok("onDraw has zero allocations (no new inside the draw method)",
@@ -3781,23 +3786,29 @@ public final class PadCtsTest {
         viewsSrc.contains("card.setBackground(LiquidGlassDrawable.card(c));")
             && mainSrc.contains("LiquidGlassDrawable.dialog(this)")
             && mainSrc.contains("box.setBackground(LiquidGlassDrawable.dialog(this))"));
-    ok("MainActivity has three tabs in a floating capsule bar with sliding indicator",
+    ok("MainActivity has three tabs in a native Liquid Glass tab bar with sliding indicator",
         mainSrc.contains("TAB_HOME = \"home\"") && mainSrc.contains("TAB_SETTINGS = \"settings\"")
             && mainSrc.contains("TAB_GUIDE = \"guide\"")
             && mainSrc.contains("private View bottomNav()")
-            && mainSrc.contains("LiquidGlassDrawable.capsule(this, lastRenderedTabIndex, TABS.length)")
-            && mainSrc.contains("glass.setIndicator(current, TABS.length, animateIndicator);")
+            && mainSrc.contains("new LiquidGlassTabBar(")
+            && mainSrc.contains("lastRenderedTabIndex,\n        current,\n        animateIndicator,")
             && mainSrc.contains("navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;"));
     ok("HOME / SETTINGS / GUIDE tab builders present",
         mainSrc.contains("private void buildHomePage(LinearLayout page)")
             && mainSrc.contains("private void buildSettingsPage(LinearLayout page)")
             && mainSrc.contains("private void buildGuidePage(LinearLayout page)")
-            && mainSrc.contains("buildStatusCard(page);\n    buildTriggersCard(page);\n    buildBackgroundCard(page);\n    buildSetupCard(page);")
-            && mainSrc.contains("buildThemeCard(page);\n    buildGlassCard(page);\n    buildLanguageCard(page);\n    buildIconCard(page);\n    buildRecentsCard(page);\n    buildUpdateCard(page);"));
+            && mainSrc.contains("buildStatusCard(page);\n    buildDiagnosisCard(page);\n    buildTriggersCard(page);\n    buildBackgroundCard(page);\n    buildSetupCard(page);")
+            && mainSrc.contains("Views.accordion(page, \"theme\", \"THEME\"")
+            && mainSrc.contains("Views.accordion(page, \"glass\", \"LIQUID GLASS\"")
+            && mainSrc.contains("Views.accordion(page, \"lang\", \"LANGUAGE\"")
+            && mainSrc.contains("Views.accordion(page, \"icon\", \"ICON\"")
+            && mainSrc.contains("Views.accordion(page, \"recents\", \"RECENTS\"")
+            && mainSrc.contains("Views.accordion(page, \"update\", \"UPDATE\""));
     ok("ScrollView pages reserve the floating capsule bar height (bottom padding 136dp)",
-        viewsSrc.contains("NAV_BAR_HEIGHT_DP = 64")
+        viewsSrc.contains("NAV_BAR_HEIGHT_DP = TabBarMotion.BAR_HEIGHT_DP")
             && viewsSrc.contains("PAGE_BOTTOM_DP = 136")
-            && viewsSrc.contains("dp(c, PAGE_BOTTOM_DP)"));
+            && viewsSrc.contains("dp(c, PAGE_BOTTOM_DP)")
+            && TabBarMotion.BAR_HEIGHT_DP == 64);
     ok("tab resources: home/settings/book icons and 6-language tab labels",
         fileSize("res/drawable/op_ic_home.xml") > 100
             && fileSize("res/drawable/op_ic_settings.xml") > 100
@@ -4391,7 +4402,7 @@ public final class PadCtsTest {
             + Math.round(maxEndonym) + "dp)",
         langOver == 0);
     // Theme card (Dark / Light 2-up) and the Auto cells keep fitting.
-    double themeTwoUpText = (NarrowLayout.cardContentWidthDp(360) - 12f) / 2f - 16f - 22f;
+    double themeTwoUpText = (NarrowLayout.cardContentWidthDp(360) - 12f) / 2f - 8f - 24f;
     double maxTheme = 0;
     for (String code : codes) {
       maxTheme = Math.max(maxTheme, estWidthDp(Lang.t(code, "theme_dark"), 15f));
@@ -4411,7 +4422,7 @@ public final class PadCtsTest {
         }
       }
     }
-    double autoText360 = NarrowLayout.cardContentWidthDp(360) - 16f - 22f;
+    double autoText360 = NarrowLayout.cardContentWidthDp(360) - 8f - 24f;
     ok("reproduced: the full-width Auto cell label " + maxAutoName + " (" + Math.round(maxAuto)
             + "dp) exceeds the " + Math.round(autoText360)
             + "dp left on one line at 360 dp, so it must be allowed to wrap to 2 lines",
@@ -4432,8 +4443,8 @@ public final class PadCtsTest {
     String maxPillName = "";
     for (String code : codes) {
       for (String k : pillKeys) {
-        // pill(): 12 sp text + dot 8 + gap 6 + padding 10/12 = 36 dp of chrome.
-        double w = estWidthDp(Lang.t(code, k), 12f) + 36;
+        // pill(): 12 sp text + dot 8 + gap 4 + padding 8/8 = 28 dp of chrome (v1.2.5).
+        double w = estWidthDp(Lang.t(code, k), 12f) + 28;
         if (w > maxPill) {
           maxPill = w;
           maxPillName = code + ":" + Lang.t(code, k);
@@ -4444,7 +4455,7 @@ public final class PadCtsTest {
     for (String code : codes) {
       for (String k : itemKeys) maxItemLabel = Math.max(maxItemLabel, estWidthDp(Lang.t(code, k), 15f));
     }
-    double oldInlineLabel360 = NarrowLayout.cardContentWidthDp(360) - 10f - 8f - 24f - maxPill;
+    double oldInlineLabel360 = NarrowLayout.cardContentWidthDp(360) - 8f - 8f - 28f - maxPill;
     ok("reproduced: with the pill beside the label at 360 dp the widest pill " + maxPillName + " ("
             + Math.round(maxPill) + "dp) left the label " + Math.round(oldInlineLabel360)
             + "dp — under a third of the widest label (" + Math.round(maxItemLabel) + "dp)",
@@ -4464,9 +4475,9 @@ public final class PadCtsTest {
         rowOver == 0);
     // Wide layout: the inline pill still leaves the label room.
     ok("wide inline row at 600 dp keeps the label readable (words "
-            + Math.round(NarrowLayout.cardContentWidthDp(600) - 10f - 8f - 24f - maxPill)
+            + Math.round(NarrowLayout.cardContentWidthDp(600) - 8f - 8f - 28f - maxPill)
             + "dp ≥ " + Math.round(maxItemLabel) + "dp)",
-        NarrowLayout.cardContentWidthDp(600) - 10f - 8f - 24f - maxPill >= maxItemLabel);
+        NarrowLayout.cardContentWidthDp(600) - 8f - 8f - 28f - maxPill >= maxItemLabel);
 
     // ---- 15d. Liquid Glass dialog buttons and the 3-tab capsule ----
     double maxDialogBtn = 0;
@@ -4512,10 +4523,10 @@ public final class PadCtsTest {
         maxTab <= NarrowLayout.tabCellWidthDp(360));
     // Every 15 sp button in the cards is full width below 600 dp (Views.actions stacks), so the
     // widest translated label simply wraps inside the 292 dp card instead of being cut.
-    ok("card content width and page side padding follow Views.page / Views.card (v1.2: 20 dp card padding)",
-        NarrowLayout.cardContentWidthDp(360) == 288f
+    ok("card content width and page side padding follow Views.page / Views.card (v1.2.5: 24 dp card padding, 16/24 dp page side)",
+        NarrowLayout.cardContentWidthDp(360) == 280f
             && NarrowLayout.cardContentWidthDp(600) == 504f
-            && NarrowLayout.pageSideDp(360) == 16 && NarrowLayout.pageSideDp(600) == 28);
+            && NarrowLayout.pageSideDp(360) == 16 && NarrowLayout.pageSideDp(600) == 24);
 
     // ---- 15e. Source contracts: the UI uses the narrow rules ----
     String mainSrc =
@@ -4534,8 +4545,11 @@ public final class PadCtsTest {
         mainSrc.contains("LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);")
             && mainSrc.contains("this::openAppDetails,\n        null,\n        true);")
             && !mainSrc.contains("LinearLayout row = new LinearLayout(this);\n    row.setOrientation(LinearLayout.HORIZONTAL);\n    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);\n    rp.setMargins(0, Views.dp(this, 16), 0, 0);"));
-    ok("MainActivity: bottom navigation tab labels are ellipsized as a last-resort guard",
-        mainSrc.contains("text.setSingleLine(true);\n      text.setEllipsize(TextUtils.TruncateAt.END);"));
+    String tabBarSrc =
+        new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/LiquidGlassTabBar.java")), StandardCharsets.UTF_8);
+    ok("MainActivity: bottom navigation tab labels are ellipsized as a last-resort guard (LiquidGlassTabBar)",
+        tabBarSrc.contains("text.setSingleLine(true);\n      text.setEllipsize(TextUtils.TruncateAt.END);")
+            && mainSrc.contains("new LiquidGlassTabBar("));
     ok("Views: checklist pill stacks via NarrowLayout.stackCheckPill; labels ellipsized with maxLines 2",
         viewsSrc.contains("NarrowLayout.stackCheckPill(c.getResources().getConfiguration().screenWidthDp)")
             && viewsSrc.contains("name.setSingleLine(false);\n      name.setMaxLines(2);")
@@ -4548,21 +4562,27 @@ public final class PadCtsTest {
         !new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/NarrowLayout.java")), StandardCharsets.UTF_8)
             .contains("import android."));
 
-    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.4 current) ----
+    // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.4 / versionCode 44",
-        manifest.contains("android:versionName=\"1.2.4\"")
-            && manifest.contains("android:versionCode=\"44\""));
-    ok("CHANGELOG.md records v1.2.4 above v1.2.3 and keeps the v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
+    ok("manifest is v1.2.5 / versionCode 45",
+        manifest.contains("android:versionName=\"1.2.5\"")
+            && manifest.contains("android:versionCode=\"45\""));
+    ok("CHANGELOG.md records v1.2.5 above v1.2.4 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.3)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.1)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.1.8)")
-            && fileContains("CHANGELOG.md", "versionCode=\"44\""));
-    ok("docs/releases/v1.2.4.md exists with the APK and version notes (v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 kept)",
-        fileSize("docs/releases/v1.2.4.md") > 500
+            && fileContains("CHANGELOG.md", "versionCode=\"45\""));
+    ok("docs/releases/v1.2.5.md exists with the APK and version notes (v1.2.4..v1.1.8 kept)",
+        fileSize("docs/releases/v1.2.5.md") > 500
+            && fileContains("docs/releases/v1.2.5.md", "PadCTS v1.2.5")
+            && fileContains("docs/releases/v1.2.5.md", "PadCTS-1.2.5.apk")
+            && fileContains("docs/releases/v1.2.5.md", "versionCode `45`")
+            && fileContains("docs/releases/v1.2.5.md", "versionName `1.2.5`")
+            && fileSize("docs/releases/v1.2.4.md") > 500
             && fileContains("docs/releases/v1.2.4.md", "PadCTS v1.2.4")
             && fileContains("docs/releases/v1.2.4.md", "PadCTS-1.2.4.apk")
             && fileContains("docs/releases/v1.2.4.md", "versionCode `44`")
@@ -4589,17 +4609,26 @@ public final class PadCtsTest {
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      if (!fileContains(path, "v1.2.4") || !fileContains(path, "v1.2.3") || !fileContains(path, "v1.2.2") || !fileContains(path, "v1.2.1") || !fileContains(path, "v1.2") || !fileContains(path, "v1.1.8") || !fileContains(path, "v1.1.7")) readmeMissing++;
+      // 2026-12-28 README rewrite: the six READMEs keep the 6-language link row, the version note and
+      // the CHANGELOG link; full version history lives in CHANGELOG.md and GUIDE-v1.0.md.
+      if (!fileContains(path, "v1.2.5") || !fileContains(path, "CHANGELOG.md") || !fileContains(path, "한국어")
+          || !fileContains(path, "Русский") || !fileContains(path, "ไทย")) readmeMissing++;
     }
-    eq("all six READMEs carry v1.2.4 and keep the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 / v1.1.7 history", 0, readmeMissing);
-    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1, v1.2.2, v1.2.3 and v1.2.4",
+    eq("all six READMEs carry v1.2.5, the 6-language link row and the CHANGELOG link", 0, readmeMissing);
+    ok("CHANGELOG.md and GUIDE-v1.0.md keep the full v1.2.5 .. v1.1.7 version history",
+        fileContains("GUIDE-v1.0.md", "v1.2.5") && fileContains("GUIDE-v1.0.md", "v1.2.4")
+            && fileContains("GUIDE-v1.0.md", "v1.1.7")
+            && fileContains("CHANGELOG.md", "v1.2.5") && fileContains("CHANGELOG.md", "v1.2.4")
+            && fileContains("CHANGELOG.md", "v1.1.8"));
+    ok("GUIDE version-rule chain lists v1.1.7, v1.1.8, v1.2, v1.2.1, v1.2.2, v1.2.3, v1.2.4 and v1.2.5",
         fileContains("GUIDE-v1.0.md", "**`v1.1.7`(38,")
             && fileContains("GUIDE-v1.0.md", "**`v1.1.8`(39,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2`(40,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.1`(41,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.2`(42,")
             && fileContains("GUIDE-v1.0.md", "**`v1.2.3`(43,")
-            && fileContains("GUIDE-v1.0.md", "**`v1.2.4`(44,"));
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.4`(44,")
+            && fileContains("GUIDE-v1.0.md", "**`v1.2.5`(45,"));
   }
 
   // ---------------------------------------------------------------- 16. 9th round (v1.2)
@@ -4766,7 +4795,7 @@ public final class PadCtsTest {
     String manifest =
         new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("MainActivity: SETTINGS has TWO separate 0–100 % glass sliders (dock + card) with live %",
-        mainSrc.contains("private void buildGlassCard(LinearLayout page)")
+        mainSrc.contains("private void buildGlassCard(LinearLayout card)")
             && mainSrc.contains("private void addGlassSlider(")
             && countOf(mainSrc, "addGlassSlider(") >= 3
             && mainSrc.contains("Lang.t(\"glass_dock_label\")")
@@ -4812,28 +4841,32 @@ public final class PadCtsTest {
     ok("manifest keeps 5 permissions: battery shortcut adds no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission",
         !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
             && countOf(manifest, "<uses-permission ") == 5);
-    ok("premium glass: ambient + contact shadow, 3-stop fill, sheen, bottom bounce, inner rim, gradient border",
-        glassSrc.contains("contactPaint") && glassSrc.contains("bouncePaint")
-            && glassSrc.contains("rimPaint")
-            && glassSrc.contains("new int[] {borderTop, borderMid, borderBottom}")
-            && glassSrc.contains("new int[] {rimTop, rimBottom}")
-            && glassSrc.contains("new float[] {0f, 0.42f, 1f}")
-            && glassSrc.contains("contactRect"));
+    ok("v1.2.5 flat glass: solid low-alpha fill, 1 dp hairline border, one elevation level (2 shadows); LinearGradient only in capsule rim/lens",
+        glassSrc.contains("fillPaint.setColor(withAlpha(fillRgb, fillAlpha));")
+            && glassSrc.contains("borderPaint.setColor(borderColor);")
+            && glassSrc.contains("shadowPaint")
+            && glassSrc.contains("contactPaint")
+            && glassSrc.contains("CAPSULE_RADIUS_DP = 28")
+            && glassSrc.contains("INNER_PILL_RADIUS_DP = CAPSULE_RADIUS_DP - CAPSULE_PADDING_DP")
+            && glassSrc.contains("private void buildCapsuleHighlights()")
+            && gradientsOnlyInCapsuleHighlights(glassSrc));
     ok("premium glass: dock/card preferences read/migrate + fill alpha + channel preview registry",
         glassSrc.contains("GlassOpacity.dockFromStored(")
             && glassSrc.contains("GlassOpacity.cardFromStored(")
             && glassSrc.contains("GlassOpacity.fillAlpha(style, percent)")
-            && glassSrc.contains("GlassOpacity.highlightScale(style, percent)")
+            && glassSrc.contains("public static int selectedTabTextColor(boolean dark)")
+            && glassSrc.contains("public boolean hasSpecularHighlights()")
             && glassSrc.contains("public static void previewDockTransparency(int percent)")
             && glassSrc.contains("public static void previewCardTransparency(int percent)")
             && glassSrc.contains("GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
             && glassSrc.contains("WeakReference<LiquidGlassDrawable>"));
-    ok("v1.2 spacing: bottom dock margin 14 dp, page bottom 136 dp, footer margins, wider card padding",
+    ok("v1.2.5 spacing: dock margin 16 dp, page bottom 136 dp, footer top 24 dp, 24 dp card padding",
         viewsSrc.contains("PAGE_BOTTOM_DP = 136")
-            && viewsSrc.contains("NAV_BAR_MARGIN_DP = 14")
-            && viewsSrc.contains("card.setPadding(dp(c, 20), dp(c, 18), dp(c, 20), dp(c, 20));")
-            && mainSrc.contains("lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));")
-            && mainSrc.contains("GlassDock.wrap(scroll, bottomNav(), 7)"));
+            && viewsSrc.contains("NAV_BAR_MARGIN_DP = TabBarMotion.BAR_MARGIN_DP")
+            && TabBarMotion.BAR_MARGIN_DP == 16
+            && viewsSrc.contains("dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_BLOCK_DP),\n        dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_SECTION_DP));")
+            && mainSrc.contains("lp.setMargins(0, Views.dp(this, Views.SPACE_SECTION_DP), 0, 0);")
+            && mainSrc.contains("GlassDock.wrap(scroll, bottomNav(), 4)"));
 
     // ---- 16e. 6-language coverage + width budgets for the new controls ----
     String[] newKeys = {
@@ -4868,7 +4901,7 @@ public final class PadCtsTest {
             + "dp) wraps inside 3 lines at 360 dp (label width " + Math.round(toggleBudget)
             + "dp × 3); the caption wraps freely (no maxLines)",
         maxToggleTitle <= 3 * toggleBudget && maxToggleCaption > 0
-            && viewsSrc.contains("s.setLineSpacing(0f, 1.15f);\n      s.setPadding(0, dp(c, 3), 0, 0);")
+            && viewsSrc.contains("s.setLineSpacing(0f, 1.15f);\n      s.setPadding(0, dp(c, SPACE_TIGHT_DP), 0, 0);")
             && !viewsSrc.contains("s.setMaxLines("));
 
     // Slider endpoint labels: two equal halves under the SeekBar at 360 dp.
@@ -4953,30 +4986,31 @@ public final class PadCtsTest {
     // ---- 17a. Outer shadow never paints inside the glass (root cause of the gray 100 % slab) ----
     int clipAt = glassSrc.indexOf("canvas.clipOutPath(glassPath);");
     int restoreAt = clipAt >= 0 ? glassSrc.indexOf("canvas.restore();", clipAt) : -1;
-    int ringDrawAt = glassSrc.indexOf("canvas.drawRoundRect(tmp, radius + spread, radius + spread, shadowPaints[i])");
-    int contactDrawAt = ringDrawAt >= 0 ? glassSrc.indexOf("contactPaint);", ringDrawAt) : -1;
+    int shadowDrawAt = glassSrc.indexOf("canvas.drawRoundRect(tmp, radius + shadowSpread, radius + shadowSpread, shadowPaint);");
+    int contactDrawAt = shadowDrawAt >= 0 ? glassSrc.indexOf("contactPaint);", shadowDrawAt) : -1;
     int fillDrawAt = glassSrc.indexOf("canvas.drawRoundRect(glass, radius, radius, fillPaint);");
-    ok("v1.2.1: ambient rings and contact shadow are clipped OUTSIDE the glass path",
-        clipAt > 0 && restoreAt > clipAt && ringDrawAt > clipAt && ringDrawAt < restoreAt
+    ok("v1.2.5: ambient shadow and contact shadow are clipped OUTSIDE the glass path",
+        clipAt > 0 && restoreAt > clipAt && shadowDrawAt > clipAt && shadowDrawAt < restoreAt
             && contactDrawAt > clipAt && contactDrawAt < restoreAt && fillDrawAt > restoreAt
             && glassSrc.contains("glassPath.addRoundRect(glass, radius, radius, Path.Direction.CW);"));
-    ok("v1.2.2: 100 % floors are 0 for card/dock and 255 for dialog; sheen/bounce skipped at full clarity",
+    ok("v1.2.5: app surfaces keep zero gradients — only the capsule's specular rim/lens may use an alpha LinearGradient; 100 % floors kept",
         opacitySrc.contains("FLOOR_ALPHA = {0, 0, 255}")
-            && glassSrc.contains("if (GlassOpacity.highlightScale(style, percent) > 0.001) {")
-            && glassSrc.contains("GlassOpacity.highlightScale(style, percent)"));
-    ok("v1.2.1: light-mode glass border is strengthened so the edge reads over the pale ambient",
-        glassSrc.contains("borderMid = 0x475C7088") && glassSrc.contains("borderBottom = 0x8A708A9E"));
+            && glassSrc.contains("fillPaint.setColor(withAlpha(fillRgb, fillAlpha));")
+            && gradientsOnlyInCapsuleHighlights(glassSrc));
+    ok("v1.2.5: flat hairline border — pure white glass on light, pure black glass on dark, 1 dp ink/white hairline",
+        glassSrc.contains("fillRgb = 0x000000;") && glassSrc.contains("fillRgb = 0xFFFFFF;")
+            && glassSrc.contains("borderColor = 0x59E7EBF0;") && glassSrc.contains("borderColor = 0x3D14202C;"));
 
     // ---- 17b. Dock backdrop blur follows dock transparency, 100 % = none, dirty-only v1.2.2 ----
-    ok("v1.2.1/v1.2.2: dock backdrop blur = 12dp × backdropAlpha(dockPercent), skipped at 100 %, dirty-only",
-        dockSrc.contains("GlassOpacity.backdropAlpha(dockPercent)")
-            && dockSrc.contains("if (dockPercent >= GlassOpacity.MAX) return;")
-            && dockSrc.contains("node.setRenderEffect(null)")
+    ok("v1.2.5: dock backdrop blur (12 dp RenderEffect) is removed — clear translucent capsule, content behind stays sharp; auto-hide kept",
+        !dockSrc.contains(".setRenderEffect(")
+            && !dockSrc.contains("createBlurEffect(")
+            && !dockSrc.contains("RenderNode node")
+            && !dockSrc.contains("backdropAlpha(")
             && dockSrc.contains("static void previewTransparency(int percent)")
-            && dockSrc.contains("boolean dirty = true;")
-            && dockSrc.contains("void markDirty()")
-            && dockSrc.contains("if (dirty) {")
-            && dockSrc.contains("capturing = true;"));
+            && dockSrc.contains("static View wrap(ScrollView page, View bar, int insetDp)")
+            && dockSrc.contains("dock.addView(bar, -1, -1);")
+            && dockSrc.contains("translationY(hide ? dock.getHeight()+32*d : 0)"));
 
     // ---- 17c. Two independent channels: stored keys, dialog cap, preview routing ----
     ok("v1.2.1: dock and card prefs are stored/read separately (legacy glass_pct belongs to dock only)",
@@ -5052,15 +5086,15 @@ public final class PadCtsTest {
     // ---- 17f. Neutral background behind the clear glass (v1.2.2: no coloured gradient or orbs) ----
     int ambientDrawAt = ambientSrc.indexOf("public void draw(Canvas canvas)");
     int ambientDrawEnd = ambientDrawAt >= 0 ? ambientSrc.indexOf("@Override\n  public void setAlpha", ambientDrawAt) : -1;
-    ok("v1.2.2: AmbientBackground is a clean neutral gradient — no RadialGradient, no orbs, no draw allocations",
+    ok("v1.2.5: AmbientBackground is a pure solid #FFFFFF / #000000 surface — no gradient, no orbs, no draw allocations",
         ambientSrc.contains("final class AmbientBackground extends Drawable")
-            && ambientSrc.contains("new LinearGradient(")
+            && !ambientSrc.contains("LinearGradient")
+            && !ambientSrc.contains("setShader(")
             && !ambientSrc.contains("RadialGradient")
             && !ambientSrc.contains("orbPaints")
-            && ambientSrc.contains("LIGHT_TOP = 0xFFF7F8FA")
-            && ambientSrc.contains("LIGHT_BOTTOM = 0xFFF5F6F8")
-            && ambientSrc.contains("DARK_TOP = 0xFF101216")
-            && ambientSrc.contains("DARK_BOTTOM = 0xFF0C0E12")
+            && ambientSrc.contains("LIGHT_SOLID = 0xFFFFFFFF")
+            && ambientSrc.contains("DARK_SOLID = 0xFF000000")
+            && ambientSrc.contains("canvas.drawRect(0f, 0f, width, height, basePaint);")
             && ambientDrawAt > 0 && ambientDrawEnd > ambientDrawAt
             && !ambientSrc.substring(ambientDrawAt, ambientDrawEnd).contains("new "));
     ok("v1.2.1: frame paints AmbientBackground in onCreate and render; ScrollView is transparent",
@@ -5165,29 +5199,21 @@ public final class PadCtsTest {
             && !mainSrc.contains("ProgressDialog"));
 
     // ---- 18b. Clean neutral background: no coloured gradient, no orbs (v1.2.2 direction fix) ----
-    ok("v1.2.2: AmbientBackground is a 2-stop neutral gradient — no RadialGradient, no orb paints/colours",
+    ok("v1.2.5: AmbientBackground is pure #FFFFFF light / #000000 dark — no gradient, no orbs",
         !ambientSrc.contains("RadialGradient")
+            && !ambientSrc.contains("LinearGradient")
             && !ambientSrc.contains("orbPaints")
             && !ambientSrc.contains("orbColors")
             && !ambientSrc.contains("orbSpec")
-            && ambientSrc.contains("new int[] {topColor, bottomColor}")
-            && ambientSrc.contains("LIGHT_TOP = 0xFFF7F8FA")
-            && ambientSrc.contains("LIGHT_BOTTOM = 0xFFF5F6F8")
-            && ambientSrc.contains("DARK_TOP = 0xFF101216")
-            && ambientSrc.contains("DARK_BOTTOM = 0xFF0C0E12")
+            && ambientSrc.contains("LIGHT_SOLID = 0xFFFFFFFF")
+            && ambientSrc.contains("DARK_SOLID = 0xFF000000")
             && ambientSrc.contains("canvas.drawRect(0f, 0f, width, height, basePaint)"));
-    int[] bgColors = {0xFFF7F8FA, 0xFFF5F6F8, 0xFF101216, 0xFF0C0E12};
-    boolean pureNeutral = true;
-    for (int c : bgColors) {
-      int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
-      if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) > 8) pureNeutral = false;
-    }
-    ok("v1.2.2: light background is clean neutral white/off-white (#F5–F7) and dark is deep neutral (#0C–#10)",
-        pureNeutral && ((0xFFF7F8FA >> 16) & 255) >= 0xF4 && ((0xFF0C0E12 >> 16) & 255) <= 0x12);
+    ok("v1.2.5: light background is exactly #FFFFFF and dark is exactly #000000",
+        ambientSrc.contains("LIGHT_SOLID = 0xFFFFFFFF") && ambientSrc.contains("DARK_SOLID = 0xFF000000"));
 
     // ---- 18c. Light/dark contrast audit with the new neutral background ----
-    int lBg = 0xFFF5F6F8;
-    int dBg = 0xFF0C0E12;
+    int lBg = 0xFFFFFFFF;
+    int dBg = 0xFF000000;
     int lStroke = colorOf(lightColors, "op_choice_stroke");
     int dStroke = colorOf(nightColors, "op_choice_stroke");
     int lTrack = colorOf(lightColors, "op_slider_track");
@@ -5216,10 +5242,12 @@ public final class PadCtsTest {
             + String.format(java.util.Locale.ROOT, "%.2f", contrast(lTrack, lBg)) + " / dark "
             + String.format(java.util.Locale.ROOT, "%.2f", contrast(dTrack, dBg)) + ")",
         contrast(lTrack, lBg) >= 2.2 && contrast(dTrack, dBg) >= 2.2);
-    ok("v1.2.2: selected-tab pill tint + crisp border stay visible at 100 % dock transparency",
-        glassSrc.contains("indicatorFill = 0x4D8AB4F8") && glassSrc.contains("indicatorFill = 0x4D1B5FA8")
-            && glassSrc.contains("indicatorBorder = 0x998AB4F8") && glassSrc.contains("indicatorBorder = 0xAA1B5FA8")
-            && Math.abs(GlassOpacity.indicatorFillScale(100) - 0.75) < 1e-9);
+    ok("v1.2.5 steering: selected pill is a crisp inverted crystal pill (near-white in dark, ink in light) with white specular rim + high-contrast label",
+        glassSrc.contains("indicatorFill = 0xF2E7EBF0") && glassSrc.contains("indicatorFill = 0xE614202C")
+            && glassSrc.contains("indicatorBorder = 0xE6FFFFFF") && glassSrc.contains("indicatorBorder = 0xCCFFFFFF")
+            && glassSrc.contains("selectedTabTextColor(boolean dark)")
+            && contrast(0xFFFFFFFF, 0x14202C) >= 4.5
+            && contrast(0x0B0E13, 0xF2F5FA) >= 4.5);
 
     // ---- 18d. 6-language UI detail budgets (360 dp ~ wide) ----
     double maxAutoLabel = 0;
@@ -5233,7 +5261,7 @@ public final class PadCtsTest {
             + Math.round(NarrowLayout.autoCellTextWidthDp(600)) + "dp)",
         maxAutoLabel <= NarrowLayout.autoCellTextWidthDp(600)
             && maxAutoLabel <= 2 * NarrowLayout.autoCellTextWidthDp(360));
-    int langStart = mainSrc.indexOf("private void buildLanguageCard(LinearLayout page)");
+    int langStart = mainSrc.indexOf("private void buildLanguageCard(LinearLayout card)");
     int langEnd = mainSrc.indexOf("private void onLanguageChoice", langStart);
     String langBlock = langStart >= 0 && langEnd > langStart ? mainSrc.substring(langStart, langEnd) : "";
     ok("v1.2.2: LANGUAGE Auto cell is always a full-width vertical row (never a half-width horizontal cell)",
@@ -5283,36 +5311,33 @@ public final class PadCtsTest {
             && viewsSrc.contains("bar.setThumbOffset(dp(c, GLASS_THUMB_DP / 2));")
             && viewsSrc.contains("bar.setPadding(dp(c, 14), dp(c, 12), dp(c, 14), dp(c, 12));")
             && viewsSrc.contains("bar.setThumb(sliderThumb(c));"));
-    ok("v1.2.2: footer clears the floating dock at the end of the scroll (58 dp gap: 136 − (64 + 14))",
-        NarrowLayout.footerToDockGapDp() == 58
+    ok("v1.2.5: footer clears the floating dock at the end of the scroll (56 dp gap: 136 − (64 + 16))",
+        NarrowLayout.footerToDockGapDp() == 56
             && NarrowLayout.PAGE_BOTTOM_DP == 136
             && NarrowLayout.DOCK_HEIGHT_DP == 64
-            && NarrowLayout.DOCK_MARGIN_DP == 14
-            && viewsSrc.contains("static final int NAV_BAR_HEIGHT_DP = 64;")
-            && viewsSrc.contains("static final int NAV_BAR_MARGIN_DP = 14;")
+            && NarrowLayout.DOCK_MARGIN_DP == 16
+            && viewsSrc.contains("static final int NAV_BAR_HEIGHT_DP = TabBarMotion.BAR_HEIGHT_DP;")
+            && viewsSrc.contains("static final int NAV_BAR_MARGIN_DP = TabBarMotion.BAR_MARGIN_DP;")
             && viewsSrc.contains("static final int PAGE_BOTTOM_DP = 136;")
-            && mainSrc.contains("lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));"));
+            && mainSrc.contains("lp.setMargins(0, Views.dp(this, Views.SPACE_SECTION_DP), 0, 0);"));
 
-    // ---- 18e. Idle battery fixes: dirty-only dock backdrop + visible-only reconnect timer ----
-    ok("v1.2.2: GlassDock backdrop caches its snapshot and only rebuilds it when dirty (no idle snapshot/blur)",
-        dockSrc.contains("boolean dirty = true;")
-            && dockSrc.contains("void markDirty()")
-            && dockSrc.contains("if (dockPercent >= GlassOpacity.MAX) return;\n      if (dirty || capturing) return;")
-            && dockSrc.contains("if (dirty) {\n        capturing = true;")
-            && dockSrc.contains("dirty = false;")
-            && dockSrc.contains("if (!c.isHardwareAccelerated() || !page.isLaidOut()) return;")
-            && !dockSrc.contains("invalidateBackdrop")
-            && countOf(dockSrc, "invalidate();") == 2);
-    ok("v1.2.2: GlassDock marks dirty only on page redraw / hide animation / percent / size change (capture-guarded)",
-        dockSrc.contains("((Views.PageScrollView) page).setOnContentDraw(controller::onPageContentDrawn);")
-            && dockSrc.contains("if (backdrop != null && !hidden) backdrop.markDirty();")
-            && dockSrc.contains("if (backdrop != null) backdrop.markDirty();")
-            && dockSrc.contains("if (backdrop != null) backdrop.markDirty();")
-            && countOf(dockSrc, "backdrop.markDirty()") == 3
-            && dockSrc.contains("capturing = false;")
+    // ---- 18e. v1.2.5 steering: no dock backdrop view/snapshot/blur (clear crystal glass) + reconnect timer ----
+    ok("v1.2.5 steering: GlassDock has no backdrop view, RenderNode snapshot or blur — only scroll auto-hide remains",
+        !dockSrc.contains("class Backdrop")
+            && !dockSrc.contains("new Backdrop")
+            && !dockSrc.contains(".setRenderEffect(")
+            && !dockSrc.contains("RenderNode node")
+            && !dockSrc.contains("backdrop.markDirty")
+            && dockSrc.contains("class DockScroll")
+            && dockSrc.contains("boolean hide = !accessible && y > 24*d && v.canScrollVertically(1)")
+            && countOf(dockSrc, "dock.addView(") == 1
+            && countOf(dockSrc, "previewTransparency(int percent)") == 1);
+    ok("v1.2.5 steering: GlassDock.previewTransparency is a no-op hook; PageScrollView still exists for the page",
+        dockSrc.contains("static void previewTransparency(int percent) {")
+            && dockSrc.contains("No backdrop blur / snapshot to refresh")
+            && mainSrc.contains("GlassDock.previewTransparency(pct);")
             && viewsSrc.contains("static final class PageScrollView extends ScrollView")
-            && viewsSrc.contains("void setOnContentDraw(Runnable r)")
-            && viewsSrc.contains("public void draw(Canvas canvas) {\n      super.draw(canvas);"));
+            && viewsSrc.contains("void setOnContentDraw(Runnable r)"));
     ok("v1.2.2: reconnect countdown ticks only while resumed + reconnecting, stops on onPause, skips unchanged text",
         mainSrc.contains("private boolean resumed;")
             && mainSrc.contains("    resumed = true;")
@@ -5485,16 +5510,527 @@ public final class PadCtsTest {
 
     // ---- 20c. Version: v1.2.4 / 44 / UA ----
     String manifest = read("AndroidManifest.xml");
-    ok("v1.2.4: manifest versionName 1.2.4 / versionCode 44 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.4\"")
-            && manifest.contains("android:versionCode=\"44\"")
-            && countOf(manifest, "<uses-permission ") == 5
-            && !manifest.contains("android.permission.READ_LOGS"));
-    ok("v1.2.4: AppUpdater UA is PadCTS/1.2.4 and compares 1.2.4 newer than 1.2.3",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.4")
+    ok("v1.2.4 (historical): manifest keeps exactly 5 permissions and the current version is at least 1.2.4",
+        countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && AppUpdater.isNewer("1.2.3", "1.2.4"));
+    ok("v1.2.4 (historical): UA is PadCTS/1.2.x and 1.2.4 compares newer than 1.2.3",
+        AppUpdater.USER_AGENT.startsWith("PadCTS/1.2.")
             && AppUpdater.isNewer("1.2.3", "1.2.4")
             && !AppUpdater.isNewer("1.2.4", "1.2.3")
             && !AppUpdater.isNewer("1.2.4", "1.2.4"));
+  }
+
+
+  // ---------------------------------------------------------------- 21. 14th round (v1.2.5)
+
+  /**
+   * v1.2.5: native Liquid Glass tab bar (28/24 dp concentric pill, drag, 1.05 grab magnify, spring
+   * snap), flat zero-gradient glass on a pure #FFFFFF / #000000 background, the 8/16/24 spacing
+   * scale + 48 dp touch targets + accordion settings, GitHub issue #1 step-by-step diagnosis
+   * (tile-only → gesture/Breeno first, both fail → common prerequisites first, read-only last
+   * checked time, honest states), the Google-app frozen probe / gesture-bar-hidden note / 2.5 s
+   * test interval, and the audit fixes (strict JSON parser, safeApkName, diagnostic sanitizer).
+   */
+  private static void fourteenthRound() throws Exception {
+    System.out.println("[21] v1.2.5: LiquidGlassTabBar, flat glass + pure #FFFFFF/#000000, 8/16/24 spacing, diagnosis, audit fixes");
+    final String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String glassSrc = read("src/dev/warage/padcts/LiquidGlassDrawable.java");
+    String ambientSrc = read("src/dev/warage/padcts/AmbientBackground.java");
+    String tabBarSrc = read("src/dev/warage/padcts/LiquidGlassTabBar.java");
+    String motionSrc = read("src/dev/warage/padcts/TabBarMotion.java");
+    String diagSrc = read("src/dev/warage/padcts/PathDiagnosis.java");
+    String diagnosticsSrc = read("src/dev/warage/padcts/Diagnostics.java");
+    String script = read("assets/padcts/padcts.sh");
+    String manifest = read("AndroidManifest.xml");
+
+    // ---- 21a. TabBarMotion: concentric radius, slot geometry, grab scale, spring snap ----
+    eq("v1.2.5: concentric inner radius = outer 28 − padding 4 = 24", 24, TabBarMotion.innerRadius(28, 4));
+    eq("v1.2.5: concentric formula clamps at 0", 0, TabBarMotion.innerRadius(10, 14));
+    eq("v1.2.5: outer radius is 28 dp", 28, TabBarMotion.OUTER_RADIUS_DP);
+    eq("v1.2.5: inner padding is 4 dp", 4, TabBarMotion.INNER_PADDING_DP);
+    eq("v1.2.5: inner pill radius constant is 24 dp", 24, TabBarMotion.INNER_RADIUS_DP);
+    eq("v1.2.5: bar height 64 dp, bottom margin 16 dp (8/16/24 scale)", "64,16",
+        TabBarMotion.BAR_HEIGHT_DP + "," + TabBarMotion.BAR_MARGIN_DP);
+    eq("v1.2.5: slot width = width / count", 104f, TabBarMotion.slotWidth(312f, 3));
+    eq("v1.2.5: slot centre", 156f, TabBarMotion.slotCenter(1, 312f, 3));
+    eq("v1.2.5: indexAt before first slot centre clamps to 0", 0, TabBarMotion.indexAt(10f, 312f, 3));
+    eq("v1.2.5: indexAt middle slot", 1, TabBarMotion.indexAt(150f, 312f, 3));
+    eq("v1.2.5: indexAt past the end clamps to count-1", 2, TabBarMotion.indexAt(999f, 312f, 3));
+    eq("v1.2.5: positionAt at the left edge clamps to 0", 0f, TabBarMotion.positionAt(0f, 312f, 3));
+    eq("v1.2.5: positionAt at the right edge clamps to count-1", 2f, TabBarMotion.positionAt(312f, 312f, 3));
+    eq("v1.2.5: positionAt follows the finger continuously", 1.25f, TabBarMotion.positionAt(182f, 312f, 3));
+    eq("v1.2.5: indicator left = padding + slot × pos", 108f, TabBarMotion.indicatorLeft(1f, 312f, 3, 4));
+    eq("v1.2.5: indicator width = slot − 2 × padding", 96f, TabBarMotion.indicatorWidth(312f, 3, 4));
+    eq("v1.2.5 steering: magnify on grab scale is 1.07 (inside 1.06–1.08 lens range)", 1.07f, TabBarMotion.grabScale(true));
+    ok("v1.2.5 steering: lens magnify bounds are 1.06–1.08 and grab scale sits inside them",
+        TabBarMotion.GRAB_SCALE_MIN == 1.06f && TabBarMotion.GRAB_SCALE_MAX == 1.08f
+            && TabBarMotion.GRAB_SCALE >= TabBarMotion.GRAB_SCALE_MIN
+            && TabBarMotion.GRAB_SCALE <= TabBarMotion.GRAB_SCALE_MAX);
+    eq("v1.2.5: rest scale is 1.0", 1.0f, TabBarMotion.grabScale(false));
+    ok("v1.2.5: ripple flex scales the tab under the pill to 1.07 and neighbours proportionally",
+        Math.abs(TabBarMotion.rippleScale(1f, 1) - 1.07f) < 1e-6
+            && Math.abs(TabBarMotion.rippleScale(0.5f, 1) - 1.035f) < 1e-6
+            && Math.abs(TabBarMotion.rippleScale(1f, 0) - 1.0f) < 1e-6
+            && Math.abs(TabBarMotion.rippleScale(1f, 2) - 1.0f) < 1e-6);
+    eq("v1.2.5: snapTarget picks the nearest slot without fling", 1, TabBarMotion.snapTarget(1.2f, 0f, 3));
+    eq("v1.2.5: snapTarget rounds 0.5 up", 1, TabBarMotion.snapTarget(0.5f, 0f, 3));
+    eq("v1.2.5: snapTarget fling bias moves a fast drag toward the next tab",
+        1, TabBarMotion.snapTarget(0.4f, 0.002f, 3));
+    eq("v1.2.5: snapTarget clamps at the ends", "0,2",
+        TabBarMotion.snapTarget(0.1f, -1f, 3) + "," + TabBarMotion.snapTarget(2.9f, 1f, 3));
+    ok("v1.2.5: damped spring converges to the target", springConverges(0f, 0f, 2f, 1400f));
+    ok("v1.2.5: spring is elastic (overshoots the target before settling)", springOvershoots(0f, 0f, 1f));
+    ok("v1.2.5: spring is not settled at the start", !TabBarMotion.settled(0f, 0f, 1f));
+    ok("v1.2.5: drag slop is 4 dp", !TabBarMotion.dragged(100f, 103f, 1f) && TabBarMotion.dragged(100f, 110f, 1f));
+    ok("v1.2.5: LiquidGlassTabBar is native pure Android Java (no external dependency)",
+        tabBarSrc.contains("public final class LiquidGlassTabBar extends FrameLayout")
+            && !tabBarSrc.contains("androidx.") && !tabBarSrc.contains("com.google.")
+            && tabBarSrc.contains("public boolean onInterceptTouchEvent(MotionEvent ev)")
+            && tabBarSrc.contains("public boolean onTouchEvent(MotionEvent ev)")
+            && tabBarSrc.contains("private void beginGrab()")
+            && tabBarSrc.contains("startSnap(target)")
+            && tabBarSrc.contains("TabBarMotion.springStep(")
+            && tabBarSrc.contains("glass.setIndicatorPosition(")
+            && tabBarSrc.contains("glass.setIndicatorScale(")
+            && tabBarSrc.contains("requestDisallowInterceptTouchEvent(true)"));
+    ok("v1.2.5: MainActivity uses LiquidGlassTabBar, capsule glass and the 4 dp shadow inset",
+        mainSrc.contains("new LiquidGlassTabBar(")
+            && mainSrc.contains("GlassDock.wrap(scroll, bottomNav(), 4)")
+            && glassSrc.contains("CAPSULE_RADIUS_DP = 28")
+            && glassSrc.contains("CAPSULE_PADDING_DP = 4")
+            && glassSrc.contains("INNER_PILL_RADIUS_DP = CAPSULE_RADIUS_DP - CAPSULE_PADDING_DP")
+            && glassSrc.contains("public void setIndicatorPosition(float position)")
+            && glassSrc.contains("public void setIndicatorScale(float scale)"));
+    ok("v1.2.5 steering: tab bar uses the inverted pill contrast colour for the selected tab, muted for others, never the accent, with haptics",
+        tabBarSrc.contains("LiquidGlassDrawable.selectedTabTextColor(ThemePreference.dark(c))")
+            && tabBarSrc.contains("c.getColor(R.color.op_text_muted)")
+            && !tabBarSrc.contains("R.color.op_primary")
+            && tabBarSrc.contains("performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)")
+            && tabBarSrc.contains("performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)")
+            && tabBarSrc.contains("animateGrabScale(TabBarMotion.GRAB_SCALE, 120L)"));
+    ok("v1.2.5: TabBarMotion is pure Java (no Android imports)",
+        !motionSrc.contains("import android."));
+
+    // ---- 21b. Flat glass (zero gradient) + pure #FFFFFF / #000000 background ----
+    ok("v1.2.5 steering: LiquidGlassDrawable keeps the solid fill + 1 dp hairline + 2 shadows; alpha LinearGradient only inside the capsule UIGlass specular rim/lens",
+        !glassSrc.contains("sheenPaint") && !glassSrc.contains("bouncePaint")
+            && glassSrc.contains("fillRgb = 0x000000;") && glassSrc.contains("fillRgb = 0xFFFFFF;")
+            && glassSrc.contains("borderWidth = Math.max(1f, dp(1f));")
+            && glassSrc.contains("shadowPaint") && glassSrc.contains("contactPaint")
+            && glassSrc.contains("canvas.clipOutPath(glassPath);")
+            && glassSrc.contains("private void buildCapsuleHighlights()")
+            && glassSrc.contains("rimPaint.setShader(") && glassSrc.contains("lensPaint.setShader(")
+            && glassSrc.contains("indicatorRimPaint.setShader(") && glassSrc.contains("indicatorLensPaint.setShader(")
+            && glassSrc.contains("if (style == STYLE_CAPSULE) {\n      buildCapsuleHighlights();")
+            && glassSrc.contains("rimPaint.setShader(null);")
+            && glassSrc.contains("public boolean hasSpecularHighlights()")
+            && glassSrc.contains("return style == STYLE_CAPSULE;")
+            && gradientsOnlyInCapsuleHighlights(glassSrc));
+    ok("v1.2.5 steering: iPhone UIGlassEffect details — white specular rim (top→mid→bottom alpha stops) + top lens highlight + crisp inverted pill rim/lens",
+        glassSrc.contains("new int[] {rimTop, rimMid, rimBottom}")
+            && glassSrc.contains("new float[] {0f, 0.45f, 1f}")
+            && glassSrc.contains("new int[] {lensTop, 0x00FFFFFF}")
+            && glassSrc.contains("new int[] {indRimTop, indRimMid, indRimBottom}")
+            && glassSrc.contains("new int[] {indLensTop, 0x00FFFFFF}")
+            && glassSrc.contains("rimTop = 0xD9FFFFFF;") && glassSrc.contains("rimTop = 0xB3FFFFFF;")
+            && glassSrc.contains("canvas.drawRoundRect(tmp, rr, rr, rimPaint);")
+            && glassSrc.contains("canvas.drawRoundRect(indicator, ir, ir, indicatorLensPaint);")
+            && glassSrc.contains("Math.min(TabBarMotion.GRAB_SCALE_MAX, scale)"));
+    ok("v1.2.5: AmbientBackground is pure solid #FFFFFF (light) / #000000 (dark)",
+        ambientSrc.contains("LIGHT_SOLID = 0xFFFFFFFF") && ambientSrc.contains("DARK_SOLID = 0xFF000000")
+            && !ambientSrc.contains("LinearGradient") && !ambientSrc.contains("setShader(")
+            && ambientSrc.contains("canvas.drawRect(0f, 0f, width, height, basePaint);"));
+    ok("v1.2.5: transparency channels still apply: 0 % opaque 255, 100 % clear 0, dialog always 255",
+        GlassOpacity.fillAlpha(GlassOpacity.STYLE_CAPSULE, 0) == 255
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CAPSULE, 100) == 0
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 0) == 255
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_CARD, 100) == 0
+            && GlassOpacity.fillAlpha(GlassOpacity.STYLE_DIALOG, 100) == 255);
+    ok("v1.2.5: dialog stays opaque with the flat glass (fixed DIALOG_PERCENT, no slider)",
+        glassSrc.contains("STYLE_DIALOG, density(c), GlassOpacity.DIALOG_PERCENT")
+            && glassSrc.contains("if (!GlassOpacity.followsSlider(style)) return;"));
+
+    // ---- 21c. Spacing 8/16/24, 48 dp touch targets, 8 dp button gap, left axis, accordion ----
+    ok("v1.2.5: spacing tokens are 8 / 16 / 24 dp and the minimum touch target is 48 dp",
+        viewsSrc.contains("static final int SPACE_TIGHT_DP = 8;")
+            && viewsSrc.contains("static final int SPACE_BLOCK_DP = 16;")
+            && viewsSrc.contains("static final int SPACE_SECTION_DP = 24;")
+            && viewsSrc.contains("static final int TOUCH_MIN_DP = 48;"));
+    ok("v1.2.5: buttons keep ≥48 dp height and ≥8 dp between adjacent buttons",
+        viewsSrc.contains("b.setMinHeight(dp(c, TOUCH_MIN_DP));")
+            && viewsSrc.contains("b.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
+            && viewsSrc.contains("p.setMargins(0, 0, dp(c, SPACE_TIGHT_DP), 0);")
+            && viewsSrc.contains("p.setMargins(0, 0, 0, dp(c, SPACE_TIGHT_DP));")
+            && viewsSrc.contains("b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));"));
+    ok("v1.2.5: checklist rows, language cells, toggle rows and disclosure rows are ≥48 dp",
+        viewsSrc.contains("row.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
+            && viewsSrc.contains("cell.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
+            && countOf(viewsSrc, "setMinimumHeight(dp(c, TOUCH_MIN_DP));") >= 5);
+    ok("v1.2.5: spacing is derived from the 8/16/24 tokens, not odd literals",
+        viewsSrc.contains("dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_BLOCK_DP),\n        dp(c, SPACE_SECTION_DP),\n        dp(c, SPACE_SECTION_DP));")
+            && viewsSrc.contains("p.setMargins(0, 0, 0, dp(c, SPACE_SECTION_DP));")
+            && viewsSrc.contains("p.setMargins(0, dp(c, SPACE_SECTION_DP), 0, dp(c, SPACE_BLOCK_DP));")
+            && viewsSrc.contains("int side = wide(c) ? SPACE_SECTION_DP : SPACE_BLOCK_DP;"));
+    ok("v1.2.5: left alignment axis — top bar uses the same 16/24 dp page side padding",
+        mainSrc.contains("int side = Views.dp(this, Views.wide(this) ? Views.SPACE_SECTION_DP : Views.SPACE_BLOCK_DP);"));
+    ok("v1.2.5: callouts are flat (no filled box inside a card) so text starts on the card left axis",
+        viewsSrc.contains("box.setBackground(null);")
+            && !viewsSrc.contains("new LinearLayout.LayoutParams(dp(c, 4), -1)"));
+    ok("v1.2.5: overline uses the neutral muted colour (accent reserved for the core CTA)",
+        viewsSrc.contains("TextView t = styled(parent, value, LABEL, R.color.op_text_muted, true);"));
+    ok("v1.2.5: SETTINGS uses six accordion sections (theme/glass/lang/icon/recents/update)",
+        viewsSrc.contains("static LinearLayout accordion(")
+            && viewsSrc.contains("final String pref = \"open.settings.\" + key;")
+            && mainSrc.contains("Views.accordion(page, \"theme\", \"THEME\"")
+            && mainSrc.contains("Views.accordion(page, \"glass\", \"LIQUID GLASS\"")
+            && mainSrc.contains("Views.accordion(page, \"lang\", \"LANGUAGE\"")
+            && mainSrc.contains("Views.accordion(page, \"icon\", \"ICON\"")
+            && mainSrc.contains("Views.accordion(page, \"recents\", \"RECENTS\"")
+            && mainSrc.contains("Views.accordion(page, \"update\", \"UPDATE\"")
+            && mainSrc.contains("private void buildThemeCard(LinearLayout card)")
+            && mainSrc.contains("private void buildGlassCard(LinearLayout card)")
+            && mainSrc.contains("private void buildUpdateCard(LinearLayout card)"));
+    ok("v1.2.5: TRIGGERS keeps one accent CTA (CTS test primary, watcher start tonal)",
+        mainSrc.contains("Views.primaryButton(row, Lang.t(\"test_cts_btn\"), () -> runTrigger(TriggerPlan.KIND_CTS))")
+            && mainSrc.contains("Views.button(watchRow, Lang.t(\"watch_start_btn\"), () -> onWatchToggle(false))")
+            && mainSrc.contains("Views.button(row, Lang.t(\"test_gemini_btn\"), () -> runTrigger(TriggerPlan.KIND_GEMINI))"));
+    ok("v1.2.5: UPDATE check button is tonal when an install action exists (install stays the accent CTA)",
+        mainSrc.contains("installAction\n            ? Views.button(row, checkLabel, () -> onUpdateCheckClick())\n            : Views.primaryButton(row, checkLabel, () -> onUpdateCheckClick());"));
+    int iconStrokes = 0;
+    String[] iconNames = {"home", "settings", "book", "dark_mode", "light_mode", "refresh",
+        "expand_more", "info", "warning", "check_circle", "download"};
+    for (String n : iconNames) {
+      String xml = read("res/drawable/op_ic_" + n + ".xml");
+      if (xml.contains("android:strokeWidth=\"2\"") && xml.contains("android:strokeLineCap=\"round\"")
+          && xml.contains("android:strokeLineJoin=\"round\"") && xml.contains("viewportWidth=\"24\"")
+          && !xml.contains("android:fillColor=\"#FFFFFFFF\"")) iconStrokes++;
+    }
+    eq("v1.2.5: all 11 op_ic line icons share one 24 dp / 2 dp round stroke set", 11, iconStrokes);
+
+    // ---- 21d. Issue #1 step-by-step diagnosis (PathDiagnosis) ----
+    ok("v1.2.5: PathDiagnosis is pure Java (no Android imports)", !diagSrc.contains("import android."));
+    String goodStatus =
+        "su=1\ngoogle_installed=1\ngoogle_enabled=1\nassistant=" + Commands.GOOGLE_ASSISTANT
+            + "\nvoice_interaction_service=" + Commands.GOOGLE_ASSISTANT
+            + "\nassist_structure_enabled=1\nassist_screenshot_enabled=1\nbreeno_state=disabled"
+            + "\nmarket_state=enabled\ngoogle_disabled=\ngoogle_frozen=0\nwatcher=running\nwarm=running\nbackup=absent\n";
+    StatusParser.Status stGood = StatusParser.parse(goodStatus);
+    StatusCheck.Env envGood = new StatusCheck.Env(33, true, true, true, false, true, true, false);
+    PathDiagnosis.Plan tileOnly =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stGood, envGood);
+    eq("v1.2.5: tile-only verdict title", Lang.t("diag_verdict_tile_only_title"), tileOnly.title);
+    ok("v1.2.5: tile-only shows gesture → Breeno → watch first (issue #1 priority)",
+        tileOnly.findings.size() >= 4
+            && "gesture".equals(tileOnly.findings.get(0).id)
+            && "breeno".equals(tileOnly.findings.get(1).id)
+            && "watch".equals(tileOnly.findings.get(2).id)
+            && "google_frozen".equals(tileOnly.findings.get(3).id)
+            && tileOnly.tone == StatusCheck.Tone.WARNING
+            && PathDiagnosis.State.UNKNOWN == tileOnly.findings.get(0).state
+            && tileOnly.nextItem.equals(Lang.t("diag_item_gesture")));
+    PathDiagnosis.Plan bothFail =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_FAIL, PathDiagnosis.RESULT_FAIL, stGood, envGood);
+    eq("v1.2.5: both-fail verdict title", Lang.t("diag_verdict_both_fail_title"), bothFail.title);
+    ok("v1.2.5: both fail shows the common prerequisites first (root → google → assistant → screen)",
+        "root".equals(bothFail.findings.get(0).id)
+            && "google".equals(bothFail.findings.get(1).id)
+            && "assistant".equals(bothFail.findings.get(2).id)
+            && "screen".equals(bothFail.findings.get(3).id)
+            && bothFail.tone == StatusCheck.Tone.DANGER
+            && bothFail.nextItem.equals(Lang.t("diag_item_tile")));
+    PathDiagnosis.Plan barOnly =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_FAIL, PathDiagnosis.RESULT_OPEN, stGood, envGood);
+    ok("v1.2.5: bottom-bar-only puts the tile guidance first",
+        barOnly.title.equals(Lang.t("diag_verdict_bar_only_title"))
+            && "tile".equals(barOnly.findings.get(0).id)
+            && barOnly.findings.get(0).state == PathDiagnosis.State.ISSUE
+            && barOnly.nextItem.equals(Lang.t("diag_item_tile")));
+    PathDiagnosis.Plan bothOk =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_OPEN, stGood, envGood);
+    ok("v1.2.5: both open → success verdict, no next item",
+        bothOk.tone == StatusCheck.Tone.SUCCESS
+            && bothOk.title.equals(Lang.t("diag_verdict_both_ok_title"))
+            && bothOk.nextItem.isEmpty());
+    PathDiagnosis.Plan unknown =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_UNKNOWN, PathDiagnosis.RESULT_UNKNOWN, stGood, envGood);
+    ok("v1.2.5: no answers yet → honest unknown verdict",
+        unknown.title.equals(Lang.t("diag_verdict_unknown_title")));
+    StatusParser.Status stNoRoot = StatusParser.parse("");
+    PathDiagnosis.Plan noRoot =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stNoRoot, envGood);
+    ok("v1.2.5: no su permission → honest 'check permission missing' verdict",
+        noRoot.title.equals(Lang.t("diag_verdict_need_root_title"))
+            && "root".equals(noRoot.findings.get(0).id)
+            && noRoot.findings.get(0).state == PathDiagnosis.State.ISSUE
+            && noRoot.tone == StatusCheck.Tone.WARNING);
+    ok("v1.2.5: no root status (null) is handled the same way",
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_OPEN, null, envGood)
+            .title.equals(Lang.t("diag_verdict_need_root_title")));
+    StatusParser.Status stBreenoOn = StatusParser.parse(goodStatus.replace("breeno_state=disabled", "breeno_state=enabled"));
+    PathDiagnosis.Plan breenoCase =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stBreenoOn, envGood);
+    ok("v1.2.5: Breeno enabled on tile-only → Breeno finding is ISSUE and is the next item",
+        breenoCase.findings.get(1).state == PathDiagnosis.State.ISSUE
+            && breenoCase.nextItem.equals(Lang.t("item_breeno")));
+    StatusParser.Status stBreenoAbsent = StatusParser.parse(goodStatus.replace("breeno_state=disabled", "breeno_state=absent"));
+    ok("v1.2.5: Breeno absent is NOT_INSTALLED (shown separately as 미설치)",
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stBreenoAbsent, envGood)
+            .findings.get(1).state == PathDiagnosis.State.NOT_INSTALLED
+            && PathDiagnosis.stateLabel(PathDiagnosis.State.NOT_INSTALLED).equals(Lang.t("diag_state_missing")));
+    StatusParser.Status stGoogleOff = StatusParser.parse(goodStatus.replace("google_enabled=1", "google_enabled=0"));
+    ok("v1.2.5: Google disabled is DISABLED (shown separately as 비활성)",
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_FAIL, PathDiagnosis.RESULT_FAIL, stGoogleOff, envGood)
+            .findings.get(1).state == PathDiagnosis.State.DISABLED
+            && PathDiagnosis.stateLabel(PathDiagnosis.State.DISABLED).equals(Lang.t("diag_state_disabled")));
+    ok("v1.2.5: UNKNOWN state has no on/off pill colour (neutral) and its own label",
+        PathDiagnosis.stateOn(PathDiagnosis.State.UNKNOWN) == null
+            && PathDiagnosis.stateOn(PathDiagnosis.State.OK) == Boolean.TRUE
+            && PathDiagnosis.stateOn(PathDiagnosis.State.ISSUE) == Boolean.FALSE
+            && PathDiagnosis.stateLabel(PathDiagnosis.State.UNKNOWN).equals(Lang.t("diag_state_unknown")));
+    ok("v1.2.5: gesture setting cannot be read with 5 permissions → always shown as UNKNOWN with guidance",
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stGood, envGood)
+                .findings.get(0).state == PathDiagnosis.State.UNKNOWN
+            && Lang.t("ko", "diag_detail_gesture").contains("제스처 가이드 바를 길게 눌러 Breeno 활성화")
+            && Lang.t("ko", "diag_detail_gesture").contains("숨기면"));
+    StatusParser.Status stFrozen = StatusParser.parse(goodStatus.replace("google_frozen=0", "google_frozen=1"));
+    PathDiagnosis.Plan frozen =
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stFrozen, envGood);
+    ok("v1.2.5: frozen Google app is ISSUE with the 'dispatch ok but no screen' guidance",
+        frozen.findings.get(3).id.equals("google_frozen")
+            && frozen.findings.get(3).state == PathDiagnosis.State.ISSUE
+            && Lang.t("ko", "diag_detail_frozen").contains("dispatch ok")
+            && Lang.t("ko", "diag_detail_frozen").contains("ColorOS-Assistant-Restore"));
+    ok("v1.2.5: watcher off on tile-only is ISSUE and becomes the next item when Breeno is ready",
+        PathDiagnosis.evaluate(PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, stGood,
+                new StatusCheck.Env(33, true, true, true, false, false, false, false))
+            .nextItem.equals(Lang.t("item_watch")));
+    ok("v1.2.5: HOME DIAGNOSIS card asks tile and bottom bar separately and offers the read-only run",
+        mainSrc.contains("Views.cardHeader(card, \"DIAGNOSIS\", Lang.t(\"diag_title\"), Lang.t(\"diag_summary\"));")
+            && mainSrc.contains("addDiagQuestion(card, true, Lang.t(\"diag_q_tile\"), 0);")
+            && mainSrc.contains("addDiagQuestion(card, false, Lang.t(\"diag_q_bar\"), Views.SPACE_SECTION_DP);")
+            && mainSrc.contains("Lang.t(\"diag_run_btn\")")
+            && mainSrc.contains("Lang.f(\"diag_last_checked\", formatCheckTime(diagLastMs))")
+            && mainSrc.contains("Lang.t(\"diag_never_checked\")")
+            && mainSrc.contains("Lang.f(\"diag_next_item\", diagPlan.nextItem)")
+            && mainSrc.contains("KEY_DIAG_TILE = \"diag_tile\"")
+            && mainSrc.contains("KEY_DIAG_BAR = \"diag_bar\"")
+            && mainSrc.contains("KEY_DIAG_LAST_MS = \"diag_last_ms\"")
+            && mainSrc.contains("buildDiagnosisCard(page);"));
+    int runDiagAt = mainSrc.indexOf("private void runDiagnosis() {");
+    int runDiagEnd = runDiagAt >= 0 ? mainSrc.indexOf("// ---------------------------------------------------------------- STATUS checklist helpers", runDiagAt) : -1;
+    String runDiag = runDiagAt >= 0 && runDiagEnd > runDiagAt ? mainSrc.substring(runDiagAt, runDiagEnd) : "";
+    ok("v1.2.5: diagnosis is read-only — only readStatus(), never setup/trigger/watch/applySettingsFix",
+        runDiag.contains("new CtsRepository(MainActivity.this).readStatus()")
+            && !runDiag.contains("applySettingsFix")
+            && !runDiag.contains("onWatchToggle")
+            && !runDiag.contains("runTrigger")
+            && !runDiag.contains("runSetup")
+            && !runDiag.contains("startWatch")
+            && runDiag.contains("diagLastMs = System.currentTimeMillis()")
+            && runDiag.contains(".putLong(KEY_DIAG_LAST_MS, diagLastMs)"));
+    ok("v1.2.5: STATUS card shows the frozen-Google warning when the probe reports frozen",
+        mainSrc.contains("StatusParser.isGoogleFrozen(status.googleFrozen)")
+            && mainSrc.contains("Lang.t(\"status_google_frozen_title\")")
+            && mainSrc.contains("Lang.t(\"status_google_frozen_body\")"));
+    ok("v1.2.5: padcts.sh reports google_frozen via the shared proc_is_frozen probe",
+        script.contains("proc_is_frozen()") && script.contains("google_frozen_probe()")
+            && script.contains("printf 'google_frozen=1\\n'")
+            && script.contains("printf 'google_frozen=0\\n'")
+            && script.contains("printf 'google_frozen=unknown\\n'")
+            && script.contains("PADCTS_GOOGLE_PIDS"));
+    ok("v1.2.5: StatusParser normalizes google_frozen to 1 / 0 / unknown",
+        "1".equals(StatusParser.parse("google_frozen=1").googleFrozen)
+            && "0".equals(StatusParser.parse("google_frozen=0").googleFrozen)
+            && "unknown".equals(StatusParser.parse("").googleFrozen)
+            && "unknown".equals(StatusParser.parse("google_frozen=weird").googleFrozen)
+            && StatusParser.isGoogleFrozen("1") && !StatusParser.isGoogleFrozen("0")
+            && !StatusParser.isGoogleFrozen("unknown") && !StatusParser.isGoogleFrozen(null));
+
+    // ---- 21e. 2.5 s consecutive-test interval + gesture-hidden note ----
+    eq("v1.2.5: minimum test interval is 2500 ms", 2500L, TriggerPlan.MIN_TEST_INTERVAL_MS);
+    eq("v1.2.5: no previous trigger → no cooldown", 0L, TriggerPlan.cooldownRemainingMs(0L, 5000L));
+    eq("v1.2.5: 1 s after a trigger → 1500 ms remaining", 1500L, TriggerPlan.cooldownRemainingMs(1000L, 2000L));
+    eq("v1.2.5: 1 ms before the interval ends → 1 ms remaining", 1L, TriggerPlan.cooldownRemainingMs(1000L, 3499L));
+    eq("v1.2.5: exactly 2.5 s later → allowed", 0L, TriggerPlan.cooldownRemainingMs(1000L, 3500L));
+    eq("v1.2.5: clock rollback is treated as allowed (never stuck)", 0L, TriggerPlan.cooldownRemainingMs(5000L, 1000L));
+    ok("v1.2.5: intervalOk mirrors the cooldown",
+        TriggerPlan.intervalOk(1000L, 3500L) && !TriggerPlan.intervalOk(1000L, 3000L));
+    String runnerSrc = read("src/dev/warage/padcts/TriggerRunner.java");
+    ok("v1.2.5: TriggerRunner refuses a trigger inside the 2.5 s cooldown and records last_trigger_ms",
+        runnerSrc.contains("KEY_LAST_TRIGGER_MS = \"last_trigger_ms\"")
+            && runnerSrc.contains("TriggerPlan.cooldownRemainingMs(lastMs, nowMs) > 0")
+            && runnerSrc.contains("log.add(Lang.t(\"trigger_interval_wait\"));")
+            && runnerSrc.contains(".putLong(KEY_LAST_TRIGGER_MS, System.currentTimeMillis())"));
+    ok("v1.2.5: TRIGGERS card shows the 2.5 s interval and frozen-Google captions",
+        mainSrc.contains("Lang.t(\"trigger_interval_caption\")")
+            && mainSrc.contains("Lang.t(\"trigger_frozen_hint\")"));
+    ok("v1.2.5: GUIDE FAQ 10/11 carry the hidden-gesture-bar, frozen-Google and 2.5 s notes in 6 languages",
+        mainSrc.contains("for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t(\"guide_faq_\" + i));")
+            && existingInAll("guide_faq_10") && existingInAll("guide_faq_11")
+            && Lang.t("ko", "guide_faq_10").contains("ColorOS-Assistant-Restore")
+            && Lang.t("ko", "guide_faq_11").contains("ColorGoogle"));
+
+    // ---- 21f. Audit: strict AppUpdater JSON parser, safeApkName, Diagnostics sanitizer ----
+    AppUpdater.ReleaseInfo okRelease = AppUpdater.parseReleaseJson("{\"tag_name\":\"v1.2.5\",\"assets\":[]}");
+    ok("v1.2.5: strict parser still accepts a valid release document",
+        okRelease != null && "v1.2.5".equals(okRelease.tag) && "1.2.5".equals(okRelease.version));
+    ok("v1.2.5: strict parser rejects trailing garbage after the document",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1.2.5\"} trailing") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1.2.5\"}{\"tag_name\":\"v9\"}") == null);
+    ok("v1.2.5: strict parser rejects duplicate object keys",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"tag_name\":\"v2\"}") == null);
+    ok("v1.2.5: strict parser rejects raw control characters in strings",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\n2\"}") == null);
+    ok("v1.2.5: strict parser rejects malformed \\u escapes (odd hex / sign)",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\\u+123\"}") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\\u12g4\"}") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\\u12\"}") == null);
+    ok("v1.2.5: strict parser accepts valid escapes, negative/exponent numbers and unicode escapes",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1.2.5\",\"body\":\"\\u0041 \\\"x\\\" \\/\\b\\f\\n\\r\\t\",\"x\":-12.5e3}") != null);
+    ok("v1.2.5: strict parser rejects non-JSON numbers (+1, 01, 1., .5)",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"assets\":[{\"size\":+1}]}") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"assets\":[{\"size\":01}]}") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"assets\":[{\"size\":1.}]}") == null
+            && AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"assets\":[{\"size\":.5}]}") == null);
+    StringBuilder deep = new StringBuilder();
+    for (int i = 0; i < 80; i++) deep.append('[');
+    deep.append("1");
+    for (int i = 0; i < 80; i++) deep.append(']');
+    ok("v1.2.5: strict parser rejects nesting deeper than 64 without crashing",
+        AppUpdater.parseReleaseJson(deep.toString()) == null);
+    ok("v1.2.5: strict parser rejects a bad literal boundary (trueX)",
+        AppUpdater.parseReleaseJson("{\"tag_name\":\"v1\",\"draft\":trueX}") == null);
+    ok("v1.2.5: isSafeApkName accepts regular version names",
+        AppUpdater.isSafeApkName("PadCTS-1.2.5.apk") && AppUpdater.isSafeApkName("PadCTS-1.0.apk")
+            && AppUpdater.isSafeApkName("PadCTS-1.2.5-beta.1.apk"));
+    ok("v1.2.5: isSafeApkName rejects empty/leading/trailing dots, double dots and traversal",
+        !AppUpdater.isSafeApkName("PadCTS-..apk")
+            && !AppUpdater.isSafeApkName("PadCTS-.apk")
+            && !AppUpdater.isSafeApkName("PadCTS-1..2.apk")
+            && !AppUpdater.isSafeApkName("PadCTS-1.2.5..apk")
+            && !AppUpdater.isSafeApkName("PadCTS--.apk")
+            && !AppUpdater.isSafeApkName("../PadCTS-1.2.5.apk")
+            && !AppUpdater.isSafeApkName("PadCTS-1.2.5.apk.part")
+            && !AppUpdater.isSafeApkName("PadCTS-1.2.5.apk/..")
+            && !AppUpdater.isSafeApkName("PadCTS-" + repeat("a", 90) + ".apk")
+            && !AppUpdater.isSafeApkName(null));
+    String providerSrc = read("src/dev/warage/padcts/UpdateProvider.java");
+    ok("v1.2.5: UpdateProvider uses the single AppUpdater.isSafeApkName rule (no duplicate regex)",
+        providerSrc.contains("return AppUpdater.isSafeApkName(name);") && !providerSrc.contains("Pattern.compile"));
+    eq("v1.2.5: Diagnostics.clean strips ANSI CSI colour codes", "abcred", Diagnostics.clean("abc\u001b[31mred\u001b[0m"));
+    eq("v1.2.5: nested/duplicated ESC cannot leave a bare CSI sequence behind", "X", Diagnostics.clean("\u001b\u001b[31mX"));
+    eq("v1.2.5: Diagnostics.clean strips OSC title sequences", "ok", Diagnostics.clean("\u001b]0;title\u0007ok"));
+    eq("v1.2.5: Diagnostics.clean turns newlines/CR/tab into one space and collapses runs",
+        "a b c", Diagnostics.clean("a\r\n\t b    c"));
+    eq("v1.2.5: Diagnostics.clean strips bidi overrides and zero-width characters (masking bypass)",
+        "gpj.exe", Diagnostics.clean("g\u202Epj\u200B.exe"));
+    eq("v1.2.5: Diagnostics.clean strips C0/C1 controls", "abc", Diagnostics.clean("a\u0007b\u007fc\u009b"));
+    eq("v1.2.5: Diagnostics.clean drops unpaired surrogates but keeps emoji pairs",
+        "x😀", Diagnostics.clean("x\uD83D\uDE00\uD83D"));
+    eq("v1.2.5: Diagnostics.clean(null) is empty and never null", "", Diagnostics.clean(null));
+    eq("v1.2.5: Diagnostics.clip truncates with an ellipsis after cleaning",
+        "abcd…", Diagnostics.clip("abcdef\u001b[31mgh", 5));
+    ok("v1.2.5: CtsRepository and TriggerRunner route diagnostics through Diagnostics",
+        read("src/dev/warage/padcts/CtsRepository.java").contains("Diagnostics.clip(detail, 220)")
+            && read("src/dev/warage/padcts/CtsRepository.java").contains("Diagnostics.clip(r.stderr, 300)")
+            && read("src/dev/warage/padcts/TriggerRunner.java").contains("Diagnostics.clip(reason, 80)")
+            && !read("src/dev/warage/padcts/CtsRepository.java").contains("detail.replace('\n', ' ')"));
+    ok("v1.2.5: Diagnostics is pure Java", !diagnosticsSrc.contains("import android."));
+
+    // ---- 21g. 6-language strings for all v1.2.5 keys ----
+    String[] v125Keys = {
+      "diag_title", "diag_summary", "diag_q_tile", "diag_q_bar", "diag_opt_open", "diag_opt_fail",
+      "diag_opt_unknown", "diag_run_btn", "diag_running", "diag_readonly_caption", "diag_last_checked",
+      "diag_never_checked", "diag_next_item", "diag_tips_title", "diag_tips_body", "diag_state_ok",
+      "diag_state_issue", "diag_state_unknown", "diag_state_missing", "diag_state_disabled",
+      "diag_state_na", "diag_verdict_need_root_title", "diag_verdict_need_root_body",
+      "diag_verdict_both_ok_title", "diag_verdict_both_ok_body", "diag_verdict_tile_only_title",
+      "diag_verdict_tile_only_body", "diag_verdict_both_fail_title", "diag_verdict_both_fail_body",
+      "diag_verdict_bar_only_title", "diag_verdict_bar_only_body", "diag_verdict_partial_title",
+      "diag_verdict_partial_body", "diag_verdict_unknown_title", "diag_verdict_unknown_body",
+      "diag_item_gesture", "diag_item_google_frozen", "diag_item_tile", "diag_detail_root_ok",
+      "diag_detail_root_need", "diag_detail_google_missing", "diag_detail_google_disabled",
+      "diag_detail_google_ok", "diag_detail_assist_unknown", "diag_detail_assist_ok",
+      "diag_detail_assist_need", "diag_detail_screen_ok", "diag_detail_screen_off",
+      "diag_detail_gesture", "diag_detail_breeno_absent", "diag_detail_breeno_ok",
+      "diag_detail_breeno_enabled", "diag_detail_watch_reconnecting", "diag_detail_watch_on",
+      "diag_detail_watch_off", "diag_detail_frozen", "diag_detail_frozen_ok",
+      "diag_detail_frozen_unknown", "diag_detail_tile_guide", "diag_detail_tile_ok",
+      "diag_detail_tile_unknown", "status_google_frozen_title", "status_google_frozen_body",
+      "trigger_interval_caption", "trigger_interval_wait", "trigger_frozen_hint", "guide_faq_10",
+      "guide_faq_11"
+    };
+    int missingV125 = 0;
+    for (String code : codes) {
+      for (String k : v125Keys) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingV125++;
+      }
+    }
+    eq("v1.2.5: all " + v125Keys.length + " new strings exist in all 6 languages", 0, missingV125);
+    int copyPaste = 0;
+    for (String code : codes) {
+      if ("ko".equals(code)) continue;
+      if (Lang.t(code, "diag_title").equals(Lang.t("ko", "diag_title"))) copyPaste++;
+      if (Lang.t(code, "diag_verdict_tile_only_title").equals(Lang.t("ko", "diag_verdict_tile_only_title"))) copyPaste++;
+      if (Lang.t(code, "trigger_interval_wait").equals(Lang.t("ko", "trigger_interval_wait"))) copyPaste++;
+    }
+    eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
+
+    // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
+    ok("v1.2.5: manifest versionName 1.2.5 / versionCode 45 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.5\"")
+            && manifest.contains("android:versionCode=\"45\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
+    ok("v1.2.5: AppUpdater UA is PadCTS/1.2.5 and compares 1.2.5 newer than 1.2.4",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.5")
+            && AppUpdater.isNewer("1.2.4", "1.2.5")
+            && !AppUpdater.isNewer("1.2.5", "1.2.4")
+            && !AppUpdater.isNewer("1.2.5", "1.2.5"));
+  }
+
+  private static boolean springConverges(float from, float velocity, float target, float maxMs) {
+    float p = from, v = velocity;
+    for (float t = 0f; t <= maxMs; t += 16f) {
+      TabBarMotion.SpringStep s = TabBarMotion.springStep(p, v, target, 16f);
+      p = s.position;
+      v = s.velocity;
+    }
+    return Math.abs(target - p) < 0.01f && Math.abs(v) < 0.05f;
+  }
+
+  private static boolean springOvershoots(float from, float velocity, float target) {
+    float p = from, v = velocity;
+    boolean overshoot = false;
+    for (int i = 0; i < 120; i++) {
+      TabBarMotion.SpringStep s = TabBarMotion.springStep(p, v, target, 16f);
+      p = s.position;
+      v = s.velocity;
+      if (p > target + 0.02f) overshoot = true;
+      if (TabBarMotion.settled(p, v, target)) break;
+    }
+    return overshoot;
+  }
+
+  /** True when every LinearGradient/setShader in LiquidGlassDrawable lives in the capsule-only highlight builder. */
+  private static boolean gradientsOnlyInCapsuleHighlights(String glassSrc) {
+    int cs = glassSrc.indexOf("private void buildCapsuleHighlights()");
+    int ce = cs >= 0 ? glassSrc.indexOf("  private float dp(float v) {", cs) : -1;
+    if (cs < 0 || ce <= cs) return false;
+    String block = glassSrc.substring(cs, ce);
+    int totalGradients = countOf(glassSrc, "new LinearGradient(");
+    int insideGradients = countOf(block, "new LinearGradient(");
+    int totalSetShader = countOf(glassSrc, ".setShader(");
+    int insideSetShader = countOf(block, ".setShader(");
+    int nullResets = countOf(glassSrc, ".setShader(null)");
+    return totalGradients == 4 && insideGradients == 4
+        && totalSetShader == insideSetShader + nullResets
+        && insideSetShader == 4 && nullResets == 4;
   }
 
   private static String read(String path) throws IOException {

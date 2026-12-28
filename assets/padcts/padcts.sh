@@ -42,25 +42,50 @@ is_watcher_pid() {
   return 1
 }
 
+# v1.2.5: shared "cannot run" probe for a pid — SIGSTOP (state T/t), zombie (Z), dead (X/x), or
+# parked by the ColorOS Hans / cached-apps cgroup freezer (wchan *freez*, cgroup.events frozen 1).
+# Used by the watcher liveness test below and by the Google app freeze probe (google_frozen=).
+proc_is_frozen() {
+  _p=$1
+  _st=$(cat "$PROC/$_p/stat" 2>/dev/null || true)
+  # comm (field 2) may contain spaces or parentheses: take the state letter after the last ") ".
+  _st=${_st##*) }
+  _s=${_st%% *}
+  case "$_s" in T|t|Z|X|x|'') return 0 ;; esac
+  _w=$(cat "$PROC/$_p/wchan" 2>/dev/null || true)
+  case "$_w" in *freez*) return 0 ;; esac
+  _cg=$(sed -n 's/^0:://p' "$PROC/$_p/cgroup" 2>/dev/null | head -n 1)
+  case "$_cg" in /*) ;; *) _cg= ;; esac
+  case "$_cg" in *..*|*' '*) _cg= ;; esac
+  if [ -n "$_cg" ] && grep -q '^frozen 1' "$CGROUP$_cg/cgroup.events" 2>/dev/null; then return 0; fi
+  return 1
+}
+
 # v1.1.4: the watcher process can answer kill -0 and keep its watcher cmdline while it can no
 # longer deliver a single log line: SIGSTOP (state T), a zombie (Z), or the ColorOS Hans /
 # Android cached-apps cgroup freezer, whose frozen task still reads S with wchan do_freezer_trap
 # or a cgroup.events "frozen 1". Commands.watchAliveScript() already reports those as dead; the
 # root status script must agree instead of calling a frozen logcat "running".
 is_watcher_runnable() {
-  _p=$1
-  _st=$(cat "$PROC/$_p/stat" 2>/dev/null || true)
-  # comm (field 2) may contain spaces or parentheses: take the state letter after the last ") ".
-  _st=${_st##*) }
-  _s=${_st%% *}
-  case "$_s" in T|t|Z|X|x|'') return 1 ;; esac
-  _w=$(cat "$PROC/$_p/wchan" 2>/dev/null || true)
-  case "$_w" in *freez*) return 1 ;; esac
-  _cg=$(sed -n 's/^0:://p' "$PROC/$_p/cgroup" 2>/dev/null | head -n 1)
-  case "$_cg" in /*) ;; *) _cg= ;; esac
-  case "$_cg" in *..*|*' '*) _cg= ;; esac
-  if [ -n "$_cg" ] && grep -q '^frozen 1' "$CGROUP$_cg/cgroup.events" 2>/dev/null; then return 1; fi
+  if proc_is_frozen "$1"; then return 1; fi
   return 0
+}
+
+# v1.2.5: probe whether the Google app process is frozen by the system. A system-frozen Google app
+# is the common cause of "the call was dispatched but the screen shows nothing"
+# (Andrea-lyz/ColorOS-Assistant-Restore). Prints google_frozen=1 (frozen/stopped), 0 (running and
+# not frozen) or unknown (no Google process found / pgrep unavailable). PADCTS_GOOGLE_PIDS is a
+# test seam so the desktop tests can point the probe at a fake /proc tree.
+google_frozen_probe() {
+  _pids=${PADCTS_GOOGLE_PIDS:-$(pgrep -f "$GOOGLE" 2>/dev/null || true)}
+  _live=""
+  for _p in $_pids; do
+    case "$_p" in ''|*[!0-9]*) continue ;; esac
+    [ -d "$PROC/$_p" ] || continue
+    _live=1
+    if proc_is_frozen "$_p"; then printf 'google_frozen=1\n'; return 0; fi
+  done
+  if [ -n "$_live" ]; then printf 'google_frozen=0\n'; else printf 'google_frozen=unknown\n'; fi
 }
 
 watcher_running() {
@@ -105,9 +130,11 @@ cmd_status() {
   if is_installed "$GOOGLE"; then
     printf 'google_installed=1\n'
     if is_disabled "$GOOGLE"; then printf 'google_enabled=0\n'; else printf 'google_enabled=1\n'; fi
+    google_frozen_probe
   else
     printf 'google_installed=0\n'
     printf 'google_enabled=0\n'
+    printf 'google_frozen=unknown\n'
   fi
   print_setting assistant
   print_setting voice_interaction_service

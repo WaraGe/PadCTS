@@ -439,6 +439,54 @@ else
   fail "kill_hard helper or its three call sites missing"
 fi
 
+echo "[22] google app freeze probe: google_frozen=1/0/unknown (v1.2.5)"
+FAKEPROC3="$TMP/proc3"
+FAKECG3="$TMP/cgroup3"
+mkdir -p "$FAKEPROC3" "$FAKECG3/user.slice/freeze" "$FAKECG3/user.slice/normal"
+printf 'populated 1\nfrozen 1\n' > "$FAKECG3/user.slice/freeze/cgroup.events"
+printf 'populated 1\nfrozen 0\n' > "$FAKECG3/user.slice/normal/cgroup.events"
+GPROC=424242
+mkdir -p "$FAKEPROC3/$GPROC"
+printf 'com.google.android.googlequicksearchbox\000' > "$FAKEPROC3/$GPROC/cmdline"
+fake_google() { # state wchan cgroup-line
+  printf '%s (com.google.android.goog) %s 1 1 1 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 100 1000 1\n' "$GPROC" "$1" > "$FAKEPROC3/$GPROC/stat"
+  printf '%s\n' "$2" > "$FAKEPROC3/$GPROC/wchan"
+  printf '%s\n' "$3" > "$FAKEPROC3/$GPROC/cgroup"
+}
+run_google_status() {
+  out=$(PADCTS_PROC="$FAKEPROC3" PADCTS_CGROUP="$FAKECG3" PADCTS_GOOGLE_PIDS="$1" \
+    FAKE_INSTALLED="com.google.android.googlequicksearchbox" FAKE_DISABLED="" \
+    FAKE_SET_assistant="null" FAKE_SET_voice_interaction_service="null" \
+    FAKE_SET_assist_structure_enabled="1" FAKE_SET_assist_screenshot_enabled="1" \
+    sh "$SCRIPT" status 2>&1); rc=$?
+}
+fake_google S 0 '0::/user.slice/normal'
+run_google_status "$GPROC"
+if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qxF "google_frozen=0"; then ok "running, unfrozen Google process → google_frozen=0"; else fail "google_frozen normal: rc=$rc out=$out"; fi
+fake_google S get_signal '0::/user.slice/freeze'
+run_google_status "$GPROC"
+if printf '%s\n' "$out" | grep -qxF "google_frozen=1"; then ok "cgroup frozen 1 → google_frozen=1"; else fail "google_frozen cgroup: $out"; fi
+fake_google S do_freezer_trap '0::/user.slice/normal'
+run_google_status "$GPROC"
+if printf '%s\n' "$out" | grep -qxF "google_frozen=1"; then ok "wchan do_freezer_trap → google_frozen=1"; else fail "google_frozen wchan: $out"; fi
+fake_google T 0 '0::/user.slice/normal'
+run_google_status "$GPROC"
+if printf '%s\n' "$out" | grep -qxF "google_frozen=1"; then ok "SIGSTOP state T → google_frozen=1"; else fail "google_frozen state T: $out"; fi
+fake_google S 0 '0::/user.slice/normal'
+run_google_status "999999"
+if printf '%s\n' "$out" | grep -qxF "google_frozen=unknown"; then ok "missing pid in PROC → google_frozen=unknown"; else fail "google_frozen missing pid: $out"; fi
+out=$(PADCTS_PROC="$FAKEPROC3" PADCTS_CGROUP="$FAKECG3" PADCTS_GOOGLE_PIDS="" FAKE_INSTALLED="" FAKE_DISABLED="" \
+  FAKE_SET_assistant="null" FAKE_SET_voice_interaction_service="null" \
+  FAKE_SET_assist_structure_enabled="null" FAKE_SET_assist_screenshot_enabled="null" \
+  sh "$SCRIPT" status 2>&1)
+if printf '%s\n' "$out" | grep -qxF "google_frozen=unknown"; then ok "Google app not installed → google_frozen=unknown"; else fail "google_frozen not installed: $out"; fi
+if grep -q "printf 'google_frozen=1" "$SCRIPT" && grep -q "printf 'google_frozen=0" "$SCRIPT" && grep -q "printf 'google_frozen=unknown" "$SCRIPT"; then
+  ok "padcts.sh has all three google_frozen outputs"
+else
+  fail "google_frozen probe outputs missing"
+fi
+rm -rf "$FAKEPROC3" "$FAKECG3"
+
 echo ""
 if [ "$fails" -gt 0 ]; then
   echo "FAIL: padcts.sh tests ($passes passed, $fails failed)" >&2

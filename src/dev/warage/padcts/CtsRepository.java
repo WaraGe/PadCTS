@@ -142,8 +142,7 @@ public final class CtsRepository {
       return new ReadResult(st, r.failureDetail());
     }
     if (!st.rootOk) {
-      String detail = r.stderr.trim();
-      if (detail.length() > 300) detail = detail.substring(detail.length() - 300);
+      String detail = Diagnostics.clip(r.stderr, 300);
       return new ReadResult(st, detail.isEmpty() ? Lang.t("repo_su_read_hint") : detail);
     }
     return new ReadResult(st, null);
@@ -340,9 +339,8 @@ public final class CtsRepository {
     for (TriggerPlan.Step step : steps) {
       RootRunner.Result r = root.su(step.command, step.direct ? 20 : 12);
       boolean ok = TriggerPlan.stepSucceeded(step, r);
-      String detail = r.ok() ? r.combined().trim() : r.failureDetail();
-      if (detail.length() > 220) detail = detail.substring(0, 220);
-      detail = detail.replace('\n', ' ');
+      String detail = r.ok() ? r.combined() : r.failureDetail();
+      detail = Diagnostics.clip(detail, 220);
       log.add((ok ? "✓ " : "✗ ") + step.label + (detail.isEmpty() ? "" : " · " + detail));
       if (ok) {
         return new TriggerOutcome(true, step.id, step.label, log, msSince(startedNs));
@@ -356,8 +354,6 @@ public final class CtsRepository {
   }
 
   private static String clip(String s, int max) {
-    if (s == null) return "";
-    String t = s.replace('\n', ' ').trim();
-    return t.length() > max ? t.substring(0, max) : t;
+    return Diagnostics.clip(s, max);
   }
 }

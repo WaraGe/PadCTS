@@ -8,6 +8,8 @@
   <img src="icon.png" width="108" alt="PadCTS icon" style="border-radius:24px;">
 </p>
 
+**v1.2.5** · **UI/UX overhaul + step-by-step diagnosis** — native `LiquidGlassTabBar` (drag-to-select, 1.05 magnify on grab, spring snap, 28 − 4 = 24 dp concentric pill), flat low-alpha glass on a pure `#FFFFFF`/`#000000` background with a 1 dp hairline (background/card/dialog zero gradients; the bottom tab bar alone drops the 12 dp blur for clear translucent glass with an iPhone-style specular rim/lens highlight, inverted crisp selection pill, 1.07 magnify and haptics), `8/16/24 dp` spacing, 48 dp touch targets, 8 dp button gaps, one left alignment axis, one 2 dp line icon set, accordion SETTINGS, and a HOME **DIAGNOSIS** card (issue #1: separate tile/bottom-bar branches, read-only check, last-checked time). Google app frozen probe, hidden-gesture-bar caution, 2.5 s test interval. See [CHANGELOG.md](../CHANGELOG.md) and the [v1.2.5 release notes](releases/v1.2.5.md).
+
 Hold the gesture bar for Circle to Search or the power button for Gemini. To leave the buttons unchanged, use Quick Settings tiles. Only long presses need the Breeno log watcher. Temporary root is required.
 
 ## Requirements (official links)

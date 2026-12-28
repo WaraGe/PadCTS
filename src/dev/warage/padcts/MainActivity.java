@@ -60,6 +60,10 @@ import java.util.concurrent.Executors;
  */
 public final class MainActivity extends Activity {
   private static final int REQ_NOTIF = 4201;
+  private static final String DIAG_PREFS = "ui";
+  private static final String KEY_DIAG_TILE = "diag_tile";
+  private static final String KEY_DIAG_BAR = "diag_bar";
+  private static final String KEY_DIAG_LAST_MS = "diag_last_ms";
 
   // v1.0.0 — bottom capsule tabs.
   private static final String TAB_HOME = "home";
@@ -125,6 +129,13 @@ public final class MainActivity extends Activity {
   /** Item of a STATUS callout carried across recreate(); re-evaluated once the fresh status arrives. */
   private String restoredCheckItem;
   private boolean notifRequestForWatch;
+  // v1.2.5 — step-by-step diagnosis (issue #1): the two answers (tile / bottom bar) and the
+  // read-only check result (last checked time + plan). Answers and time persist in "ui" prefs.
+  private String diagTile = PathDiagnosis.RESULT_UNKNOWN;
+  private String diagBar = PathDiagnosis.RESULT_UNKNOWN;
+  private boolean diagRunning;
+  private PathDiagnosis.Plan diagPlan;
+  private long diagLastMs;
   // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
   private String triggerHeadline;
   private boolean triggerSucceeded;
@@ -181,6 +192,11 @@ public final class MainActivity extends Activity {
     // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
     iconChoice = LauncherIcons.selected(this);
     LauncherIcons.sync(this);
+    // v1.2.5: restore the diagnosis answers + last read-only check time.
+    SharedPreferences diagPrefs = getSharedPreferences(DIAG_PREFS, MODE_PRIVATE);
+    diagTile = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_TILE, PathDiagnosis.RESULT_UNKNOWN));
+    diagBar = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_BAR, PathDiagnosis.RESULT_UNKNOWN));
+    diagLastMs = diagPrefs.getLong(KEY_DIAG_LAST_MS, 0L);
     // v1.1.5: a download that was running when this screen was recreated (system recreation,
     // "don't keep activities" while the user waited in another app, low memory) is still running
     // in this process. Take its completion callback over so the finished pending APK appears on
@@ -449,7 +465,8 @@ public final class MainActivity extends Activity {
     shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     frame.addView(shell, new FrameLayout.LayoutParams(-1, -1));
 
-    // v1.0.0: floating Liquid Glass capsule navigation bar (3 tabs) over the scrolling page.
+    // v1.2.5: floating flat Liquid Glass tab bar (native LiquidGlassTabBar: drag-to-select,
+    // magnify-on-grab, spring snap, outer radius 28 dp − 4 dp padding = 24 dp inner pill).
     int navWidth =
         Math.min(
             Views.dp(this, 520),
@@ -457,8 +474,10 @@ public final class MainActivity extends Activity {
     FrameLayout.LayoutParams navLp =
         new FrameLayout.LayoutParams(navWidth, Views.dp(this, Views.NAV_BAR_HEIGHT_DP));
     navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+    // Bottom margin 16 dp + the window's navigation-bar inset (frame padding above) = the
+    // floating gap from the gesture bar.
     navLp.bottomMargin = Views.dp(this, Views.NAV_BAR_MARGIN_DP);
-    frame.addView(GlassDock.wrap(scroll, bottomNav(), 7), navLp);
+    frame.addView(GlassDock.wrap(scroll, bottomNav(), 4), navLp);
     lastRenderedTabIndex = tabIndex(tab);
     animateIndicator = false;
 
@@ -496,14 +515,16 @@ public final class MainActivity extends Activity {
   private View topBar() {
     LinearLayout bar = new LinearLayout(this);
     bar.setGravity(Gravity.CENTER_VERTICAL);
-    bar.setPadding(Views.dp(this, 16), Views.dp(this, 6), Views.dp(this, 4), 0);
+    // Left alignment axis: the brand starts on the same 16/24 dp axis as the page header.
+    int side = Views.dp(this, Views.wide(this) ? Views.SPACE_SECTION_DP : Views.SPACE_BLOCK_DP);
+    bar.setPadding(side, Views.dp(this, Views.SPACE_TIGHT_DP), Views.dp(this, Views.SPACE_TIGHT_DP), 0);
     ImageView logo = new ImageView(this);
     // v1.1.1: the in-app logo follows the chosen launcher icon (same artwork as the alias).
     logo.setImageResource(logoRes(iconChoice));
     logo.setContentDescription("PadCTS");
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(Views.dp(this, 28), Views.dp(this, 28));
-    lp.setMargins(0, 0, Views.dp(this, 10), 0);
+    lp.setMargins(0, 0, Views.dp(this, Views.SPACE_TIGHT_DP), 0);
     bar.addView(logo, lp);
     TextView brand = new TextView(this);
     brand.setText("PadCTS");
@@ -570,59 +591,23 @@ public final class MainActivity extends Activity {
     render();
   }
 
-  /** Floating Liquid Glass capsule with three tabs and a sliding selection indicator. */
+  /**
+   * Floating Liquid Glass tab bar (v1.2.5): native {@link LiquidGlassTabBar} — drag-to-select,
+   * magnify-on-grab, spring snap, flat low-alpha glass + 1 dp hairline, 28/24 dp concentric radii.
+   */
   private View bottomNav() {
     final int current = tabIndex(tab);
-    final LiquidGlassDrawable glass =
-        LiquidGlassDrawable.capsule(this, lastRenderedTabIndex, TABS.length);
-    glass.setIndicator(current, TABS.length, animateIndicator);
-    FrameLayout bar = new FrameLayout(this);
-    bar.setBackground(glass);
-    bar.setClipToPadding(false);
-    bar.setClipChildren(false);
-    bar.setOnClickListener(null);
-    LinearLayout row = new LinearLayout(this);
-    row.setOrientation(LinearLayout.HORIZONTAL);
-    row.setPadding(Views.dp(this, 4), Views.dp(this, 4), Views.dp(this, 4), Views.dp(this, 4));
-    bar.addView(row, new FrameLayout.LayoutParams(-1, -1));
-    for (int i = 0; i < TABS.length; i++) {
-      final String id = TABS[i];
-      final boolean selected = i == current;
-      final String label = Lang.t("tab_" + id);
-      LinearLayout cell = new LinearLayout(this);
-      cell.setOrientation(LinearLayout.VERTICAL);
-      cell.setGravity(Gravity.CENTER);
-      cell.setClickable(true);
-      cell.setFocusable(true);
-      cell.setContentDescription(
-          Lang.f(selected ? "a11y_tab_selected" : "a11y_tab_unselected", label));
-      cell.setForeground(
-          new android.graphics.drawable.RippleDrawable(
-              ColorStateList.valueOf(ink(R.color.op_outline)),
-              null,
-              Views.rounded(this, 0xffffffff, 28)));
-      cell.setOnClickListener(v -> selectTab(id));
-      ImageView icon = new ImageView(this);
-      icon.setImageResource(TAB_ICONS[i]);
-      icon.setImageTintList(
-          ColorStateList.valueOf(ink(selected ? R.color.op_primary : R.color.op_text_secondary)));
-      icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-      cell.addView(icon, new LinearLayout.LayoutParams(Views.dp(this, 22), Views.dp(this, 22)));
-      TextView text = new TextView(this);
-      text.setText(label);
-      text.setTextSize(11);
-      text.setTypeface(Views.medium());
-      text.setSingleLine(true);
-      text.setEllipsize(TextUtils.TruncateAt.END);
-      text.setGravity(Gravity.CENTER);
-      text.setTextColor(
-          ink(selected ? R.color.op_primary : R.color.op_text_secondary));
-      LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-      tp.setMargins(0, Views.dp(this, 2), 0, 0);
-      cell.addView(text, tp);
-      row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
-    }
-    return bar;
+    String[] labels = new String[TABS.length];
+    for (int i = 0; i < TABS.length; i++) labels[i] = Lang.t("tab_" + TABS[i]);
+    return new LiquidGlassTabBar(
+        this,
+        TABS,
+        TAB_ICONS,
+        labels,
+        lastRenderedTabIndex,
+        current,
+        animateIndicator,
+        index -> selectTab(TABS[index]));
   }
 
   private void buildPage(LinearLayout page) {
@@ -646,21 +631,31 @@ public final class MainActivity extends Activity {
         this::onRefreshClick);
 
     buildStatusCard(page);
+    buildDiagnosisCard(page);
     buildTriggersCard(page);
     buildBackgroundCard(page);
     buildSetupCard(page);
     footer(page);
   }
 
-  /** SETTINGS tab: theme, glass transparency, language, icon, recents hiding and in-app update. */
+  /**
+   * SETTINGS tab (v1.2.5): every section is a compact accordion card so all settings fit on one
+   * screen; collapsed by default and the open state is remembered per section.
+   */
   private void buildSettingsPage(LinearLayout page) {
     Views.header(page, Lang.t("settings_title"), Lang.t("settings_summary"), null);
-    buildThemeCard(page);
-    buildGlassCard(page);
-    buildLanguageCard(page);
-    buildIconCard(page);
-    buildRecentsCard(page);
-    buildUpdateCard(page);
+    buildThemeCard(
+        Views.accordion(page, "theme", "THEME", Lang.t("theme_title"), Lang.t("theme_summary"), false));
+    buildGlassCard(
+        Views.accordion(page, "glass", "LIQUID GLASS", Lang.t("glass_title"), Lang.t("glass_summary"), false));
+    buildLanguageCard(
+        Views.accordion(page, "lang", "LANGUAGE", Lang.t("lang_title"), Lang.t("lang_summary"), false));
+    buildIconCard(
+        Views.accordion(page, "icon", "ICON", Lang.t("icon_title"), Lang.t("icon_summary"), false));
+    buildRecentsCard(
+        Views.accordion(page, "recents", "RECENTS", Lang.t("recents_title"), null, false));
+    buildUpdateCard(
+        Views.accordion(page, "update", "UPDATE", Lang.t("update_title"), Lang.t("update_summary"), false));
     footer(page);
   }
 
@@ -677,11 +672,10 @@ public final class MainActivity extends Activity {
         Views.caption(
             page,
             "PadCTS" + (ver.isEmpty() ? "" : " " + ver) + Lang.t("footer_credit"));
-    // v1.2: generous space between the last card and the footer, and between the footer and the
-    // floating capsule dock, so the credit line never hugs the bottom edge in landscape either.
+    // v1.2.5 spacing: 24 dp above the footer (section gap); PAGE_BOTTOM_DP reserves the dock.
     f.setGravity(Gravity.CENTER_HORIZONTAL);
     LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) f.getLayoutParams();
-    lp.setMargins(0, Views.dp(this, 14), 0, Views.dp(this, 26));
+    lp.setMargins(0, Views.dp(this, Views.SPACE_SECTION_DP), 0, 0);
   }
 
   /**
@@ -715,8 +709,8 @@ public final class MainActivity extends Activity {
         Views.chip(
             this,
             badgeText,
-            allReady ? R.color.op_success : R.color.op_primary,
-            allReady ? R.color.op_success_container : R.color.op_primary_container);
+            allReady ? R.color.op_success : R.color.op_text_secondary,
+            allReady ? R.color.op_success_container : R.color.op_surface_high);
     Views.cardHeaderBadge(
         card,
         "STATUS",
@@ -774,8 +768,157 @@ public final class MainActivity extends Activity {
           Lang.f(
               "status_google_disabled_body", TextUtils.join(", ", status.googleDisabled)));
     }
+    if (status != null && StatusParser.isGoogleFrozen(status.googleFrozen)) {
+      // v1.2.5: a system-frozen Google app answers "dispatch ok" yet shows nothing.
+      Views.callout(
+          card,
+          Views.Tone.WARNING,
+          Lang.t("status_google_frozen_title"),
+          Lang.t("status_google_frozen_body"));
+    }
     Views.caption(card, Lang.t("status_market_caption"));
     Views.caption(card, Lang.t("status_refresh_caption"));
+  }
+
+  // ---------------------------------------------------------------- DIAGNOSIS (v1.2.5, issue #1)
+
+  /**
+   * Step-by-step diagnosis card: asks separately whether the tile and the bottom bar opened
+   * Circle to Search, then runs a read-only check (no setting is changed, no trigger fired) and
+   * shows the last checked time plus ordered findings (tile-only → gesture/Breeno first; both
+   * fail → common prerequisites first).
+   */
+  private void buildDiagnosisCard(LinearLayout page) {
+    LinearLayout card = Views.card(page);
+    Views.cardHeader(card, "DIAGNOSIS", Lang.t("diag_title"), Lang.t("diag_summary"));
+
+    addDiagQuestion(card, true, Lang.t("diag_q_tile"), 0);
+    addDiagQuestion(card, false, Lang.t("diag_q_bar"), Views.SPACE_SECTION_DP);
+
+    LinearLayout row = Views.actions(card);
+    Button run =
+        Views.primaryButton(
+            row,
+            diagRunning ? Lang.t("diag_running") : Lang.t("diag_run_btn"),
+            () -> runDiagnosis());
+    boolean runEnabled = !diagRunning && !statusLoading && !busy && !triggering && !watchBusy;
+    run.setEnabled(runEnabled);
+    run.setAlpha(runEnabled ? 1f : 0.45f);
+    Views.caption(card, Lang.t("diag_readonly_caption"));
+
+    if (diagRunning) addBusyRow(card, Lang.t("diag_running"));
+
+    // After recreate / language switch the plan is rebuilt from the persisted answers and time.
+    if (diagPlan == null && diagLastMs > 0L && status != null) {
+      diagPlan = PathDiagnosis.evaluate(diagTile, diagBar, status, checkEnv());
+    }
+    if (diagPlan != null) {
+      Views.callout(card, viewsTone(diagPlan.tone), diagPlan.title, diagPlan.body);
+      Views.caption(card, Lang.f("diag_last_checked", formatCheckTime(diagLastMs)));
+      for (PathDiagnosis.Finding f : diagPlan.findings) {
+        Views.statusRow(
+            card, f.title, PathDiagnosis.stateOn(f.state), PathDiagnosis.stateLabel(f.state));
+        if (f.state != PathDiagnosis.State.OK) Views.caption(card, f.detail);
+      }
+      if (!diagPlan.nextItem.isEmpty()) {
+        Views.caption(card, Lang.f("diag_next_item", diagPlan.nextItem));
+      }
+    } else if (diagLastMs > 0L) {
+      Views.caption(card, Lang.f("diag_last_checked", formatCheckTime(diagLastMs)));
+    } else {
+      Views.caption(card, Lang.t("diag_never_checked"));
+    }
+
+    Views.callout(card, Views.Tone.INFO, Lang.t("diag_tips_title"), Lang.t("diag_tips_body"));
+  }
+
+  /** One diagnosis question (tile or bottom bar) with three explicit answers. */
+  private void addDiagQuestion(
+      LinearLayout card, boolean tile, String question, int topMarginDp) {
+    LinearLayout block = new LinearLayout(this);
+    block.setOrientation(LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+    bp.setMargins(0, Views.dp(this, topMarginDp), 0, 0);
+    card.addView(block, bp);
+    Views.heading(block, question);
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(Views.wide(this) ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    rp.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
+    block.addView(row, rp);
+    final String selected = tile ? diagTile : diagBar;
+    final String[] values = {
+      PathDiagnosis.RESULT_OPEN, PathDiagnosis.RESULT_FAIL, PathDiagnosis.RESULT_UNKNOWN
+    };
+    final String[] labels = {
+      Lang.t("diag_opt_open"), Lang.t("diag_opt_fail"), Lang.t("diag_opt_unknown")
+    };
+    for (int i = 0; i < values.length; i++) {
+      final String value = values[i];
+      Views.langChoiceCell(
+          row, labels[i], value.equals(selected), () -> setDiagAnswer(tile, value));
+    }
+  }
+
+  /** Saves one answer; re-evaluates the last read-only plan when a status snapshot exists. */
+  private void setDiagAnswer(boolean tile, String value) {
+    String v = PathDiagnosis.normalizeResult(value);
+    if (tile) diagTile = v;
+    else diagBar = v;
+    getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+        .edit()
+        .putString(tile ? KEY_DIAG_TILE : KEY_DIAG_BAR, v)
+        .apply();
+    diagPlan =
+        diagLastMs > 0L && status != null
+            ? PathDiagnosis.evaluate(diagTile, diagBar, status, checkEnv())
+            : null;
+    render();
+  }
+
+  /**
+   * Read-only diagnosis: re-reads the status only. It never writes a system setting, never
+   * starts/stops the watcher and never fires a trigger — the only side effect is the saved
+   * "last checked" time.
+   */
+  private void runDiagnosis() {
+    if (diagRunning || busy || triggering || watchBusy || statusLoading) return;
+    diagRunning = true;
+    render();
+    submitTask(
+        () -> {
+          StatusParser.Status stNow = null;
+          String errNow = null;
+          String failure = null;
+          try {
+            CtsRepository.ReadResult rr = new CtsRepository(MainActivity.this).readStatus();
+            stNow = rr.status;
+            errNow = rr.error;
+            cleanOrphanWatcher(MainActivity.this, stNow);
+          } catch (Throwable t) {
+            failure = t.getMessage() == null ? t.toString() : t.getMessage();
+          }
+          final StatusParser.Status stFinal = stNow;
+          final String errFinal = errNow == null ? failure : errNow;
+          final String failFinal = failure;
+          postUi(
+              () -> {
+                diagRunning = false;
+                if (stFinal != null) {
+                  status = stFinal;
+                  statusReadError = errFinal;
+                } else if (failFinal != null) {
+                  statusReadError = failFinal;
+                }
+                diagLastMs = System.currentTimeMillis();
+                getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+                    .edit()
+                    .putLong(KEY_DIAG_LAST_MS, diagLastMs)
+                    .apply();
+                diagPlan = PathDiagnosis.evaluate(diagTile, diagBar, stFinal, checkEnv());
+                render();
+              });
+        });
   }
 
   // ---------------------------------------------------------------- STATUS checklist helpers
@@ -1042,6 +1185,10 @@ public final class MainActivity extends Activity {
     } else {
       Views.caption(card, Lang.t("trigger_hint"));
     }
+    // v1.2.5: consecutive tests need at least 2.5 s (joeyandu/ColorGoogle) and a system-frozen
+    // Google app answers "dispatch ok" without showing anything (Andrea-lyz/ColorOS-Assistant-Restore).
+    Views.caption(card, Lang.t("trigger_interval_caption"));
+    Views.caption(card, Lang.t("trigger_frozen_hint"));
 
     Views.divider(card);
     Views.heading(card, Lang.t("tile_add_heading"));
@@ -1098,10 +1245,12 @@ public final class MainActivity extends Activity {
 
     LinearLayout watchRow = Views.actions(card);
     final boolean watching = watcherRunning(status);
+    // Accent colour is reserved for the one core CTA in this card (the CTS test); the optional
+    // watcher toggle is tonal (or danger when stopping).
     Button watchBtn =
         watching
             ? Views.dangerButton(watchRow, Lang.t("watch_stop_btn"), () -> onWatchToggle(true))
-            : Views.primaryButton(watchRow, Lang.t("watch_start_btn"), () -> onWatchToggle(false));
+            : Views.button(watchRow, Lang.t("watch_start_btn"), () -> onWatchToggle(false));
     boolean watchEnabled = !busy && !watchBusy && status != null && status.rootOk;
     watchBtn.setEnabled(watchEnabled);
     watchBtn.setAlpha(watchEnabled ? 1f : 0.45f);
@@ -1110,10 +1259,7 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- RECENTS
 
-  private void buildRecentsCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "RECENTS", Lang.t("recents_title"), null);
-
+  private void buildRecentsCard(LinearLayout card) {
     final boolean hide = RecentAppsHider.isEnabled(this);
     Views.statusRow(
         card,
@@ -1168,10 +1314,8 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- THEME (v1.0.0 settings tab)
 
-  /** THEME card: dark / light / automatic (system) choice with an immediate re-create. */
-  private void buildThemeCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "THEME", Lang.t("theme_title"), Lang.t("theme_summary"));
+  /** THEME accordion body: dark / light / automatic (system) choice with an immediate re-create. */
+  private void buildThemeCard(LinearLayout card) {
     final String mode = ThemePreference.mode(this);
     LinearLayout row = new LinearLayout(this);
     row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1231,9 +1375,7 @@ public final class MainActivity extends Activity {
    * uses a custom round glass thumb and a thicker rounded track so it never vanishes in light
    * mode, and its layout keeps label/badge/endpoints inside the card at 360 dp and landscape.
    */
-  private void buildGlassCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "LIQUID GLASS", Lang.t("glass_title"), Lang.t("glass_summary"));
+  private void buildGlassCard(LinearLayout card) {
     addGlassSlider(
         card,
         Lang.t("glass_dock_label"),
@@ -1359,9 +1501,7 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- ICON (v0.2.1)
 
-  private void buildIconCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "ICON", Lang.t("icon_title"), Lang.t("icon_summary"));
+  private void buildIconCard(LinearLayout card) {
     // v1.1.8: 5 icon cells are ~54 dp wide at 360 dp (2 dp row margin + 2 dp padding per side),
     // narrower than the widest 12 sp icon label (Thai "ไทเทเนียม" ≈ 96 dp, Russian "Фиолетовый"
     // ≈ 74 dp, Japanese "バイオレット" ≈ 72 dp), which cut the single-line label. Narrow windows
@@ -1447,9 +1587,7 @@ public final class MainActivity extends Activity {
    * immediately through a plain re-render (no activity recreation). Guarded while a setup script,
    * trigger plan or watch toggle is in flight, like the theme and icon switches.
    */
-  private void buildLanguageCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "LANGUAGE", Lang.t("lang_title"), Lang.t("lang_summary"));
+  private void buildLanguageCard(LinearLayout card) {
     final String saved = Languages.saved(this);
     // v1.2.2: Auto always gets its own full-width vertical row (like THEME's Auto), so a long
     // label such as Thai "อัตโนมัติ (ภาษาของอุปกรณ์)" wraps to 2 lines on narrow AND wide screens
@@ -1506,6 +1644,9 @@ public final class MainActivity extends Activity {
   private void relocalize() {
     if (checkResult != null && checkResult.item != null) {
       checkResult = StatusCheck.evaluate(checkResult.item, status, checkEnv());
+    }
+    if (diagLastMs > 0L && status != null) {
+      diagPlan = PathDiagnosis.evaluate(diagTile, diagBar, status, checkEnv());
     }
     WatcherService.refreshNotification(this);
   }
@@ -1569,7 +1710,7 @@ public final class MainActivity extends Activity {
 
     Views.divider(card);
     Views.heading(card, Lang.t("guide_faq_title"));
-    for (int i = 1; i <= 9; i++) Views.caption(card, Lang.t("guide_faq_" + i));
+    for (int i = 1; i <= 11; i++) Views.caption(card, Lang.t("guide_faq_" + i));
 
     Views.divider(card);
     Views.heading(card, Lang.t("guide_ps_title"));
@@ -1778,11 +1919,8 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- UPDATE (v1.0.0)
 
-  /** UPDATE card: auto/manual check status, verified download and the install screen entry. */
-  private void buildUpdateCard(LinearLayout page) {
-    LinearLayout card = Views.card(page);
-    Views.cardHeader(card, "UPDATE", Lang.t("update_title"), Lang.t("update_summary"));
-
+  /** UPDATE accordion body: auto/manual check status, verified download and the install screen entry. */
+  private void buildUpdateCard(LinearLayout card) {
     // v1.2: ON/OFF for the launch popup (default ON). OFF keeps the manual [업데이트 확인] button.
     Views.toggleRow(
         card,
@@ -1821,7 +1959,9 @@ public final class MainActivity extends Activity {
     }
 
     String pending = UpdateCenter.pendingApk(this);
+    boolean installAction = false;
     if (!pending.isEmpty()) {
+      installAction = true;
       Views.caption(card, Lang.f("update_ready_caption", pending));
       String sha = UpdateCenter.pendingSha(this);
       if (sha != null && !sha.isEmpty()) {
@@ -1858,6 +1998,7 @@ public final class MainActivity extends Activity {
       // v1.1.3 (PadFont v1.1.1+ parity): a newer release is already known but no APK waits on
       // disk — e.g. the user dismissed the popup with [나중에]. Keep a prominent install action
       // on the card so updating never needs the [업데이트 확인] → dialog → [업데이트] detour.
+      installAction = true;
       LinearLayout ir = Views.actions(card);
       Button installBtn =
           Views.primaryButton(
@@ -1870,13 +2011,14 @@ public final class MainActivity extends Activity {
     }
 
     LinearLayout row = Views.actions(card);
+    // Only the card's core CTA keeps the accent colour: install when an update waits, otherwise
+    // the manual check button. The other stays tonal.
+    String checkLabel =
+        (updateChecking || updateBusy) ? Lang.t("update_checking") : Lang.t("update_check_btn");
     Button checkBtn =
-        Views.primaryButton(
-            row,
-            (updateChecking || updateBusy)
-                ? Lang.t("update_checking")
-                : Lang.t("update_check_btn"),
-            () -> onUpdateCheckClick());
+        installAction
+            ? Views.button(row, checkLabel, () -> onUpdateCheckClick())
+            : Views.primaryButton(row, checkLabel, () -> onUpdateCheckClick());
     boolean enabled = !updateBusy && !updateChecking;
     checkBtn.setEnabled(enabled);
     checkBtn.setAlpha(enabled ? 1f : 0.45f);
