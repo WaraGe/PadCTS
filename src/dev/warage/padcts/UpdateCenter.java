@@ -54,6 +54,11 @@ final class UpdateCenter {
   static final String KEY_CHECK_HISTORY = "check_history";
   /** True while the user is in the "Install unknown apps" settings screen for the pending APK. */
   static final String KEY_WAIT_INSTALL = "waiting_install_permission";
+  /** v1.3.13: the last download outcome (time, result code, file, cleaned reason) for the report. */
+  static final String KEY_LAST_DL_AT = "last_download_at";
+  static final String KEY_LAST_DL_RESULT = "last_download_result";
+  static final String KEY_LAST_DL_FILE = "last_download_file";
+  static final String KEY_LAST_DL_DETAIL = "last_download_detail";
 
   /** Result of comparing the installed app's signer with a downloaded APK (v1.1.1). */
   static final int SIGNER_UNKNOWN = AppUpdater.SIGNER_UNKNOWN;
@@ -84,6 +89,32 @@ final class UpdateCenter {
   /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
   private static volatile boolean downloadCancelRequested;
   /**
+   * v1.3.13 audit: true from [다운로드 취소] until the worker finishes. The progress line shows
+   * the "취소하는 중…" sentence instead of the last percentage, even after a re-render.
+   */
+  private static volatile boolean downloadCanceling;
+  /**
+   * v1.3.13: immutable download-progress snapshot (the worker replaces it, the UI reads it). One
+   * volatile reference means the screen never sees a mixed state like retry=1 with the previous
+   * try's byte count — retry, bytes and total always change together.
+   */
+  private static final class DownloadProgress {
+    final long done;
+    final long total;
+    final int retry;
+    final int retryMax;
+
+    DownloadProgress(long done, long total, int retry, int retryMax) {
+      this.done = done;
+      this.total = total;
+      this.retry = retry;
+      this.retryMax = retryMax;
+    }
+  }
+
+  private static volatile DownloadProgress downloadProgress =
+      new DownloadProgress(0L, -1L, 0, 0);
+  /**
    * v1.1.6/v1.1.7: one release check at a time, with the same callback handover as the download. A
    * screen recreated while a manual check ran used to lose the busy state, the guard and the
    * result (dialog / error) because the result was posted to the destroyed activity's callback.
@@ -109,6 +140,57 @@ final class UpdateCenter {
      * ("다시 시도 1/2"). Screens that show no retry progress keep the empty default.
      */
     default void onDownloadRetry(int retry, int totalRetries) {}
+
+    /**
+     * v1.3.13: called on the main thread with throttled download progress — bytes written so far
+     * and the Content-Length total (-1 when the response declared none). Screens that show no
+     * progress keep the empty default.
+     */
+    default void onDownloadProgress(long bytesRead, long totalBytes) {}
+  }
+
+  /** v1.3.13: clears the progress snapshot (a new download starts from 0 of unknown size). */
+  static void resetDownloadProgress() {
+    downloadProgress = new DownloadProgress(0L, -1L, 0, 0);
+  }
+
+  /** v1.3.13: records the bytes received so far; keeps the current retry counters. */
+  static void noteDownloadProgress(long done, long total) {
+    DownloadProgress p = downloadProgress;
+    long d = Math.max(0L, done);
+    long t = total > 0L ? total : -1L;
+    downloadProgress = new DownloadProgress(d, t, p.retry, p.retryMax);
+  }
+
+  /** v1.3.13: starts a retry attempt — zeroes the byte progress and remembers retry/max. */
+  static void noteDownloadRetry(int retry, int retryMax) {
+    downloadProgress = new DownloadProgress(0L, -1L, retry, retryMax);
+  }
+
+  /**
+   * v1.3.13: the UPDATE card's progress line: {@code 내려받는 중 45% · 621 KB / 1.39 MB} when the
+   * Content-Length was declared, {@code 내려받는 중 621 KB} (bytes only) without one, and the
+   * retry sentence while a retry is about to start (with the progress after its first bytes).
+   */
+  static String downloadProgressText() {
+    // v1.3.13 audit: once the user asked to cancel, the row says so instead of the last %
+    // (a re-render after [다운로드 취소] must not bring the percentage back).
+    if (downloadCanceling) return Lang.t("update_download_canceling");
+    DownloadProgress p = downloadProgress;
+    String body;
+    if (UpdateProgress.isDeterminate(p.total)) {
+      body = Lang.f("update_download_progress", UpdateProgress.format(p.done, p.total));
+    } else if (p.done > 0L) {
+      body = Lang.f("update_download_progress", UpdateProgress.size(p.done));
+    } else {
+      return p.retry > 0
+          ? Lang.f("update_download_retry", p.retry, p.retryMax)
+          : Lang.t("update_downloading");
+    }
+    if (p.retry > 0) {
+      body = Lang.f("update_download_retry_prefix", p.retry, p.retryMax, body);
+    }
+    return body;
   }
 
   /** True while a download+verify is running in this process (v1.1.5). */
@@ -133,6 +215,7 @@ final class UpdateCenter {
   static void cancelDownload() {
     if (!DOWNLOAD.isBusy()) return;
     downloadCancelRequested = true;
+    downloadCanceling = true;
     final Thread t = DOWNLOAD_THREAD;
     if (t != null) t.interrupt();
   }
@@ -647,6 +730,9 @@ final class UpdateCenter {
       return;
     }
     downloadCancelRequested = false;
+    downloadCanceling = false;
+    // v1.3.13: a new download starts from zero bytes (no stale 100% from the previous one).
+    resetDownloadProgress();
     try {
       NET.execute(
         new Runnable() {
@@ -709,7 +795,17 @@ final class UpdateCenter {
                         new AppUpdater.RetryListener() {
                           @Override
                           public void onRetry(int retry, int totalRetries) {
+                            // v1.3.13: the retry number and the zeroed byte progress change in
+                            // one snapshot before the UI hears about it.
+                            noteDownloadRetry(retry, totalRetries);
                             deliverRetry(retry, totalRetries);
+                          }
+                        },
+                        new AppUpdater.ProgressListener() {
+                          @Override
+                          public void onProgress(long bytesRead, long total) {
+                            noteDownloadProgress(bytesRead, total);
+                            deliverProgress(bytesRead, total);
                           }
                         });
                     // v1.3.12 audit: a damaged prefs file throwing on edit() must not turn a
@@ -754,8 +850,25 @@ final class UpdateCenter {
               // forget this thread reference unless a newer download already took it over.
               Thread.interrupted();
               downloadCancelRequested = false;
+              downloadCanceling = false;
               if (DOWNLOAD_THREAD == self) DOWNLOAD_THREAD = null;
             }
+            // v1.3.13: remember the last download outcome for the diagnostics report (time,
+            // result code, file, cleaned reason). A damaged prefs file must not turn the
+            // already-decided result into a failure — the write is guarded like the pending one.
+            try {
+              prefs(app)
+                  .edit()
+                  .putLong(KEY_LAST_DL_AT, System.currentTimeMillis())
+                  .putString(KEY_LAST_DL_RESULT, ok ? "ok" : downloadResultCode(reasonKey))
+                  .putString(KEY_LAST_DL_FILE, outFile == null ? "" : outFile)
+                  .putString(
+                      KEY_LAST_DL_DETAIL,
+                      detail == null ? "" : Diagnostics.clip(detail, 200))
+                  .apply();
+            } catch (RuntimeException ignored) {
+            }
+            resetDownloadProgress();
             deliver(cb, ok, outFile, sha, reasonKey, detail);
           }
         });
@@ -784,6 +897,70 @@ final class UpdateCenter {
           });
     } catch (RuntimeException ignored) {
     }
+  }
+
+  /**
+   * v1.3.13: posts a throttled progress update to whichever screen owns the download callback
+   * right now (a recreated screen adopted it). A rejected main-thread post is ignored.
+   */
+  private static void deliverProgress(final long bytesRead, final long totalBytes) {
+    try {
+      MAIN.post(
+          new Runnable() {
+            @Override
+            public void run() {
+              DownloadCallback target = DOWNLOAD.peek();
+              if (target != null) target.onDownloadProgress(bytesRead, totalBytes);
+            }
+          });
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  /** v1.3.13: short result code stored for the diagnostics report (ok · canceled · space · sha · failed). */
+  private static String downloadResultCode(String reasonKey) {
+    if ("update_download_canceled".equals(reasonKey)) return "canceled";
+    if ("update_download_space".equals(reasonKey)) return "space";
+    if ("update_sha_failed".equals(reasonKey)) return "sha";
+    return "failed";
+  }
+
+  /** v1.3.13: the stored last-download outcome (time, result code, file, cleaned reason). */
+  static final class LastDownload {
+    final long atMs;
+    final String result;
+    final String file;
+    final String detail;
+
+    LastDownload(long atMs, String result, String file, String detail) {
+      this.atMs = atMs;
+      this.result = result == null ? "" : result;
+      this.file = file == null ? "" : file;
+      this.detail = detail == null ? "" : detail;
+    }
+  }
+
+  /**
+   * v1.3.13: the last download outcome from the prefs, or null when none was recorded yet (or
+   * the stored value is damaged: time 0, unknown code). Type-safe reads only.
+   */
+  static LastDownload lastDownload(Context c) {
+    SharedPreferences p = prefs(c);
+    long at = safeLongPref(p, KEY_LAST_DL_AT, 0L);
+    String result = safeStringPref(p, KEY_LAST_DL_RESULT, "");
+    if (at <= 0L || at > UpdateHistory.MAX_TIME_MS) return null;
+    if (!"ok".equals(result)
+        && !"canceled".equals(result)
+        && !"space".equals(result)
+        && !"sha".equals(result)
+        && !"failed".equals(result)) {
+      return null;
+    }
+    return new LastDownload(
+        at,
+        result,
+        safeStringPref(p, KEY_LAST_DL_FILE, ""),
+        safeStringPref(p, KEY_LAST_DL_DETAIL, ""));
   }
 
   private static void deliver(

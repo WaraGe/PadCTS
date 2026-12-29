@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.12";
+  public static final String USER_AGENT = "PadCTS/1.3.13";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -75,6 +75,13 @@ public final class AppUpdater {
   public static final int DOWNLOAD_TOTAL_MS = 180_000;
   /** v1.3.12: consecutive zero-byte reads tolerated before a stream is called stalled. */
   static final int ZERO_READ_LIMIT = 64;
+  /**
+   * v1.3.13: progress throttle — after the first (0, total) call, the next update is posted only
+   * once at least this many bytes arrived AND (with a known total) the whole percent changed, or
+   * on the final byte (100%). A 1.39 MB file therefore reports about 20 times instead of once
+   * per 16 KB chunk.
+   */
+  public static final long PROGRESS_MIN_STEP_BYTES = 64L * 1024L;
 
   /**
    * v1.3.5: true for a plausible APK asset size — strictly positive and within {@link
@@ -1862,6 +1869,18 @@ public final class AppUpdater {
     void onRetry(int retry, int totalRetries);
   }
 
+  /**
+   * v1.3.13: download progress — called on the worker thread with the bytes written to the
+   * {@code .part} so far and the total declared by {@code Content-Length} (-1 when the response
+   * did not declare one, so the UI shows bytes only and never invents a percentage). Throttled by
+   * {@link AppUpdater#shouldNotifyProgress}: the first call is (0, total), then only when the
+   * whole percent changes and at least {@link #PROGRESS_MIN_STEP_BYTES} arrived, or on the final
+   * byte. A listener exception is ignored (it must never fail the download).
+   */
+  interface ProgressListener {
+    void onProgress(long bytesRead, long totalBytes);
+  }
+
   private static final Sleeper THREAD_SLEEPER =
       new Sleeper() {
         @Override
@@ -1887,6 +1906,32 @@ public final class AppUpdater {
     if (failedAttempt < 1) return 0L;
     long pause = DOWNLOAD_RETRY_BASE_MS * failedAttempt;
     return pause > 60_000L ? 60_000L : pause;
+  }
+
+  /**
+   * v1.3.13: progress throttle — true when a new progress value is worth posting. The first call
+   * is always sent; after that a post needs at least {@link #PROGRESS_MIN_STEP_BYTES} new bytes
+   * and, when the total is known (positive), a changed whole percent. The final byte (done reached
+   * the total) always goes out so 100% is never skipped. Values are clamped to >= 0.
+   */
+  static boolean shouldNotifyProgress(
+      boolean hasLast, long lastDone, long done, long total) {
+    if (!hasLast) return true;
+    long d = Math.max(0L, done);
+    long prev = Math.max(0L, lastDone);
+    if (total > 0L && d >= total) return true;
+    if (d - prev < PROGRESS_MIN_STEP_BYTES) return false;
+    if (total > 0L) return UpdateProgress.percent(d, total) != UpdateProgress.percent(prev, total);
+    return true;
+  }
+
+  /** v1.3.13: calls the progress listener, swallowing any RuntimeException it throws. */
+  private static void notifyProgress(ProgressListener listener, long done, long total) {
+    if (listener == null) return;
+    try {
+      listener.onProgress(done, total);
+    } catch (RuntimeException ignored) {
+    }
   }
 
   /**
@@ -2079,6 +2124,24 @@ public final class AppUpdater {
       long expectedSize,
       RetryListener listener)
       throws IOException {
+    return downloadVerified(
+        url, dir, fileName, expectedSha256, expectedSize, listener, (ProgressListener) null);
+  }
+
+  /**
+   * v1.3.13: the production download with throttled progress (bytes read · Content-Length total,
+   * -1 when the response declared none). See {@link #downloadVerified(String, File, String,
+   * String, long, RetryListener)}.
+   */
+  public static long downloadVerified(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      RetryListener listener,
+      ProgressListener progress)
+      throws IOException {
     DownloadResult r =
         downloadWithRetries(
             url,
@@ -2087,6 +2150,7 @@ public final class AppUpdater {
             expectedSha256,
             expectedSize,
             listener,
+            progress,
             DOWNLOAD_MAX_TRIES,
             THREAD_SLEEPER,
             CREATENEW_PART_OPENER,
@@ -2114,6 +2178,7 @@ public final class AppUpdater {
         expectedSha256,
         expectedSize,
         listener,
+        (ProgressListener) null,
         maxTries,
         sleeper,
         opener,
@@ -2127,6 +2192,9 @@ public final class AppUpdater {
    * retried) or on any non-retryable failure, and no further try starts once the 3-minute budget
    * is spent. Package-private test seam: the hop policy, sleeper, .part opener and deadline are
    * injectable (null opener = the production CREATE_NEW opener; null allowed = production policy).
+   *
+   * <p>v1.3.13: {@code progress} (optional) receives throttled byte progress. Before a retry
+   * starts the progress is reset to (0, -1) so the row never keeps the failed try's percentage.
    */
   static DownloadResult downloadWithRetries(
       String url,
@@ -2135,6 +2203,35 @@ public final class AppUpdater {
       String expectedSha256,
       long expectedSize,
       RetryListener listener,
+      int maxTries,
+      Sleeper sleeper,
+      PartOpener opener,
+      java.util.function.Predicate<String> allowed,
+      long deadlineNanos) {
+    return downloadWithRetries(
+        url,
+        dir,
+        fileName,
+        expectedSha256,
+        expectedSize,
+        listener,
+        (ProgressListener) null,
+        maxTries,
+        sleeper,
+        opener,
+        allowed,
+        deadlineNanos);
+  }
+
+  /** v1.3.13: the retry core with the optional progress listener (see the 11-argument overload). */
+  static DownloadResult downloadWithRetries(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      RetryListener listener,
+      ProgressListener progress,
       int maxTries,
       Sleeper sleeper,
       PartOpener opener,
@@ -2156,7 +2253,15 @@ public final class AppUpdater {
       try {
         long bytes =
             downloadAttempt(
-                url, dir, fileName, expectedSha256, expectedSize, opener, policy, deadlineNanos);
+                url,
+                dir,
+                fileName,
+                expectedSha256,
+                expectedSize,
+                opener,
+                policy,
+                deadlineNanos,
+                progress);
         return new DownloadResult(true, bytes, attempt, "");
       } catch (IOException e) {
         lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -2178,6 +2283,8 @@ public final class AppUpdater {
         } catch (RuntimeException ignored) {
         }
       }
+      // v1.3.13: reset the progress row to (0, -1) — the failed try's percentage must not stay.
+      notifyProgress(progress, 0L, -1L);
       try {
         if (sleeper != null) sleeper.sleep(pause);
       } catch (InterruptedException ie) {
@@ -2209,7 +2316,8 @@ public final class AppUpdater {
       long expectedSize,
       PartOpener opener,
       java.util.function.Predicate<String> allowed,
-      long deadlineNanos)
+      long deadlineNanos,
+      ProgressListener progress)
       throws IOException {
     if (url == null || url.trim().isEmpty()) throw new IOException("no url");
     if (Thread.currentThread().isInterrupted()) throw new IOException("interrupted");
@@ -2253,6 +2361,12 @@ public final class AppUpdater {
           UpdateCheck.hopTimeout(DOWNLOAD_TIMEOUT_MS, deadlineNanos, System.nanoTime());
       if (bodyWait <= 0) throw new IOException("download timeout");
       conn.setReadTimeout(bodyWait);
+      // v1.3.13: progress total comes from the declared Content-Length only; when the response
+      // declares none, the total stays -1 so the UI shows bytes only (never an invented %).
+      final long progressTotal = contentLength > 0L ? contentLength : -1L;
+      notifyProgress(progress, 0L, progressTotal);
+      long lastNotifiedDone = 0L;
+      boolean notified = true;
       try (InputStream in = conn.getInputStream()) {
         // v1.3.12 audit: .part is opened CREATE_NEW (exclusive) so a link swapped in after the
         // delete cannot be followed and truncated (FileOutputStream would follow it).
@@ -2287,6 +2401,20 @@ public final class AppUpdater {
             if (total > MAX_APK_BYTES) throw new IOException("APK is larger than 64 MB");
             java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(buf, 0, n);
             while (bb.hasRemaining()) out.write(bb);
+            // v1.3.13: throttled progress (first 0 bytes, whole percent changes of >= 64 KB,
+            // and the final byte). A slow listener cannot stall the transfer — exceptions are
+            // swallowed by notifyProgress.
+            if (shouldNotifyProgress(notified, lastNotifiedDone, total, progressTotal)) {
+              lastNotifiedDone = total;
+              notified = true;
+              notifyProgress(progress, total, progressTotal);
+            }
+          }
+          // v1.3.13 audit: with an unknown total the last bytes may be shorter than the step,
+          // so the stream's end is reported once more — the row ends on the final byte count
+          // instead of stopping at the last throttled step.
+          if (lastNotifiedDone != total) {
+            notifyProgress(progress, total, progressTotal);
           }
           out.force(true);
         } finally {

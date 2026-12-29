@@ -29,6 +29,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/IconChoice.java \
   src/dev/warage/padcts/GuideLinks.java \
   src/dev/warage/padcts/AppUpdater.java \
+  src/dev/warage/padcts/UpdateProgress.java \
   src/dev/warage/padcts/UpdateCheck.java \
   src/dev/warage/padcts/UpdateHistory.java \
   src/dev/warage/padcts/AccordionPrefs.java \

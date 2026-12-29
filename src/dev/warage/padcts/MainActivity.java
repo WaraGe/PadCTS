@@ -98,6 +98,11 @@ public final class MainActivity extends Activity {
   private boolean updateBusy;
   private boolean updateChecking;
   private String updateBusyText = "";
+  /**
+   * v1.3.13: the UPDATE card's busy row text view while it is drawn — throttled download progress
+   * updates its text in place instead of rebuilding the whole page. Cleared on every render.
+   */
+  private TextView updateBusyView;
   private String updateNotice;
   private boolean updateNoticeError;
   // v1.1.2: the "returning from Install unknown apps settings" intent is persisted in
@@ -637,6 +642,7 @@ public final class MainActivity extends Activity {
     frame.removeAllViews();
     // The page is rebuilt from scratch: any previous callout view (and its countdown) is gone.
     reconnectBody = null;
+    updateBusyView = null;
     main.removeCallbacks(reconnectTick);
 
     LinearLayout shell = new LinearLayout(this);
@@ -3239,8 +3245,16 @@ public final class MainActivity extends Activity {
         (buttonView, isChecked) -> UpdateCenter.setPopupEnabled(this, isChecked));
 
     if (updateChecking || updateBusy) {
-      addBusyRow(
-          card, updateBusyText == null || updateBusyText.isEmpty() ? Lang.t("update_checking") : updateBusyText);
+      // v1.3.13: while downloading, the row shows the live progress line (45% · 621 KB / 1.39 MB)
+      // even after a recreate — UpdateCenter keeps the progress snapshot in memory.
+      final String busyStart =
+          updateBusy && UpdateCenter.isDownloadInFlight()
+              ? UpdateCenter.downloadProgressText()
+              : (updateBusyText == null || updateBusyText.isEmpty()
+                  ? Lang.t("update_checking")
+                  : updateBusyText);
+      updateBusyView = addBusyRow(card, busyStart);
+      updateBusyView.setContentDescription(busyStart);
     }
     // v1.3.12: while a download (or its retry pause) runs, [다운로드 취소] interrupts the worker.
     // The download stops at once (InterruptedException in the retry pause), removes its .part
@@ -3298,17 +3312,10 @@ public final class MainActivity extends Activity {
       // v1.3.8: one summary line with the success/failure counts and each failure reason count
       // (next action for the newest failure beside it), plus the [기록 비우기] button.
       List<UpdateHistory.Record> checkHistory = UpdateCenter.checkHistory(this);
-      // v1.3.9: no history means no chips — the filter pref is dropped so the next check starts
-      // from 전체 (the same reset [기록 비우기] does).
-      if (checkHistory.isEmpty()
-          && (uiPrefs.contains(KEY_UPDATE_HISTORY_FILTER)
-              || uiPrefs.contains(KEY_UPDATE_HISTORY_OPEN))) {
-        uiPrefs
-            .edit()
-            .remove(KEY_UPDATE_HISTORY_FILTER)
-            .remove(KEY_UPDATE_HISTORY_OPEN)
-            .apply();
-      }
+      // v1.3.13 audit (PadFont v1.3.10 · SmoothOS v0.5.2 cross-patch): an empty-history render no
+      // longer deletes the remembered filter chip — the saved selection must survive until the
+      // next check fills the history. Only the explicit [기록 비우기] clears the filter pref.
+      // No chips are drawn while the history is empty (the block below is skipped).
       if (!checkHistory.isEmpty()) {
         Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
         // v1.3.11: one-line recent success rate — 최근 5건 중 성공 3건 (60%).
@@ -3340,6 +3347,10 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
         filterParams.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
         card.addView(filterRow, filterParams);
+        // v1.3.13: one line of the selected filter's own statistics — success rate and average
+        // check time in ms (성공률 67% · 평균 412 ms).
+        String filterStats = UpdateHistory.filterStatsLine(currentFilter, checkHistory);
+        if (!filterStats.isEmpty()) Views.caption(card, filterStats);
         List<UpdateHistory.Record> shownHistory = UpdateHistory.filter(checkHistory, currentFilter);
         if (shownHistory.isEmpty()) {
           Views.caption(card, UpdateHistory.emptyFilterText(currentFilter));
@@ -3745,12 +3756,37 @@ public final class MainActivity extends Activity {
     }
     String apkSizeLine = apkSize > 0L ? AppUpdater.formatBytes(apkSize) : "";
     String installedFp = UpdateCenter.installedSignerFingerprint(this);
+    // v1.3.13: the selected filter's statistics (success rate · average ms), the collapse state
+    // of the shown history and the last download result are added to the report.
+    SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+    String currentFilter =
+        UpdateHistory.normalizeFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
+    String filterStats = UpdateHistory.filterStatsLine(currentFilter, hist);
+    String collapseLine =
+        UpdateHistory.collapseStateLine(
+            currentFilter, hist, safeBoolPref(uiPrefs, KEY_UPDATE_HISTORY_OPEN, false));
+    String lastDlLine = "";
+    UpdateCenter.LastDownload lastDl = UpdateCenter.lastDownload(this);
+    if (lastDl != null) {
+      lastDlLine =
+          UpdateHistory.lastDownloadLine(
+              lastDl.result, lastDl.file, lastDl.detail, formatHistoryTime(lastDl.atMs));
+    }
     List<String> histLines = new java.util.ArrayList<>();
     for (UpdateHistory.Record rec : hist) {
       histLines.add(UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
     }
     return UpdateHistory.diagnostics(
-        appVersion, lastLine, latestLine, apkSizeLine, pendingLine, installedFp, histLines);
+        appVersion,
+        lastLine,
+        latestLine,
+        apkSizeLine,
+        pendingLine,
+        installedFp,
+        histLines,
+        filterStats,
+        collapseLine,
+        lastDlLine);
   }
 
   /** v1.3.9: [진단 복사] — honest toast: the copied sentence only when the clipboard took it. */
@@ -4082,7 +4118,16 @@ public final class MainActivity extends Activity {
       public void onDownloadRetry(int retry, int totalRetries) {
         if (!alive()) return;
         updateBusyText = Lang.f("update_download_retry", retry, totalRetries);
-        render();
+        applyUpdateBusyText();
+      }
+
+      @Override
+      public void onDownloadProgress(long bytesRead, long totalBytes) {
+        if (!alive()) return;
+        // v1.3.13: the throttled progress line (45% · 621 KB / 1.39 MB) — only the busy row's
+        // text changes, no whole-page rebuild.
+        updateBusyText = UpdateCenter.downloadProgressText();
+        applyUpdateBusyText();
       }
 
       @Override
@@ -4094,6 +4139,18 @@ public final class MainActivity extends Activity {
   }
 
   /**
+   * v1.3.13: writes {@link #updateBusyText} into the UPDATE card's busy row without re-rendering
+   * the page (a render would rebuild every card for each progress update). When the card is not
+   * on screen (another tab, before the first render) the text is picked up on the next render
+   * from {@link UpdateCenter#downloadProgressText()}.
+   */
+  private void applyUpdateBusyText() {
+    if (!alive() || updateBusyView == null) return;
+    updateBusyView.setText(updateBusyText);
+    updateBusyView.setContentDescription(updateBusyText);
+  }
+
+  /**
    * v1.3.12: [다운로드 취소] — interrupts the download worker. The retry pause wakes up with
    * InterruptedException and the body loop notices the flag at the next read, so the download
    * ends as cancelled with its .part removed and any earlier verified APK untouched.
@@ -4101,8 +4158,14 @@ public final class MainActivity extends Activity {
   private void cancelUpdateDownload() {
     if (!updateBusy || !UpdateCenter.isDownloadInFlight()) return;
     updateBusyText = Lang.t("update_download_canceling");
-    render();
+    // v1.3.13 audit: cancel first so UpdateCenter.downloadProgressText() reports the canceling
+    // sentence — a render or a late progress callback can then never bring the % back.
     UpdateCenter.cancelDownload();
+    if (updateBusyView != null) {
+      applyUpdateBusyText();
+    } else {
+      render();
+    }
   }
 
   /**
@@ -4242,7 +4305,7 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- actions
 
-  private void addBusyRow(LinearLayout parent, String text) {
+  private TextView addBusyRow(LinearLayout parent, String text) {
     LinearLayout busyRow = new LinearLayout(this);
     busyRow.setGravity(Gravity.CENTER_VERTICAL);
     busyRow.setPadding(0, Views.dp(this, 4), 0, Views.dp(this, 4));
@@ -4259,6 +4322,7 @@ public final class MainActivity extends Activity {
     bp.setMargins(Views.dp(this, 10), 0, 0, 0);
     busyRow.addView(bt, bp);
     parent.addView(busyRow);
+    return bt;
   }
 
   /**
