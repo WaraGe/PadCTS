@@ -879,6 +879,23 @@ public final class Lang {
     row("update_dl_copy_empty", "복사할 내용이 없어요.", "Nothing to copy.", "没有可复制的内容。", "コピーする内容がありません。", "Нечего копировать.", "ไม่มีเนื้อหาให้คัดลอก");
     row("update_dl_reason_space", "저장 공간 부족", "not enough storage", "存储空间不足", "保存容量不足", "недостаточно места", "พื้นที่จัดเก็บไม่พอ");
 
+    // ---- v1.3.17: pending APK file cleanup + SHA/digest labels + chunked bytes ----
+    row("update_dl_detail_title_ok", "다운로드 성공 상세", "Download success details", "下载成功详情", "ダウンロード成功の詳細", "Подробности успешной загрузки", "รายละเอียดการดาวน์โหลดที่สำเร็จ");
+    row("update_dl_pending_file", "받아 둔 업데이트 파일", "Downloaded update file", "已下载的更新文件", "ダウンロード済みのアップデートファイル", "Загруженный файл обновления", "ไฟล์อัปเดตที่ดาวน์โหลดไว้");
+    row("update_dl_detail_file_label", "파일", "File", "文件", "ファイル", "Файл", "ไฟล์");
+    row("update_dl_detail_ok_body", "SHA-256 검증까지 끝난 업데이트 파일이에요.", "This update file has passed SHA-256 verification.", "该更新文件已通过 SHA-256 校验。", "SHA-256 の検証まで終わったアップデートファイルです。", "Этот файл обновления прошёл проверку SHA-256.", "ไฟล์อัปเดตนี้ผ่านการตรวจสอบ SHA-256 แล้ว");
+    row("update_dl_open_pending_a11y", "탭하여 받아 둔 업데이트 파일을 자세히 봅니다", "Tap to see the downloaded update file details", "点按查看已下载的更新文件详情", "タップしてダウンロード済みのアップデートファイルの詳細を表示", "Нажмите, чтобы посмотреть подробности загруженного файла обновления", "แตะเพื่อดูรายละเอียดไฟล์อัปเดตที่ดาวน์โหลดไว้");
+    row("update_dl_delete_btn", "파일 지우기", "Delete file", "删除文件", "ファイルを削除", "Удалить файл", "ลบไฟล์");
+    row("update_dl_delete_a11y", "받아 둔 업데이트 파일을 지웁니다", "Delete the downloaded update file", "删除已下载的更新文件", "ダウンロード済みのアップデートファイルを削除します", "Удалить загруженный файл обновления", "ลบไฟล์อัปเดตที่ดาวน์โหลดไว้");
+    row("update_dl_delete_busy_toast", "다운로드 중에는 받아 둔 파일을 지울 수 없습니다", "You can't delete the downloaded file while a download is running", "下载进行中时无法删除已下载的文件", "ダウンロード中はダウンロード済みのファイルを削除できません", "Во время загрузки нельзя удалить уже загруженный файл", "ไม่สามารถลบไฟล์ที่ดาวน์โหลดไว้ได้ระหว่างกำลังดาวน์โหลด");
+    row("update_dl_deleted_toast", "받아 둔 업데이트 파일을 지웠습니다", "The downloaded update file was deleted", "已删除已下载的更新文件", "ダウンロード済みのアップデートファイルを削除しました", "Загруженный файл обновления удалён", "ลบไฟล์อัปเดตที่ดาวน์โหลดไว้แล้ว");
+    row("update_dl_delete_failed_toast", "받아 둔 업데이트 파일을 지우지 못했습니다", "Could not delete the downloaded update file", "无法删除已下载的更新文件", "ダウンロード済みのアップデートファイルを削除できませんでした", "Не удалось удалить загруженный файл обновления", "ไม่สามารถลบไฟล์อัปเดตที่ดาวน์โหลดไว้ได้");
+    row("update_reason_checksum_mismatch", "체크섬 불일치", "Checksum mismatch", "校验和不匹配", "チェックサム不一致", "Несовпадение контрольной суммы", "ค่าเช็กซัมไม่ตรงกัน");
+    row("update_reason_digest_mismatch", "API 다이제스트 불일치", "API digest mismatch", "API 摘要不匹配", "API ダイジェスト不一致", "Несовпадение хеша API", "ไดเจสต์ API ไม่ตรงกัน");
+    row("update_digest_failed", "API 다이제스트와 체크섬 파일의 값이 서로 달라 업데이트를 중단했어요.", "The API digest and the published checksum file disagree, so the update was stopped.", "API 摘要与校验文件的值不一致，已中止更新。", "API ダイジェストとチェックサムファイルの値が異なるため、アップデートを中止しました。", "Хеш из API и опубликованный файл контрольной суммы не совпадают — обновление остановлено.", "ไดเจสต์จาก API กับไฟล์เช็กซัมไม่ตรงกัน จึงหยุดการอัปเดต");
+    row("update_dl_detail_sha", "SHA 기대 {1} · 실제 {2}", "SHA expected {1} · actual {2}", "SHA 期望 {1} · 实际 {2}", "SHA 期待 {1} · 実際 {2}", "SHA ожидался {1} · получено {2}", "SHA คาดหวัง {1} · ได้จริง {2}");
+    row("update_dl_detail_sha_api", "API 다이제스트 {1} · 체크섬 {2}", "API digest {1} · checksum {2}", "API 摘要 {1} · 校验文件 {2}", "API ダイジェスト {1} · チェックサム {2}", "Хеш API {1} · контрольная сумма {2}", "ไดเจสต์ API {1} · เช็กซัม {2}");
+
   }
 
   private Lang() {}

@@ -199,12 +199,10 @@ final class UpdateCenter {
     String body;
     if (UpdateProgress.isDeterminate(p.total)) {
       body = Lang.f("update_download_progress", UpdateProgress.format(p.done, p.total));
-    } else if (p.done > 0L) {
-      body = Lang.f("update_download_progress", UpdateProgress.size(p.done));
     } else {
-      return p.retry > 0
-          ? Lang.f("update_download_retry", p.retry, p.retryMax)
-          : Lang.t("update_downloading");
+      // v1.3.17 (SmoothOS v0.5.6 parity): a chunked response (no Content-Length) never shows an
+      // invented 0% — the line always names the decimal size received so far (0 B at the start).
+      body = Lang.f("update_download_progress", UpdateProgress.size(Math.max(0L, p.done)));
     }
     if (p.retry > 0) {
       body = Lang.f("update_download_retry_prefix", p.retry, p.retryMax, body);
@@ -570,6 +568,58 @@ final class UpdateCenter {
     return AppUpdater.isSha256Hex(sha) ? sha.toLowerCase(Locale.ROOT) : "";
   }
 
+  /**
+   * v1.3.17 (PayCal v0.6.1 parity): byte size of the waiting APK file (0 when the file is
+   * missing, the name is not a safe update name, or it is a symbolic link). Used by the download
+   * detail dialog's pending-file summary (name · decimal size · SHA-256 prefix).
+   */
+  static long pendingSizeBytes(Context c, String fileName) {
+    if (c == null || !UpdateProvider.isSafeName(fileName)) return 0L;
+    try {
+      File f = new File(UpdateProvider.updatesDir(c), fileName);
+      if (AppUpdater.isSymlink(f) || !f.isFile()) return 0L;
+      return Math.max(0L, f.length());
+    } catch (RuntimeException e) {
+      return 0L;
+    }
+  }
+
+  /**
+   * v1.3.17 (PayCal v0.6.1 parity): [파일 지우기] — deletes the waiting update APK and its pending
+   * prefs, then removes older PadCTS-* leftovers. Refuses while a download is in flight (false).
+   * A symbolic link is deleted as the link itself (its target is never followed), a real
+   * directory or special file is left untouched (false), and a missing or unsafe name still
+   * clears the pending record (true).
+   */
+  static boolean deletePendingApk(Context c) {
+    if (c == null || isDownloadInFlight()) return false;
+    try {
+      String name = safeStringPref(prefs(c), KEY_PENDING_APK, "");
+      boolean gone = true;
+      if (UpdateProvider.isSafeName(name)) {
+        File f = new File(UpdateProvider.updatesDir(c), name);
+        try {
+          boolean link = AppUpdater.isSymlink(f);
+          if (link || f.isFile()) gone = f.delete();
+          else if (f.exists()) gone = false; // a real directory or special file is never removed
+        } catch (RuntimeException ignored) {
+          gone = false;
+        }
+      }
+      try {
+        prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
+      } catch (RuntimeException ignored) {
+      }
+      try {
+        AppUpdater.cleanupAfterVerified(UpdateProvider.updatesDir(c), "");
+      } catch (RuntimeException ignored) {
+      }
+      return gone;
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------- check
 
   /**
@@ -825,6 +875,10 @@ final class UpdateCenter {
             String detail = null;
             // v1.3.15: monotonic download duration in ms (System.nanoTime around the retry core).
             long elapsedMs = 0L;
+            // v1.3.17 (SmoothOS v0.5.5 · PayCal v0.6.1 parity): expected / received SHA-256 hex of a
+            // digest disagreement or file hash mismatch, for the failure detail's prefix line.
+            String shaExpected = "";
+            String shaActual = "";
             try {
               final AppUpdater.Asset apk = AppUpdater.pickApkAsset(release, version);
               if (apk == null || apk.url.isEmpty()) {
@@ -847,8 +901,20 @@ final class UpdateCenter {
                 }
                 String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
                 if (expected == null) {
-                  reasonKey = "update_sha_failed";
-                  detail = "no usable SHA-256 (missing or sources disagree)";
+                  // v1.3.17 (SmoothOS v0.5.6 parity): the API digest and the published .sha256 asset
+                  // disagreeing is its own failure (digest-disagree) with both published prefixes,
+                  // separate from a downloaded file whose actual SHA-256 did not match.
+                  String fromApi = AppUpdater.sha256Digest(apk.digest);
+                  String fromFile = AppUpdater.parseSha256Text(shaFileText);
+                  if (fromApi != null && fromFile != null && !fromApi.equals(fromFile)) {
+                    reasonKey = "update_digest_failed";
+                    detail = "digest-disagree";
+                    shaExpected = fromApi;
+                    shaActual = fromFile;
+                  } else {
+                    reasonKey = "update_sha_failed";
+                    detail = "no usable SHA-256";
+                  }
                 } else {
                   final String fileName =
                       AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
@@ -897,6 +963,18 @@ final class UpdateCenter {
                   } catch (java.io.IOException e) {
                     final String msg =
                         e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    // v1.3.17 (SmoothOS v0.5.6 parity): a downloaded file whose actual SHA-256 did
+                    // not match is the checksum failure (result code sha), not a generic failure,
+                    // and carries both digests for the detail dialog.
+                    boolean shaMismatch =
+                        "SHA-256 mismatch".equals(msg)
+                            || e instanceof AppUpdater.Sha256MismatchException;
+                    if (e instanceof AppUpdater.Sha256MismatchException) {
+                      AppUpdater.Sha256MismatchException sm =
+                          (AppUpdater.Sha256MismatchException) e;
+                      shaExpected = sm.expectedSha;
+                      shaActual = sm.actualSha;
+                    }
                     // v1.3.12: a user cancel is not an error, and a full cache volume gets its
                     // own storage sentence instead of the raw OS text.
                     if (AppUpdater.isInterruptError(msg)) {
@@ -904,6 +982,9 @@ final class UpdateCenter {
                       detail = msg;
                     } else if (AppUpdater.isSpaceFailure(msg)) {
                       reasonKey = "update_download_space";
+                      detail = msg;
+                    } else if (shaMismatch) {
+                      reasonKey = "update_sha_failed";
                       detail = msg;
                     } else {
                       reasonKey = "update_download_failed";
@@ -919,6 +1000,8 @@ final class UpdateCenter {
               ok = false;
               outFile = null;
               sha = null;
+              shaExpected = "";
+              shaActual = "";
               reasonKey = "update_download_failed";
               detail = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             } finally {
@@ -958,7 +1041,9 @@ final class UpdateCenter {
                             finishedAt,
                             elapsedMs,
                             outFile == null ? "" : outFile,
-                            detail == null ? "" : detail))
+                            detail == null ? "" : detail,
+                            shaExpected,
+                            shaActual))
                     .apply();
               }
             } catch (RuntimeException ignored) {
@@ -1021,7 +1106,9 @@ final class UpdateCenter {
   private static String downloadResultCode(String reasonKey) {
     if ("update_download_canceled".equals(reasonKey)) return "canceled";
     if ("update_download_space".equals(reasonKey)) return "space";
-    if ("update_sha_failed".equals(reasonKey)) return "sha";
+    if ("update_sha_failed".equals(reasonKey) || "update_digest_failed".equals(reasonKey)) {
+      return "sha";
+    }
     return "failed";
   }
 

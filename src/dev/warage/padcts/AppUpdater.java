@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.16";
+  public static final String USER_AGENT = "PadCTS/1.3.17";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -1832,12 +1832,26 @@ public final class AppUpdater {
     public final long bytes;
     public final int attempts;
     public final String error;
+    /**
+     * v1.3.17 (SmoothOS v0.5.5 · PayCal v0.6.1 parity): the expected and received SHA-256 hex of a
+     * final {@code SHA-256 mismatch} try (empty for every other result), for the failure detail's
+     * short prefix line.
+     */
+    public final String shaExpected;
+    public final String shaActual;
 
     DownloadResult(boolean ok, long bytes, int attempts, String error) {
+      this(ok, bytes, attempts, error, "", "");
+    }
+
+    DownloadResult(
+        boolean ok, long bytes, int attempts, String error, String shaExpected, String shaActual) {
       this.ok = ok;
       this.bytes = bytes;
       this.attempts = attempts;
       this.error = error == null ? "" : error;
+      this.shaExpected = shaExpected == null ? "" : shaExpected;
+      this.shaActual = shaActual == null ? "" : shaActual;
     }
 
     /** True when the failure was a full cache volume (ENOSPC / "No space left on device"). */
@@ -1848,6 +1862,22 @@ public final class AppUpdater {
     /** v1.3.12: true when the user cancelled the download (thread interrupt) — not a network failure. */
     public boolean isCancelled() {
       return !ok && isInterruptError(error);
+    }
+  }
+
+  /**
+   * v1.3.17 (SmoothOS v0.5.5 · PayCal v0.6.1 parity): a finished download whose SHA-256 did not
+   * match the expected value — the message stays exactly {@code SHA-256 mismatch} while the
+   * expected and received 64-hex digests travel with the exception for the failure detail.
+   */
+  public static final class Sha256MismatchException extends IOException {
+    public final String expectedSha;
+    public final String actualSha;
+
+    Sha256MismatchException(String expectedSha, String actualSha) {
+      super("SHA-256 mismatch");
+      this.expectedSha = expectedSha == null ? "" : expectedSha;
+      this.actualSha = actualSha == null ? "" : actualSha;
     }
   }
 
@@ -2157,6 +2187,10 @@ public final class AppUpdater {
             AppUpdater::isAllowedDownloadUrl,
             downloadDeadline(System.nanoTime()));
     if (r.ok) return r.bytes;
+    // v1.3.17: a final hash mismatch carries both digests for the failure detail summary.
+    if (!r.shaExpected.isEmpty() || !r.shaActual.isEmpty()) {
+      throw new Sha256MismatchException(r.shaExpected, r.shaActual);
+    }
     throw new IOException(r.error);
   }
 
@@ -2242,6 +2276,9 @@ public final class AppUpdater {
     final java.util.function.Predicate<String> policy =
         allowed == null ? AppUpdater::isAllowedDownloadUrl : allowed;
     String lastError = "";
+    // v1.3.17: expected / received SHA-256 of a final hash mismatch (empty otherwise).
+    String shaExpected = "";
+    String shaActual = "";
     for (int attempt = 1; attempt <= tries; attempt++) {
       if (Thread.currentThread().isInterrupted()) {
         return new DownloadResult(false, 0L, attempt - 1, "interrupted");
@@ -2265,11 +2302,16 @@ public final class AppUpdater {
         return new DownloadResult(true, bytes, attempt, "");
       } catch (IOException e) {
         lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        if (e instanceof Sha256MismatchException) {
+          Sha256MismatchException sm = (Sha256MismatchException) e;
+          shaExpected = sm.expectedSha;
+          shaActual = sm.actualSha;
+        }
       } catch (RuntimeException e) {
         lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
       }
       if (isSpaceFailure(lastError) || !isRetryableDownloadError(lastError) || attempt >= tries) {
-        return new DownloadResult(false, 0L, attempt, lastError);
+        return new DownloadResult(false, 0L, attempt, lastError, shaExpected, shaActual);
       }
       final long pause = downloadRetryPauseMs(attempt);
       if (UpdateCheck.remainingMs(deadlineNanos, System.nanoTime()) <= pause) {
@@ -2426,7 +2468,7 @@ public final class AppUpdater {
       }
       if (expectedSize > 0 && total != expectedSize) throw new IOException("APK size mismatch");
       String got = sha256Hex(part);
-      if (!expected.equals(got)) throw new IOException("SHA-256 mismatch");
+      if (!expected.equals(got)) throw new Sha256MismatchException(expected, got);
       if (!isIntactApk(part)) throw new IOException("APK integrity check failed");
       if (!part.renameTo(dest)) {
         if (dest.exists() && !dest.delete()) throw new IOException("old file");

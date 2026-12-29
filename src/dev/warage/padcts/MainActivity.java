@@ -3609,6 +3609,13 @@ public final class MainActivity extends Activity {
         LinearLayout pr = Views.actions(card);
         Views.primaryButton(pr, Lang.t("update_install_btn"), () -> launchPendingInstall());
       }
+      // v1.3.17 (PayCal v0.6.1 parity): remove the waiting update file right from the card —
+      // refuses while a download is in flight, deletes only the link for a symbolic entry and
+      // clears the pending prefs.
+      LinearLayout delRow = Views.actions(card);
+      Button deletePendingBtn =
+          Views.button(delRow, Lang.t("update_dl_delete_btn"), this::deletePendingApkNow);
+      deletePendingBtn.setContentDescription(Lang.t("update_dl_delete_a11y"));
     } else if (UpdateCenter.available(this) && !latest.isEmpty()) {
       // v1.1.3 (PadFont v1.1.1+ parity): a newer release is already known but no APK waits on
       // disk — e.g. the user dismissed the popup with [나중에]. Keep a prominent install action
@@ -3630,25 +3637,37 @@ public final class MainActivity extends Activity {
     // failed or the check history was cleared. The same lines go into the diagnostics report.
     List<DownloadHistory.Record> downloadHistory = UpdateCenter.downloadHistory(this);
     if (!downloadHistory.isEmpty()) {
+      // v1.3.17 (PayCal v0.6.1 parity): the waiting APK's name, decimal size and SHA-256 prefix
+      // are shown in the download detail dialog, and a success row becomes tappable while its
+      // verified file is still waiting on disk.
+      final String dlPending = pending;
+      final long dlPendingSize = dlPending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, dlPending);
+      final String dlPendingSha = dlPending.isEmpty() ? "" : pendingDigest;
+      final boolean dlHasPending = !dlPending.isEmpty();
       Views.caption(card, Lang.f("update_dl_history_title", downloadHistory.size()));
       // v1.3.16: one line of recent download statistics right under the history title.
       String dlStats = DownloadHistory.statsLine(downloadHistory);
       if (!dlStats.isEmpty()) Views.caption(card, dlStats);
       for (DownloadHistory.Record dlRec : downloadHistory) {
+        final String dlTime = formatHistoryTime(dlRec.atMs);
         final String dlLine =
             "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs));
-        if (DownloadHistory.isFailure(dlRec)) {
+        if (DownloadHistory.detailOpenable(dlRec, dlHasPending)) {
           // v1.3.15: tapping a failed download row (48 dp, TalkBack) opens the detail dialog with
           // the masked full reason, elapsed ms and the [다시 다운로드] shortcut.
           // v1.3.16 (SmoothOS v0.5.4 parity): long-pressing the same row copies the masked
           // detail body.
-          final String dlTime = formatHistoryTime(dlRec.atMs);
+          // v1.3.17 (PayCal v0.6.1 parity): a success row with a waiting APK opens the pending
+          // file info (name · decimal size · SHA-256 prefix) with [파일 지우기].
           Views.detailRow(
               card,
               dlLine,
-              DownloadHistory.detailRowA11y(dlRec, dlTime),
-              () -> showDownloadHistoryDetail(dlRec, dlTime),
-              () -> copyDownloadDetail(DownloadHistory.detailMessage(dlRec, dlTime)));
+              DownloadHistory.rowA11y(dlRec, dlTime, dlHasPending),
+              () -> showDownloadHistoryDetail(dlRec, dlTime, dlPending),
+              () ->
+                  copyDownloadDetail(
+                      DownloadHistory.detailMessage(
+                          dlRec, dlTime, dlPending, dlPendingSize, dlPendingSha)));
         } else {
           Views.caption(card, dlLine);
         }
@@ -3812,18 +3831,50 @@ public final class MainActivity extends Activity {
    * (stacked column so the labels never wrap at 360 dp / 1.15×).
    */
   private void showDownloadHistoryDetail(
-      final DownloadHistory.Record rec, final String timeText) {
-    if (!alive() || rec == null || !DownloadHistory.isFailure(rec)) return;
-    String msg = DownloadHistory.detailMessage(rec, timeText);
+      final DownloadHistory.Record rec, final String timeText, final String pendingName) {
+    final String pending = pendingName == null ? "" : pendingName;
+    if (!alive() || rec == null || !DownloadHistory.detailOpenable(rec, !pending.isEmpty())) return;
+    // v1.3.17 (PayCal v0.6.1 parity): the body carries the waiting APK info (name · decimal size
+    // · SHA-256 first 12 hex) as its own block — for a failed record and for a success record.
+    String msg =
+        DownloadHistory.detailMessage(
+            rec,
+            timeText,
+            pending,
+            pending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, pending),
+            pending.isEmpty() ? "" : UpdateCenter.pendingSha(this));
     if (msg.isEmpty()) return;
     final Runnable copyDetail = () -> copyDownloadDetail(msg);
-    if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
+    if (DownloadHistory.isFailure(rec)) {
+      if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
+        showGlassDialog(
+            DownloadHistory.detailTitle(rec),
+            msg,
+            Lang.t("update_dl_retry_btn"),
+            Lang.t("update_detail_close"),
+            this::startRedownload,
+            null,
+            true,
+            Lang.t("update_dl_detail_copy_btn"),
+            copyDetail);
+      } else {
+        showGlassDialog(
+            DownloadHistory.detailTitle(rec),
+            msg,
+            Lang.t("update_dl_detail_copy_btn"),
+            Lang.t("update_detail_close"),
+            copyDetail,
+            null,
+            false);
+      }
+    } else if (!pending.isEmpty()) {
+      // v1.3.17: success + waiting APK — [복사] · [닫기] · [파일 지우기] stacked in one column.
       showGlassDialog(
           DownloadHistory.detailTitle(rec),
           msg,
-          Lang.t("update_dl_retry_btn"),
+          Lang.t("update_dl_delete_btn"),
           Lang.t("update_detail_close"),
-          this::startRedownload,
+          this::deletePendingApkNow,
           null,
           true,
           Lang.t("update_dl_detail_copy_btn"),
@@ -3832,12 +3883,31 @@ public final class MainActivity extends Activity {
       showGlassDialog(
           DownloadHistory.detailTitle(rec),
           msg,
-          Lang.t("update_dl_detail_copy_btn"),
           Lang.t("update_detail_close"),
-          copyDetail,
           null,
-          false);
+          null,
+          null);
     }
+  }
+
+  /**
+   * v1.3.17 (PayCal v0.6.1 parity): [파일 지우기] from the waiting-APK card section or a success
+   * detail dialog — refuses while a download runs, then deletes the verified file (a symbolic link
+   * as the link only) and clears the pending prefs, with an honest toast and a re-render.
+   */
+  private void deletePendingApkNow() {
+    if (!alive()) return;
+    if (UpdateCenter.isDownloadInFlight()) {
+      Toast.makeText(this, Lang.t("update_dl_delete_busy_toast"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    boolean deleted = UpdateCenter.deletePendingApk(this);
+    Toast.makeText(
+            this,
+            Lang.t(deleted ? "update_dl_deleted_toast" : "update_dl_delete_failed_toast"),
+            Toast.LENGTH_SHORT)
+        .show();
+    render();
   }
 
   /**
@@ -4497,6 +4567,9 @@ public final class MainActivity extends Activity {
       }
       if ("update_sha_failed".equals(reasonKey)) {
         updateNotice = Lang.t("update_sha_failed");
+      } else if ("update_digest_failed".equals(reasonKey)) {
+        // v1.3.17: the API digest and the published .sha256 asset disagree (no file was fetched).
+        updateNotice = Lang.t("update_digest_failed");
       } else if ("update_download_space".equals(reasonKey)) {
         updateNotice = Lang.t("update_download_space");
       } else {

@@ -356,6 +356,15 @@ public final class UpdateHistory {
         "bad redirect", "redirect without location", "too many redirects")) {
       return "update_reason_blocked";
     }
+    // v1.3.17 (SmoothOS v0.5.6 parity): a downloaded file whose actual SHA-256 did not match
+    // (checksum mismatch) and the API digest disagreeing with the published .sha256 asset are
+    // two different failures with their own labels.
+    if (containsAny(lower, "sha-256 mismatch", "sha256 mismatch", "checksum mismatch")) {
+      return "update_reason_checksum_mismatch";
+    }
+    if (lower.contains("digest-disagree") || lower.contains("api digest mismatch")) {
+      return "update_reason_digest_mismatch";
+    }
     return "";
   }
 
