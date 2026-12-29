@@ -51,7 +51,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * PadCTS v1.2.7 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
+ * PadCTS v1.2.8 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
  * crystal glass capsule navigation bar (blur 0 %, translucent capsule + translucent selection
  * pill). v1.2.7 keeps the accordion (`open.*`) and "?" help (`help.*`) state, restores the
  * reading position with a section anchor (ScrollAnchor, anchorIndex/anchorOffset in the saved
@@ -581,7 +581,10 @@ public final class MainActivity extends Activity {
   }
 
   private View topBar() {
-    LinearLayout bar = new LinearLayout(this);
+    // v1.2.8 landscape/wide audit: the page is width-capped (960 dp) and centred, so the top bar
+    // uses the same clamped, centred container to keep the single left alignment axis.
+    FrameLayout wrap = new FrameLayout(this);
+    LinearLayout bar = Views.clamped(this);
     bar.setGravity(Gravity.CENTER_VERTICAL);
     // Left alignment axis: the brand starts on the same 16/24 dp axis as the page header.
     int side = Views.dp(this, Views.wide(this) ? Views.SPACE_SECTION_DP : Views.SPACE_BLOCK_DP);
@@ -619,7 +622,8 @@ public final class MainActivity extends Activity {
               ThemePreference.setDark(this, !dark);
               recreate();
             }));
-    return bar;
+    wrap.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
+    return wrap;
   }
 
   // ---------------------------------------------------------------- tabs (v1.0.0)
@@ -730,6 +734,9 @@ public final class MainActivity extends Activity {
           triggerSucceeded ? Views.Tone.SUCCESS : Views.Tone.WARNING,
           Lang.t(triggerSucceeded ? "trigger_result_title" : "trigger_fail_title"),
           triggerHeadline);
+      // v1.2.8 (issue #1 review): a successful dispatch is a call request, not proof that the
+      // search UI actually appeared — say so right under the result.
+      if (triggerSucceeded) Views.caption(ctaBlock, Lang.t("trigger_result_note"));
     }
     if (triggerOutput != null && !triggerOutput.isEmpty()) {
       Views.output(ctaBlock, triggerOutput);
@@ -906,6 +913,8 @@ public final class MainActivity extends Activity {
     Views.caption(card, Lang.t("guide_notes_4"));
     Views.caption(card, Lang.t("guide_notes_5"));
     Views.caption(card, Lang.t("guide_notes_6"));
+    // v1.2.8 (candidate 3): OPD2515 C.10 OTA re-check checklist, 6 languages.
+    Views.caption(card, Lang.t("guide_ota_c10_note"));
     footer(page);
   }
 

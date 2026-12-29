@@ -117,6 +117,8 @@ public final class LiquidGlassDrawable extends Drawable {
   private final int indLensTop;
   private final float rimWidth;
   private final float indRimWidth;
+  private final int shadowColor;
+  private final int contactColor;
 
   private int percent;
   private float radius;
@@ -161,8 +163,8 @@ public final class LiquidGlassDrawable extends Drawable {
       indRimMid = 0x40FFFFFF;
       indRimBottom = 0xCCFFFFFF;
       indLensTop = 0x80FFFFFF;
-      shadowPaint.setColor(0x66000000);
-      contactPaint.setColor(0x40000000);
+      shadowColor = 0x66000000;
+      contactColor = 0x40000000;
     } else {
       // White glass tint over the pure #FFFFFF canvas; the crisp border + rim + ink glass pill read.
       capsuleBorder = 0x3D14202C;
@@ -175,9 +177,11 @@ public final class LiquidGlassDrawable extends Drawable {
       indRimMid = 0x22FFFFFF;
       indRimBottom = 0x99FFFFFF;
       indLensTop = 0x66FFFFFF;
-      shadowPaint.setColor(0x1F0B2540);
-      contactPaint.setColor(0x1A0B2540);
+      shadowColor = 0x1F0B2540;
+      contactColor = 0x1A0B2540;
     }
+    shadowPaint.setColor(shadowColor);
+    contactPaint.setColor(contactColor);
 
     fillPaint.setStyle(Paint.Style.FILL);
     borderPaint.setStyle(Paint.Style.STROKE);
@@ -331,14 +335,39 @@ public final class LiquidGlassDrawable extends Drawable {
   private void updateFill() {
     if (style == STYLE_CAPSULE) {
       int capA = UiTokens.crystalCapsuleAlpha(dark, percent);
-      fillPaint.setColor((capA << 24) | UiTokens.crystalCapsuleRgb(dark));
       int pillA = UiTokens.crystalPillAlpha(dark, percent);
+      // v1.2.8: a Drawable alpha scales the crystal tint instead of replacing its per-percent alpha.
+      if (alpha < 255) {
+        capA = UiTokens.scaleAlpha(capA, alpha);
+        pillA = UiTokens.scaleAlpha(pillA, alpha);
+      }
+      fillPaint.setColor((capA << 24) | UiTokens.crystalCapsuleRgb(dark));
       indicatorPaint.setColor((pillA << 24) | UiTokens.crystalPillRgb(dark));
     } else {
       int fillAlpha = GlassOpacity.fillAlpha(style, percent);
+      if (alpha < 255) fillAlpha = UiTokens.scaleAlpha(fillAlpha, alpha);
       fillPaint.setColor(withAlpha(fillRgb, fillAlpha));
-      indicatorPaint.setColor(withAlpha(fillRgb, 255));
+      indicatorPaint.setColor(withAlpha(fillRgb, UiTokens.scaleAlpha(255, alpha)));
     }
+  }
+
+  /** v1.2.8: scales a base ARGB colour's own alpha by the current Drawable alpha. */
+  private int scaleColor(int argb) {
+    return (UiTokens.scaleAlpha((argb >>> 24) & 0xFF, alpha) << 24) | (argb & 0x00FFFFFF);
+  }
+
+  /**
+   * v1.2.8: applies {@link #alpha} as a multiplier to the border, shadow and (capsule) gradient
+   * colours. The old setAlpha() called Paint.setAlpha(alpha) on every paint, which replaced the
+   * translucent fill/pill alpha with 255 and turned the crystal glass opaque whenever the
+   * framework applied a Drawable alpha.
+   */
+  private void applyAlpha() {
+    borderPaint.setColor(scaleColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor));
+    indicatorBorderPaint.setColor(scaleColor(pillBorder));
+    shadowPaint.setColor(scaleColor(shadowColor));
+    contactPaint.setColor(scaleColor(contactColor));
+    if (style == STYLE_CAPSULE) buildCapsuleHighlights();
   }
 
   /** Selected tab label/icon ink on the translucent crystal pill (light #111111 / dark #FFFFFF). */
@@ -361,14 +390,14 @@ public final class LiquidGlassDrawable extends Drawable {
     rimPaint.setShader(
         new LinearGradient(
             l, t, r, b,
-            new int[] {rimTop, rimMid, rimBottom},
+            new int[] {scaleColor(rimTop), scaleColor(rimMid), scaleColor(rimBottom)},
             new float[] {0f, 0.45f, 1f},
             Shader.TileMode.CLAMP));
     float lensBottom = t + glass.height() * 0.45f;
     lensPaint.setShader(
         new LinearGradient(
             0f, t, 0f, lensBottom,
-            new int[] {lensTop, 0x00FFFFFF},
+            new int[] {scaleColor(lensTop), 0x00FFFFFF},
             null,
             Shader.TileMode.CLAMP));
     float pt = t + indicatorPad;
@@ -376,14 +405,14 @@ public final class LiquidGlassDrawable extends Drawable {
     indicatorRimPaint.setShader(
         new LinearGradient(
             l, pt, r, pb,
-            new int[] {indRimTop, indRimMid, indRimBottom},
+            new int[] {scaleColor(indRimTop), scaleColor(indRimMid), scaleColor(indRimBottom)},
             new float[] {0f, 0.45f, 1f},
             Shader.TileMode.CLAMP));
     float pillLensBottom = pt + (pb - pt) * 0.48f;
     indicatorLensPaint.setShader(
         new LinearGradient(
             0f, pt, 0f, pillLensBottom,
-            new int[] {indLensTop, 0x00FFFFFF},
+            new int[] {scaleColor(indLensTop), 0x00FFFFFF},
             null,
             Shader.TileMode.CLAMP));
   }
@@ -545,7 +574,7 @@ public final class LiquidGlassDrawable extends Drawable {
     float half = borderWidth / 2f;
     tmp.set(glass.left + half, glass.top + half, glass.right - half, glass.bottom - half);
     float br = Math.max(0f, radius - half);
-    borderPaint.setColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor);
+    borderPaint.setColor(scaleColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor));
     canvas.drawRoundRect(tmp, br, br, borderPaint);
 
     // 3b) Floating capsule only — iPhone UIGlassEffect: crisp white specular rim around the
@@ -615,17 +644,11 @@ public final class LiquidGlassDrawable extends Drawable {
 
   @Override
   public void setAlpha(int value) {
-    alpha = Math.max(0, Math.min(255, value));
-    fillPaint.setAlpha(alpha);
-    borderPaint.setAlpha(alpha);
-    shadowPaint.setAlpha(alpha);
-    contactPaint.setAlpha(alpha);
-    indicatorPaint.setAlpha(alpha);
-    indicatorBorderPaint.setAlpha(alpha);
-    rimPaint.setAlpha(alpha);
-    lensPaint.setAlpha(alpha);
-    indicatorRimPaint.setAlpha(alpha);
-    indicatorLensPaint.setAlpha(alpha);
+    int a = Math.max(0, Math.min(255, value));
+    if (a == alpha) return;
+    alpha = a;
+    updateFill();
+    applyAlpha();
     invalidateSelf();
   }
 

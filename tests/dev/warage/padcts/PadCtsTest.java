@@ -123,6 +123,7 @@ public final class PadCtsTest {
     fourteenthRound();
     fifteenthRound();
     sixteenthRound();
+    seventeenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2032,15 +2033,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.7/47 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.8/48 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.7\"")
-            && manifest.contains("android:versionCode=\"47\""));
+            && manifest.contains("android:versionName=\"1.2.8\"")
+            && manifest.contains("android:versionCode=\"48\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2374,8 +2375,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.7", manifest.contains("android:versionName=\"1.2.7\""));
-    ok("manifest versionCode 47", manifest.contains("android:versionCode=\"47\""));
+    ok("manifest versionName 1.2.8", manifest.contains("android:versionName=\"1.2.8\""));
+    ok("manifest versionCode 48", manifest.contains("android:versionCode=\"48\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3006,9 +3007,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.7",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.8",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.7\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.8\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4585,9 +4586,9 @@ public final class PadCtsTest {
 
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.7 / versionCode 47",
-        manifest.contains("android:versionName=\"1.2.7\"")
-            && manifest.contains("android:versionCode=\"47\""));
+    ok("manifest is v1.2.8 / versionCode 48",
+        manifest.contains("android:versionName=\"1.2.8\"")
+            && manifest.contains("android:versionCode=\"48\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -5657,11 +5658,11 @@ public final class PadCtsTest {
             && glassSrc.contains("return style == STYLE_CAPSULE;")
             && gradientsOnlyInCapsuleHighlights(glassSrc));
     ok("v1.2.5 steering: iPhone UIGlassEffect details — white specular rim (top→mid→bottom alpha stops) + top lens highlight + crisp inverted pill rim/lens",
-        glassSrc.contains("new int[] {rimTop, rimMid, rimBottom}")
+        glassSrc.contains("new int[] {scaleColor(rimTop), scaleColor(rimMid), scaleColor(rimBottom)}")
             && glassSrc.contains("new float[] {0f, 0.45f, 1f}")
-            && glassSrc.contains("new int[] {lensTop, 0x00FFFFFF}")
-            && glassSrc.contains("new int[] {indRimTop, indRimMid, indRimBottom}")
-            && glassSrc.contains("new int[] {indLensTop, 0x00FFFFFF}")
+            && glassSrc.contains("new int[] {scaleColor(lensTop), 0x00FFFFFF}")
+            && glassSrc.contains("new int[] {scaleColor(indRimTop), scaleColor(indRimMid), scaleColor(indRimBottom)}")
+            && glassSrc.contains("new int[] {scaleColor(indLensTop), 0x00FFFFFF}")
             && glassSrc.contains("rimTop = 0xD9FFFFFF;") && glassSrc.contains("rimTop = 0xB3FFFFFF;")
             && glassSrc.contains("canvas.drawRoundRect(tmp, rr, rr, rimPaint);")
             && glassSrc.contains("canvas.drawRoundRect(indicator, ir, ir, indicatorLensPaint);")
@@ -6012,17 +6013,17 @@ public final class PadCtsTest {
     eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
-    ok("v1.2.7: manifest versionName 1.2.7 / versionCode 47 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.7\"")
-            && manifest.contains("android:versionCode=\"47\"")
+    ok("v1.2.8: manifest versionName 1.2.8 / versionCode 48 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.8\"")
+            && manifest.contains("android:versionCode=\"48\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    ok("v1.2.7: AppUpdater UA is PadCTS/1.2.7 and compares 1.2.7 newer than 1.2.6",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.7")
-            && AppUpdater.isNewer("1.2.6", "1.2.7")
-            && !AppUpdater.isNewer("1.2.7", "1.2.6")
-            && !AppUpdater.isNewer("1.2.7", "1.2.7"));
+    ok("v1.2.8: AppUpdater UA is PadCTS/1.2.8 and compares 1.2.8 newer than 1.2.7",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.8")
+            && AppUpdater.isNewer("1.2.7", "1.2.8")
+            && !AppUpdater.isNewer("1.2.8", "1.2.7")
+            && !AppUpdater.isNewer("1.2.8", "1.2.8"));
   }
 
   // ---------------------------------------------------------------- 22. 15th round (v1.2.6)
@@ -6118,7 +6119,7 @@ public final class PadCtsTest {
     ok("v1.2.6: capsule border per style, panel surface + hairline, dialog stays opaque",
         glassSrc.contains("capsuleBorder = 0x59E7EBF0;") && glassSrc.contains("capsuleBorder = 0x3D14202C;")
             && glassSrc.contains("pillBorder = 0xCCFFFFFF;") && glassSrc.contains("pillBorder = 0xB3FFFFFF;")
-            && glassSrc.contains("borderPaint.setColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor);")
+            && glassSrc.contains("borderPaint.setColor(scaleColor(style == STYLE_CAPSULE ? capsuleBorder : borderColor));")
             && glassSrc.contains("fillRgb = UiTokens.surface(dark) & 0x00FFFFFF;")
             && glassSrc.contains("borderColor = UiTokens.hairline(dark);")
             && glassSrc.contains("STYLE_DIALOG, density(c), GlassOpacity.DIALOG_PERCENT"));
@@ -6360,8 +6361,8 @@ public final class PadCtsTest {
         titleOver <= titleBudget);
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
-    ok("v1.2.7: manifest 1.2.7 / 47 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.7\"") && manifest.contains("android:versionCode=\"47\"")
+    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6614,12 +6615,12 @@ public final class PadCtsTest {
                 "https://objects.githubusercontent.com/github-production-release-asset/1/2"));
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
-    ok("v1.2.7: manifest 1.2.7 / 47 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.7\"") && manifest.contains("android:versionCode=\"47\"")
+    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.2.7: AppUpdater User-Agent is PadCTS/1.2.7", "PadCTS/1.2.7", AppUpdater.USER_AGENT);
+    eq("v1.2.8: AppUpdater User-Agent is PadCTS/1.2.8", "PadCTS/1.2.8", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6638,18 +6639,237 @@ public final class PadCtsTest {
     int staleReadme = 0, badUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.2.7")) staleReadme++;
+      if (!text.contains("1.2.8")) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
     }
-    eq("v1.2.7: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.7", 0, staleReadme);
-    eq("v1.2.7: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    eq("v1.2.8: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.8", 0, staleReadme);
+    eq("v1.2.8: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
     int mibDocs = 0;
-    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.7.md"};
+    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.7.md", "docs/releases/v1.2.8.md"};
     for (String f : docFiles) {
       String text = read(f);
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
     }
-    eq("v1.2.7: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
+    eq("v1.2.8: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
+  }
+
+  // ---------------------------------------------------------------- 24. 17th round (v1.2.8)
+
+  /**
+   * v1.2.8: landscape/wide top-bar alignment (same 960 dp-capped centred axis as the page),
+   * Drawable alpha scaling for the crystal glass, update metadata (html_url) and API/fallback
+   * redirect host validation, sanitizer variants (Diagnostics.tail max≤0, release notes via
+   * Diagnostics.clean, backslash in guide URLs), large-font accordion / language-cell wrapping,
+   * ? help live-region announcement, issue #1 "dispatch ≠ on-screen success" note, OPD2515 C.10
+   * OTA checklist, 6-language docs.
+   */
+  private static void seventeenthRound() throws Exception {
+    System.out.println("[24] v1.2.8: landscape alignment, alpha scaling, redirect/html_url validation, sanitizer variants, large-font/a11y");
+    String glassSrc = read("src/dev/warage/padcts/LiquidGlassDrawable.java");
+    String tokensSrc = read("src/dev/warage/padcts/UiTokens.java");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String diagSrc = read("src/dev/warage/padcts/Diagnostics.java");
+    String guideSrc = read("src/dev/warage/padcts/GuideLinks.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String narrowSrc = read("src/dev/warage/padcts/NarrowLayout.java");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String manifest = read("AndroidManifest.xml");
+
+    // ---- 24a. crystal glass Drawable alpha scaling ----
+    ok("v1.2.8: UiTokens.scaleAlpha is pure Java and multiplies 8-bit alpha (rounded, clamped)",
+        tokensSrc.contains("public static int scaleAlpha(int baseAlpha, int drawableAlpha)")
+            && UiTokens.scaleAlpha(255, 255) == 255 && UiTokens.scaleAlpha(255, 0) == 0
+            && UiTokens.scaleAlpha(0, 255) == 0 && UiTokens.scaleAlpha(56, 128) == 28
+            && UiTokens.scaleAlpha(255, 128) == 128 && UiTokens.scaleAlpha(300, 255) == 255
+            && UiTokens.scaleAlpha(-4, 255) == 0 && UiTokens.scaleAlpha(89, 255) == 89);
+    ok("v1.2.8: setAlpha scales the crystal capsule/pill fill and rims instead of overwriting their alpha",
+        glassSrc.contains("int a = Math.max(0, Math.min(255, value));")
+            && glassSrc.contains("    updateFill();\n    applyAlpha();\n    invalidateSelf();")
+            && !glassSrc.contains("fillPaint.setAlpha(alpha)")
+            && !glassSrc.contains("indicatorPaint.setAlpha(alpha)")
+            && glassSrc.contains("capA = UiTokens.scaleAlpha(capA, alpha);")
+            && glassSrc.contains("pillA = UiTokens.scaleAlpha(pillA, alpha);")
+            && glassSrc.contains("if (alpha < 255) fillAlpha = UiTokens.scaleAlpha(fillAlpha, alpha);")
+            && glassSrc.contains("private void applyAlpha() {")
+            && glassSrc.contains("private int scaleColor(int argb) {")
+            && glassSrc.contains("scaleColor(rimTop)") && glassSrc.contains("scaleColor(pillBorder)")
+            && glassSrc.contains("indicatorPaint.setColor((pillA << 24) | UiTokens.crystalPillRgb(dark));")
+            && glassSrc.contains("fillPaint.setColor(withAlpha(fillRgb, fillAlpha));")
+            && gradientsOnlyInCapsuleHighlights(glassSrc));
+
+    // ---- 24b. sanitizer variants (same root cause as v1.2.5–v1.2.7) ----
+    eq("v1.2.8 audit: Diagnostics.tail max ≤ 0 is empty (same rule as clip)", "", Diagnostics.tail("abcdef", 0));
+    eq("v1.2.8 audit: Diagnostics.tail negative max is empty", "", Diagnostics.tail("abcdef", -3));
+    eq("v1.2.8 audit: Diagnostics.tail still keeps the last characters", "…def", Diagnostics.tail("abc\u001b[31mdef", 4));
+    String dirtyBody =
+        AppUpdater.summarizeBody(
+            "## v1.2.8\u001b[31m fix\u202Eevil\u200B ok\n- **Item**\u2028two\n", 200);
+    ok("v1.2.8 audit: summarizeBody cleans release notes (ESC/CSI, bidi, zero-width, U+2028) before markdown stripping",
+        dirtyBody.contains("v1.2.8 fixevil ok") && dirtyBody.contains("• Item two")
+            && !dirtyBody.contains("\u001b") && !dirtyBody.contains("\u202E")
+            && !dirtyBody.contains("\u200B") && !dirtyBody.contains("\u2028")
+            && !dirtyBody.contains("**") && !dirtyBody.contains("##"));
+    ok("v1.2.8 audit: summarizeBody never leaves a split surrogate at the truncation point",
+        noLoneSurrogate(AppUpdater.summarizeBody("a\uD83D\uDE00bcdefghij", 4))
+            && noLoneSurrogate(AppUpdater.summarizeBody("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3))
+            && AppUpdater.summarizeBody("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3).length() <= 3);
+    ok("v1.2.8 audit: GuideLinks.isWebUrl rejects backslashes (browser host confusion) and still accepts https links",
+        !GuideLinks.isWebUrl("https://github.com\\\\@evil.example/x")
+            && !GuideLinks.isWebUrl("https://evil.example\\\\x")
+            && GuideLinks.isWebUrl("https://github.com/WaraGe/PadCTS")
+            && GuideLinks.isWebUrl(GuideLinks.PADCTS_RELEASES));
+    int bad2 = 0;
+    for (GuideLinks.Link l : GuideLinks.quickLinks()) if (!GuideLinks.isWebUrl(l.url)) bad2++;
+    eq("v1.2.8 audit: all 10 guide quick links still pass", 0, bad2);
+
+    // ---- 24c. update URL / redirect validation (candidate 3) ----
+    ok("v1.2.8 audit: AppUpdater.isAllowedCheckUrl allows only https api.github.com / github.com (no user-info/port/scheme tricks)",
+        updaterSrc.contains("public static boolean isAllowedCheckUrl(String url)")
+            && AppUpdater.isAllowedCheckUrl("https://api.github.com/repos/WaraGe/PadCTS/releases/latest")
+            && AppUpdater.isAllowedCheckUrl("https://github.com/WaraGe/PadCTS/releases/tag/v1.2.8")
+            && !AppUpdater.isAllowedCheckUrl("http://api.github.com/repos/WaraGe/PadCTS/releases/latest")
+            && !AppUpdater.isAllowedCheckUrl("https://evil.example/releases/tag/v1.2.8")
+            && !AppUpdater.isAllowedCheckUrl("https://api.github.com.evil.example/x")
+            && !AppUpdater.isAllowedCheckUrl("https://user@api.github.com/x")
+            && !AppUpdater.isAllowedCheckUrl("https://api.github.com:8443/x")
+            && !AppUpdater.isAllowedCheckUrl("file:///etc/passwd")
+            && !AppUpdater.isAllowedCheckUrl(null));
+    ok("v1.2.8 audit: API fetch follows redirects manually and blocks any hop off the GitHub check hosts",
+        !updaterSrc.contains("setInstanceFollowRedirects(true)")
+            && updaterSrc.contains("if (!isAllowedCheckUrl(next.toString())) return CheckResult.error(\"blocked redirect\");")
+            && updaterSrc.contains("for (int hop = 0; hop < 5; hop++)")
+            && updaterSrc.contains("return CheckResult.error(\"too many redirects\");"));
+    ok("v1.2.8 audit: fallback tag redirect Location must be root-relative or an https GitHub /releases/tag/ URL",
+        updaterSrc.contains("static boolean isAllowedTagLocation(String location)")
+            && updaterSrc.contains("isAllowedTagLocation(location)")
+            && AppUpdater.isAllowedTagLocation("/WaraGe/PadCTS/releases/tag/v1.2.8")
+            && AppUpdater.isAllowedTagLocation("https://github.com/WaraGe/PadCTS/releases/tag/v1.2.8")
+            && !AppUpdater.isAllowedTagLocation("https://evil.example/WaraGe/PadCTS/releases/tag/v1.2.8")
+            && !AppUpdater.isAllowedTagLocation("http://github.com/WaraGe/PadCTS/releases/tag/v1.2.8")
+            && !AppUpdater.isAllowedTagLocation("https://github.com/WaraGe/PadCTS/issues"));
+    String goodJson =
+        "{\"tag_name\":\"v1.2.4\",\"html_url\":\"https://github.com/WaraGe/PadCTS/releases/tag/v1.2.4\",\"assets\":[]}";
+    String badJson =
+        "{\"tag_name\":\"v1.2.4\",\"html_url\":\"https://evil.example/releases/tag/v1.2.4\",\"assets\":[]}";
+    String jsJson =
+        "{\"tag_name\":\"v1.2.4\",\"html_url\":\"javascript:alert(1)\",\"assets\":[]}";
+    AppUpdater.ReleaseInfo goodRel = AppUpdater.parseReleaseJson(goodJson);
+    AppUpdater.ReleaseInfo badRel = AppUpdater.parseReleaseJson(badJson);
+    AppUpdater.ReleaseInfo jsRel = AppUpdater.parseReleaseJson(jsJson);
+    ok("v1.2.8 audit: release JSON html_url keeps only https GitHub URLs (other hosts / javascript: become empty)",
+        goodRel != null && "https://github.com/WaraGe/PadCTS/releases/tag/v1.2.4".equals(goodRel.htmlUrl)
+            && badRel != null && "".equals(badRel.htmlUrl)
+            && jsRel != null && "".equals(jsRel.htmlUrl));
+    ok("v1.2.8 audit: UpdateCenter.latestUrl re-validates the stored html_url on read",
+        centerSrc.contains("GuideLinks.isWebUrl(url) && AppUpdater.isAllowedCheckUrl(url) ? url : \"\""));
+    ok("v1.2.8 audit: existing parse/fetch behaviour still holds (valid release JSON, fallback release)",
+        goodRel.version.equals("1.2.4")
+            && "https://github.com/WaraGe/PadCTS/releases/tag/v1.2.0".equals(AppUpdater.fallbackRelease("v1.2.0").htmlUrl));
+
+    // ---- 24d. landscape/wide alignment + large-font a11y ----
+    ok("v1.2.8 landscape: NarrowLayout.contentLeftDp matches the centred 960 dp page axis",
+        Math.abs(NarrowLayout.contentLeftDp(1280) - 184f) < 0.01f
+            && Math.abs(NarrowLayout.contentLeftDp(960) - 24f) < 0.01f
+            && Math.abs(NarrowLayout.contentLeftDp(800) - 24f) < 0.01f
+            && Math.abs(NarrowLayout.contentLeftDp(600) - 24f) < 0.01f
+            && Math.abs(NarrowLayout.contentLeftDp(360) - 16f) < 0.01f
+            && NarrowLayout.READABLE_WIDTH_DP == 960);
+    ok("v1.2.8 landscape: Views.clamped()/MainActivity.topBar() wrap the top bar in the same 960 dp centred container as the page",
+        viewsSrc.contains("static LinearLayout clamped(Context c) {")
+            && viewsSrc.contains("LinearLayout l = clamped(c);")
+            && mainSrc.contains("FrameLayout wrap = new FrameLayout(this);")
+            && mainSrc.contains("LinearLayout bar = Views.clamped(this);")
+            && mainSrc.contains("wrap.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));"));
+    ok("v1.2.8 large font: accordion title allows 3 lines and help body is a polite live region announced on open",
+        viewsSrc.contains("label.setMaxLines(3);") && !viewsSrc.contains("label.setMaxLines(2);")
+            && viewsSrc.contains("helpView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);")
+            && viewsSrc.contains("if (show) helpView.announceForAccessibility(help);")
+            && viewsSrc.contains("helpView.setAccessibilityTraversalAfter(helpBtn.getId());")
+            && viewsSrc.contains("panel.setAccessibilityPaneTitle(title);"));
+    ok("v1.2.8 large font: narrow checklist rows allow 3 lines and horizontal language/theme cells wrap instead of ellipsizing above 1.3×",
+        viewsSrc.contains("if (c.getResources().getConfiguration().fontScale > 1.3f) name.setMaxLines(3);")
+            && viewsSrc.contains("boolean bigFont = c.getResources().getConfiguration().fontScale > 1.3f;")
+            && viewsSrc.contains("name.setSingleLine(!bigFont);")
+            && viewsSrc.contains("if (bigFont) name.setMaxLines(2 /* v1.2.8 big-font wrap */);"));
+
+    // ---- 24e. issue #1 note + C.10 OTA checklist strings (6 languages) ----
+    String[] newKeys = {"trigger_result_note", "guide_ota_c10_note"};
+    int missingV128 = 0, copyV128 = 0;
+    for (String k : newKeys) {
+      String ko = Lang.t("ko", k);
+      for (String code : new String[] {"ko", "en", "zh", "ja", "ru", "th"}) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingV128++;
+        if (!"ko".equals(code) && v.equals(ko)) copyV128++;
+      }
+    }
+    eq("v1.2.8: both new strings exist in all 6 languages", 0, missingV128);
+    eq("v1.2.8: new strings are translated (not Korean copy-paste) in the other 5 languages", 0, copyV128);
+    ok("v1.2.8: issue #1 note shown after a successful trigger and C.10 OTA checklist shown in GUIDE limits",
+        mainSrc.contains("if (triggerSucceeded) Views.caption(ctaBlock, Lang.t(\"trigger_result_note\"));")
+            && mainSrc.contains("Views.caption(card, Lang.t(\"guide_ota_c10_note\"));")
+            && Lang.t("ko", "guide_ota_c10_note").contains("OPD2515_17.0.2.300(CN01)")
+            && Lang.t("ko", "guide_ota_c10_note").contains("C.10"));
+
+    // ---- 24f. version / docs / 6-language READMEs / units ----
+    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
+    eq("v1.2.8: AppUpdater User-Agent is PadCTS/1.2.8", "PadCTS/1.2.8", AppUpdater.USER_AGENT);
+    ok("v1.2.8: CHANGELOG has v1.2.8 above v1.2.7 and v1.2.7/v1.2.6 release notes stay",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
+            && fileContains("docs/releases/v1.2.7.md", "PadCTS v1.2.7"));
+    ok("v1.2.8: docs/releases/v1.2.8.md records APK, versionCode 48, tests, trends and v1.2.9 candidates",
+        fileSize("docs/releases/v1.2.8.md") > 1200
+            && fileContains("docs/releases/v1.2.8.md", "PadCTS v1.2.8")
+            && fileContains("docs/releases/v1.2.8.md", "PadCTS-1.2.8.apk")
+            && fileContains("docs/releases/v1.2.8.md", "versionCode `48`")
+            && fileContains("docs/releases/v1.2.8.md", "ColorOS-Assistant-Restore")
+            && fileContains("docs/releases/v1.2.8.md", "ColorGoogle")
+            && fileContains("docs/releases/v1.2.8.md", "v1.2.9"));
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int staleReadme = 0, badUnits = 0, missingLinks = 0;
+    for (String r : readmes) {
+      String text = read(r);
+      if (!text.contains("1.2.8")) staleReadme++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
+      if (!text.contains("한국어") || !text.contains("English") || !text.contains("日本語")
+          || !text.contains("Русский") || !text.contains("ไทย")) missingLinks++;
+    }
+    eq("v1.2.8: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.8", 0, staleReadme);
+    eq("v1.2.8: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    eq("v1.2.8: all 6 READMEs keep the 6-language link row", 0, missingLinks);
+    ok("v1.2.8: GUIDE-v1.0.md documents v1.2.8 and the C.10 OTA checklist",
+        fileContains("GUIDE-v1.0.md", "v1.2.8")
+            && fileContains("GUIDE-v1.0.md", "OPD2515_17.0.2.300"));
+    int mibDocs = 0;
+    for (String f : new String[] {"CHANGELOG.md", "docs/releases/v1.2.8.md", "GUIDE-v1.0.md"}) {
+      String text = read(f);
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
+    }
+    eq("v1.2.8: CHANGELOG, release notes and GUIDE use KB/MB/GB only", 0, mibDocs);
+  }
+
+  private static boolean noLoneSurrogate(String s) {
+    if (s == null) return false;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (Character.isHighSurrogate(c)) {
+        if (i + 1 >= s.length() || !Character.isLowSurrogate(s.charAt(i + 1))) return false;
+        i++;
+      } else if (Character.isLowSurrogate(c)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static boolean springConverges(float from, float velocity, float target, float maxMs) {

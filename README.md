@@ -6,7 +6,7 @@
 
 **OPPO Pad Mini · OPD2515 · ColorOS 17**　[최신 배포 APK](https://github.com/WaraGe/PadCTS/releases/latest) · [상세 설치 가이드](GUIDE-v1.0.md) · [변경 이력](CHANGELOG.md)
 
-**v1.2.7** · **상태 유지 + 큰 글꼴 히어로 + 경계 틱 햅틱 + 보안 변형 감사** — `?` 도움말 열림(`help.*`)과 섹션 앵커 스크롤(`ScrollAnchor`, `onSaveInstanceState`)로 회전·다크모드·재확인 뒤에도 펼친 아코디언·도움말·보던 자리를 유지, 34 sp 상태 히어로가 큰 글꼴(최대 1.3× 상한 44.2 sp)과 좁은 창에서 28 sp까지 자동 축소(`HeroFit`) + TalkBack 순서(제목/펼치기 → `?` → 도움말 → 패널)·장식 뷰 정리, v1.2.6의 전체 반투명 크리스탈 유리 탭바 유지 + 드래그 경계 `CLOCK_TICK` 햅틱·선택 알약 알파 하한(라이트 0.10 / 다크 0.20) 미세 정돈, `Diagnostics` FORMAT 규칙·https 전용 안내 링크·GitHub 릴리스 호스트 전용 업데이트 다운로드로 보안 변형 3곳 수정, 6개 언어. 자세한 변경은 [CHANGELOG.md](CHANGELOG.md)와 [v1.2.7 릴리스 노트](docs/releases/v1.2.7.md).
+**v1.2.8** · **가로모드 정렬 + 큰 글꼴 줄바꿈 + 크리스탈 유리 알파 스케일링 + 업데이트 URL/리다이렉트 검증** — 상단 바를 페이지와 같은 960 dp 최대 폭·가운데 정렬 컨테이너로 맞춰 가로모드 왼쪽 정렬선을 통일하고(`NarrowLayout.contentLeftDp`), 아코디언 제목 3줄·좁은 체크 행 3줄(1.3× 초과)·가로배치 언어/테마 셀 2줄 줄바꿈으로 큰 글꼴에서도 잘리지 않게 했습니다. `?` 도움말 본문은 라이브 리전이며 열 때 본문을 읽어 줍니다. `LiquidGlassDrawable.setAlpha()`가 v1.2.7/v1.2.6 크리스탈 유리의 반투명 알파를 덮어쓰던 버그를 `UiTokens.scaleAlpha` 배수 스케일로 고치고, `AppUpdater.isAllowedCheckUrl`·수동 리다이렉트·`html_url` 검증으로 업데이트 메타데이터를 https GitHub 호스트로만 제한했습니다. `Diagnostics.tail(≤0)`·릴리스 노트 정제·백슬래시 링크 거부, 이슈 #1 "호출 요청 성공 ≠ 화면 열림" 안내, OPD2515 `17.0.2.300(CN01)`(C.10) OTA 체크리스트를 6개 언어로 추가. 자세한 변경은 [CHANGELOG.md](CHANGELOG.md)와 [v1.2.8 릴리스 노트](docs/releases/v1.2.8.md).
 
 하단 제스처 바를 길게 눌러 **서클 투 서치**를 열고, 전원 버튼을 길게 눌러 **Gemini**를 실행합니다. 버튼 동작을 바꾸고 싶지 않다면 빠른 설정 타일만 추가해도 됩니다.
 

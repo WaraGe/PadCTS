@@ -41,6 +41,20 @@ public final class NarrowLayout {
   /** Full-width tablet layout threshold, the same 600 dp used by {@code Views.wide()}. */
   public static final int WIDE_MIN_DP = 600;
 
+  /** Maximum readable content width (dp) — mirrors {@code Views.READABLE_WIDTH} (960). */
+  public static final int READABLE_WIDTH_DP = 960;
+
+  /**
+   * v1.2.8 landscape/wide audit: left x (dp) where page content (and now the top bar) begins on a
+   * centred, width-capped page. On a 1280 dp landscape tablet the page is capped at 960 dp and
+   * centred (160 dp each side) + 24 dp side padding = 184 dp; at 800 dp it is 24 dp; at 360 dp
+   * (narrow padding 16 dp) it is 16 dp.
+   */
+  public static float contentLeftDp(int screenWidthDp) {
+    float pageWidth = Math.min(READABLE_WIDTH_DP, screenWidthDp);
+    return (screenWidthDp - pageWidth) / 2f + pageSideDp(screenWidthDp);
+  }
+
   /** Narrow (multi-window) range checked by the tests: 360 dp … 480 dp. */
   public static final int NARROW_MIN_DP = 360;
   public static final int NARROW_MAX_DP = 480;

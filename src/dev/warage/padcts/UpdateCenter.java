@@ -149,7 +149,10 @@ final class UpdateCenter {
   }
 
   static String latestUrl(Context c) {
-    return prefs(c).getString(KEY_LATEST_URL, "");
+    String url = prefs(c).getString(KEY_LATEST_URL, "");
+    // v1.2.8 audit: older builds stored html_url without validation; re-check on read so only an
+    // https GitHub release page URL is ever returned.
+    return GuideLinks.isWebUrl(url) && AppUpdater.isAllowedCheckUrl(url) ? url : "";
   }
 
   /**

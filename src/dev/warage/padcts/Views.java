@@ -103,9 +103,18 @@ final class Views {
 
   // ---- Layout ----
 
+  /**
+   * v1.2.8: host container whose width is capped at {@link #READABLE_WIDTH} dp (960) so the top
+   * bar lines up with the centred page on wide/landscape tablets (before, the page was clamped
+   * and centred while the top bar stayed at the far left edge).
+   */
+  static LinearLayout clamped(Context c) {
+    return new Clamped(c, dp(c, READABLE_WIDTH));
+  }
+
   /** A page body whose width is capped for readable line lengths on large screens. */
   static LinearLayout page(Context c) {
-    LinearLayout l = new Clamped(c, dp(c, READABLE_WIDTH));
+    LinearLayout l = clamped(c);
     l.setOrientation(LinearLayout.VERTICAL);
     // Left alignment axis (v1.2.5): 16 dp narrow / 24 dp wide — the same axis top bar and cards use.
     int side = wide(c) ? SPACE_SECTION_DP : SPACE_BLOCK_DP;
@@ -587,6 +596,7 @@ final class Views {
       words.setOrientation(LinearLayout.VERTICAL);
       name.setSingleLine(false);
       name.setMaxLines(2);
+      if (c.getResources().getConfiguration().fontScale > 1.3f) name.setMaxLines(3);
       words.addView(name, new LinearLayout.LayoutParams(-1, -2));
       LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
       pp.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
@@ -772,8 +782,12 @@ final class Views {
     name.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text));
     cell.addView(name, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout.LayoutParams lp;
+    boolean bigFont = c.getResources().getConfiguration().fontScale > 1.3f;
     if (row.getOrientation() == LinearLayout.HORIZONTAL) {
-      name.setSingleLine(true);
+      // v1.2.8 large-font audit: in a horizontal cell (theme/language grid) a 2× font scale
+      // ellipsized "English"/"Русский"; wrap to two lines instead when the font is large.
+      name.setSingleLine(!bigFont);
+      if (bigFont) name.setMaxLines(2 /* v1.2.8 big-font wrap */);
       lp = new LinearLayout.LayoutParams(0, -2, 1f);
       // Grid gutter 4 dp per side = 8 dp between adjacent cells.
       lp.setMargins(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
@@ -1065,7 +1079,9 @@ final class Views {
     label.setTypeface(medium());
     label.setTextColor(color(c, R.color.op_text));
     label.setSingleLine(false);
-    label.setMaxLines(2);
+    // v1.2.8 large-font audit: 17 sp × 2.0 = 34 sp can need a third line; allow 3 so long
+    // 6-language section titles are not ellipsized at big system fonts.
+    label.setMaxLines(3);
     label.setEllipsize(TextUtils.TruncateAt.END);
     tap.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
     tap.setContentDescription(
@@ -1104,6 +1120,9 @@ final class Views {
       helpView.setTextSize(CAPTION);
       helpView.setTextColor(color(c, R.color.op_text_secondary));
       helpView.setLineSpacing(0, 1.15f);
+      // v1.2.8 TalkBack: the help body is a polite live region, and opening it announces the
+      // text right away (focus stays on the ? button, whose description switches to hide).
+      helpView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
       helpView.setVisibility(helpOpen ? View.VISIBLE : View.GONE);
       helpBtn.setOnClickListener(
           v -> {
@@ -1113,6 +1132,7 @@ final class Views {
             helpBtn.setContentDescription(
                 Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
             helpBtn.setTooltipText(Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
+            if (show) helpView.announceForAccessibility(help);
             prefs.edit().putBoolean(helpPref, show).apply();
           });
       header.addView(

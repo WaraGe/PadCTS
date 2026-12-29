@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.7`과 그 이전(`v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.8`과 그 이전(`v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.8)
+
+- **업데이트 `html_url`·리다이렉트 호스트 검증 (`AppUpdater`, `UpdateCenter`, `GuideLinks`)** — 순수 Java `AppUpdater.isAllowedCheckUrl`로 `https` + `api.github.com`/`github.com`만 허용(사용자 정보·비표준 포트·다른 스킴/호스트 거부)하고, `fetchLatestApi`가 `setInstanceFollowRedirects(true)` 대신 최대 5홉 수동 루프로 모든 홉을 검증합니다(`blocked redirect`/`too many redirects`). `fetchLatestTag`의 `Location`은 root-relative 또는 `https` GitHub `/releases/tag/`만 받도록 `isAllowedTagLocation`로 좁혔고, `parseReleaseJson`의 `html_url`은 `GuideLinks.isWebUrl`+`isAllowedCheckUrl`을 통과할 때만 보관하며 `UpdateCenter.latestUrl()`은 읽을 때 다시 검증합니다. `GuideLinks.isWebUrl`은 백슬래시 URL을 거부합니다.
+- **진단·원격 텍스트 정제 변형 2곳 (`Diagnostics`, `AppUpdater.summarizeBody`)** — `Diagnostics.tail(raw, max ≤ 0)`이 전체 문자열을 돌려주던 v1.2.7 `clip` 수정의 형제 버그를 빈 문자열로 고쳤고, GitHub 릴리스 본문을 업데이트 다이얼로그에 넣기 전 `summarizeBody`가 줄마다 `Diagnostics.clean`(ANSI/VT escape·C0/C1·bidi/zero-width FORMAT·U+2028/2029)을 거치고 서로게이트 페어를 쪼개지 않도록 했습니다.
+- **크리스탈 유리 `Drawable` 알파 스케일링 (`UiTokens`, `LiquidGlassDrawable`)** — `setAlpha()`가 `Paint.setAlpha()`로 캡슐·선택 알약의 반투명 알파를 255로 덮어쓰던 렌더링 버그를 고쳤습니다. 새 순수 Java `UiTokens.scaleAlpha`로 채움·헤어라인·그림자·스펙큘러 림·상단 렌즈 그라데이션 알파를 배수로 스케일하고 `setAlpha(255)`로 정확히 복원합니다. 그라데이션은 여전히 `buildCapsuleHighlights()` 안 4개·`setShader(null)` 4개뿐입니다.
+- **가로모드 상단 바 정렬 · 큰 글꼴 줄바꿈 · `?` 도움말 접근성 (`Views`, `MainActivity`, `NarrowLayout`)** — 페이지처럼 상단 바도 960 dp 최대 폭·가운데 정렬(`Views.clamped()`, `NarrowLayout.contentLeftDp`: 1280 → 184 dp, 800 → 24 dp, 360 → 16 dp)로 맞춰 가로모드 왼쪽 정렬선을 통일했습니다. 아코디언 제목은 3줄 허용, 좁은 체크 행은 1.3× 초과에서 3줄, 가로배치 언어/테마 셀은 1.3× 초과에서 2줄 줄바꿈으로 바뀝니다. `?` 도움말 본문은 `ACCESSIBILITY_LIVE_REGION_POLITE` + 열 때 `announceForAccessibility(help)`로 읽어 줍니다.
+- **이슈 #1 후속 + OPD2515 C.10 OTA 체크리스트 (6개 언어)** — 홈 테스트 성공 시 "호출 요청 성공 ≠ 화면 열림" 안내(`trigger_result_note`)를 표시하고, GUIDE 한계 카드에 C.10 OTA 뒤 Shark-en/KernelSU·Breeno 감시 재확인 한 줄(`guide_ota_c10_note`)을 추가했습니다. 판정 연습 모드는 v1.2.9 후보로 남겼습니다.
+- **해외 ColorOS 17/CTS 동향** — `Andrea-lyz/ColorOS-Assistant-Restore` v1.0.8(ColorOS 17 PR #3 수정 흡수), `joeyandu/ColorGoogle` 17.0.1-rc/16.3.1-rc.3(Android 17 재연결 수정), `zopulus/coogle`, `MindTriggerAssist` 16.0.3.1 hotfix, OPD2515 C.10(17.0.2.300, Breeno·제스처 변경 없음)·글로벌 Pad Mini 미포함을 릴리스 노트에 정리했습니다.
+- 버전: `v1.2.8` (`versionName="1.2.8"`, `versionCode="48"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.8` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,321,114 bytes · 약 1.26 MB · SHA-256 `90557ed6e34cdef2890dd7242aa4ee2df870de277c11fa750f15c66b30f1da5c`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **1,657**(+31, 신규 `seventeenthRound`) · `padcts.sh` 106 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **1,934체크**
+- 릴리스 노트: [docs/releases/v1.2.8.md](docs/releases/v1.2.8.md)
 
 ## 변경점 (v1.2.7)
 

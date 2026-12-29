@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.2.7";
+  public static final String USER_AGENT = "PadCTS/1.2.8";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -366,7 +366,11 @@ public final class AppUpdater {
     String version = normalizeVersion(tag);
     String name = str(map.get("name"));
     String body = str(map.get("body"));
+    // v1.2.8 audit: the release page URL comes from remote JSON and is persisted for display /
+    // future opening, so it must satisfy the same https GitHub-host rule as guide and download
+    // links (no javascript:/http hosts, whitespace or invisible characters). Invalid -> "".
     String htmlUrl = str(map.get("html_url"));
+    if (!GuideLinks.isWebUrl(htmlUrl) || !isAllowedCheckUrl(htmlUrl)) htmlUrl = "";
     boolean prerelease = bool(map.get("prerelease"));
     boolean draft = bool(map.get("draft"));
     List<Asset> assets = new ArrayList<>();
@@ -926,7 +930,10 @@ public final class AppUpdater {
     StringBuilder sb = new StringBuilder();
     String[] lines = body.replace("\r\n", "\n").replace('\r', '\n').split("\n");
     for (String raw : lines) {
-      String line = raw.trim();
+      // v1.2.8 audit: release notes are remote text shown in the update dialog. Clean every line
+      // with the same Diagnostics rule as device output (ANSII/VT escapes, C0/C1 controls,
+      // bidi/zero-width FORMAT characters, Unicode line separators) before markdown stripping.
+      String line = Diagnostics.clean(raw);
       if (line.isEmpty()) continue;
       while (line.startsWith("#")) line = line.substring(1).trim();
       if (line.startsWith("- ") || line.startsWith("* ")) line = "• " + line.substring(2).trim();
@@ -938,7 +945,10 @@ public final class AppUpdater {
     }
     String out = sb.toString();
     if (maxChars > 0 && out.length() > maxChars) {
-      out = out.substring(0, Math.max(0, maxChars - 1)).trim() + "…";
+      int end = Math.max(0, maxChars - 1);
+      // Never split a surrogate pair at the cut point (same rule as Diagnostics.clip).
+      if (end > 0 && Character.isHighSurrogate(out.charAt(end - 1))) end--;
+      out = out.substring(0, end).trim() + "…";
     }
     return out;
   }
@@ -979,23 +989,41 @@ public final class AppUpdater {
   private static CheckResult fetchLatestApi(String apiUrl) {
     HttpURLConnection conn = null;
     try {
-      URL url = new URL(apiUrl);
-      conn = (HttpURLConnection) url.openConnection();
-      conn.setConnectTimeout(TIMEOUT_MS);
-      conn.setReadTimeout(TIMEOUT_MS);
-      conn.setRequestMethod("GET");
-      conn.setRequestProperty("User-Agent", USER_AGENT);
-      conn.setRequestProperty("Accept", "application/vnd.github+json");
-      conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-      conn.setInstanceFollowRedirects(true);
-      int code = conn.getResponseCode();
-      if (code != HttpURLConnection.HTTP_OK) {
-        return CheckResult.error("HTTP " + code);
+      // v1.2.8 audit: follow redirects manually (at most 5 hops) and require every hop to stay
+      // on an https GitHub host — HttpURLConnection's built-in follower would silently chase a
+      // tampered Location to any server/scheme.
+      String target = apiUrl;
+      for (int hop = 0; hop < 5; hop++) {
+        URL url = new URL(target);
+        conn = (HttpURLConnection) url.openConnection();
+        conn.setConnectTimeout(TIMEOUT_MS);
+        conn.setReadTimeout(TIMEOUT_MS);
+        conn.setRequestMethod("GET");
+        conn.setRequestProperty("User-Agent", USER_AGENT);
+        conn.setRequestProperty("Accept", "application/vnd.github+json");
+        conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        conn.setInstanceFollowRedirects(false);
+        int code = conn.getResponseCode();
+        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+          String loc = conn.getHeaderField("Location");
+          if (loc == null) loc = conn.getHeaderField("location");
+          conn.disconnect();
+          conn = null;
+          if (loc == null || loc.isEmpty()) return CheckResult.error("HTTP " + code);
+          URL next = new URL(url, loc);
+          if (!isAllowedCheckUrl(next.toString())) return CheckResult.error("blocked redirect");
+          target = next.toString();
+          continue;
+        }
+        if (code != HttpURLConnection.HTTP_OK) {
+          return CheckResult.error("HTTP " + code);
+        }
+        String body = readText(conn.getInputStream());
+        ReleaseInfo info = parseReleaseJson(body);
+        if (info == null || info.version.isEmpty()) return CheckResult.error("invalid release JSON");
+        return CheckResult.ok(info);
       }
-      String body = readText(conn.getInputStream());
-      ReleaseInfo info = parseReleaseJson(body);
-      if (info == null || info.version.isEmpty()) return CheckResult.error("invalid release JSON");
-      return CheckResult.ok(info);
+      return CheckResult.error("too many redirects");
     } catch (Exception e) {
       String msg = e.getMessage();
       return CheckResult.error(msg == null ? e.getClass().getSimpleName() : msg);
@@ -1020,7 +1048,11 @@ public final class AppUpdater {
       int code = c.getResponseCode();
       String location = c.getHeaderField("Location");
       if (location == null) location = c.getHeaderField("location");
-      String tag = tagFromReleaseLocation(location);
+      // v1.2.8 audit: a redirect to another host/scheme is not a GitHub release tag location.
+      String tag =
+          location != null && isAllowedTagLocation(location)
+              ? tagFromReleaseLocation(location)
+              : null;
       if (tag != null && (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)) {
         return tag;
       }
@@ -1038,6 +1070,35 @@ public final class AppUpdater {
     } finally {
       if (c != null) c.disconnect();
     }
+  }
+
+  /**
+   * v1.2.8 audit: release metadata and API redirects may only use https on GitHub's two API/web
+   * hosts (api.github.com, github.com) — no user-info, unusual port or other host/scheme.
+   */
+  public static boolean isAllowedCheckUrl(String url) {
+    if (url == null) return false;
+    try {
+      URL u = new URL(url);
+      if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+      if (u.getUserInfo() != null) return false;
+      int port = u.getPort();
+      if (port != -1 && port != 443) return false;
+      String host = u.getHost();
+      if (host == null || host.isEmpty()) return false;
+      host = host.toLowerCase(Locale.ROOT);
+      return host.equals("api.github.com") || host.equals("github.com");
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  /** True for a root-relative Location or an https GitHub release/tag Location. */
+  static boolean isAllowedTagLocation(String location) {
+    if (location == null) return false;
+    String l = location.trim();
+    if (l.startsWith("/")) return true;
+    return isAllowedCheckUrl(l) && l.indexOf("/releases/tag/") >= 0;
   }
 
   /**

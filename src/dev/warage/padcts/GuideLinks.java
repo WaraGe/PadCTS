@@ -118,6 +118,9 @@ public final class GuideLinks {
       if (c <= 0x20 || c == 0x7f || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
         return false;
       }
+      // v1.2.8: browsers treat a backslash as a slash, so "https://a\@b" can parse as another
+      // host; no official guide URL contains one, so reject it outright.
+      if (c == '\\') return false;
       if (Character.getType(c) == Character.FORMAT) return false;
     }
     return true;

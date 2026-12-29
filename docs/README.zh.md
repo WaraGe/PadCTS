@@ -8,7 +8,7 @@
   <img src="icon.png" width="108" alt="PadCTS 图标" style="border-radius:24px;">
 </p>
 
-**v1.2.7** · **状态保持 + 大字体主标题 + 边界震动 + 安全变体审计** — 通过 `?` 帮助展开状态（`help.*`）与分区锚点滚动（`ScrollAnchor`、`onSaveInstanceState`），旋转、深色模式切换、行重新检查后仍保留展开的手风琴、帮助文本与阅读位置；34 sp 状态主标题在系统大字体（上限 1.3× = 44.2 sp）与窄窗口下自动缩小至 28 sp（`HeroFit`），明确 TalkBack 顺序（标题/展开 → `?` → 帮助 → 面板）并清理装饰视图；保留 v1.2.6 全半透明水晶玻璃标签栏，新增拖动边界 `CLOCK_TICK` 触感并小幅提高选中胶囊透明度下限（浅色 0.10 / 深色 0.20）；修复三处安全变体（`Diagnostics` FORMAT 规则、仅 https 指南链接、仅 GitHub 发布主机下载）；6 种语言。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.2.7 发布说明](releases/v1.2.7.md)。
+**v1.2.8** · **横屏对齐 + 大字体换行 + 水晶玻璃透明度缩放 + 更新 URL/重定向校验** — 顶部栏与页面共用 960 dp 最大宽度居中容器（横屏统一左对齐线，`NarrowLayout.contentLeftDp`）；手风琴标题允许 3 行，窄窗口检查行在 1.3× 以上允许 3 行，横排语言/主题单元格在大字体下换为 2 行；`?` 帮助正文为 polite live region，打开时会朗读。`LiquidGlassDrawable.setAlpha()` 不再覆盖 v1.2.7/v1.2.6 水晶玻璃的半透明透明度——`UiTokens.scaleAlpha` 以倍数缩放填充、细线、阴影和镜面边缘/透镜渐变，`setAlpha(255)` 可准确恢复。`AppUpdater.isAllowedCheckUrl`、手动 API 重定向校验和 `html_url` 校验将更新元数据限制在 https GitHub 主机；`Diagnostics.tail(≤0)`、发布说明清洗和反斜杠链接拒绝补齐了剩余净化变体；新增 issue #1“调用请求成功 ≠ 屏幕已打开”提示和 OPD2515 `17.0.2.300(CN01)`（C.10）OTA 检查清单（6 种语言）。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.2.8 发布说明](releases/v1.2.8.md)。
 
 长按底部手势条启动“圈定即搜”，长按电源键打开 Gemini。也可以使用快捷设置磁贴，保留按键原有功能。仅长按操作需要监听 Breeno 日志。应用需要临时 root 权限。
 

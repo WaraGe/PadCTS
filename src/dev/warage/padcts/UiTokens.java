@@ -199,6 +199,18 @@ public final class UiTokens {
     return dark ? DARK_CANVAS : LIGHT_CANVAS;
   }
 
+  /**
+   * v1.2.8: multiplies an 8-bit alpha by an 8-bit drawable-alpha factor (rounded), clamped to
+   * 0..255. Used by {@code LiquidGlassDrawable.setAlpha} so a view-level alpha scales the
+   * crystal glass tint / pill instead of overwriting its per-percent alpha (which turned the
+   * translucent glass opaque).
+   */
+  public static int scaleAlpha(int baseAlpha, int drawableAlpha) {
+    int a = Math.max(0, Math.min(255, baseAlpha));
+    int f = Math.max(0, Math.min(255, drawableAlpha));
+    return (a * f + 127) / 255;
+  }
+
   /** Composites a translucent colour over an opaque background (contrast verification, pure Java). */
   public static int compositeOver(int rgbWithAlpha, int opaqueBg) {
     int a = (rgbWithAlpha >>> 24) & 0xFF;

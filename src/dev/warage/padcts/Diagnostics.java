@@ -108,7 +108,10 @@ public final class Diagnostics {
    */
   public static String tail(String raw, int max) {
     String s = clean(raw);
-    if (max <= 0 || s.length() <= max) return s;
+    // v1.2.8 audit: same root cause as clip(raw, max <= 0) — a non-positive budget means empty,
+    // never the whole untruncated diagnostic line.
+    if (max <= 0) return "";
+    if (s.length() <= max) return s;
     if (max == 1) return "…";
     int start = s.length() - (max - 1);
     // Never start on a low surrogate half.
