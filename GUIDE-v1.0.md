@@ -331,6 +331,7 @@ zipalign -c 4 PadCTS-1.0.0.apk
 - 다운로드 통계: `DownloadHistory.statsLine`(최근 3건 성공률·평균 소요 ms, `최근 3건 중 성공 1건 (33%) · 평균 447 ms`, 소요 시간 없으면 rate-only), `UpdateHistory.diagnostics` 11인자(진단 보고서 `다운로드 통계:` 줄), `MainActivity.buildUpdateDiagnostics`·업데이트 카드 기록 제목 아래 캡션.
 - 실패 상세 복사: `MainActivity.showDownloadHistoryDetail`(재시도 가능이면 `[다시 다운로드]`/`[복사]`/`[닫기]` 3버튼, 아니면 `[복사]`/`[닫기]`), `MainActivity.copyDownloadDetail`(빈 본문·클립보드 실패 정직 토스트), `Views.detailRow` 5인자 롱프레스, `DownloadHistory.detailRowA11y`(TalkBack 롱프레스 힌트), `DownloadHistory.detailTitle` 공간 부족 제목.
 - 교차 패치·감사: `UpdateCenter` `CANCEL_LOCK`(`cancelDownload`/`cancelLocked`, `deliver`의 플래그 제거+`complete()`, `begin()`+초기화, 워커 시작), `DOWNLOAD_HISTORY_LOCK`(워커 append·`clearDownloadHistory`), 워커 `finally`는 `if (downloadWorker == self) downloadWorker = null;`만(오래된 워커 경합 수정).
+- 라이브 검증(2026-12-29 23:29): 실제 GitHub 302 `Location` 943자 → 1,407,204 B를 252 ms에 내려받아 SHA 일치·재시도 0회·`intact=true`·`.part` 없음, 진행 23이벤트→TalkBack 버킷 11개, 다운로드 통계 `최근 3건 중 성공 1건 (33%) · 평균 189 ms`, 11인자 보고서 433자, `space` 제목 `다운로드 실패 상세 · 저장 공간 부족`, 복사 본문 139자 마스킹 유지.
 - 버전/서명: `v1.3.16`(versionCode 66) · 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.16` · 권한 5개 · APK 1,407,204 bytes · 1,407.20 KB · 약 1.41 MB · SHA-256 `fb8d71f71ef9953502da1a2be53d37423754f9b7411a2aa24f085085b5504e4e` · 테스트 JVM 2,346(+29, `thirtyFifthRound`) · 합계 2,634체크.
 
 ## 변경점 (v1.3.15)
