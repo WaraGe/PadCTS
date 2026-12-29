@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -45,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.8";
+  public static final String USER_AGENT = "PadCTS/1.3.9";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -91,8 +90,6 @@ public final class AppUpdater {
   /** Authority of the app-private ContentProvider that serves only cache/updates/*.apk. */
   public static final String PROVIDER_AUTHORITY = "dev.warage.padcts.updates";
   public static final String APK_MIME = "application/vnd.android.package-archive";
-
-  private static final Pattern SHA256_HEX = Pattern.compile("\\b[0-9a-fA-F]{64}\\b");
 
   // ---------------------------------------------------------------- v1.2.9 update card helpers
 
@@ -473,9 +470,20 @@ public final class AppUpdater {
     }
     if (!(root instanceof Map)) return null;
     Map<?, ?> map = (Map<?, ?>) root;
-    String tag = str(map.get("tag_name"));
+    // v1.3.9 audit (PayCal v0.5.3 · NextStop v0.1.28 strict JSON types): tag_name must be a plain
+    // string whose normalized value is a real dotted version — before, numbers/arrays/objects
+    // were coerced with String.valueOf and a tag like "v\u202e…" or "v" reached the update card
+    // and prefs raw. Optional name/body/html_url must be string-or-null, prerelease/draft must be
+    // a real JSON boolean (absent = false, any other type rejects the payload).
+    Object tagRaw = map.get("tag_name");
+    if (!(tagRaw instanceof String)) return null;
+    String tag = ((String) tagRaw).trim();
     if (tag.isEmpty()) return null;
     String version = normalizeVersion(tag);
+    if (!isValidVersion(version)) return null;
+    if (!isStringOrNull(map.get("name"))
+        || !isStringOrNull(map.get("body"))
+        || !isStringOrNull(map.get("html_url"))) return null;
     String name = str(map.get("name"));
     String body = str(map.get("body"));
     // v1.2.8 audit: the release page URL comes from remote JSON and is persisted for display /
@@ -483,20 +491,35 @@ public final class AppUpdater {
     // links (no javascript:/http hosts, whitespace or invisible characters). Invalid -> "".
     String htmlUrl = str(map.get("html_url"));
     if (!GuideLinks.isWebUrl(htmlUrl) || !isAllowedCheckUrl(htmlUrl)) htmlUrl = "";
-    boolean prerelease = bool(map.get("prerelease"));
-    boolean draft = bool(map.get("draft"));
+    Boolean preFlag = strictBool(map, "prerelease");
+    Boolean draftFlag = strictBool(map, "draft");
+    if (preFlag == null || draftFlag == null) return null;
+    boolean prerelease = preFlag;
+    boolean draft = draftFlag;
     List<Asset> assets = new ArrayList<>();
     Object rawAssets = map.get("assets");
+    if (rawAssets != null && !(rawAssets instanceof List)) return null;
     if (rawAssets instanceof List) {
       for (Object o : (List<?>) rawAssets) {
         if (!(o instanceof Map)) continue;
         Map<?, ?> m = (Map<?, ?>) o;
+        // v1.3.9 audit: asset name/url/digest must be string-or-null and size must be a JSON
+        // number or an ASCII integer string — a wrong-typed field drops that asset instead of
+        // being coerced into a bogus name/URL/digest text.
+        if (!isStringOrNull(m.get("name"))
+            || !isStringOrNull(m.get("browser_download_url"))
+            || !isStringOrNull(m.get("digest"))
+            || !isSizeValue(m.get("size"))) continue;
         String assetName = str(m.get("name"));
         if (assetName.isEmpty()) continue;
         String url = str(m.get("browser_download_url"));
         long size = num(m.get("size"));
-        String digest = str(m.get("digest"));
-        assets.add(new Asset(assetName, url, size, digest));
+        // v1.3.9 cross-patch (PadFont v1.3.7 · PayCal v0.5.3 · NextStop v0.1.28): only a
+        // SHA-256 digest is kept — "sha256:<64 hex>" or a bare 64-hex value, lower-cased.
+        // Another algorithm ("sha512:…", "md5:…") or a malformed value is refused (empty →
+        // the release's .sha256 asset remains the only source).
+        String digest = sha256Digest(str(m.get("digest")));
+        assets.add(new Asset(assetName, url, size, digest == null ? "" : digest));
       }
     }
     return new ReleaseInfo(
@@ -510,9 +533,34 @@ public final class AppUpdater {
         draft);
   }
 
-  private static boolean bool(Object o) {
+  private static boolean isStringOrNull(Object o) {
+    return o == null || o instanceof String;
+  }
+
+  /** Strict JSON boolean: absent → false, a real Boolean → its value, any other type → null (refuse). */
+  private static Boolean strictBool(Map<?, ?> map, String key) {
+    if (map == null || !map.containsKey(key)) return Boolean.FALSE;
+    Object o = map.get(key);
     if (o instanceof Boolean) return (Boolean) o;
-    return o != null && "true".equalsIgnoreCase(String.valueOf(o));
+    return null;
+  }
+
+  /** Asset size must be absent/null, a JSON number, or an ASCII integer string. */
+  private static boolean isSizeValue(Object o) {
+    if (o == null) return true;
+    if (o instanceof Number) return true;
+    if (o instanceof String) {
+      String s = ((String) o).trim();
+      if (s.isEmpty()) return false;
+      int i = (s.charAt(0) == '+' || s.charAt(0) == '-') ? 1 : 0;
+      if (i == s.length()) return false;
+      for (; i < s.length(); i++) {
+        char c = s.charAt(i);
+        if (c < '0' || c > '9') return false;
+      }
+      return true;
+    }
+    return false;
   }
 
   private static String str(Object o) {
@@ -779,16 +827,89 @@ public final class AppUpdater {
    * present, otherwise the first 64-hex token from the downloaded {@code .sha256} file.
    */
   public static String expectedSha(Asset apk, String shaFileText) {
-    if (apk != null && apk.digest != null) {
-      String d = apk.digest.trim();
-      if (d.toLowerCase(Locale.ROOT).startsWith("sha256:")) d = d.substring(7).trim();
-      if (isSha256Hex(d)) return d.toLowerCase(Locale.ROOT);
+    if (apk != null) {
+      String d = sha256Digest(apk.digest);
+      if (d != null) return d;
     }
-    if (shaFileText != null) {
-      Matcher m = SHA256_HEX.matcher(shaFileText);
-      if (m.find()) return m.group().toLowerCase(Locale.ROOT);
+    return parseSha256Text(shaFileText);
+  }
+
+  /**
+   * v1.3.9 cross-patch (PadFont v1.3.7 · PayCal v0.5.3 · NextStop v0.1.28): strict SHA-256
+   * digest parsing for the GitHub API {@code digest} field. Only {@code sha256:<64 hex>}
+   * (case-insensitive prefix) or a bare 64-hex value is accepted and returned lower-cased;
+   * another algorithm ({@code sha512:<128 hex>}, {@code md5:<32 hex>}) or anything malformed
+   * returns null. Before, only a leading {@code sha256:} was stripped and any other value was
+   * length-checked without an algorithm check (so {@code md5:<64 hex>} slipped through).
+   */
+  public static String sha256Digest(String digest) {
+    if (digest == null) return null;
+    String d = digest.trim();
+    if (d.isEmpty() || d.length() > 128) return null;
+    int colon = d.indexOf(':');
+    if (colon >= 0) {
+      if (!"sha256".equalsIgnoreCase(d.substring(0, colon).trim())) return null;
+      d = d.substring(colon + 1).trim();
     }
-    return null;
+    return isSha256Hex(d) ? d.toLowerCase(Locale.ROOT) : null;
+  }
+
+  /**
+   * v1.3.9 audit: strict parser for the downloaded {@code .sha256} asset text. Each non-empty
+   * line must start with a 64-hex digest followed by end, whitespace or '*' (the usual
+   * "<hex>  <file>" form); CR/LF/U+2028/U+2029 line breaks and stray BOMs are handled. A line
+   * that embeds another 64-hex run, two conflicting digests or any malformed hash line rejects
+   * the whole file (null). Before, the first 64-hex token anywhere in the text was taken, so a
+   * crafted line could select a different digest than the one the file is about.
+   */
+  public static String parseSha256Text(String text) {
+    if (text == null || text.isEmpty()) return null;
+    String body = text.replace("\uFEFF", "");
+    String normalized =
+        body.replace("\r\n", "\n")
+            .replace('\r', '\n')
+            .replace('\u2028', '\n')
+            .replace('\u2029', '\n');
+    String found = null;
+    boolean bad = false;
+    for (String raw : normalized.split("\n")) {
+      String line = raw.trim();
+      if (line.isEmpty()) continue;
+      boolean startsHex64 = line.length() >= 64 && isSha256Hex(line.substring(0, 64));
+      boolean validLine =
+          startsHex64
+              && (line.length() == 64
+                  || line.charAt(64) == ' '
+                  || line.charAt(64) == '\t'
+                  || line.charAt(64) == '*');
+      if (!validLine) {
+        if (startsHex64 || containsSha256HexRun(line)) bad = true;
+        continue;
+      }
+      String rest = line.length() > 64 ? line.substring(65) : "";
+      if (containsSha256HexRun(rest)) {
+        bad = true;
+        continue;
+      }
+      String hex = line.substring(0, 64).toLowerCase(Locale.ROOT);
+      if (found != null && !found.equals(hex)) return null;
+      found = hex;
+    }
+    return bad ? null : found;
+  }
+
+  /** True when a run of 64 consecutive hex characters appears anywhere in {@code s}. */
+  private static boolean containsSha256HexRun(String s) {
+    if (s == null || s.length() < 64) return false;
+    int run = 0;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      boolean hex =
+          (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+      run = hex ? run + 1 : 0;
+      if (run >= 64) return true;
+    }
+    return false;
   }
 
   /**
@@ -799,11 +920,7 @@ public final class AppUpdater {
    */
   public static String reconcileSha(String apiDigestHex, String shaFileText) {
     String fromApi = isSha256Hex(apiDigestHex) ? apiDigestHex.toLowerCase(Locale.ROOT) : null;
-    String fromFile = null;
-    if (shaFileText != null) {
-      Matcher m = SHA256_HEX.matcher(shaFileText);
-      if (m.find()) fromFile = m.group().toLowerCase(Locale.ROOT);
-    }
+    String fromFile = parseSha256Text(shaFileText);
     if (fromApi != null && fromFile != null) {
       return fromApi.equals(fromFile) ? fromApi : null;
     }

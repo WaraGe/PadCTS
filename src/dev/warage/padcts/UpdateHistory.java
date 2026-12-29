@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// PadCTS v1.3.7 → v1.3.8 — last three update-check results (success/failure, time, classified reason),
-// per-failure next-step guidance and a failure-reason count summary, pure Java.
+// PadCTS v1.3.7 → v1.3.9 — last five update-check results (success/failure, time, classified reason),
+// per-failure next-step guidance, failure-reason count summary, 전체/성공/실패 filter and the
+// diagnostics report copied/shared from the update card, pure Java.
 package dev.warage.padcts;
 
 import java.util.ArrayList;
@@ -17,9 +18,9 @@ import java.util.Map;
  *
  * <ul>
  *   <li>{@link #append(String, boolean, long, String)} puts the newest result first and keeps at
- *       most {@link #MAX_RECORDS} (3) entries; a time of 0 or below (or beyond the sane clock
- *       range) is not stored, and a damaged previous value starts an empty history instead of
- *       throwing;</li>
+ *       most {@link #MAX_RECORDS} (5 since v1.3.9) entries; a time of 0 or below (or beyond the
+ *       sane clock range) is not stored, and a damaged previous value starts an empty history
+ *       instead of throwing;</li>
  *   <li>{@link #parse(String)} ignores a non-array, an over-long (over {@link #MAX_RAW_CHARS}) or
  *       tampered value and every entry whose ok/at has the wrong shape, never throws;</li>
  *   <li>a failure reason goes through {@link #sanitizeError(String)}: ANSI escapes, control and
@@ -34,13 +35,28 @@ import java.util.Map;
  *       step for the three common failures (offline · HTTP 403 · timed out); {@link
  *       #summaryLine(java.util.List)} summarises the stored records as one line with the
  *       success/failure counts and how many times each failure reason occurred.</li>
+ *   <li>v1.3.9: the card's 전체/성공/실패 filter chips — {@link #FILTERS}, {@link
+ *       #normalizeFilter(String)}, {@link #filterLabel(String)}, {@link #filter(java.util.List,
+ *       String)} and {@link #emptyFilterText(String)} — plus the [진단 복사]/[진단 공유]
+ *       report builder {@link #diagnostics(String, String, String, String, String, String,
+ *       java.util.List)}.</li>
  * </ul>
  */
 public final class UpdateHistory {
   private UpdateHistory() {}
 
-  /** Entries kept for the card (three lines). */
-  public static final int MAX_RECORDS = 3;
+  /** Entries kept for the card (five lines since v1.3.9). */
+  public static final int MAX_RECORDS = 5;
+  /** Update-check history filter values (전체 · 성공 · 실패). */
+  public static final String FILTER_ALL = "all";
+  public static final String FILTER_SUCCESS = "success";
+  public static final String FILTER_FAILURE = "failure";
+  /** The three filter chips in display order. */
+  public static final String[] FILTERS = {FILTER_ALL, FILTER_SUCCESS, FILTER_FAILURE};
+  /** Longest single line of the diagnostics report (surrogate-safe clip with an ellipsis). */
+  public static final int MAX_LINE_CHARS = 200;
+  /** Longest whole diagnostics report shared or copied (surrogate-safe clip with an ellipsis). */
+  public static final int MAX_REPORT_CHARS = 2000;
   /** Longest failure reason on one line (surrogate-safe clip with an ellipsis). */
   public static final int MAX_ERROR_CHARS = 120;
   /** Stored history text longer than this is treated as damaged and not read. */
@@ -92,6 +108,14 @@ public final class UpdateHistory {
       clean = clean.substring(0, end).trim() + "\u2026";
     }
     return clean;
+  }
+
+  /** One safe value line for the diagnostics report (capped first, cleaned, clipped to 200). */
+  public static String cleanLine(String raw) {
+    if (raw == null) return "";
+    String bounded =
+        raw.length() > MAX_RAW_ERROR_CHARS ? raw.substring(0, MAX_RAW_ERROR_CHARS) : raw;
+    return Diagnostics.clip(bounded, MAX_LINE_CHARS);
   }
 
   /**
@@ -249,6 +273,109 @@ public final class UpdateHistory {
       }
     }
     return sb.toString();
+  }
+
+  // ---------------------------------------------------------------- v1.3.9 filter chips
+
+  /** v1.3.9: an unknown filter value (null included) is treated as 전체. */
+  public static String normalizeFilter(String filter) {
+    if (FILTER_SUCCESS.equals(filter)) return FILTER_SUCCESS;
+    if (FILTER_FAILURE.equals(filter)) return FILTER_FAILURE;
+    return FILTER_ALL;
+  }
+
+  /** v1.3.9: localized filter chip label — 전체 · 성공 · 실패. */
+  public static String filterLabel(String filter) {
+    String f = normalizeFilter(filter);
+    if (FILTER_SUCCESS.equals(f)) return Lang.t("update_hist_ok");
+    if (FILTER_FAILURE.equals(f)) return Lang.t("update_hist_fail");
+    return Lang.t("update_filter_all");
+  }
+
+  /**
+   * v1.3.9: the records matching the selected filter in their original newest-first order.
+   * Null lists and null records are skipped, and an unknown filter is treated as 전체.
+   */
+  public static List<Record> filter(List<Record> source, String filter) {
+    List<Record> out = new ArrayList<>();
+    if (source == null) return java.util.Collections.unmodifiableList(out);
+    String f = normalizeFilter(filter);
+    for (Record r : source) {
+      if (r == null) continue;
+      if (FILTER_SUCCESS.equals(f) && !r.ok) continue;
+      if (FILTER_FAILURE.equals(f) && r.ok) continue;
+      out.add(r);
+    }
+    return java.util.Collections.unmodifiableList(out);
+  }
+
+  /**
+   * v1.3.9: one localized line shown when the selected filter has no matching record (성공/실패);
+   * 전체 returns "" because the card draws nothing extra for an empty history.
+   */
+  public static String emptyFilterText(String filter) {
+    String f = normalizeFilter(filter);
+    if (FILTER_SUCCESS.equals(f)) return Lang.t("update_filter_empty_ok");
+    if (FILTER_FAILURE.equals(f)) return Lang.t("update_filter_empty_fail");
+    return "";
+  }
+
+  // ---------------------------------------------------------------- v1.3.9 diagnostics report
+
+  /**
+   * The [진단 복사]/[진단 공유] report: a title line plus app version, last check result, latest
+   * version, APK size, downloaded update, installed signing key and the latest check lines (each
+   * already built with {@link #line(Record, String)}, at most {@link #MAX_RECORDS}). Empty
+   * values are skipped, every value is cleaned to one line with {@link #cleanLine(String)} and
+   * the whole report is capped at {@link #MAX_REPORT_CHARS}. Never null.
+   */
+  public static String diagnostics(
+      String appVersion,
+      String lastLine,
+      String latestLine,
+      String apkSizeLine,
+      String pendingLine,
+      String installedFp,
+      List<String> historyLines) {
+    StringBuilder sb = new StringBuilder();
+    sb.append(Lang.t("update_diag_title"));
+    appendReportLine(sb, "update_diag_app", appVersion);
+    appendReportLine(sb, "update_diag_last", lastLine);
+    appendReportLine(sb, "update_diag_latest", latestLine);
+    appendReportLine(sb, "update_diag_apk_size", apkSizeLine);
+    appendReportLine(sb, "update_diag_pending", pendingLine);
+    appendReportLine(sb, "update_diag_signer", installedFp);
+    if (historyLines != null && !historyLines.isEmpty()) {
+      int shown = 0;
+      StringBuilder hist = new StringBuilder();
+      for (String h : historyLines) {
+        if (shown >= MAX_RECORDS) break;
+        String clean = cleanLine(h);
+        if (clean.isEmpty()) continue;
+        if (hist.length() > 0) hist.append('\n');
+        hist.append("\u2022 ").append(clean);
+        shown++;
+      }
+      if (shown > 0) {
+        sb.append('\n').append(Lang.f("update_diag_history", shown)).append(":\n").append(hist);
+      }
+    }
+    return clipReport(sb.toString());
+  }
+
+  private static void appendReportLine(StringBuilder sb, String labelKey, String value) {
+    String clean = cleanLine(value);
+    if (clean.isEmpty()) return;
+    sb.append('\n').append(Lang.t(labelKey)).append(": ").append(clean);
+  }
+
+  /** Surrogate-safe length cap of the whole diagnostics report ({@link #MAX_REPORT_CHARS}). */
+  public static String clipReport(String raw) {
+    if (raw == null) return "";
+    if (raw.length() <= MAX_REPORT_CHARS) return raw;
+    int end = MAX_REPORT_CHARS - 1;
+    if (end > 0 && Character.isHighSurrogate(raw.charAt(end - 1))) end--;
+    return raw.substring(0, end) + "\u2026";
   }
 
   /** Reads the stored history (newest first, at most MAX_RECORDS). A damaged value is an empty list. */

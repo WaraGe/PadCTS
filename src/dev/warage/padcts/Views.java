@@ -1016,6 +1016,154 @@ final class Views {
     return t;
   }
 
+  /**
+   * v1.3.9: row of selectable filter chips (전체/성공/실패) that wraps onto extra lines when the
+   * labels do not fit the card width — in a 360–480 dp window the Russian/Thai chip set flows to
+   * a second row instead of being clipped at the right edge. Same FlowLayout as PadFont v1.3.6.
+   */
+  static ViewGroup chipFlow(Context c) {
+    return new FlowLayout(c);
+  }
+
+  /**
+   * v1.3.9: selectable capsule filter chip — 48 dp touch target, 8 dp gap, visible fill + border
+   * when unselected and a 2 dp primary border + primary_container fill when selected (the same
+   * choice colour rule as langChoiceCell). TalkBack hears the label plus ", 선택됨" when selected.
+   */
+  static TextView filterChip(Context c, String label, boolean selected, Runnable onClick) {
+    TextView t = new TextView(c);
+    t.setText(label);
+    t.setTextSize(CAPTION);
+    t.setTypeface(medium());
+    t.setTextColor(color(c, selected ? R.color.op_primary : R.color.op_text));
+    GradientDrawable bg = new GradientDrawable();
+    bg.setCornerRadius(dp(c, 999));
+    if (selected) {
+      bg.setColor(color(c, R.color.op_primary_container));
+      bg.setStroke(dp(c, 2), color(c, R.color.op_primary));
+    } else {
+      bg.setColor(color(c, R.color.op_choice_fill));
+      bg.setStroke(Math.max(1, dp(c, 1)), color(c, R.color.op_choice_stroke));
+    }
+    t.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            bg,
+            rounded(c, 0xffffffff, 999)));
+    t.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
+    t.setMinHeight(dp(c, TOUCH_MIN_DP));
+    t.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    t.setMinWidth(dp(c, TOUCH_MIN_DP));
+    t.setGravity(Gravity.CENTER);
+    t.setClickable(true);
+    t.setFocusable(true);
+    t.setSelected(selected);
+    t.setContentDescription(
+        selected ? Lang.f("a11y_chip_selected", label) : label);
+    t.setOnClickListener(v -> onClick.run());
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+    p.setMargins(0, dp(c, 4), dp(c, 8), 0);
+    t.setLayoutParams(p);
+    return t;
+  }
+
+  /** Minimal wrap layout for chips (rows of children broken at the available width). */
+  private static final class FlowLayout extends ViewGroup {
+    FlowLayout(Context c) {
+      super(c);
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+      int widthMode = MeasureSpec.getMode(widthMeasureSpec);
+      int widthSize = MeasureSpec.getSize(widthMeasureSpec);
+      int available =
+          widthMode == MeasureSpec.UNSPECIFIED
+              ? Integer.MAX_VALUE
+              : Math.max(0, widthSize - getPaddingLeft() - getPaddingRight());
+      int x = 0;
+      int y = 0;
+      int rowHeight = 0;
+      int maxRow = 0;
+      for (int i = 0; i < getChildCount(); i++) {
+        View child = getChildAt(i);
+        if (child.getVisibility() == GONE) continue;
+        measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0);
+        MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+        int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+        int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+        if (x > 0 && x + cw > available) {
+          maxRow = Math.max(maxRow, x);
+          x = 0;
+          y += rowHeight;
+          rowHeight = 0;
+        }
+        x += cw;
+        rowHeight = Math.max(rowHeight, ch);
+      }
+      maxRow = Math.max(maxRow, x);
+      int height = getPaddingTop() + y + rowHeight + getPaddingBottom();
+      // v1.3.9: UNSPECIFIED width reports the natural row width instead of clamping to size 0.
+      int natural = maxRow + getPaddingLeft() + getPaddingRight();
+      int measuredWidth =
+          widthMode == MeasureSpec.EXACTLY
+              ? widthSize
+              : (widthMode == MeasureSpec.UNSPECIFIED
+                  ? natural
+                  : Math.min(natural, widthSize));
+      setMeasuredDimension(measuredWidth, resolveSize(height, heightMeasureSpec));
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+      int available = Math.max(0, getWidth() - getPaddingLeft() - getPaddingRight());
+      boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+      int x = 0;
+      int y = 0;
+      int rowHeight = 0;
+      for (int i = 0; i < getChildCount(); i++) {
+        View child = getChildAt(i);
+        if (child.getVisibility() == GONE) continue;
+        MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+        int cw = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+        int ch = child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+        if (x > 0 && x + cw > available) {
+          x = 0;
+          y += rowHeight;
+          rowHeight = 0;
+        }
+        int left =
+            rtl
+                ? getWidth() - getPaddingRight() - x - lp.rightMargin - child.getMeasuredWidth()
+                : getPaddingLeft() + x + lp.leftMargin;
+        int top = getPaddingTop() + y + lp.topMargin;
+        child.layout(left, top, left + child.getMeasuredWidth(), top + child.getMeasuredHeight());
+        x += cw;
+        rowHeight = Math.max(rowHeight, ch);
+      }
+    }
+
+    @Override
+    protected LayoutParams generateDefaultLayoutParams() {
+      return new MarginLayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+    }
+
+    @Override
+    public LayoutParams generateLayoutParams(android.util.AttributeSet attrs) {
+      return new MarginLayoutParams(getContext(), attrs);
+    }
+
+    @Override
+    protected LayoutParams generateLayoutParams(LayoutParams p) {
+      return p instanceof MarginLayoutParams ? p : new MarginLayoutParams(p);
+    }
+
+    @Override
+    protected boolean checkLayoutParams(LayoutParams p) {
+      return p instanceof MarginLayoutParams;
+    }
+  }
+
   // ---- Explanations ----
 
   /**

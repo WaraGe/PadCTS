@@ -50,7 +50,7 @@ final class UpdateCenter {
   static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
   static final String KEY_PENDING_APK = "pending_apk";
   static final String KEY_PENDING_SHA = "pending_sha";
-  /** v1.3.7: last three check results (UpdateHistory JSON) — success/failure, time, reason code. */
+  /** v1.3.7: last check results (UpdateHistory JSON, up to five since v1.3.9) — success/failure, time, reason code. */
   static final String KEY_CHECK_HISTORY = "check_history";
   /** True while the user is in the "Install unknown apps" settings screen for the pending APK. */
   static final String KEY_WAIT_INSTALL = "waiting_install_permission";
@@ -178,7 +178,11 @@ final class UpdateCenter {
   }
 
   static String latestVersion(Context c) {
-    return safeStringPref(prefs(c), KEY_LATEST_VERSION, "");
+    // v1.3.9 audit: a damaged or tampered pref value must be a real dotted version (the same
+    // rule parseReleaseJson/fallbackRelease enforce) — otherwise a value like "9.9.9\u202e…"
+    // compared as newer and was printed raw on the update card.
+    String v = safeStringPref(prefs(c), KEY_LATEST_VERSION, "");
+    return AppUpdater.isValidVersion(v) ? v : "";
   }
 
   static String latestName(Context c) {
@@ -316,8 +320,8 @@ final class UpdateCenter {
   }
 
   /**
-   * v1.3.7: the last three update-check results (newest first). A damaged or wrong-typed pref
-   * value reads as an empty history.
+   * v1.3.7/v1.3.9: the last update-check results (newest first, up to five). A damaged or
+   * wrong-typed pref value reads as an empty history.
    */
   static List<UpdateHistory.Record> checkHistory(Context c) {
     return UpdateHistory.parse(safeStringPref(prefs(c), KEY_CHECK_HISTORY, ""));
@@ -487,7 +491,7 @@ final class UpdateCenter {
               }
             }
             // v1.3.7: every result (manual, launch popup, silent daily, check-then-install and
-            // runtime failure) is appended to the three-line UpdateHistory in the same worker,
+            // runtime failure) is appended to the five-line UpdateHistory in the same worker,
             // before delivery. The stored string is re-read (bounded JSON, damaged = empty).
             try {
               SharedPreferences sp = prefs(app);

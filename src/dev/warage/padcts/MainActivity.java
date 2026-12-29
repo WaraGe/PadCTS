@@ -188,6 +188,8 @@ public final class MainActivity extends Activity {
   private static final String KEY_UPDATE_NOTES_VERSION = "update_notes_version";
   /** v1.3.6 (PayCal v0.5.0 cross-patch): which pending APK the FULL SHA-256 toggle belongs to. */
   private static final String KEY_UPDATE_SHA_APK = "update_sha_apk";
+  /** v1.3.9: ui pref holding the selected check-history filter chip (all/success/failure). */
+  private static final String KEY_UPDATE_HISTORY_FILTER = "update_history_filter";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
@@ -237,6 +239,9 @@ public final class MainActivity extends Activity {
   protected void onCreate(Bundle state) {
     super.onCreate(state);
     Languages.apply(this);
+    // v1.3.9: drop accordion state left over from removed sections (open.*/help.* whitelist) and
+    // wrong-typed values under a real key — lang, theme, update and other prefs are untouched.
+    cleanOrphanAccordionPrefs();
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     frame = new FrameLayout(this);
     // v1.2.1: soft ambient gradient + orbs behind the clear glass (light: sky/lavender/silver).
@@ -3278,11 +3283,44 @@ public final class MainActivity extends Activity {
       // v1.3.8: one summary line with the success/failure counts and each failure reason count
       // (next action for the newest failure beside it), plus the [기록 비우기] button.
       List<UpdateHistory.Record> checkHistory = UpdateCenter.checkHistory(this);
+      // v1.3.9: no history means no chips — the filter pref is dropped so the next check starts
+      // from 전체 (the same reset [기록 비우기] does).
+      if (checkHistory.isEmpty()
+          && uiPrefs.contains(KEY_UPDATE_HISTORY_FILTER)) {
+        uiPrefs.edit().remove(KEY_UPDATE_HISTORY_FILTER).apply();
+      }
       if (!checkHistory.isEmpty()) {
         Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
         String summary = UpdateHistory.summaryLine(checkHistory);
         if (!summary.isEmpty()) Views.caption(card, summary);
-        for (UpdateHistory.Record rec : checkHistory) {
+        // v1.3.9 (v1.3.8 next candidate 2): 전체/성공/실패 filter chips — shown only when there is
+        // history, kept in the ui prefs across rotation/theme/language changes and reset to 전체
+        // when the history is cleared. They flow onto a second line in a 360 dp window.
+        final String currentFilter =
+            UpdateHistory.normalizeFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
+        ViewGroup filterRow = Views.chipFlow(this);
+        for (String f : UpdateHistory.FILTERS) {
+          filterRow.addView(
+              Views.filterChip(
+                  this,
+                  UpdateHistory.filterLabel(f),
+                  f.equals(currentFilter),
+                  () -> {
+                    if (f.equals(
+                        UpdateHistory.normalizeFilter(
+                            safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER)))) return;
+                    uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, f).apply();
+                    render();
+                  }));
+        }
+        LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
+        filterParams.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
+        card.addView(filterRow, filterParams);
+        List<UpdateHistory.Record> shownHistory = UpdateHistory.filter(checkHistory, currentFilter);
+        if (shownHistory.isEmpty()) {
+          Views.caption(card, UpdateHistory.emptyFilterText(currentFilter));
+        }
+        for (UpdateHistory.Record rec : shownHistory) {
           Views.caption(card, "\u2022 " + UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
         }
         // v1.3.8: a one-line next step for the newest failure (offline · HTTP 403 · timed out);
@@ -3297,6 +3335,15 @@ public final class MainActivity extends Activity {
                 historyRow, Lang.t("update_history_clear_btn"), () -> confirmClearCheckHistory());
         clearHistory.setContentDescription(
             Lang.f("update_history_clear_a11y", checkHistory.size()));
+        // v1.3.9: [진단 복사] / [진단 공유] — one full-width column so the long Russian/Thai
+        // labels never wrap inside a half-width cell at 360 dp and 600 dp (PadFont v1.3.6 rule).
+        LinearLayout diagColumn = Views.buttonColumn(card);
+        Button diagCopy =
+            Views.button(diagColumn, Lang.t("update_diag_copy_btn"), this::copyUpdateDiagnostics);
+        diagCopy.setContentDescription(Lang.t("update_diag_copy_a11y"));
+        Button diagShare =
+            Views.button(diagColumn, Lang.t("update_diag_share_btn"), this::shareUpdateDiagnostics);
+        diagShare.setContentDescription(Lang.t("update_diag_share_a11y"));
       }
     }
 
@@ -3544,10 +3591,120 @@ public final class MainActivity extends Activity {
         Lang.t("update_history_clear_negative"),
         () -> {
           UpdateCenter.clearCheckHistory(this);
+          // v1.3.9: clearing the history hides the filter chips, so the saved filter resets to
+          // 전체 (the next check starts unfiltered).
+          getSharedPreferences("ui", MODE_PRIVATE)
+              .edit()
+              .remove(KEY_UPDATE_HISTORY_FILTER)
+              .apply();
           Toast.makeText(this, Lang.t("update_history_cleared_toast"), Toast.LENGTH_SHORT).show();
           render();
         },
         null);
+  }
+
+  /**
+   * v1.3.9: [진단 복사]·[진단 공유] share one report built by the pure-Java
+   * {@link UpdateHistory#diagnostics}: app version, last check result, latest version, APK size,
+   * downloaded update, installed signing key and the stored check history lines (classified
+   * reasons, never raw log or screen text). Every value is cleaned to one line and the report
+   * is capped at 2,000 characters. The filter chips only affect the card; diagnostics always
+   * include the full stored history.
+   */
+  private String buildUpdateDiagnostics() {
+    String cur = UpdateCenter.currentVersion(this);
+    String appVersion = cur.isEmpty() ? "?" : "v" + cur;
+    long last = UpdateCenter.lastCheckedMs(this);
+    String lastLine;
+    if (last <= 0L) {
+      lastLine = Lang.t("update_diag_never_checked");
+    } else {
+      StringBuilder sb = new StringBuilder(formatCheckTime(last));
+      boolean lastOk = UpdateCenter.lastCheckOk(this);
+      sb.append(" \u00b7 ").append(Lang.t(lastOk ? "update_hist_ok" : "update_hist_fail"));
+      if (!lastOk) {
+        String err = UpdateCenter.lastError(this);
+        if (!err.isEmpty()) sb.append(" \u2014 ").append(UpdateHistory.reasonLabel(err));
+      }
+      lastLine = sb.toString();
+    }
+    String latest = UpdateCenter.latestVersion(this);
+    String latestLine = "";
+    if (!latest.isEmpty()) {
+      latestLine =
+          Lang.f(
+              UpdateCenter.available(this)
+                  ? "update_diag_latest_newer"
+                  : "update_diag_latest_current",
+              "v" + latest);
+    }
+    String pending = UpdateCenter.pendingApk(this);
+    String pendingLine = "";
+    long apkSize = UpdateCenter.latestApkSize(this);
+    if (!pending.isEmpty()) {
+      pendingLine = pending;
+      UpdateCenter.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
+      if (meta != null && meta.sizeBytes > 0L) apkSize = meta.sizeBytes;
+    }
+    String apkSizeLine = apkSize > 0L ? AppUpdater.formatBytes(apkSize) : "";
+    String installedFp = UpdateCenter.installedSignerFingerprint(this);
+    List<String> histLines = new java.util.ArrayList<>();
+    for (UpdateHistory.Record rec : UpdateCenter.checkHistory(this)) {
+      histLines.add(UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
+    }
+    return UpdateHistory.diagnostics(
+        appVersion, lastLine, latestLine, apkSizeLine, pendingLine, installedFp, histLines);
+  }
+
+  /** v1.3.9: [진단 복사] — honest toast: the copied sentence only when the clipboard took it. */
+  private void copyUpdateDiagnostics() {
+    boolean copied = copyToClipboard(buildUpdateDiagnostics());
+    Toast.makeText(
+            this,
+            Lang.t(copied ? "update_diag_copied_toast" : "guide_ps_copy_failed"),
+            Toast.LENGTH_SHORT)
+        .show();
+  }
+
+  /**
+   * v1.3.9: [진단 공유] — sends the diagnostics report through the OS share sheet
+   * (ACTION_SEND text/plain, no new permission). When the share sheet cannot be opened the
+   * report is copied to the clipboard instead and a toast says which outcome happened.
+   */
+  private void shareUpdateDiagnostics() {
+    String report = buildUpdateDiagnostics();
+    if (report == null || report.isEmpty()) return;
+    try {
+      Intent send = new Intent(Intent.ACTION_SEND);
+      send.setType("text/plain");
+      send.putExtra(Intent.EXTRA_SUBJECT, Lang.t("update_diag_title"));
+      send.putExtra(Intent.EXTRA_TEXT, report);
+      startActivity(Intent.createChooser(send, Lang.t("update_diag_share_chooser")));
+    } catch (RuntimeException e) {
+      boolean copied = copyToClipboard(report);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "share_unavailable_copied" : "share_unavailable_failed"),
+              Toast.LENGTH_LONG)
+          .show();
+    }
+  }
+
+  /**
+   * v1.3.9: removes accordion state left over from removed sections (or a damaged non-Boolean
+   * value under a real key) — only {@code open.*}/{@code help.*} keys outside the
+   * {@link AccordionPrefs#KEYS} whitelist; lang, theme, update and other prefs are untouched.
+   */
+  private void cleanOrphanAccordionPrefs() {
+    try {
+      SharedPreferences p = getSharedPreferences("ui", MODE_PRIVATE);
+      java.util.List<String> stale = AccordionPrefs.staleKeys(snapshotPrefs(p));
+      if (stale.isEmpty()) return;
+      SharedPreferences.Editor ed = p.edit();
+      for (String k : stale) ed.remove(k);
+      ed.apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   /** v1.3.7: short check-history time (MM-dd HH:mm) so a line stays compact at 360 dp · 1.15×. */

@@ -30,6 +30,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/GuideLinks.java \
   src/dev/warage/padcts/AppUpdater.java \
   src/dev/warage/padcts/UpdateHistory.java \
+  src/dev/warage/padcts/AccordionPrefs.java \
   src/dev/warage/padcts/SingleFlight.java \
   src/dev/warage/padcts/NarrowLayout.java \
   src/dev/warage/padcts/GlassOpacity.java \
