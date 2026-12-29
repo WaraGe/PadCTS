@@ -1104,17 +1104,33 @@ final class Views {
    * 24/16/24/16 padding — the single left alignment axis). Open state persists under
    * "open." + key in the "ui" preferences.
    */
+  /**
+   * v1.3.8 audit: type-safe boolean read for the UI prefs (guarded getAll() snapshot + instanceof).
+   * A value of another type or a snapshot that throws reads as {@code def}.
+   */
+  private static boolean prefBool(
+      android.content.SharedPreferences prefs, String key, boolean def) {
+    try {
+      Object v = prefs.getAll().get(key);
+      return v instanceof Boolean ? (Boolean) v : def;
+    } catch (RuntimeException e) {
+      return def;
+    }
+  }
+
   static LinearLayout sectionAccordion(
       LinearLayout parent, String key, String title, String help, boolean openByDefault) {
     Context c = parent.getContext();
     android.content.SharedPreferences prefs =
         c.getSharedPreferences("ui", Context.MODE_PRIVATE);
     final String pref = "open." + key;
-    final boolean open = prefs.getBoolean(pref, openByDefault);
+    // v1.3.8 audit: every accordion reads two booleans from the "ui" prefs on each render — a
+    // wrong-typed or damaged value previously threw ClassCastException and blanked the page.
+    final boolean open = prefBool(prefs, pref, openByDefault);
     // v1.2.7: the "?" help open state persists too, so a re-render (rotation, dark-mode switch,
     // row re-check, language change, process recreation) no longer closes an open help text.
     final String helpPref = "help." + key;
-    final boolean helpOpen = help != null && !help.isEmpty() && prefs.getBoolean(helpPref, false);
+    final boolean helpOpen = help != null && !help.isEmpty() && prefBool(prefs, helpPref, false);
 
     LinearLayout block = new LinearLayout(c);
     block.setOrientation(LinearLayout.VERTICAL);

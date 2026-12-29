@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// PadCTS v1.3.7 — last three update-check results (success/failure, time, classified reason), pure Java.
+// PadCTS v1.3.7 → v1.3.8 — last three update-check results (success/failure, time, classified reason),
+// per-failure next-step guidance and a failure-reason count summary, pure Java.
 package dev.warage.padcts;
 
 import java.util.ArrayList;
@@ -29,6 +30,10 @@ import java.util.Map;
  *       other HTTP code · TLS · unexpected response · blocked request) and {@link #line(Record,
  *       String)} builds one localized card line: {@code 성공 · 12-29 17:40} or
  *       {@code 실패 · 12-29 17:40 — HTTP 403 (한도 초과·접근 거부)}.</li>
+ *   <li>v1.3.8: {@link #nextActionKey(String)} / {@link #nextAction(Record)} give the one-line next
+ *       step for the three common failures (offline · HTTP 403 · timed out); {@link
+ *       #summaryLine(java.util.List)} summarises the stored records as one line with the
+ *       success/failure counts and how many times each failure reason occurred.</li>
  * </ul>
  */
 public final class UpdateHistory {
@@ -44,6 +49,13 @@ public final class UpdateHistory {
   static final int MAX_RAW_ERROR_CHARS = 4096;
   /** Sane upper bound for a stored check time (year 3000) — anything beyond is a damaged value. */
   public static final long MAX_TIME_MS = 32503680000000L;
+  /**
+   * v1.3.8 cross-patch (PayCal v0.5.2 · NextStop v0.1.27 naming): the same upper bound as {@link
+   * #MAX_TIME_MS}, so a JSON number like {@code 1e300} (or {@code 999999999999999999999}) is
+   * refused by {@link #parse(String)} and {@link #append(String, boolean, long, String)} instead
+   * of being printed as a bogus timestamp.
+   */
+  public static final long MAX_AT_MS = MAX_TIME_MS;
 
   /** One check result. */
   public static final class Record {
@@ -176,6 +188,69 @@ public final class UpdateHistory {
     return sb.toString();
   }
 
+  /**
+   * v1.3.8: Lang key of the one-line next step for a failure reason — offline · HTTP 403 · timed
+   * out only (the three failures a user can act on), or "" for any other reason.
+   */
+  public static String nextActionKey(String rawError) {
+    String key = failureReasonKey(rawError);
+    if ("update_reason_offline".equals(key)) return "update_next_offline";
+    if ("update_reason_http_403".equals(key)) return "update_next_http_403";
+    if ("update_reason_timeout".equals(key)) return "update_next_timeout";
+    return "";
+  }
+
+  /** v1.3.8: localized one-line next step for a raw failure reason, or "" when none applies. */
+  public static String nextAction(String rawError) {
+    String key = nextActionKey(rawError);
+    return key.isEmpty() ? "" : Lang.t(key);
+  }
+
+  /** v1.3.8: next step for a failed record only (null / successful records give ""). */
+  public static String nextAction(Record rec) {
+    if (rec == null || rec.ok) return "";
+    return nextAction(rec.error);
+  }
+
+  /**
+   * v1.3.8: one localized summary line of the stored records (newest-first list, null entries
+   * skipped): success/failure counts plus how many times each classified failure reason occurred,
+   * e.g. {@code 성공 1 · 실패 2 · HTTP 403 (한도 초과·접근 거부) ×1, 오프라인 ×1}. Reasons keep
+   * their first-seen order and are counted by their localized label (already cleaned and bounded
+   * by {@link #reasonLabel(String)}). Empty when there is no valid record.
+   */
+  public static String summaryLine(List<Record> records) {
+    if (records == null || records.isEmpty()) return "";
+    int ok = 0;
+    int fail = 0;
+    Map<String, Integer> reasons = new java.util.LinkedHashMap<>();
+    for (Record r : records) {
+      if (r == null) continue;
+      if (r.ok) {
+        ok++;
+        continue;
+      }
+      fail++;
+      if (!r.hasError()) continue;
+      String why = reasonLabel(r.error);
+      if (why.isEmpty()) continue;
+      Integer prev = reasons.get(why);
+      reasons.put(why, prev == null ? 1 : prev + 1);
+    }
+    if (ok + fail == 0) return "";
+    StringBuilder sb = new StringBuilder(Lang.f("update_hist_summary", ok, fail));
+    if (!reasons.isEmpty()) {
+      sb.append(" · ");
+      boolean first = true;
+      for (Map.Entry<String, Integer> e : reasons.entrySet()) {
+        if (!first) sb.append(", ");
+        first = false;
+        sb.append(e.getKey()).append(" \u00d7").append(e.getValue());
+      }
+    }
+    return sb.toString();
+  }
+
   /** Reads the stored history (newest first, at most MAX_RECORDS). A damaged value is an empty list. */
   public static List<Record> parse(String raw) {
     List<Record> out = new ArrayList<>();
@@ -192,7 +267,7 @@ public final class UpdateHistory {
       Object atVal = m.get("at");
       if (!(okVal instanceof Boolean)) continue;
       long at = wholeNumber(atVal);
-      if (at <= 0L || at > MAX_TIME_MS) continue;
+      if (at <= 0L || at > MAX_AT_MS) continue;
       boolean ok = (Boolean) okVal;
       Object errVal = m.get("error");
       String err = !ok && errVal instanceof String ? sanitizeError((String) errVal) : "";
@@ -209,7 +284,7 @@ public final class UpdateHistory {
     if (v instanceof Number) {
       double d = ((Number) v).doubleValue();
       if (Double.isNaN(d) || Double.isInfinite(d) || d != Math.rint(d)) return -1L;
-      if (d <= 0.0 || d > (double) MAX_TIME_MS) return -1L;
+      if (d <= 0.0 || d > (double) MAX_AT_MS) return -1L;
       return (long) d;
     }
     return -1L;
@@ -223,7 +298,7 @@ public final class UpdateHistory {
   public static String append(String raw, boolean ok, long atMs, String error) {
     List<Record> prev = parse(raw);
     List<Record> all = new ArrayList<>(MAX_RECORDS);
-    if (atMs > 0L && atMs <= MAX_TIME_MS) {
+    if (atMs > 0L && atMs <= MAX_AT_MS) {
       all.add(new Record(ok, atMs, ok ? "" : sanitizeError(error)));
     }
     for (Record r : prev) {

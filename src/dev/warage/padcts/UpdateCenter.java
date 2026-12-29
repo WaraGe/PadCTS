@@ -16,6 +16,7 @@ import android.provider.Settings;
 import java.io.File;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -141,19 +142,32 @@ final class UpdateCenter {
    * XML file) must never throw ClassCastException on the UI thread (the update card reads these
    * on every render) — wrong types read as the default, the same rule MainActivity's update
    * toggles already follow.
+   *
+   * <p>v1.3.8 cross-patch (NextStop v0.1.27 · PayCal v0.5.2 · PadRemote v0.1.25): the {@code
+   * getAll()} snapshot itself is taken inside try/catch too — a damaged prefs file that makes
+   * getAll() throw must not crash the update card or a background check; reads fall back to an
+   * empty snapshot (the default value).
    */
+  private static Map<String, ?> snapshot(SharedPreferences p) {
+    try {
+      return p.getAll();
+    } catch (RuntimeException e) {
+      return java.util.Collections.emptyMap();
+    }
+  }
+
   static String safeStringPref(SharedPreferences p, String key, String def) {
-    Object v = p.getAll().get(key);
+    Object v = snapshot(p).get(key);
     return v instanceof String ? (String) v : def;
   }
 
   static boolean safeBoolPref(SharedPreferences p, String key, boolean def) {
-    Object v = p.getAll().get(key);
+    Object v = snapshot(p).get(key);
     return v instanceof Boolean ? (Boolean) v : def;
   }
 
   static long safeLongPref(SharedPreferences p, String key, long def) {
-    Object v = p.getAll().get(key);
+    Object v = snapshot(p).get(key);
     return v instanceof Long ? (Long) v : def;
   }
 
@@ -317,7 +331,8 @@ final class UpdateCenter {
   /** v1.2: the "update popup on launch" toggle (stored under UpdatePopup.KEY_ENABLED, default ON). */
   static boolean popupEnabled(Context c) {
     // getAll() is type-safe: a stray non-string value can never throw ClassCastException here.
-    Object value = prefs(c).getAll().get(UpdatePopup.KEY_ENABLED);
+    // v1.3.8 cross-patch: a getAll() snapshot that throws falls back to the default (ON).
+    Object value = snapshot(prefs(c)).get(UpdatePopup.KEY_ENABLED);
     return UpdatePopup.enabled(value == null ? null : String.valueOf(value));
   }
 
@@ -412,14 +427,21 @@ final class UpdateCenter {
               recordAt = now;
               if (!r.ok) {
                 error = r.error;
-                prefs(app)
-                    .edit()
-                    .putLong(KEY_LAST_CHECK, now)
-                    .putBoolean(KEY_LAST_OK, false)
-                    // v1.3.7 audit: remote/exception error text is cleaned and clipped before it
-                    // is stored or shown on the card.
-                    .putString(KEY_LAST_ERROR, Diagnostics.clip(r.error, 220))
-                    .apply();
+                // v1.3.8 cross-patch (PadRemote v0.1.25 · NextStop v0.1.27): every prefs write in
+                // this worker is guarded — a throwing SharedPreferences edit must never skip
+                // CHECK.complete() below, which would lock the one-check-at-a-time slot until the
+                // process dies.
+                try {
+                  prefs(app)
+                      .edit()
+                      .putLong(KEY_LAST_CHECK, now)
+                      .putBoolean(KEY_LAST_OK, false)
+                      // v1.3.7 audit: remote/exception error text is cleaned and clipped before it
+                      // is stored or shown on the card.
+                      .putString(KEY_LAST_ERROR, Diagnostics.clip(r.error, 220))
+                      .apply();
+                } catch (RuntimeException ignored) {
+                }
               } else {
                 final String current = currentVersion(app);
                 newer = AppUpdater.isNewer(current, r.release.version);
@@ -427,31 +449,42 @@ final class UpdateCenter {
                 release = r.release;
                 AppUpdater.Asset apkAsset = AppUpdater.pickApkAsset(r.release, r.release.version);
                 long apkSize = apkAsset == null ? 0L : apkAsset.size;
-                prefs(app)
-                    .edit()
-                    .putLong(KEY_LAST_CHECK, now)
-                    .putString(KEY_LATEST_VERSION, r.release.version)
-                    .putString(KEY_LATEST_NAME, r.release.name)
-                    .putString(KEY_LATEST_BODY, r.release.body)
-                    .putString(KEY_LATEST_URL, r.release.htmlUrl)
-                    .putLong(KEY_LATEST_SIZE, apkSize)
-                    .putBoolean(KEY_AVAILABLE, newer)
-                    .putBoolean(KEY_LAST_OK, true)
-                    .putString(KEY_LAST_ERROR, "")
-                    .apply();
+                try {
+                  prefs(app)
+                      .edit()
+                      .putLong(KEY_LAST_CHECK, now)
+                      .putString(KEY_LATEST_VERSION, r.release.version)
+                      .putString(KEY_LATEST_NAME, r.release.name)
+                      .putString(KEY_LATEST_BODY, r.release.body)
+                      .putString(KEY_LATEST_URL, r.release.htmlUrl)
+                      .putLong(KEY_LATEST_SIZE, apkSize)
+                      .putBoolean(KEY_AVAILABLE, newer)
+                      .putBoolean(KEY_LAST_OK, true)
+                      .putString(KEY_LAST_ERROR, "")
+                      .apply();
+                } catch (RuntimeException ignored) {
+                }
               }
             } catch (Throwable t) {
+              // v1.3.8 audit: a failure inside the success branch must not leave ok=true with a
+              // release/error mix — reset the delivered outcome to a plain failed check.
+              ok = false;
+              release = null;
+              newer = false;
               error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
               recordAt = System.currentTimeMillis();
               // v1.3.3 audit: an unexpected runtime failure must also record the failed check
               // time/ok flag, otherwise the retry interval never starts and every launch would
               // immediately re-run the check.
-              prefs(app)
+              try {
+                prefs(app)
                   .edit()
                   .putLong(KEY_LAST_CHECK, recordAt)
                   .putBoolean(KEY_LAST_OK, false)
                   .putString(KEY_LAST_ERROR, Diagnostics.clip(error, 220))
                   .apply();
+              } catch (RuntimeException ignored) {
+              }
             }
             // v1.3.7: every result (manual, launch popup, silent daily, check-then-install and
             // runtime failure) is appended to the three-line UpdateHistory in the same worker,

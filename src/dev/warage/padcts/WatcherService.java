@@ -233,8 +233,14 @@ public final class WatcherService extends Service {
   }
 
   public static boolean isWanted(Context c) {
-    SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
-    return prefs.getBoolean(KEY_WATCH_ON, false) && prefs.getInt("watch_boot", -2) == boot(c);
+    try {
+      SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
+      return prefs.getBoolean(KEY_WATCH_ON, false) && prefs.getInt("watch_boot", -2) == boot(c);
+    } catch (RuntimeException e) {
+      // v1.3.8 audit: a wrong-typed or damaged pref reads as "not wanted" instead of throwing from
+      // the watcher loop / Activity resume.
+      return false;
+    }
   }
 
   public static void start(Context c) {
@@ -317,8 +323,17 @@ public final class WatcherService extends Service {
   public static boolean resumeAfterBootIfWanted(Context c, StatusParser.Status st) {
     if (st == null || !st.rootOk || !st.googleUsable()) return false;
     SharedPreferences prefs = c.getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE);
-    boolean wanted = prefs.getBoolean(KEY_WATCH_ON, false);
-    if (!wanted || prefs.getInt("watch_boot", -2) == boot(c) || running) return false;
+    boolean wanted;
+    int watchBoot;
+    try {
+      // v1.3.8 audit: type-safe reads — a damaged watch_on / watch_boot pref must not crash the
+      // status handler that offers to resume watching after a reboot.
+      wanted = prefs.getBoolean(KEY_WATCH_ON, false);
+      watchBoot = prefs.getInt("watch_boot", -2);
+    } catch (RuntimeException e) {
+      return false;
+    }
+    if (!wanted || watchBoot == boot(c) || running) return false;
     prefs.edit().putInt("watch_boot", boot(c)).apply();
     try {
       start(c);

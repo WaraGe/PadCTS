@@ -280,12 +280,14 @@ public final class MainActivity extends Activity {
     iconChoice = LauncherIcons.selected(this);
     LauncherIcons.sync(this);
     // v1.2.5: restore the diagnosis answers + last read-only check time.
+    // v1.3.8 audit: every diag pref read is type-safe (getAll() + instanceof, guarded snapshot) —
+    // a wrong-typed or damaged value can no longer throw ClassCastException during onCreate.
     SharedPreferences diagPrefs = getSharedPreferences(DIAG_PREFS, MODE_PRIVATE);
-    diagTile = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_TILE, PathDiagnosis.RESULT_UNKNOWN));
-    diagBar = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_BAR, PathDiagnosis.RESULT_UNKNOWN));
-    diagLastMs = diagPrefs.getLong(KEY_DIAG_LAST_MS, 0L);
+    diagTile = PathDiagnosis.normalizeResult(safeStringPref(diagPrefs, KEY_DIAG_TILE));
+    diagBar = PathDiagnosis.normalizeResult(safeStringPref(diagPrefs, KEY_DIAG_BAR));
+    diagLastMs = safeLongPref(diagPrefs, KEY_DIAG_LAST_MS, 0L);
     // v1.3.0: the latest practice → real call comparison summary (one only, numeric record).
-    practiceCompare = Practice.Compare.decode(diagPrefs.getString(KEY_PRACTICE_COMPARE, null));
+    practiceCompare = Practice.Compare.decode(safeStringPref(diagPrefs, KEY_PRACTICE_COMPARE));
     // v1.3.6: restore the status re-check line only when it was recorded for this exact record.
     if (practiceCompare != null) {
       long statusAt = safeLongPref(diagPrefs, KEY_PRACTICE_COMPARE_STATUS_AT, 0L);
@@ -296,7 +298,7 @@ public final class MainActivity extends Activity {
     }
     // v1.3.5: the compact history of recent comparisons (structural records only).
     practiceCompareHistory =
-        Practice.decodeHistory(diagPrefs.getString(KEY_PRACTICE_COMPARE_HISTORY, null));
+        Practice.decodeHistory(safeStringPref(diagPrefs, KEY_PRACTICE_COMPARE_HISTORY));
     // v1.1.5: a download that was running when this screen was recreated (system recreation,
     // "don't keep activities" while the user waited in another app, low memory) is still running
     // in this process. Take its completion callback over so the finished pending APK appears on
@@ -380,7 +382,7 @@ public final class MainActivity extends Activity {
     if (!practiceCompareRunning) {
       Practice.Compare saved =
           Practice.Compare.decode(
-              getSharedPreferences(DIAG_PREFS, MODE_PRIVATE).getString(KEY_PRACTICE_COMPARE, null));
+              safeStringPref(getSharedPreferences(DIAG_PREFS, MODE_PRIVATE), KEY_PRACTICE_COMPARE));
       if (saved != null
           && (practiceCompare == null || !saved.encode().equals(practiceCompare.encode()))) {
         practiceCompare = saved;
@@ -391,8 +393,8 @@ public final class MainActivity extends Activity {
         practiceHistoryExpanded = -1;
         practiceCompareHistory =
             Practice.decodeHistory(
-                getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
-                    .getString(KEY_PRACTICE_COMPARE_HISTORY, null));
+                safeStringPref(
+                    getSharedPreferences(DIAG_PREFS, MODE_PRIVATE), KEY_PRACTICE_COMPARE_HISTORY));
         render();
       }
     }
@@ -1408,10 +1410,16 @@ public final class MainActivity extends Activity {
       }
       // v1.3.7: copy a plain-text structural summary of the recent comparisons (Compare fields and
       // Lang keys only — no raw log or screen text) with distinct success/failure toasts.
+      // v1.3.8: [공유] beside it hands the same structural summary to another app through the OS
+      // share sheet (ACTION_SEND text/plain, no new permission); when the share sheet cannot be
+      // opened the summary is copied to the clipboard instead and the toast says so.
       LinearLayout copyRow = Views.actions(card);
       Button copySummary =
           Views.button(copyRow, Lang.t("cmp_hist_copy_btn"), this::copyCompareHistorySummary);
       copySummary.setContentDescription(Lang.t("cmp_hist_copy_a11y"));
+      Button shareSummary =
+          Views.button(copyRow, Lang.t("cmp_hist_share_btn"), this::shareCompareHistorySummary);
+      shareSummary.setContentDescription(Lang.t("cmp_hist_share_a11y"));
     }
   }
 
@@ -1423,6 +1431,36 @@ public final class MainActivity extends Activity {
   private void copyCompareHistorySummary() {
     String text = Practice.historyExportText(practiceCompareHistory);
     copyWithToast(text, "cmp_hist_copied_toast", "cmp_hist_copy_failed");
+  }
+
+  /**
+   * v1.3.8: [공유] — sends the same structural summary (Practice.historyExportText: Compare fields
+   * and Lang keys only, capped at EXPORT_MAX_CHARS) to another app with ACTION_SEND text/plain.
+   * No new permission is needed and no raw log, device output or screen text is ever included.
+   * With nothing valid to share the empty-text toast is shown; if the share sheet cannot be
+   * opened (no handler, SecurityException, runtime failure) the summary is copied to the
+   * clipboard as a fallback and the toast reports whether that copy succeeded.
+   */
+  private void shareCompareHistorySummary() {
+    String text = Practice.historyExportText(practiceCompareHistory);
+    if (text == null || text.isEmpty()) {
+      Toast.makeText(this, Lang.t("cmp_hist_share_empty"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    try {
+      Intent send = new Intent(Intent.ACTION_SEND);
+      send.setType("text/plain");
+      send.putExtra(Intent.EXTRA_SUBJECT, Lang.t("cmp_hist_share_subject"));
+      send.putExtra(Intent.EXTRA_TEXT, text);
+      startActivity(Intent.createChooser(send, Lang.t("cmp_hist_share_chooser")));
+    } catch (RuntimeException e) {
+      boolean copied = copyToClipboard(text);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "share_unavailable_copied" : "share_unavailable_failed"),
+              Toast.LENGTH_LONG)
+          .show();
+    }
   }
 
   /** v1.3.5: whether a failed-comparison shortcut button can run right now. */
@@ -1657,7 +1695,8 @@ public final class MainActivity extends Activity {
                     getApplicationContext().getSharedPreferences(DIAG_PREFS, MODE_PRIVATE);
                 final List<Practice.Compare> nextHistory =
                     Practice.pushHistory(
-                        Practice.decodeHistory(diagSp.getString(KEY_PRACTICE_COMPARE_HISTORY, null)),
+                        Practice.decodeHistory(
+                            safeStringPref(diagSp, KEY_PRACTICE_COMPARE_HISTORY)),
                         cmp);
                 try {
                   diagSp
@@ -1925,7 +1964,7 @@ public final class MainActivity extends Activity {
     int sdk = Build.VERSION.SDK_INT;
     boolean perm = notificationPermissionGranted();
     boolean enabled = notificationsEnabled();
-    boolean asked = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("notif.asked", false);
+    boolean asked = safeBoolPref(getSharedPreferences("ui", MODE_PRIVATE), "notif.asked", false);
     boolean canAsk = false;
     if (sdk >= 33) {
       try {
@@ -2115,8 +2154,9 @@ public final class MainActivity extends Activity {
     boolean canTrigger =
         !busy && !triggering && !practiceCompareRunning && rooted && googleUsable;
     SharedPreferences prefs = getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
-    String last = prefs.getString(TriggerRunner.KEY_LAST_TRIGGER, null);
-    if (last != null) Views.caption(card, Lang.f("last_trigger_caption", last));
+    // v1.3.8 audit: type-safe read — a wrong-typed value previously threw on every render.
+    String last = safeStringPref(prefs, TriggerRunner.KEY_LAST_TRIGGER);
+    if (!last.isEmpty()) Views.caption(card, Lang.f("last_trigger_caption", last));
 
     LinearLayout row = Views.actions(card);
     Button gemBtn =
@@ -3018,10 +3058,12 @@ public final class MainActivity extends Activity {
       send.putExtra(Intent.EXTRA_TEXT, url);
       startActivity(Intent.createChooser(send, Lang.t("update_share_chooser")));
     } catch (RuntimeException e) {
+      // v1.3.8 audit: the old fallback said a browser could not be opened — it is the share
+      // sheet that failed, so the shared share-fallback text is used instead.
       boolean copied = copyToClipboard(url);
       Toast.makeText(
               this,
-              Lang.t(copied ? "guide_link_unavailable_toast" : "guide_ps_copy_failed"),
+              Lang.t(copied ? "share_unavailable_copied" : "share_unavailable_failed"),
               Toast.LENGTH_LONG)
           .show();
     }
@@ -3216,22 +3258,38 @@ public final class MainActivity extends Activity {
     if (last <= 0L) {
       Views.body(card, Lang.t("update_never_checked"));
     } else {
+      // v1.3.8 audit (NextStop v0.1.27 parity): when the last check failed, never print "you're on
+      // the latest version" from a latest version left over by an earlier successful check — the
+      // failure and its cleaned reason come first.
+      final boolean lastOk = UpdateCenter.lastCheckOk(this);
       if (UpdateCenter.available(this) && !latest.isEmpty()) {
         Views.body(card, Lang.f("update_available", "v" + latest, cur));
+      } else if (lastOk && !latest.isEmpty()) {
+        Views.body(card, Lang.f("update_up_to_date", cur));
+      } else if (!lastOk || !err.isEmpty()) {
+        Views.body(card, Lang.f("update_failed", cleanUpdateError(err)));
       } else if (!latest.isEmpty()) {
         Views.body(card, Lang.f("update_up_to_date", cur));
-      } else if (!err.isEmpty()) {
-        Views.body(card, Lang.f("update_failed", err));
       }
       Views.caption(card, Lang.f("update_last_checked", formatCheckTime(last)));
       // v1.3.7 (SmoothOS v0.4.6 · PadRemote v0.1.24 · PadFont v1.3.5 · NextStop v0.1.26
       // cross-patch): the last three check results — success/failure · time · classified reason
       // (HTTP 403 · offline · timed out …), with a count-checked [기록 비우기] button.
+      // v1.3.8: one summary line with the success/failure counts and each failure reason count
+      // (next action for the newest failure beside it), plus the [기록 비우기] button.
       List<UpdateHistory.Record> checkHistory = UpdateCenter.checkHistory(this);
       if (!checkHistory.isEmpty()) {
         Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
+        String summary = UpdateHistory.summaryLine(checkHistory);
+        if (!summary.isEmpty()) Views.caption(card, summary);
         for (UpdateHistory.Record rec : checkHistory) {
           Views.caption(card, "\u2022 " + UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
+        }
+        // v1.3.8: a one-line next step for the newest failure (offline · HTTP 403 · timed out);
+        // other reasons and successful checks show nothing extra.
+        String nextAction = UpdateHistory.nextAction(checkHistory.get(0));
+        if (!nextAction.isEmpty()) {
+          Views.callout(card, Views.Tone.WARNING, Lang.t("update_next_title"), nextAction);
         }
         LinearLayout historyRow = Views.actions(card);
         Button clearHistory =
@@ -3434,21 +3492,33 @@ public final class MainActivity extends Activity {
   }
 
   /**
+   * v1.3.8 audit: guarded getAll() snapshot — a damaged prefs file that makes getAll() throw falls
+   * back to an empty snapshot (every read returns its default) instead of crashing the screen.
+   */
+  private static java.util.Map<String, ?> snapshotPrefs(SharedPreferences prefs) {
+    try {
+      return prefs.getAll();
+    } catch (RuntimeException e) {
+      return java.util.Collections.emptyMap();
+    }
+  }
+
+  /**
    * v1.3.6 audit: type-safe preference reads for the update-card toggle keys. A stray value of
    * another type (old build, damaged file) must not throw ClassCastException on the UI thread.
    */
   private static String safeStringPref(SharedPreferences prefs, String key) {
-    Object v = prefs.getAll().get(key);
+    Object v = snapshotPrefs(prefs).get(key);
     return v instanceof String ? (String) v : "";
   }
 
   private static boolean safeBoolPref(SharedPreferences prefs, String key, boolean def) {
-    Object v = prefs.getAll().get(key);
+    Object v = snapshotPrefs(prefs).get(key);
     return v instanceof Boolean ? (Boolean) v : def;
   }
 
   private static long safeLongPref(SharedPreferences prefs, String key, long def) {
-    Object v = prefs.getAll().get(key);
+    Object v = snapshotPrefs(prefs).get(key);
     return v instanceof Long ? (Long) v : def;
   }
 
@@ -3489,6 +3559,16 @@ public final class MainActivity extends Activity {
     } catch (RuntimeException e) {
       return String.valueOf(ms);
     }
+  }
+
+  /**
+   * v1.3.8 audit: cleaned update error text for the card status line — ANSI/control/FORMAT
+   * characters removed, whitespace folded and clipped to 120 chars (surrogate safe); an empty
+   * value becomes the localized "unknown error" instead of a blank bracket.
+   */
+  private String cleanUpdateError(String raw) {
+    String s = UpdateHistory.sanitizeError(raw);
+    return s.isEmpty() ? Lang.t("update_error_unknown") : s;
   }
 
   /**

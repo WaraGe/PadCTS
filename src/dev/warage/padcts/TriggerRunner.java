@@ -58,7 +58,16 @@ public final class TriggerRunner {
           // arrives inside the cooldown is refused honestly instead of firing a second overlay.
           SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
           long nowMs = System.currentTimeMillis();
-          long lastMs = prefs.getLong(KEY_LAST_TRIGGER_MS, 0L);
+          // v1.3.8 audit: a wrong-typed/damaged last_trigger_ms pref used to throw
+          // ClassCastException on this worker before MAIN.post — the callback never fired and the
+          // screen stayed "triggering" with every button disabled. Read it defensively (no cooldown
+          // when unknown).
+          long lastMs;
+          try {
+            lastMs = prefs.getLong(KEY_LAST_TRIGGER_MS, 0L);
+          } catch (RuntimeException e) {
+            lastMs = 0L;
+          }
           if (TriggerPlan.cooldownRemainingMs(lastMs, nowMs) > 0) {
             log.add(Lang.t("trigger_interval_wait"));
             outcome =
@@ -92,7 +101,12 @@ public final class TriggerRunner {
                       false, null, null, log, 0L, Practice.FAIL_CALL);
             }
           }
-          record(app, kind, source, outcome);
+          // v1.3.8 audit: recording the result must not swallow the callback either — a failing
+          // prefs write is ignored and the outcome is still delivered to the screen.
+          try {
+            record(app, kind, source, outcome);
+          } catch (RuntimeException ignored) {
+          }
           final CtsRepository.TriggerOutcome finalOutcome = outcome;
           MAIN.post(
               () -> {

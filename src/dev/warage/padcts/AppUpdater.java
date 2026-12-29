@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.7";
+  public static final String USER_AGENT = "PadCTS/1.3.8";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -850,10 +850,18 @@ public final class AppUpdater {
    * still downloaded and checked before installing.
    */
   public static ReleaseInfo fallbackRelease(String tag) {
-    if (tag == null || tag.trim().isEmpty()) return null;
+    if (tag == null) return null;
     String t = tag.trim();
+    if (t.isEmpty()) return null;
+    // v1.3.8 cross-patch (NextStop v0.1.27 · PayCal v0.5.2 · PadRemote v0.1.25): the fallback
+    // release must produce exactly the URLs the download policy accepts. Before, a tag such as
+    // "1.3.8" (no v) or "V1.3.8" (uppercase) still built a release whose asset URL
+    // (.../releases/download/<tag>/PadCTS-<ver>.apk) releaseDownloadPath then refused, so the
+    // check "succeeded" and the download failed with "disallowed download url". Only the
+    // canonical lowercase v<version> tag ("v" + normalizeVersion(tag) == tag, valid version)
+    // is accepted now — the same rule releaseDownloadPath and the release page URL follow.
+    if (!canonicalReleaseTag(t)) return null;
     String version = normalizeVersion(t);
-    if (version.isEmpty()) return null;
     String apkName = apkFileName(version);
     String base = RELEASES_DOWNLOAD_BASE + t + "/";
     List<Asset> assets = new ArrayList<>();
@@ -868,6 +876,22 @@ public final class AppUpdater {
         Collections.unmodifiableList(assets),
         false,
         false);
+  }
+
+  /**
+   * v1.3.8 cross-patch: true only for a canonical release tag — lower-case {@code v} followed by
+   * the exact normalized version ({@code "v" + normalizeVersion(tag) == tag}) that {@link
+   * #isValidVersion(String)} accepts. {@link #fallbackRelease(String)} and {@link
+   * #releaseDownloadPath(String)} share this one rule, so every URL a fallback release builds
+   * passes {@link #isAllowedDownloadUrl(String)}.
+   */
+  public static boolean canonicalReleaseTag(String tag) {
+    if (tag == null) return false;
+    if (!tag.startsWith("v")) return false;
+    String version = normalizeVersion(tag);
+    if (version.startsWith("v") || version.startsWith("V")) return false;
+    if (!isValidVersion(version)) return false;
+    return ("v" + version).equals(tag);
   }
 
   public static boolean isSha256Hex(String s) {
@@ -1543,10 +1567,9 @@ public final class AppUpdater {
     if (slash <= 0 || slash == rest.length() - 1 || rest.indexOf('/', slash + 1) >= 0) return false;
     String tag = rest.substring(0, slash);
     String asset = rest.substring(slash + 1);
-    if (!tag.startsWith("v")) return false;
+    // v1.3.8 cross-patch: one shared canonical-tag rule (fallbackRelease builds with the same).
+    if (!canonicalReleaseTag(tag)) return false;
     String ver = normalizeVersion(tag);
-    if (!isValidVersion(ver)) return false;
-    if (!("v" + ver).equals(tag)) return false;
     return asset.equals(APK_PREFIX + ver + APK_SUFFIX)
         || asset.equals(APK_PREFIX + ver + APK_SUFFIX + ".sha256");
   }

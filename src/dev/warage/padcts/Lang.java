@@ -765,6 +765,21 @@ public final class Lang {
     row("update_reason_bad_response", "응답 형식 오류", "Unexpected response", "响应格式错误", "応答形式のエラー", "Неожиданный ответ", "รูปแบบการตอบกลับผิดพลาด");
     row("update_reason_blocked", "요청 차단됨", "Request blocked", "请求已被拦截", "リクエストがブロックされました", "Запрос заблокирован", "คำขอถูกบล็อก");
 
+    // ---- v1.3.8: compare summary share + update check next action and failure summary ----
+    row("cmp_hist_share_btn", "공유", "Share", "分享", "共有", "Поделиться", "แชร์");
+    row("cmp_hist_share_a11y", "최근 비교 요약 공유", "Share recent comparison summary", "分享最近对比摘要", "最近の比較要約を共有", "Поделиться сводкой недавних сравнений", "แชร์สรุปการเปรียบเทียบล่าสุด");
+    row("cmp_hist_share_chooser", "PadCTS 최근 비교 요약 공유", "Share PadCTS recent comparison summary", "分享 PadCTS 最近对比摘要", "PadCTS 最近の比較要約を共有", "Поделиться сводкой сравнений PadCTS", "แชร์สรุปการเปรียบเทียบล่าสุดของ PadCTS");
+    row("cmp_hist_share_subject", "PadCTS 최근 비교 요약", "PadCTS recent comparison summary", "PadCTS 最近对比摘要", "PadCTS 最近の比較要約", "PadCTS — сводка недавних сравнений", "สรุปการเปรียบเทียบล่าสุดของ PadCTS");
+    row("cmp_hist_share_empty", "공유할 비교 요약이 없어요.", "There is no comparison summary to share.", "没有可分享的对比摘要。", "共有する比較要約がありません。", "Нет сводки сравнений для отправки.", "ไม่มีสรุปการเปรียบเทียบให้แชร์");
+    row("share_unavailable_copied", "공유 화면을 열 수 없어 클립보드에 복사했어요.", "Could not open the share sheet, so it was copied to the clipboard.", "无法打开分享面板，已复制到剪贴板。", "共有画面を開けなかったため、クリップボードにコピーしました。", "Не удалось открыть меню «Поделиться» — скопировано в буфер обмена.", "เปิดหน้าต่างแชร์ไม่ได้ จึงคัดลอกไปยังคลิปบอร์ดแล้ว");
+    row("share_unavailable_failed", "공유 화면을 열 수 없고 클립보드에도 복사하지 못했어요.", "Could not open the share sheet or copy to the clipboard.", "无法打开分享面板，也未能复制到剪贴板。", "共有画面を開けず、クリップボードにもコピーできませんでした。", "Не удалось открыть меню «Поделиться» и скопировать в буфер обмена.", "เปิดหน้าต่างแชร์ไม่ได้และคัดลอกไปยังคลิปบอร์ดไม่สำเร็จ");
+    row("update_hist_summary", "성공 {1} · 실패 {2}", "OK {1} · Failed {2}", "成功 {1} · 失败 {2}", "成功 {1} · 失敗 {2}", "успех {1} · ошибка {2}", "สำเร็จ {1} · ล้มเหลว {2}");
+    row("update_next_title", "다음 행동", "Next step", "下一步", "次の行動", "Что сделать", "สิ่งที่ควรทำต่อ");
+    row("update_next_offline", "인터넷 연결을 확인한 뒤 [업데이트 확인]을 다시 눌러 주세요.", "Check your internet connection, then tap [Check for updates] again.", "请检查网络连接后再次点按 [检查更新]。", "インターネット接続を確認してから [アップデートを確認] をもう一度押してください。", "Проверьте подключение к интернету и снова нажмите [Проверить обновления].", "ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วแตะ [ตรวจสอบอัปเดต] อีกครั้ง");
+    row("update_next_http_403", "GitHub 요청 한도일 수 있어요. 15분 뒤 다시 확인하거나 [릴리스 페이지 열기]로 직접 받아 주세요.", "GitHub may be limiting requests. Try again in 15 minutes, or tap [Open release page] to download it directly.", "可能是 GitHub 请求次数受限。请 15 分钟后再试，或点按 [打开发布页面] 直接下载。", "GitHub のリクエスト上限の可能性があります。15 分後に再確認するか、[リリースページを開く] から直接ダウンロードしてください。", "Возможно, исчерпан лимит запросов GitHub. Повторите попытку через 15 минут или нажмите [Открыть страницу релиза], чтобы скачать вручную.", "อาจถึงขีดจำกัดคำขอของ GitHub ลองใหม่อีกครั้งใน 15 นาที หรือแตะ [เปิดหน้ารีลีส] เพื่อดาวน์โหลดเอง");
+    row("update_next_timeout", "네트워크가 느려요. 연결을 확인한 뒤 [업데이트 확인]을 다시 눌러 주세요.", "The network is slow. Check the connection, then tap [Check for updates] again.", "网络较慢。请检查连接后再次点按 [检查更新]。", "ネットワークが遅いようです。接続を確認してから [アップデートを確認] をもう一度押してください。", "Сеть работает медленно. Проверьте подключение и снова нажмите [Проверить обновления].", "เครือข่ายช้า ลองตรวจสอบการเชื่อมต่อแล้วแตะ [ตรวจสอบอัปเดต] อีกครั้ง");
+    row("update_error_unknown", "알 수 없는 오류", "Unknown error", "未知错误", "不明なエラー", "Неизвестная ошибка", "ข้อผิดพลาดที่ไม่รู้จัก");
+
   }
 
   private Lang() {}
