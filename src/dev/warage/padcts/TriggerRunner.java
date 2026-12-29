@@ -112,12 +112,19 @@ public final class TriggerRunner {
             + time
             + (source == null ? "" : " (" + source + ")");
     SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    prefs
-        .edit()
-        .putString(KEY_LAST_TRIGGER, summary)
-        .putString(KEY_LAST_TRIGGER_LOG, String.join("\n", outcome.log))
-        .putLong(KEY_LAST_TRIGGER_MS, System.currentTimeMillis())
-        .apply();
+    SharedPreferences.Editor editor =
+        prefs
+            .edit()
+            .putString(KEY_LAST_TRIGGER, summary)
+            .putString(KEY_LAST_TRIGGER_LOG, String.join("\n", outcome.log));
+    // v1.3.3 audit: only a call that actually ran starts the 2.5 s cooldown. A pre-check
+    // refusal (screen off / locked / no su / Google unusable) made no call, so stamping
+    // last_trigger_ms there blocked the next try — e.g. [다시 비교] right after unlocking.
+    if (Practice.startsCooldown(outcome.success, outcome.failCode)) {
+      editor
+          .putLong(KEY_LAST_TRIGGER_MS, System.currentTimeMillis());
+    }
+    editor.apply();
   }
 
   public static String toastText(String kind, CtsRepository.TriggerOutcome outcome) {

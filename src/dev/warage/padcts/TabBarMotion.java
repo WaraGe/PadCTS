@@ -78,7 +78,8 @@ public final class TabBarMotion {
   public static float positionAt(float x, float width, int count) {
     if (count <= 1 || width <= 0f) return 0f;
     // v1.2.9 (PayCal v0.4.4 parity): a NaN touch position must never become a NaN indicator.
-    if (Float.isNaN(x) || Float.isNaN(width)) return 0f;
+    // v1.3.3: an infinite touch coordinate is treated the same way (fail closed to slot 0).
+    if (!Float.isFinite(x) || !Float.isFinite(width)) return 0f;
     float slot = slotWidth(width, count);
     float pos = (x - slot / 2f) / slot;
     return Math.max(0f, Math.min(count - 1, pos));
@@ -87,7 +88,7 @@ public final class TabBarMotion {
   /** Tab index under a touch x (clamped to 0 … count−1). */
   public static int indexAt(float x, float width, int count) {
     if (count <= 0 || width <= 0f) return 0;
-    if (Float.isNaN(x)) return 0;
+    if (!Float.isFinite(x) || !Float.isFinite(width)) return 0;
     int i = (int) Math.floor(x / slotWidth(width, count));
     return Math.max(0, Math.min(count - 1, i));
   }
@@ -100,7 +101,10 @@ public final class TabBarMotion {
   public static boolean isTapWithin(
       float downX, float downY, float upX, float upY, int widthPx, int heightPx, float touchSlopPx) {
     if (widthPx <= 0 || heightPx <= 0) return false;
-    if (Float.isNaN(downX) || Float.isNaN(downY) || Float.isNaN(upX) || Float.isNaN(upY)) {
+    if (!Float.isFinite(downX)
+        || !Float.isFinite(downY)
+        || !Float.isFinite(upX)
+        || !Float.isFinite(upY)) {
       return false;
     }
     if (upX < 0f || upX > widthPx || upY < 0f || upY > heightPx) return false;
@@ -118,7 +122,7 @@ public final class TabBarMotion {
   public static void scaleRectInside(
       float[] rect, float scale, float minLeft, float minTop, float maxRight, float maxBottom) {
     if (rect == null || rect.length < 4) return;
-    float s = (Float.isNaN(scale) || scale < 1f) ? 1f : scale;
+    float s = (!Float.isFinite(scale) || scale < 1f) ? 1f : scale;
     float cx = (rect[0] + rect[2]) / 2f;
     float cy = (rect[1] + rect[3]) / 2f;
     float hw = Math.max(0f, rect[2] - rect[0]) * s / 2f;
@@ -156,9 +160,9 @@ public final class TabBarMotion {
   public static int snapTarget(float pos, float velocitySlotsPerMs, int count) {
     if (count <= 0) return 0;
     // v1.2.9 (PayCal v0.4.4 parity): NaN position/velocity falls back instead of riding through
-    // Math.round(NaN) == 0 and silently snapping to the first tab.
-    if (Float.isNaN(pos)) pos = 0f;
-    if (Float.isNaN(velocitySlotsPerMs)) velocitySlotsPerMs = 0f;
+    // Math.round(NaN) == 0 and silently snapping to the first tab. v1.3.3: infinite values too.
+    if (!Float.isFinite(pos)) pos = 0f;
+    if (!Float.isFinite(velocitySlotsPerMs)) velocitySlotsPerMs = 0f;
     float biased = pos;
     if (Math.abs(velocitySlotsPerMs) >= FLING_SLOTS_PER_MS) {
       biased += Math.signum(velocitySlotsPerMs) * 0.5f;
@@ -178,7 +182,7 @@ public final class TabBarMotion {
    * haptic. Only a change of floor counts.
    */
   public static int crossedBoundary(float prevPos, float nextPos) {
-    if (Float.isNaN(prevPos) || Float.isNaN(nextPos) || prevPos == nextPos) return -1;
+    if (!Float.isFinite(prevPos) || !Float.isFinite(nextPos) || prevPos == nextPos) return -1;
     int a = (int) Math.floor(prevPos);
     int b = (int) Math.floor(nextPos);
     if (a == b) return -1;
@@ -198,7 +202,7 @@ public final class TabBarMotion {
    */
   public static float rippleScale(float indicatorPos, int index) {
     // v1.2.9 (PayCal v0.4.4 elasticScale NaN parity): a NaN position means no elastic reaction.
-    if (Float.isNaN(indicatorPos)) return REST_SCALE;
+    if (!Float.isFinite(indicatorPos)) return REST_SCALE;
     float d = Math.min(1f, Math.abs(indicatorPos - index));
     return REST_SCALE + (GRAB_SCALE - REST_SCALE) * (1f - d);
   }
@@ -240,6 +244,7 @@ public final class TabBarMotion {
 
   /** True when a touch moved beyond the 4 dp drag slop. */
   public static boolean dragged(float downX, float x, float density) {
+    if (!Float.isFinite(downX) || !Float.isFinite(x) || !Float.isFinite(density)) return false;
     return Math.abs(x - downX) > DRAG_SLOP_DP * Math.max(0.1f, density);
   }
 }

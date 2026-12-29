@@ -697,6 +697,10 @@ public final class Lang {
     row("cmp_fail_google", "사유: Google 앱 사용 불가", "Reason: Google app unavailable", "原因：Google 应用不可用", "理由: Google アプリを利用不可", "Причина: приложение Google недоступно", "สาเหตุ: ใช้แอป Google ไม่ได้");
     row("cmp_fail_call", "사유: 호출 단계 실패", "Reason: call step failed", "原因：调用步骤失败", "理由: 呼び出し手順が失敗", "Причина: сбой шага вызова", "สาเหตุ: ขั้นตอนเรียกไม่สำเร็จ");
     row("cmp_fail_probe", "사유: 화면 포커스 확인 불가", "Reason: screen focus unconfirmed", "原因：无法确认画面焦点", "理由: 画面フォーカスを確認できず", "Причина: не удалось проверить фокус экрана", "สาเหตุ: ตรวจสอบโฟกัสหน้าจอไม่ได้");
+    // ---- v1.3.3: retry compare after a call that never ran + no-focus probe count ----
+    row("cmp_retry_btn", "다시 비교", "Compare again", "再次对比", "もう一度比較", "Сравнить снова", "เปรียบเทียบอีกครั้ง");
+    row("cmp_retry_caption", "직전 호출이 실행되지 못했어요(쿨다운·잠금·화면 꺼짐). 조건을 고친 뒤 누르면 다시 시도해요.", "The last call did not run (cooldown, lock or screen off). Fix that, then press to try again.", "上次调用没有执行（冷却、锁定或屏幕关闭）。处理后按一下即可重试。", "前回の呼び出しは実行されませんでした（クールダウン・ロック・画面オフ）。条件を直してから押すと再試行します。", "Прошлый вызов не выполнился (пауза, блокировка или экран выключен). Исправьте условие и нажмите, чтобы повторить.", "การเรียกครั้งก่อนไม่ได้ทำงาน (คูลดาวน์ ล็อก หรือหน้าจอปิด) แก้เงื่อนไขแล้วกดเพื่อลองอีกครั้ง");
+    row("cmp_probe_tries", "화면 포커스 확인 {1}회 시도 — 포커스 줄을 읽지 못했어요(no_focus).", "Screen focus probe tried {1} time(s) — the focus line could not be read (no_focus).", "屏幕焦点探测已尝试 {1} 次 — 无法读取焦点行（no_focus）。", "画面フォーカスの確認を {1} 回試しました — フォーカス行を読み取れませんでした（no_focus）。", "Проверка фокуса экрана выполнена {1} раз(а) — строку фокуса прочитать не удалось (no_focus).", "ตรวจสอบโฟกัสหน้าจอ {1} ครั้ง — อ่านบรรทัดโฟกัสไม่ได้ (no_focus)");
 
     // ---- v1.3.0: update card release notes/size + pending APK metadata ----
     row("update_notes_summary", "릴리스 노트 요약: {1}", "Release notes: {1}", "发布说明摘要：{1}", "リリースノート要約: {1}", "Заметки к релизу: {1}", "สรุปบันทึกรีลีส: {1}");
@@ -807,12 +811,41 @@ public final class Lang {
 
   public static String format(String pattern, Object... args) {
     if (pattern == null || args == null) return pattern;
-    String out = pattern;
-    for (int i = 0; i < args.length; i++) {
-      Object arg = args[i];
-      out = out.replace("{" + (i + 1) + "}", arg == null ? "" : String.valueOf(arg));
+    // v1.3.3 audit: single-pass substitution. Replacing placeholders one argument at a time let
+    // an argument that contains "{2}" be expanded again by the next replacement (template
+    // injection through device/update text); inserted values are now never re-scanned.
+    StringBuilder out = new StringBuilder(pattern.length());
+    int i = 0;
+    while (i < pattern.length()) {
+      char c = pattern.charAt(i);
+      if (c == '{') {
+        int close = pattern.indexOf('}', i + 1);
+        if (close > i + 1) {
+          int idx = placeholderNumber(pattern, i + 1, close);
+          if (idx >= 1 && idx <= args.length) {
+            Object arg = args[idx - 1];
+            if (arg != null) out.append(arg);
+            i = close + 1;
+            continue;
+          }
+        }
+      }
+      out.append(c);
+      i++;
     }
-    return out;
+    return out.toString();
+  }
+
+  /** Parses the digits between '{' and '}' — 1-based argument index, or -1 when not numeric. */
+  private static int placeholderNumber(String s, int from, int to) {
+    if (to - from > 9) return -1;
+    int n = 0;
+    for (int i = from; i < to; i++) {
+      char c = s.charAt(i);
+      if (c < '0' || c > '9') return -1;
+      n = n * 10 + (c - '0');
+    }
+    return n;
   }
 
   private static int indexOf(String code) {

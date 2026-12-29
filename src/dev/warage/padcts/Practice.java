@@ -326,6 +326,9 @@ public final class Practice {
 
   // ---------------------------------------------------------------- v1.3.2: comparison failure codes
 
+  /** v1.3.3: maximum number of screen probes one comparison runs (0.7 s / 1.4 s). */
+  public static final int PROBE_NO_FOCUS_MAX = 2;
+
   /** Short codes for why a practice comparison did not confirm the Google screen (no log text). */
   public static final String FAIL_NONE = "",
       FAIL_COOLDOWN = "cooldown",
@@ -359,6 +362,33 @@ public final class Practice {
     if (FAIL_CALL.equals(code)) return "cmp_fail_call";
     if (FAIL_PROBE.equals(code)) return "cmp_fail_probe";
     return "";
+  }
+
+  /**
+   * v1.3.3: true when a comparison that failed with this code may run again from the same
+   * practice — the call never started because of a temporary condition (2.5 s cooldown, screen
+   * locked, screen off), so fixing the condition and pressing [다시 비교] is safe. Every other
+   * code (permission/google/call/probe or success) keeps the one-shot rule.
+   */
+  public static boolean retryableFailCode(String code) {
+    return FAIL_COOLDOWN.equals(code) || FAIL_LOCK.equals(code) || FAIL_SCREEN_OFF.equals(code);
+  }
+
+  /** v1.3.3: true when the saved comparison failed for a retryable reason (its call never ran). */
+  public static boolean canRetryCompare(Compare cmp) {
+    return cmp != null && !cmp.callSuccess && retryableFailCode(cmp.failCode);
+  }
+
+  /**
+   * v1.3.3 audit: only a call that actually ran starts the 2.5 s cooldown — a success or a call
+   * step that was attempted and failed ({@link #FAIL_CALL}). A pre-check refusal (screen off,
+   * locked, no su, Google unusable) made no call, so it must not block the next try (otherwise
+   * the [다시 비교] retry right after turning the screen on would fail with cooldown).
+   */
+  public static boolean startsCooldown(boolean success, String failCode) {
+    if (success) return true;
+    // An unknown/empty failure code is treated as a call failure (conservative).
+    return failCode == null || failCode.isEmpty() || FAIL_CALL.equals(failCode);
   }
 
   /** Maps the trigger outcome's own short code to a comparison failure code. */
@@ -404,6 +434,8 @@ public final class Practice {
     public final long comparedAtMs;
     /** v1.3.2: short failure code ("" when the screen opened); a code only, never log text. */
     public final String failCode;
+    /** v1.3.3: how many of the two screen probes returned SCREEN_UNKNOWN with PROBE_NO_FOCUS. */
+    public final int probeNoFocus;
 
     public Compare(
         int kind,
@@ -414,7 +446,17 @@ public final class Practice {
         long elapsedMs,
         int screen,
         long comparedAtMs) {
-      this(kind, gate, verdictTimeMs, callSuccess, viaId, elapsedMs, screen, comparedAtMs, FAIL_NONE);
+      this(
+          kind,
+          gate,
+          verdictTimeMs,
+          callSuccess,
+          viaId,
+          elapsedMs,
+          screen,
+          comparedAtMs,
+          FAIL_NONE,
+          0);
     }
 
     public Compare(
@@ -427,6 +469,30 @@ public final class Practice {
         int screen,
         long comparedAtMs,
         String failCode) {
+      this(
+          kind,
+          gate,
+          verdictTimeMs,
+          callSuccess,
+          viaId,
+          elapsedMs,
+          screen,
+          comparedAtMs,
+          failCode,
+          0);
+    }
+
+    public Compare(
+        int kind,
+        int gate,
+        long verdictTimeMs,
+        boolean callSuccess,
+        String viaId,
+        long elapsedMs,
+        int screen,
+        long comparedAtMs,
+        String failCode,
+        int probeNoFocus) {
       this.kind = kind;
       this.gate = gate;
       this.verdictTimeMs = Math.max(0L, verdictTimeMs);
@@ -436,6 +502,7 @@ public final class Practice {
       this.screen = screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED ? SCREEN_UNKNOWN : screen;
       this.comparedAtMs = Math.max(0L, comparedAtMs);
       this.failCode = knownFailCode(failCode) ? failCode : FAIL_NONE;
+      this.probeNoFocus = Math.max(0, Math.min(PROBE_NO_FOCUS_MAX, probeNoFocus));
     }
 
     /** Trigger kind this comparison actually called ({@code cts} or {@code gemini}), or null. */
@@ -461,20 +528,25 @@ public final class Practice {
           + "|"
           + comparedAtMs
           + "|"
-          + failCode;
+          + failCode
+          + "|"
+          + probeNoFocus;
     }
 
     /**
      * Parses {@link #encode()}; any malformed or out-of-range value returns null. v1.3.2 accepts
-     * the older 8-field record (no failure code) and the 9-field record with a trailing code.
+     * the older 8-field record (no failure code) and the 9-field record with a trailing code;
+     * v1.3.3 adds the optional 10th field (no-focus probe count 0–2).
      */
     public static Compare decode(String encoded) {
       if (encoded == null) return null;
       String[] p = encoded.split("\\|", -1);
-      if (p.length != 8 && p.length != 9) return null;
+      if (p.length != 8 && p.length != 9 && p.length != 10) return null;
       try {
-        String fail = p.length == 9 ? p[8] : FAIL_NONE;
+        String fail = p.length >= 9 ? p[8] : FAIL_NONE;
         if (!knownFailCode(fail)) return null;
+        int noFocus = p.length == 10 ? Integer.parseInt(p[9]) : 0;
+        if (noFocus < 0 || noFocus > PROBE_NO_FOCUS_MAX) return null;
         int kind = Integer.parseInt(p[0]);
         int gate = Integer.parseInt(p[1]);
         long verdictTime = Long.parseLong(p[2]);
@@ -491,7 +563,7 @@ public final class Practice {
         if (verdictTime < 0L || elapsed < 0L || elapsed > 600_000L) return null;
         if (screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED) return null;
         if (at <= 0L) return null;
-        return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at, fail);
+        return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at, fail, noFocus);
       } catch (NumberFormatException e) {
         return null;
       }

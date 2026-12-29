@@ -1,6 +1,20 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.3)
+
+- **비교 다시 해보기 — 쿨다운·잠금·화면 꺼짐 실패 후 재시도 (`Practice.retryableFailCode`/`canRetryCompare`, `MainActivity`)** — 마지막 비교가 호출을 시도조차 못 한 이유(`cooldown`·`lock`·`screen_off`)로 실패했을 때만 같은 판정 연습 안에서 **[다시 비교]** 버튼(`cmp_retry_btn`/`cmp_retry_caption`)을 다시 보여 주고 재시도합니다. 성공·`probe`·`permission`·`google`·`call` 실패는 기존처럼 연습당 1회이며 새 연습이 리셋합니다.
+- **두 프로브 모두 `no_focus`일 때 시도 횟수 표시 (`Practice.Compare.probeNoFocus`)** — 0.7초·1.4초 프로브가 모두 `SCREEN_UNKNOWN` + `no_focus`이면 10번째 필드에 횟수(0~2)만 저장하고 카드에 `cmp_probe_tries`("화면 포커스 확인 {1}회 시도 — 포커스 줄을 읽지 못했어요(no_focus)")를 polite 라이브 리전으로 표시합니다. 8·9필드 기록 하위 호환.
+- **`AppUpdater` `DOWNLOAD_URL_MAX = 2048` + 정확 자산 호스트 (SmoothOS v0.4.2 교차 패치)** — 모든 URL 검증기가 2048자 상수를 사용하며 실제 GitHub 302 `Location`(약 941자 서명 쿼리) 통과·2048/2049 경계를 라이브·테스트로 고정합니다. 다운로드 호스트는 `objects.githubusercontent.com`·`release-assets.githubusercontent.com` 정확 일치만 허용(`raw.`/`evil.githubusercontent.com` 거부).
+- **`LiquidGlassTabBar` 드래그 시작 이중 햅틱 방지 (`wasDragging`) + 무한대 방어 (PadFont v1.3.1 · NextStop v0.1.23 교차 패치)** — ACTION_DOWN의 잡기 `CLOCK_TICK` 직후 첫 MOVE가 드래그를 시작하며 경계 틱을 한 번 더 울리지 않게 첫 MOVE를 건너뛰고, 같은 칸 무진동(`crossedBoundary`)·45 ms 스로틀·다중 터치·바 밖 떼기 방어는 유지합니다. `TabBarMotion`의 모든 기하 규칙과 DOWN 좌표가 무한대를 fail-closed로 처리합니다.
+- **숫자·투명도 칸 입력 초안 (`GlassOpacity.draftText`)** — 공백을 먼저 trim한 뒤 숫자·부호·`.`·`%`·공백만 남기고 4자(`DRAFT_MAX_TEXT`)로 자릅니다. `-0`·`-000`·`+5`는 `INPUT_NOT_NUMBER`로 거부되고, 초안 복원은 `TextWatcher` 부착 전에 `setText`되어 콜백을 호출하지 않음을 테스트로 고정했습니다.
+- **심층 감사 수정 3건** — ① 사전 거부 실패(화면 꺼짐·잠금·su 없음·Google 불가)가 2.5초 쿨다운을 시작하던 문제(`Practice.startsCooldown`, `TriggerRunner.record`에서 성공/`call` 실패만 기록), ② `Lang.format`을 단일 패스 치환으로 바꿔 인자 값 속 `{2}` 같은 자리표시자가 재확장되던 템플릿 주입 수정, ③ `UpdateCenter.startCheck` 예외 경로에서도 `last_check`/`last_ok=false`/`last_error` 기록.
+- **동향 (2026-12-29 재확인 — 변동 없음)** — `ColorOS-Assistant-Restore` `a575ee8`(10-12, v1.0.8), `ColorGoogle` `2388dfb`(12-08), `coogle` `797856b`(12-26, v1.6.1), `OPD2515_CST` `6df27c2`(12-11) 최신 커밋 변동 없음.
+- 신규 UI 문자열 3개(`cmp_retry_btn`, `cmp_retry_caption`, `cmp_probe_tries`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.3.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.3` (`versionName="1.3.3"`, `versionCode="53"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.3` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,353,882 bytes · 약 1.35 MB · SHA-256 `6a9e1decd4e6862b2ec7e61c8ba9cc9deac621d6f5660cb546c3557ee5da12e2`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,855(신규 `twentySecondRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,143체크
+- 릴리스 노트: [docs/releases/v1.3.3.md](docs/releases/v1.3.3.md)
 
 ## 변경점 (v1.3.2)
 

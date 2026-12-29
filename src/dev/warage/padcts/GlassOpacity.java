@@ -245,9 +245,10 @@ public final class GlassOpacity {
 
   /**
    * Validates a typed value for the 0–100 % field (v1.2.9). Only digits are accepted (a sign, a
-   * decimal point or letters are {@link #INPUT_NOT_NUMBER}); leading zeros are ignored ("050" is
-   * 50); anything outside {@link #MIN}–{@link #MAX} (e.g. 101, 150, 1000) is {@link
-   * #INPUT_OUT_OF_RANGE} — it is never clamped silently, so the caller can show an error instead.
+   * decimal point or letters are {@link #INPUT_NOT_NUMBER} — so "-0" and "-000" are rejected as
+   * non-numbers, never accepted as 0); leading zeros are ignored ("050" is 50); anything outside
+   * {@link #MIN}–{@link #MAX} (e.g. 101, 150, 1000) is {@link #INPUT_OUT_OF_RANGE} — it is never
+   * clamped silently, so the caller can show an error instead.
    */
   public static int validateInput(String raw) {
     String s = digitsOf(raw);
@@ -282,6 +283,38 @@ public final class GlassOpacity {
     return validation == INPUT_EMPTY ? "num_err_empty" : "num_invalid_range";
   }
 
+  /** Longest draft text kept per field — the value pill accepts at most 4 characters. */
+  public static final int DRAFT_MAX_TEXT = 4;
+
+  /**
+   * v1.3.3 (PadFont v1.3.1 / NextStop v0.1.23 cross-patch): keeps only what an integer entry can
+   * carry — ASCII digits, a sign, a decimal point, a percent sign and spaces — at most
+   * {@link #DRAFT_MAX_TEXT} characters after trimming.
+   *
+   * <p>Audit: whitespace is trimmed BEFORE the length cap (a padded entry like "        42" is
+   * still "42", not cut to spaces), and control/format characters can never be stored in the
+   * draft or the saved instance state.
+   */
+  public static String draftText(String raw) {
+    if (raw == null) return "";
+    String trimmed = raw.trim();
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < trimmed.length() && b.length() < DRAFT_MAX_TEXT * 4; i++) {
+      char c = trimmed.charAt(i);
+      boolean ok =
+          (c >= '0' && c <= '9')
+              || c == '-'
+              || c == '+'
+              || c == '.'
+              || c == '%'
+              || c == '\uff05'
+              || c == ' ';
+      if (ok) b.append(c);
+    }
+    String t = b.toString().trim();
+    return t.length() > DRAFT_MAX_TEXT ? t.substring(0, DRAFT_MAX_TEXT) : t;
+  }
+
   /**
    * v1.3.0 numeric audit: a pending text typed into a 0–100 % field that is not applied yet
    * (blank mid-edit or rejected out of range). Carrying this draft across onPause, recreation
@@ -298,7 +331,7 @@ public final class GlassOpacity {
     }
 
     public static Draft of(String raw) {
-      String t = raw == null ? "" : raw;
+      String t = draftText(raw);
       return new Draft(t, validateInput(t));
     }
 

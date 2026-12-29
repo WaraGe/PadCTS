@@ -1253,6 +1253,13 @@ public final class MainActivity extends Activity {
       // v1.3.2: short localized failure reason from the saved code (cooldown/lock/permission …).
       String failKey = Practice.failReasonKey(practiceCompare.failCode);
       if (!failKey.isEmpty()) Views.caption(card, Lang.t(failKey));
+      // v1.3.3: both probes (0.7 s / 1.4 s) returned no_focus — show the attempt count.
+      if (practiceCompare.screen != Practice.SCREEN_OPENED
+          && practiceCompare.probeNoFocus >= Practice.PROBE_NO_FOCUS_MAX) {
+        TextView tries =
+            Views.caption(card, Lang.f("cmp_probe_tries", practiceCompare.probeNoFocus));
+        tries.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      }
     }
   }
 
@@ -1270,7 +1277,10 @@ public final class MainActivity extends Activity {
       addBusyRow(card, Lang.f("cmp_running", label));
       return;
     }
-    if (practiceCompareUsed) {
+    // v1.3.3: a comparison that failed only because the call never ran (cooldown/lock/screen_off)
+    // may be retried from the same practice with [다시 비교]; every other outcome stays one-shot.
+    final boolean retry = practiceCompareUsed && Practice.canRetryCompare(practiceCompare);
+    if (practiceCompareUsed && !retry) {
       Views.caption(card, Lang.t("cmp_used"));
       return;
     }
@@ -1283,11 +1293,21 @@ public final class MainActivity extends Activity {
             && status != null
             && status.rootOk;
     LinearLayout row = Views.actions(card);
-    Button btn = Views.button(row, Lang.t("cmp_btn"), () -> runPracticeCompare());
+    Button btn;
+    if (retry) {
+      btn = Views.button(row, Lang.t("cmp_retry_btn"), () -> runPracticeCompare());
+    } else {
+      btn = Views.button(row, Lang.t("cmp_btn"), () -> runPracticeCompare());
+    }
     btn.setEnabled(canCompare);
     btn.setAlpha(canCompare ? 1f : 0.45f);
-    btn.setContentDescription(Lang.t("cmp_btn") + ", " + Practice.rowText(verdict));
-    Views.caption(card, Lang.f("cmp_btn_caption", label));
+    btn.setContentDescription(
+        Lang.t(retry ? "cmp_retry_btn" : "cmp_btn") + ", " + Practice.rowText(verdict));
+    if (retry) {
+      Views.caption(card, Lang.t("cmp_retry_caption"));
+    } else {
+      Views.caption(card, Lang.f("cmp_btn_caption", label));
+    }
   }
 
   /** v1.3.0: one-line comparison text — input recognized → call request → screen opened. */
@@ -1321,7 +1341,8 @@ public final class MainActivity extends Activity {
    * "ui" prefs) — no raw log line or dumpsys text; no new permission (su only).
    */
   private void runPracticeCompare() {
-    if (practiceCompareRunning || practiceCompareUsed) return;
+    if (practiceCompareRunning) return;
+    if (practiceCompareUsed && !Practice.canRetryCompare(practiceCompare)) return;
     if (busy || triggering || watchBusy || diagRunning || statusLoading) return;
     if (status == null || !status.rootOk) return;
     final Practice.Verdict candidate = Practice.newestCallable(practiceLog);
@@ -1341,6 +1362,7 @@ public final class MainActivity extends Activity {
               () -> {
                 int screen = Practice.SCREEN_UNKNOWN;
                 String probeReason = "";
+                int probeNoFocus = 0;
                 if (callOk) {
                   CtsRepository repo = new CtsRepository(MainActivity.this);
                   // v1.3.1: probe at 0.7 s and again at 1.4 s unless the Google UI is confirmed;
@@ -1348,6 +1370,7 @@ public final class MainActivity extends Activity {
                   // the old loop stopped on the first UNKNOWN and never took the second sample.
                   // v1.3.2: probeScreen() also returns the short reason code (empty / permission /
                   // no_focus) and the classifier now prefers mCurrentFocus over mFocusedApp.
+                  // v1.3.3: count the probes that came back no_focus so both (2) can be shown.
                   for (int attempt = 0; attempt < 2; attempt++) {
                     try {
                       Thread.sleep(PRACTICE_COMPARE_PROBE_DELAY_MS);
@@ -1358,6 +1381,10 @@ public final class MainActivity extends Activity {
                     Practice.ScreenProbe probe = repo.probeScreen();
                     screen = probe.state;
                     probeReason = probe.reason;
+                    if (screen == Practice.SCREEN_UNKNOWN
+                        && Practice.PROBE_NO_FOCUS.equals(probe.reason)) {
+                      probeNoFocus++;
+                    }
                     if (screen == Practice.SCREEN_OPENED) break;
                   }
                 }
@@ -1377,7 +1404,8 @@ public final class MainActivity extends Activity {
                         elapsed,
                         screen,
                         System.currentTimeMillis(),
-                        failCode);
+                        failCode,
+                        probeNoFocus);
                 // Saved on the app context off the main thread so the one summary survives a
                 // screen that closes while the probe is still running.
                 try {

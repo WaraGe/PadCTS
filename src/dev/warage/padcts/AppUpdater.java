@@ -45,7 +45,14 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.2";
+  public static final String USER_AGENT = "PadCTS/1.3.3";
+  /**
+   * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
+   * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
+   * carries a signed query of about 941 characters, so the cap must stay at 2048 (an older 500
+   * character cap in the sibling app refused the real redirect).
+   */
+  public static final int DOWNLOAD_URL_MAX = 2048;
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /**
@@ -130,7 +137,7 @@ public final class AppUpdater {
   public static boolean isAllowedReleasePageUrl(String url) {
     if (url == null) return false;
     String u = url.trim();
-    if (u.isEmpty() || u.length() > 2048 || !u.equals(url)) return false;
+    if (u.isEmpty() || u.length() > DOWNLOAD_URL_MAX || !u.equals(url)) return false;
     if (!hasUrlSafeChars(u)) return false;
     if (!u.startsWith("https://github.com/" + REPO + "/releases/")) return false;
     return isAllowedCheckUrl(u);
@@ -1241,7 +1248,7 @@ public final class AppUpdater {
   public static boolean isAllowedCheckUrl(String url) {
     if (url == null) return false;
     String u = url.trim();
-    if (u.isEmpty() || u.length() > 2048 || !u.equals(url)) return false;
+    if (u.isEmpty() || u.length() > DOWNLOAD_URL_MAX || !u.equals(url)) return false;
     if (!hasUrlSafeChars(u)) return false;
     try {
       URL parsed = new URL(u);
@@ -1389,7 +1396,7 @@ public final class AppUpdater {
   static boolean isAllowedTagLocation(String location) {
     if (location == null) return false;
     String l = location.trim();
-    if (l.isEmpty() || l.length() > 2048 || !l.equals(location)) return false;
+    if (l.isEmpty() || l.length() > DOWNLOAD_URL_MAX || !l.equals(location)) return false;
     if (!hasUrlSafeChars(l)) return false;
     String prefix = "/" + REPO + "/releases/tag/";
     if (l.startsWith("/")) {
@@ -1440,7 +1447,7 @@ public final class AppUpdater {
   public static boolean isAllowedDownloadUrl(String url) {
     if (url == null) return false;
     String u = url.trim();
-    if (u.isEmpty() || u.length() > 2048 || !u.equals(url)) return false;
+    if (u.isEmpty() || u.length() > DOWNLOAD_URL_MAX || !u.equals(url)) return false;
     if (!hasUrlSafeChars(u)) return false;
     try {
       URL parsed = new URL(u);
@@ -1459,9 +1466,10 @@ public final class AppUpdater {
       if (host.equals("api.github.com")) {
         return path.equals("/repos/" + REPO) || path.startsWith("/repos/" + REPO + "/");
       }
+      // v1.3.3 audit: exact GitHub release-asset hosts only — the old wildcard
+      // "*.githubusercontent.com" also admitted raw/user-images hosts.
       return host.equals("objects.githubusercontent.com")
-          || host.equals("release-assets.githubusercontent.com")
-          || host.endsWith(".githubusercontent.com");
+          || host.equals("release-assets.githubusercontent.com");
     } catch (Exception e) {
       return false;
     }

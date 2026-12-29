@@ -393,6 +393,15 @@ final class UpdateCenter {
               }
             } catch (Throwable t) {
               error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+              // v1.3.3 audit: an unexpected runtime failure must also record the failed check
+              // time/ok flag, otherwise the retry interval never starts and every launch would
+              // immediately re-run the check.
+              prefs(app)
+                  .edit()
+                  .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+                  .putBoolean(KEY_LAST_OK, false)
+                  .putString(KEY_LAST_ERROR, error)
+                  .apply();
             }
             // v1.1.7: the flight stays adoptable (DELIVERING) until the main-thread take, so a
             // screen recreated between the end of the fetch and this delivery still gets it.

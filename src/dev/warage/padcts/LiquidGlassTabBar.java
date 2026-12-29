@@ -76,6 +76,12 @@ public final class LiquidGlassTabBar extends FrameLayout {
   private boolean grabbed;
   /** v1.2.7: event time of the last drag boundary tick (throttle for CLOCK_TICK haptics). */
   private long lastBoundaryTickMs = -1L;
+  /**
+   * v1.3.3 (PadFont v1.3.1 wasDragging parity): true after the first MOVE of the current drag
+   * was consumed. The MOVE that starts the drag follows the grab tick on ACTION_DOWN, so it must
+   * not fire a second CLOCK_TICK in the same gesture start.
+   */
+  private boolean dragMoved;
 
   // Spring snap loop.
   private float snapPos;
@@ -191,17 +197,20 @@ public final class LiquidGlassTabBar extends FrameLayout {
         lastT = ev.getEventTime();
         velocitySlotsPerMs = 0f;
         dragging = false;
+        dragMoved = false;
         suppressTap = false;
         snapping = false;
         lastBoundaryTickMs = -1L;
         removeCallbacks(snapFrame);
-        beginGrab();
+        // v1.3.3: a non-finite touch sample never starts a grab, haptic or drag.
+        if (Float.isFinite(downX) && Float.isFinite(downY)) beginGrab();
         return false; // let the cell receive DOWN so a plain tap still clicks it
       case MotionEvent.ACTION_MOVE:
         if (!dragging
             && TabBarMotion.dragged(downX, ev.getX(), density)
             && Math.abs(ev.getX() - downX) >= Math.abs(ev.getY() - downY)) {
           dragging = true;
+          dragMoved = false;
           if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
           lastX = ev.getX();
           lastT = ev.getEventTime();
@@ -274,20 +283,28 @@ public final class LiquidGlassTabBar extends FrameLayout {
   private void track(MotionEvent ev) {
     float x = ev.getX();
     if (Float.isNaN(x)) return; // v1.2.9: a NaN touch coordinate never moves the pill
+    if (Float.isInfinite(x)) return; // v1.3.3: an infinite coordinate never moves it either
     float innerX = x - Views.dp(getContext(), 8);
     float innerW = Math.max(1f, getWidth() - Views.dp(getContext(), 16));
     float next = TabBarMotion.positionAt(innerX, innerW, count);
+    if (!Float.isFinite(next)) return;
     long now = ev.getEventTime();
     long dt = now - lastT;
     if (dt > 0) {
       float v = (next - pos) / (float) dt;
       velocitySlotsPerMs = velocitySlotsPerMs * 0.4f + v * 0.6f;
+      if (!Float.isFinite(velocitySlotsPerMs)) velocitySlotsPerMs = 0f;
     }
     lastX = x;
     lastT = now;
+    // v1.3.3 (PadFont v1.3.1 wasDragging parity): the MOVE that starts the drag follows the
+    // grab CLOCK_TICK on DOWN, so it never adds a second boundary tick in the same start.
+    boolean wasDragging = dragMoved;
+    dragMoved = true;
     // v1.2.7: a light boundary tick haptic when the dragged pill passes into the next tab slot.
     int crossed = TabBarMotion.crossedBoundary(pos, next);
-    if (crossed >= 0
+    if (wasDragging
+        && crossed >= 0
         && (lastBoundaryTickMs < 0
             || now - lastBoundaryTickMs >= TabBarMotion.BOUNDARY_HAPTIC_MIN_MS)) {
       performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
