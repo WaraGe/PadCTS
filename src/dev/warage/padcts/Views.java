@@ -333,6 +333,47 @@ final class Views {
     return t;
   }
 
+  /**
+   * v1.3.6: a full-width tappable row for the expandable compact history items. At least 48 dp
+   * tall, focusable and clickable with a ripple, wraps up to 4 lines at large fonts, and carries
+   * a decorative chevron (rotated when expanded) hidden from TalkBack. The caller sets the
+   * expanded/collapsed content description.
+   */
+  static LinearLayout tapRow(LinearLayout parent, String value, boolean expanded, Runnable action) {
+    Context c = parent.getContext();
+    LinearLayout row = new LinearLayout(c);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    row.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    row.setClickable(true);
+    row.setFocusable(true);
+    row.setBackground(
+        new RippleDrawable(
+            ColorStateList.valueOf(color(c, R.color.op_outline)),
+            null,
+            rounded(c, 0xffffffff, 12)));
+    TextView label = new TextView(c);
+    label.setText(value);
+    label.setTextSize(CAPTION);
+    label.setTextColor(color(c, R.color.op_text_secondary));
+    label.setLineSpacing(0, 1.18f);
+    label.setSingleLine(false);
+    label.setMaxLines(4);
+    label.setEllipsize(TextUtils.TruncateAt.END);
+    row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
+    ImageView chevron = icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_text_muted), 24);
+    chevron.setRotation(expanded ? 180f : 0f);
+    chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24));
+    cp.setMargins(dp(c, SPACE_TIGHT_DP), 0, 0, 0);
+    row.addView(chevron, cp);
+    row.setOnClickListener(v -> action.run());
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(c, SPACE_TIGHT_DP), 0, 0);
+    parent.addView(row, p);
+    return row;
+  }
+
   /** Selectable monospace box for raw device output. */
   static TextView output(LinearLayout parent, String value) {
     Context c = parent.getContext();

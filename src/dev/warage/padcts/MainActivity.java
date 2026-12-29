@@ -175,17 +175,30 @@ public final class MainActivity extends Activity {
   private static final String KEY_PRACTICE_COMPARE = "practice_compare";
   /** v1.3.5: compact history of the last few comparisons (structural Compare records only). */
   private static final String KEY_PRACTICE_COMPARE_HISTORY = "practice_compare_history";
+  /** v1.3.6: status re-check timestamp and the comparison record it belongs to. */
+  private static final String KEY_PRACTICE_COMPARE_STATUS_AT = "practice_compare_status_at";
+  private static final String KEY_PRACTICE_COMPARE_STATUS_KEY = "practice_compare_status_key";
   private static final long PRACTICE_COMPARE_PROBE_DELAY_MS = 700L;
   private static final int UPDATE_NOTES_MAX_CHARS = AppUpdater.NOTES_SUMMARY_CHARS;
   /** v1.3.2: ui pref holding whether the long release notes on the update card are expanded. */
   private static final String KEY_UPDATE_NOTES_OPEN = "update_notes_open";
   /** v1.3.4: ui pref holding whether the pending APK's full SHA-256 is shown on the update card. */
   private static final String KEY_UPDATE_SHA_OPEN = "update_sha_open";
+  /** v1.3.6 (PayCal v0.5.0 cross-patch): which release version the notes toggle belongs to. */
+  private static final String KEY_UPDATE_NOTES_VERSION = "update_notes_version";
+  /** v1.3.6 (PayCal v0.5.0 cross-patch): which pending APK the FULL SHA-256 toggle belongs to. */
+  private static final String KEY_UPDATE_SHA_APK = "update_sha_apk";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
   /** v1.3.5: recent comparisons, newest first (bounded by Practice.HISTORY_MAX). */
   private List<Practice.Compare> practiceCompareHistory = new java.util.ArrayList<>();
+  /** v1.3.6: index of the expanded recent-comparison row (-1 = all collapsed). */
+  private int practiceHistoryExpanded = -1;
+  /** v1.3.6: when the status re-check ran for the current comparison (0 = not yet). */
+  private long practiceCompareStatusAtMs;
+  /** v1.3.6: true while an explicit [상태 다시 확인] read is in flight. */
+  private boolean compareStatusRecheckPending;
   private boolean practiceCompareUsed;
   private boolean practiceCompareRunning;
   /** v1.3.5: panel tag to scroll to right after the next layout (one-shot, null when unused). */
@@ -273,6 +286,14 @@ public final class MainActivity extends Activity {
     diagLastMs = diagPrefs.getLong(KEY_DIAG_LAST_MS, 0L);
     // v1.3.0: the latest practice → real call comparison summary (one only, numeric record).
     practiceCompare = Practice.Compare.decode(diagPrefs.getString(KEY_PRACTICE_COMPARE, null));
+    // v1.3.6: restore the status re-check line only when it was recorded for this exact record.
+    if (practiceCompare != null) {
+      long statusAt = safeLongPref(diagPrefs, KEY_PRACTICE_COMPARE_STATUS_AT, 0L);
+      String statusKey = safeStringPref(diagPrefs, KEY_PRACTICE_COMPARE_STATUS_KEY);
+      if (statusAt > 0L && practiceCompare.encode().equals(statusKey)) {
+        practiceCompareStatusAtMs = statusAt;
+      }
+    }
     // v1.3.5: the compact history of recent comparisons (structural records only).
     practiceCompareHistory =
         Practice.decodeHistory(diagPrefs.getString(KEY_PRACTICE_COMPARE_HISTORY, null));
@@ -363,6 +384,11 @@ public final class MainActivity extends Activity {
       if (saved != null
           && (practiceCompare == null || !saved.encode().equals(practiceCompare.encode()))) {
         practiceCompare = saved;
+        // v1.3.6: a different comparison means its status re-check line and expanded history
+        // row from the previous record no longer apply.
+        practiceCompareStatusAtMs = 0L;
+        compareStatusRecheckPending = false;
+        practiceHistoryExpanded = -1;
         practiceCompareHistory =
             Practice.decodeHistory(
                 getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
@@ -1330,14 +1356,49 @@ public final class MainActivity extends Activity {
           if (rem > 0L) postUiDelayed(this::render, rem + 60L);
         }
       }
+      // v1.3.6: when the Google UI did not open (not_open), offer the system battery-optimisation
+      // list (ColorOS App quick freeze exception) in one tap, beside the SETUP shortcut above.
+      String extraShortcut = Practice.extraShortcutId(practiceCompare);
+      String extraLabel = Practice.extraShortcutLabelKey(practiceCompare);
+      if (!extraShortcut.isEmpty() && !extraLabel.isEmpty() && !practiceCompareRunning) {
+        LinearLayout batteryRow = Views.actions(card);
+        Button batteryBtn =
+            Views.button(batteryRow, Lang.t(extraLabel), () -> onCompareShortcut(extraShortcut));
+        boolean batteryEnabled = compareShortcutEnabled(extraShortcut, practiceCompare);
+        batteryBtn.setEnabled(batteryEnabled);
+        batteryBtn.setAlpha(batteryEnabled ? 1f : 0.45f);
+      }
     }
     // v1.3.5: compact history of the recent comparisons (structural records only — no raw log
     // or screen text is stored or shown). Newest first, bounded by Practice.HISTORY_MAX.
+    // v1.3.6: each row is tappable — it expands the stored failure reason code and the
+    // step-by-step verdict summary (input → call request → screen opened) right under the row.
     if (!practiceCompareHistory.isEmpty()) {
       Views.caption(card, Lang.t("cmp_history_title"));
       int shown = Math.min(Practice.HISTORY_MAX, practiceCompareHistory.size());
+      if (practiceHistoryExpanded >= shown) practiceHistoryExpanded = -1;
       for (int i = 0; i < shown; i++) {
-        Views.caption(card, Practice.historyLine(practiceCompareHistory.get(i)));
+        final int index = i;
+        final Practice.Compare item = practiceCompareHistory.get(i);
+        final boolean expanded = i == practiceHistoryExpanded;
+        String line = Practice.historyLine(item);
+        LinearLayout historyRow =
+            Views.tapRow(
+                card,
+                line,
+                expanded,
+                () -> {
+                  practiceHistoryExpanded = practiceHistoryExpanded == index ? -1 : index;
+                  render();
+                });
+        historyRow.setContentDescription(
+            Lang.f(expanded ? "a11y_expanded" : "a11y_collapsed", line));
+        if (expanded) {
+          for (String detail : Practice.historyDetailLines(item)) {
+            TextView detailView = Views.caption(card, detail);
+            detailView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+          }
+        }
       }
     }
   }
@@ -1352,6 +1413,9 @@ public final class MainActivity extends Activity {
       return !busy && !statusLoading && checkingItem == null && !triggering && !watchBusy;
     }
     if (Practice.SHORTCUT_SETUP.equals(shortcut)) {
+      return !busy;
+    }
+    if (Practice.SHORTCUT_BATTERY.equals(shortcut)) {
       return !busy;
     }
     return false;
@@ -1383,9 +1447,27 @@ public final class MainActivity extends Activity {
       getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("open.home.setup", true).apply();
       scrollToPanelTagNext = PANEL_TAG_SETUP;
       render();
+    } else if (Practice.SHORTCUT_BATTERY.equals(shortcut)) {
+      openCompareBatterySettings();
     } else if (Practice.SHORTCUT_STATUS.equals(shortcut)) {
       onRefreshClick();
     }
+  }
+
+  /**
+   * v1.3.6: opens the system battery-optimisation list (no extra permission; see
+   * BackgroundSettings) for the not_open shortcut. Every intent failure — missing activity,
+   * security refusal or any runtime exception — falls back to this app's App info screen (or an
+   * explanatory toast when even that fails), so the tap can never crash the screen.
+   */
+  private void openCompareBatterySettings() {
+    try {
+      Intent i = new Intent(BackgroundSettings.ACTION_BATTERY_OPTIMIZATION);
+      if (startExternalSettings(i)) return;
+    } catch (RuntimeException ignored) {
+      // Fall through to the App info fallback.
+    }
+    openAppDetailsFallback();
   }
 
   /**
@@ -1437,6 +1519,19 @@ public final class MainActivity extends Activity {
 
   /** v1.3.0: one-line comparison text — input recognized → call request → screen opened. */
   private String practiceCompareText(Practice.Compare cmp) {
+    String summary = compareSummaryBase(cmp);
+    // v1.3.6: the result of an explicit [상태 다시 확인] is appended to the comparison summary
+    // sentence automatically (structural status values only — never raw device output).
+    if (cmp == practiceCompare) {
+      return Practice.appendStatusLine(
+          summary,
+          StatusCheck.compareStatusLine(practiceCompareStatusAtMs, status, checkEnv()));
+    }
+    return summary;
+  }
+
+  /** v1.3.0: one-line comparison text — input recognized → call request → screen opened. */
+  private String compareSummaryBase(Practice.Compare cmp) {
     String call;
     if (cmp.callSuccess) {
       String path = cmp.viaId.isEmpty() ? null : TriggerPlan.pathLabel(cmp.viaId);
@@ -1547,6 +1642,8 @@ public final class MainActivity extends Activity {
                       .edit()
                       .putString(KEY_PRACTICE_COMPARE, cmp.encode())
                       .putString(KEY_PRACTICE_COMPARE_HISTORY, Practice.encodeHistory(nextHistory))
+                      .remove(KEY_PRACTICE_COMPARE_STATUS_AT)
+                      .remove(KEY_PRACTICE_COMPARE_STATUS_KEY)
                       .apply();
                 } catch (RuntimeException ignored) {
                 }
@@ -1556,6 +1653,11 @@ public final class MainActivity extends Activity {
                       practiceCompareUsed = true;
                       practiceCompare = cmp;
                       practiceCompareHistory = nextHistory;
+                      // v1.3.6: a brand-new comparison starts without the previous status line or
+                      // an expanded history row.
+                      practiceCompareStatusAtMs = 0L;
+                      compareStatusRecheckPending = false;
+                      practiceHistoryExpanded = -1;
                       render();
                     });
               });
@@ -2988,8 +3090,12 @@ public final class MainActivity extends Activity {
    * On failure it falls back to this app's App info screen with a clear toast.
    */
   private void openBatteryOptimizationSettings() {
-    Intent i = new Intent(BackgroundSettings.ACTION_BATTERY_OPTIMIZATION);
-    if (!startExternalSettings(i)) openAppDetailsFallback();
+    try {
+      Intent i = new Intent(BackgroundSettings.ACTION_BATTERY_OPTIMIZATION);
+      if (!startExternalSettings(i)) openAppDetailsFallback();
+    } catch (RuntimeException e) {
+      openAppDetailsFallback();
+    }
   }
 
   /**
@@ -3074,14 +3180,16 @@ public final class MainActivity extends Activity {
     long last = UpdateCenter.lastCheckedMs(this);
     String latest = UpdateCenter.latestVersion(this);
     String err = UpdateCenter.lastError(this);
-    // v1.3.5 audit: pref hygiene — the remembered release-notes toggle only means something
-    // while a newer release is known. Once that release is installed (no newer version), the
-    // stale open state is dropped so the next release starts collapsed again.
     final SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
     final SharedPreferences shaPrefs = getSharedPreferences("ui", MODE_PRIVATE);
-    if (!(UpdateCenter.available(this) && !latest.isEmpty())
-        && uiPrefs.getBoolean(KEY_UPDATE_NOTES_OPEN, false)) {
-      uiPrefs.edit().remove(KEY_UPDATE_NOTES_OPEN).apply();
+    final boolean hasNewVersion = UpdateCenter.available(this) && !latest.isEmpty();
+    // v1.3.5 audit + v1.3.6 (PayCal v0.5.0 cross-patch): pref hygiene — the remembered
+    // release-notes toggle and its version marker only mean something while a newer release is
+    // known. Once that release is installed (no newer version), both are dropped so the next
+    // release starts collapsed again. contains() cleans any stale value regardless of its type.
+    if (!hasNewVersion
+        && (uiPrefs.contains(KEY_UPDATE_NOTES_OPEN) || uiPrefs.contains(KEY_UPDATE_NOTES_VERSION))) {
+      uiPrefs.edit().remove(KEY_UPDATE_NOTES_OPEN).remove(KEY_UPDATE_NOTES_VERSION).apply();
     }
     if (last <= 0L) {
       Views.body(card, Lang.t("update_never_checked"));
@@ -3098,14 +3206,26 @@ public final class MainActivity extends Activity {
 
     // v1.3.0: latest release notes summary (AppUpdater.summarizeBody via summarizeLine) and the
     // APK asset size in decimal KB/MB/GB units — only when a newer release is actually known.
-    if (UpdateCenter.available(this) && !latest.isEmpty()) {
+    if (hasNewVersion) {
+      // v1.3.6 (PayCal v0.5.0 cross-patch): remember which release the toggle belongs to; a
+      // different version always starts collapsed even if the previous notes were expanded.
+      // Done before the notes text check so a release with empty notes still records its version.
+      String notesVersion = safeStringPref(uiPrefs, KEY_UPDATE_NOTES_VERSION);
+      if (!latest.equals(notesVersion)) {
+        uiPrefs
+            .edit()
+            .remove(KEY_UPDATE_NOTES_OPEN)
+            .putString(KEY_UPDATE_NOTES_VERSION, latest)
+            .apply();
+      }
       String body = UpdateCenter.latestBody(this);
       String notes = AppUpdater.summarizeLine(body, UPDATE_NOTES_MAX_CHARS);
       if (!notes.isEmpty()) {
         // v1.3.2: long release notes collapse to the one-line summary and expand on request;
         // the open state is kept in the ui prefs so a re-render or language switch keeps it.
         final boolean collapsible = AppUpdater.notesCollapsible(body);
-        final boolean expanded = collapsible && uiPrefs.getBoolean(KEY_UPDATE_NOTES_OPEN, false);
+        if (!collapsible) uiPrefs.edit().remove(KEY_UPDATE_NOTES_OPEN).apply();
+        final boolean expanded = collapsible && safeBoolPref(uiPrefs, KEY_UPDATE_NOTES_OPEN, false);
         Views.body(
             card,
             Lang.f("update_notes_summary", expanded ? AppUpdater.notesFull(body) : notes));
@@ -3131,17 +3251,20 @@ public final class MainActivity extends Activity {
     }
 
     String pending = UpdateCenter.pendingApk(this);
-    // v1.3.5 audit: pref hygiene — with no verified pending APK (or no 64-hex digest) there is
-    // no SHA-256 toggle on the card, so a stale open state is removed.
-    if ((pending.isEmpty() || UpdateCenter.pendingSha(this).isEmpty())
-        && shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false)) {
-      shaPrefs.edit().remove(KEY_UPDATE_SHA_OPEN).apply();
+    String pendingDigest = UpdateCenter.pendingSha(this);
+    // v1.3.5 audit + v1.3.6 (PayCal v0.5.0 cross-patch): pref hygiene — with no verified pending
+    // APK (or no 64-hex digest) there is no SHA-256 toggle on the card, so both the open state
+    // and the APK marker are removed. When the pending APK file changes, the previous file's
+    // open state is cleared before the toggle is drawn.
+    if ((pending.isEmpty() || pendingDigest.isEmpty())
+        && (shaPrefs.contains(KEY_UPDATE_SHA_OPEN) || shaPrefs.contains(KEY_UPDATE_SHA_APK))) {
+      shaPrefs.edit().remove(KEY_UPDATE_SHA_OPEN).remove(KEY_UPDATE_SHA_APK).apply();
     }
     boolean installAction = false;
     if (!pending.isEmpty()) {
       installAction = true;
       Views.caption(card, Lang.f("update_ready_caption", pending));
-      String sha = UpdateCenter.pendingSha(this);
+      String sha = pendingDigest;
       int signer = UpdateCenter.signerState(this, pending);
       if (sha != null && !sha.isEmpty()) {
         // v1.2.9 (candidate 2): one-line install summary — short SHA-256 + signer comparison.
@@ -3154,7 +3277,15 @@ public final class MainActivity extends Activity {
         // v1.3.4 (PayCal v0.4.8 parity): the 64-hex SHA-256 is long, so the caption shows the
         // short form by default and the full digest sits behind [SHA-256 전문 보기]; the open
         // state lives in the ui prefs so a re-render or language switch keeps it.
-        final boolean shaOpen = shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false);
+        String shaApk = safeStringPref(shaPrefs, KEY_UPDATE_SHA_APK);
+        if (!pending.equals(shaApk)) {
+          shaPrefs
+              .edit()
+              .remove(KEY_UPDATE_SHA_OPEN)
+              .putString(KEY_UPDATE_SHA_APK, pending)
+              .apply();
+        }
+        final boolean shaOpen = safeBoolPref(shaPrefs, KEY_UPDATE_SHA_OPEN, false);
         Views.caption(
             card, Lang.f("update_sha_ok_caption", shaOpen ? sha : AppUpdater.shortSha(sha)));
         Views.button(
@@ -3262,6 +3393,25 @@ public final class MainActivity extends Activity {
     }
     Views.caption(card, Lang.t("update_auto_caption"));
     Views.caption(card, Lang.t("update_perm_caption"));
+  }
+
+  /**
+   * v1.3.6 audit: type-safe preference reads for the update-card toggle keys. A stray value of
+   * another type (old build, damaged file) must not throw ClassCastException on the UI thread.
+   */
+  private static String safeStringPref(SharedPreferences prefs, String key) {
+    Object v = prefs.getAll().get(key);
+    return v instanceof String ? (String) v : "";
+  }
+
+  private static boolean safeBoolPref(SharedPreferences prefs, String key, boolean def) {
+    Object v = prefs.getAll().get(key);
+    return v instanceof Boolean ? (Boolean) v : def;
+  }
+
+  private static long safeLongPref(SharedPreferences prefs, String key, long def) {
+    Object v = prefs.getAll().get(key);
+    return v instanceof Long ? (Long) v : def;
   }
 
   private String formatCheckTime(long ms) {
@@ -3685,6 +3835,9 @@ public final class MainActivity extends Activity {
   private void onRefreshClick() {
     if (busy || statusLoading || checkingItem != null) return;
     checkResult = null;
+    // v1.3.6: an explicit [상태 다시 확인] (or the hero refresh) refreshes the comparison
+    // summary's status line as soon as the read completes.
+    compareStatusRecheckPending = practiceCompare != null;
     refreshStatus();
   }
 
@@ -3734,6 +3887,7 @@ public final class MainActivity extends Activity {
             postUi(
                 () -> {
                   statusLoading = false;
+                  compareStatusRecheckPending = false;
                   statusReadError = msg;
                   render();
                 });
@@ -3746,6 +3900,23 @@ public final class MainActivity extends Activity {
                 status = result.status;
                 statusReadError = result.error;
                 statusLoading = false;
+                // v1.3.6: reflect the completed re-check in the comparison summary sentence and
+                // persist it with the comparison record so it survives recreation.
+                if (compareStatusRecheckPending) {
+                  compareStatusRecheckPending = false;
+                  if (practiceCompare != null && result.status != null) {
+                    long at = System.currentTimeMillis();
+                    practiceCompareStatusAtMs = at;
+                    try {
+                      getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+                          .edit()
+                          .putLong(KEY_PRACTICE_COMPARE_STATUS_AT, at)
+                          .putString(KEY_PRACTICE_COMPARE_STATUS_KEY, practiceCompare.encode())
+                          .apply();
+                    } catch (RuntimeException ignored) {
+                    }
+                  }
+                }
                 // v1.1.1: after a reboot, resume a watch the user had turned on once temporary
                 // root and Google are working again (the saved choice survives the reboot).
                 if (WatcherService.resumeAfterBootIfWanted(MainActivity.this, result.status)) {

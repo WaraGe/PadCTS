@@ -368,6 +368,11 @@ public final class Practice {
        * not open. Separate from {@link #FAIL_PROBE} (the focus could not be read at all). */
       FAIL_NOT_OPEN = "not_open";
 
+  /** v1.3.6 audit: longest corrupted/synthetic record accepted by {@link Compare#decode} — a real
+   * record is under 70 characters, so a huge pref value with thousands of separators is refused
+   * before split() allocates an array for it. */
+  public static final int MAX_ENCODED_LEN = 128;
+
   /** True for one of the known short failure codes (empty = no failure). */
   public static boolean knownFailCode(String code) {
     if (code == null) return false;
@@ -578,7 +583,7 @@ public final class Practice {
      * v1.3.3 adds the optional 10th field (no-focus probe count 0–2).
      */
     public static Compare decode(String encoded) {
-      if (encoded == null) return null;
+      if (encoded == null || encoded.length() > MAX_ENCODED_LEN) return null;
       String[] p = encoded.split("\\|", -1);
       if (p.length != 8 && p.length != 9 && p.length != 10) return null;
       try {
@@ -615,7 +620,9 @@ public final class Practice {
   public static final String SHORTCUT_NONE = "",
       SHORTCUT_SETUP = "setup",
       SHORTCUT_STATUS = "status",
-      SHORTCUT_RETRY = "retry";
+      SHORTCUT_RETRY = "retry",
+      /** v1.3.6: direct system battery-optimisation (App quick freeze exception) list. */
+      SHORTCUT_BATTERY = "battery";
 
   /**
    * v1.3.5: one-tap shortcut for a comparison failure reason code. A real call that did not
@@ -648,6 +655,28 @@ public final class Practice {
     // v1.3.0–v1.3.1 records have no failure code: a failed call points at the call settings, a
     // call that ran but an unconfirmed screen points at the status re-check.
     return cmp.callSuccess ? SHORTCUT_STATUS : SHORTCUT_SETUP;
+  }
+
+  /**
+   * v1.3.6: an extra shortcut shown beside the main one. When the Google UI did not open
+   * ({@code not_open}) the usual SETUP shortcut stays, and this offers the system battery
+   * optimisation list (ColorOS App quick freeze exception) in one tap. Every other result has
+   * none.
+   */
+  public static String extraShortcutId(Compare cmp) {
+    if (cmp == null) return SHORTCUT_NONE;
+    if (FAIL_NOT_OPEN.equals(cmp.failCode)) return SHORTCUT_BATTERY;
+    // v1.3.0–v1.3.1 records carry no failure code: a real call that left another app focused
+    // is the same not_open situation, so the battery list is offered for them as well.
+    if (cmp.callSuccess && cmp.screen == SCREEN_NOT_OPENED && cmp.failCode.isEmpty()) {
+      return SHORTCUT_BATTERY;
+    }
+    return SHORTCUT_NONE;
+  }
+
+  /** Lang key of the extra shortcut label, or "" when there is none. */
+  public static String extraShortcutLabelKey(Compare cmp) {
+    return SHORTCUT_BATTERY.equals(extraShortcutId(cmp)) ? "cmp_battery_btn" : "";
   }
 
   /** Lang key of the shortcut button label for a comparison, or "" when there is none. */
@@ -708,6 +737,9 @@ public final class Practice {
   public static List<Compare> decodeHistory(String encoded) {
     List<Compare> out = new ArrayList<>();
     if (encoded == null) return out;
+    // v1.3.6 audit: bounded pref value — a valid history is 5 records of at most
+    // MAX_ENCODED_LEN plus 4 newlines; anything larger is corrupt and never split.
+    if (encoded.length() > HISTORY_MAX * (MAX_ENCODED_LEN + 1)) return out;
     for (String line : encoded.split("\n")) {
       String s = line.trim();
       if (s.isEmpty()) continue;
@@ -739,6 +771,59 @@ public final class Practice {
         Lang.t(verdictKey(cmp.kind, cmp.gate)),
         call,
         screen);
+  }
+
+  /**
+   * v1.3.6: step-by-step detail lines of one saved comparison for the expandable history row —
+   * input verdict (verdict time + kind), call request (elapsed ms + route), screen result, the
+   * stored failure reason code and, when both probes came back no_focus, the attempt count.
+   * Built only from structural Compare fields and Lang keys — no raw log or screen text.
+   */
+  public static List<String> historyDetailLines(Compare cmp) {
+    List<String> out = new ArrayList<>();
+    if (cmp == null) return out;
+    String call;
+    if (cmp.callSuccess) {
+      String path = cmp.viaId.isEmpty() ? null : TriggerPlan.pathLabel(cmp.viaId);
+      String route = path != null ? path : "-";
+      call = Lang.f("cmp_call_ok", cmp.elapsedMs, route);
+    } else {
+      call = Lang.t("cmp_call_fail");
+    }
+    String screen =
+        cmp.screen == SCREEN_OPENED
+            ? Lang.t("cmp_screen_open")
+            : cmp.screen == SCREEN_NOT_OPENED
+                ? Lang.t("cmp_screen_not_open")
+                : Lang.t("cmp_screen_unknown");
+    out.add(
+        Lang.f(
+            "cmp_hist_detail_input",
+            clock(cmp.verdictTimeMs),
+            Lang.t(verdictKey(cmp.kind, cmp.gate))));
+    out.add(Lang.f("cmp_hist_detail_call", call));
+    out.add(Lang.f("cmp_hist_detail_screen", screen));
+    if (cmp.failCode.isEmpty()) {
+      out.add(Lang.t("cmp_hist_reason_none"));
+    } else {
+      String reasonKey = failReasonKey(cmp.failCode);
+      String reason = reasonKey.isEmpty() ? cmp.failCode : Lang.t(reasonKey);
+      out.add(Lang.f("cmp_hist_detail_reason", reason, cmp.failCode));
+    }
+    if (cmp.screen != SCREEN_OPENED && cmp.probeNoFocus >= PROBE_NO_FOCUS_MAX) {
+      out.add(Lang.f("cmp_probe_tries", cmp.probeNoFocus));
+    }
+    return out;
+  }
+
+  /**
+   * v1.3.6: appends the status re-check result line to the comparison summary sentence. When there
+   * is no status result yet (empty line) the summary stays exactly as it was.
+   */
+  public static String appendStatusLine(String summary, String statusLine) {
+    if (summary == null || summary.isEmpty()) return "";
+    if (statusLine == null || statusLine.isEmpty()) return summary;
+    return summary + "\n" + statusLine;
   }
 
   private static String two(int n) {

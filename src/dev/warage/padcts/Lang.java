@@ -713,6 +713,15 @@ public final class Lang {
     row("cmp_hist_call_ok", "호출 성공", "call sent", "调用成功", "呼び出し成功", "вызов отправлен", "เรียกสำเร็จ");
     row("cmp_hist_call_fail", "호출 안 됨", "call not sent", "未调用", "呼び出しなし", "вызов не отправлен", "ไม่ได้เรียก");
 
+    // ---- v1.3.6: not_open battery shortcut + expandable history detail + status re-check line ----
+    row("cmp_battery_btn", "배터리 최적화 설정 열기", "Open battery settings", "打开电池优化设置", "バッテリー最適化設定を開く", "Оптимизация батареи", "ตั้งค่าแบตเตอรี่");
+    row("cmp_hist_detail_input", "{1} 입력 인식: {2}", "{1} input recognized: {2}", "{1} 识别到输入：{2}", "{1} 入力認識: {2}", "{1} ввод распознан: {2}", "{1} รับรู้อินพุต: {2}");
+    row("cmp_hist_detail_call", "호출 요청: {1}", "Call request: {1}", "调用请求：{1}", "呼び出し要求: {1}", "Запрос вызова: {1}", "คำขอเรียก: {1}");
+    row("cmp_hist_detail_screen", "화면 열림: {1}", "Screen opened: {1}", "画面打开：{1}", "画面表示: {1}", "Экран открыт: {1}", "หน้าจอเปิด: {1}");
+    row("cmp_hist_detail_reason", "{1} ({2})", "{1} ({2})", "{1}（{2}）", "{1} ({2})", "{1} ({2})", "{1} ({2})");
+    row("cmp_hist_reason_none", "사유 코드 없음", "No failure code", "无失败代码", "失敗コードなし", "Кода ошибки нет", "ไม่มีรหัสสาเหตุ");
+    row("cmp_status_recheck", "상태 다시 확인 {1}: {2} · {3}", "Status re-check {1}: {2} · {3}", "状态再检查 {1}：{2} · {3}", "状態の再確認 {1}: {2} · {3}", "Проверка статуса {1}: {2} · {3}", "ตรวจสอบสถานะอีกครั้ง {1}: {2} · {3}");
+
     // ---- v1.3.0: update card release notes/size + pending APK metadata ----
     row("update_notes_summary", "릴리스 노트 요약: {1}", "Release notes: {1}", "发布说明摘要：{1}", "リリースノート要約: {1}", "Заметки к релизу: {1}", "สรุปบันทึกรีลีส: {1}");
     row("update_apk_size", "최신 APK 크기: {1}", "Latest APK size: {1}", "最新 APK 大小：{1}", "最新 APK サイズ: {1}", "Размер последнего APK: {1}", "ขนาด APK ล่าสุด: {1}");

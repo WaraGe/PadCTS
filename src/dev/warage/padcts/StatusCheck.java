@@ -638,6 +638,20 @@ public final class StatusCheck {
   }
 
   /**
+   * v1.3.6: one line reflecting an explicit status re-check in the comparison summary sentence —
+   * e.g. "상태 다시 확인 18:02:11: 5/7 준비됨 · …". Empty when no re-check ran yet or there is no
+   * snapshot. Built only from structural status values through the localized Lang keys.
+   */
+  public static String compareStatusLine(long checkedAtMs, StatusParser.Status st, Env env) {
+    if (checkedAtMs <= 0L || st == null || env == null) return "";
+    return Lang.f(
+        "cmp_status_recheck",
+        Practice.clock(checkedAtMs),
+        readinessBadge(st, env),
+        heroSummary(st, env));
+  }
+
+  /**
    * v1.2.6 status hero headline: "Checking…" while loading, "Setup needed" without su,
    * "Working normally" when ready, otherwise "N to check" (or the generic check-needed text when
    * the only gaps are optional/unknown items).
