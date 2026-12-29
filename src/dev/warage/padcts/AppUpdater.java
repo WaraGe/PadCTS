@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.1";
+  public static final String USER_AGENT = "PadCTS/1.3.2";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /**
@@ -87,6 +87,17 @@ public final class AppUpdater {
     String s = sha.trim();
     if (s.length() <= 16) return s;
     return s.substring(0, 12) + "\u2026";
+  }
+
+  /**
+   * v1.3.2: short signing-certificate fingerprint for the update card — the first 8 hex
+   * characters, an ellipsis and the last 6 hex characters of a SHA-256
+   * (e.g. "baebebd3\u202666fdff"). Anything that is not a 64-hex digest returns "".
+   */
+  public static String shortFingerprint(String sha256) {
+    if (!isSha256Hex(sha256)) return "";
+    String s = sha256.toLowerCase(Locale.ROOT);
+    return s.substring(0, 8) + "\u2026" + s.substring(s.length() - 6);
   }
 
   /** Lang key of the signer part of the pending-APK install summary (v1.2.9). */
@@ -1035,6 +1046,28 @@ public final class AppUpdater {
     return out;
   }
 
+  /** v1.3.2: collapsed one-line release-note summary length on the update card. */
+  public static final int NOTES_SUMMARY_CHARS = 220;
+  /** v1.3.2: safety cap of the expanded release notes shown on the update card. */
+  public static final int NOTES_FULL_MAX_CHARS = 4000;
+
+  /**
+   * v1.3.2: true when the cleaned release notes are longer than the collapsed summary, so the
+   * update card offers the 접기/펼치기 control. Short notes never show a toggle.
+   */
+  public static boolean notesCollapsible(String body) {
+    String full = summarizeBody(body, 0);
+    return !full.isEmpty() && full.length() > NOTES_SUMMARY_CHARS;
+  }
+
+  /**
+   * v1.3.2: the expanded release notes for the update card — the same cleaned, markdown-stripped
+   * multi-line text as the dialog, capped at {@link #NOTES_FULL_MAX_CHARS} (surrogate-safe).
+   */
+  public static String notesFull(String body) {
+    return summarizeBody(body, NOTES_FULL_MAX_CHARS);
+  }
+
   /**
    * v1.3.0: decimal size label using only KB/MB/GB/TB (1,000 B = 1 KB, 1,000,000 B = 1 MB).
    * Negative input returns "". Never emits binary units (KiB/MiB/GiB).
@@ -1392,25 +1425,41 @@ public final class AppUpdater {
   }
 
   /**
-   * v1.2.7 audit: update downloads (and every redirect hop) must be https on GitHub's release
-   * hosts only — the asset URL comes from GitHub's API JSON / release naming rule and redirects
-   * to {@code release-assets.githubusercontent.com}. Rejects other schemes, hosts, user-info and
-   * unusual ports so a tampered redirect cannot pull bytes from an unrelated server.
+   * v1.2.7 audit, hardened in v1.3.2: update downloads (and every redirect hop) must be https on
+   * GitHub's release hosts only — the asset URL comes from GitHub's API JSON / release naming
+   * rule and redirects to {@code release-assets.githubusercontent.com}.
+   *
+   * <p>v1.3.2 (SmoothOS v0.4.1 cross-check): the URL is also held to the same literal-path and
+   * character rules as the check API — {@link #hasUrlSafeChars}, a 2048-character cap and
+   * {@link #hasSafePath} (no dot segments, no percent/backslash/space escapes) — and the
+   * github.com / api.github.com paths must belong to THIS repository
+   * ({@code /WaraGe/PadCTS/releases/download/...}, {@code /repos/WaraGe/PadCTS/...}). The
+   * {@code .apk.sha256} companion asset goes through the same check. Signed githubusercontent
+   * asset URLs keep their query string (not part of the path) and literal path only.
    */
   public static boolean isAllowedDownloadUrl(String url) {
     if (url == null) return false;
+    String u = url.trim();
+    if (u.isEmpty() || u.length() > 2048 || !u.equals(url)) return false;
+    if (!hasUrlSafeChars(u)) return false;
     try {
-      URL u = new URL(url);
-      if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
-      if (u.getUserInfo() != null) return false;
-      int port = u.getPort();
+      URL parsed = new URL(u);
+      if (!"https".equalsIgnoreCase(parsed.getProtocol())) return false;
+      if (parsed.getUserInfo() != null) return false;
+      int port = parsed.getPort();
       if (port != -1 && port != 443) return false;
-      String host = u.getHost();
+      String path = parsed.getPath();
+      if (!hasSafePath(path)) return false;
+      String host = parsed.getHost();
       if (host == null || host.isEmpty()) return false;
       host = host.toLowerCase(Locale.ROOT);
-      return host.equals("github.com")
-          || host.equals("api.github.com")
-          || host.equals("objects.githubusercontent.com")
+      if (host.equals("github.com")) {
+        return path.startsWith("/" + REPO + "/releases/download/");
+      }
+      if (host.equals("api.github.com")) {
+        return path.equals("/repos/" + REPO) || path.startsWith("/repos/" + REPO + "/");
+      }
+      return host.equals("objects.githubusercontent.com")
           || host.equals("release-assets.githubusercontent.com")
           || host.endsWith(".githubusercontent.com");
     } catch (Exception e) {
@@ -1418,13 +1467,31 @@ public final class AppUpdater {
     }
   }
 
-  /** Downloads a URL into memory (redirects followed, timeout, size cap). Never throws. */
+  /**
+   * Downloads a URL into memory (manual redirects up to {@link #MAX_REDIRECT_HOPS}, timeout,
+   * size cap), validating the default GitHub release-host policy on every hop. Never throws.
+   */
   public static byte[] downloadBytes(String url) {
+    return downloadBytes(url, new java.util.function.Predicate<String>() {
+      @Override
+      public boolean test(String target) {
+        return isAllowedDownloadUrl(target);
+      }
+    });
+  }
+
+  /**
+   * v1.3.2 test seam: {@link #downloadBytes(String)} with an injectable hop policy (the desktop
+   * tests run a local HTTP server and permit only their own 127.0.0.1 URLs, so every blocked
+   * hop can be observed). The policy is checked for the first URL and for every resolved
+   * Location before any connection to that hop is opened.
+   */
+  static byte[] downloadBytes(String url, java.util.function.Predicate<String> allowed) {
     HttpURLConnection conn = null;
     try {
       String target = url;
-      for (int hop = 0; hop < 5; hop++) {
-        if (!isAllowedDownloadUrl(target)) return null;
+      for (int hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+        if (allowed == null || !allowed.test(target)) return null;
         URL u = new URL(target);
         conn = (HttpURLConnection) u.openConnection();
         conn.setConnectTimeout(TIMEOUT_MS);
@@ -1435,6 +1502,7 @@ public final class AppUpdater {
         int code = conn.getResponseCode();
         if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
           String loc = conn.getHeaderField("Location");
+          if (loc == null) loc = conn.getHeaderField("location");
           conn.disconnect();
           conn = null;
           if (loc == null || loc.isEmpty()) return null;

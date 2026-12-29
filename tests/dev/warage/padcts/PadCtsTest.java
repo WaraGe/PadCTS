@@ -127,6 +127,7 @@ public final class PadCtsTest {
     eighteenthRound();
     nineteenthRound();
     twentiethRound();
+    twentyFirstRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2036,15 +2037,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.3.1/51 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.3.2/52 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\""));
+            && manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2378,8 +2379,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.3.1", manifest.contains("android:versionName=\"1.3.1\""));
-    ok("manifest versionCode 51", manifest.contains("android:versionCode=\"51\""));
+    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.2\""));
+    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"52\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3010,9 +3011,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.1",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.2",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.3.1\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.3.2\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4601,9 +4602,9 @@ public final class PadCtsTest {
 
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.3.1 / versionCode 51",
-        manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\""));
+    ok("manifest is v1.3.2 / versionCode 52",
+        manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6031,14 +6032,14 @@ public final class PadCtsTest {
     eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
-    ok("v1.3.1: manifest versionName 1.3.1 / versionCode 51 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\"")
+    ok("v1.3.1: manifest versionName 1.3.2 / versionCode 51 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     ok("v1.3.0: AppUpdater UA is PadCTS/1.3.0 and compares 1.3.0 newer than 1.2.9",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.3.1")
+        AppUpdater.USER_AGENT.equals("PadCTS/1.3.2")
             && AppUpdater.isNewer("1.2.9", "1.3.0")
             && !AppUpdater.isNewer("1.3.0", "1.2.9")
             && !AppUpdater.isNewer("1.3.0", "1.3.0"));
@@ -6379,8 +6380,8 @@ public final class PadCtsTest {
         titleOver <= titleBudget);
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
-    ok("v1.3.1: manifest 1.3.1 / 51 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.1\"") && manifest.contains("android:versionCode=\"51\"")
+    ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.3.2\"") && manifest.contains("android:versionCode=\"52\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6617,7 +6618,9 @@ public final class PadCtsTest {
     eq("v1.2.7 audit: all 10 guide quick links still pass the stricter https check", 0, badGuide);
     ok("v1.2.7 audit: AppUpdater downloads allow only https GitHub release hosts (redirects included)",
         updaterSrc.contains("public static boolean isAllowedDownloadUrl(String url)")
-            && updaterSrc.contains("if (!isAllowedDownloadUrl(target)) return null;")
+            && updaterSrc.contains("static byte[] downloadBytes(String url, java.util.function.Predicate<String> allowed)")
+            && updaterSrc.contains("if (allowed == null || !allowed.test(target)) return null;")
+            && updaterSrc.contains("return isAllowedDownloadUrl(target);")
             && !AppUpdater.isAllowedDownloadUrl("http://github.com/WaraGe/PadCTS/x.apk")
             && !AppUpdater.isAllowedDownloadUrl("https://evil.example/PadCTS-1.2.7.apk")
             && !AppUpdater.isAllowedDownloadUrl("https://github.com.evil.example/x.apk")
@@ -6633,12 +6636,12 @@ public final class PadCtsTest {
                 "https://objects.githubusercontent.com/github-production-release-asset/1/2"));
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
-    ok("v1.3.1: manifest 1.3.1 / 51 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.1\"") && manifest.contains("android:versionCode=\"51\"")
+    ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.3.2\"") && manifest.contains("android:versionCode=\"52\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.1", "PadCTS/1.3.1", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.2", "PadCTS/1.3.2", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6831,12 +6834,12 @@ public final class PadCtsTest {
             && Lang.t("ko", "guide_ota_c10_note").contains("C.10"));
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
-    ok("v1.3.1: manifest 1.3.1 / 51 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.1\"") && manifest.contains("android:versionCode=\"51\"")
+    ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.3.2\"") && manifest.contains("android:versionCode=\"52\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.1", "PadCTS/1.3.1", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.2", "PadCTS/1.3.2", AppUpdater.USER_AGENT);
     ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
@@ -7267,8 +7270,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\""));
+            && manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
   }
 
   // ---------------------------------------------------------------- 26. 19th round (v1.3.0)
@@ -7422,7 +7425,8 @@ public final class PadCtsTest {
             && mainSrc.contains("private void runPracticeCompare()"));
     ok("v1.3.0 compare: the screen step probes the focused app twice after the call and saves only the latest summary",
         mainSrc.contains("if (screen == Practice.SCREEN_OPENED) break;")
-            && mainSrc.contains("screen = repo.probeScreenOpen();")
+            && mainSrc.contains("Practice.ScreenProbe probe = repo.probeScreen();")
+            && mainSrc.contains("screen = probe.state;")
             && mainSrc.contains("putString(KEY_PRACTICE_COMPARE, cmp.encode())")
             && mainSrc.contains("practiceCompare = Practice.Compare.decode(diagPrefs.getString(KEY_PRACTICE_COMPARE, null));")
             && mainSrc.contains("PRACTICE_COMPARE_PROBE_DELAY_MS = 700L"));
@@ -7433,7 +7437,7 @@ public final class PadCtsTest {
     String probeMethod = repo.substring(repo.indexOf("public int probeScreenOpen()"), repo.indexOf("private static long msSince"));
     ok("v1.3.0 compare: CtsRepository.probeScreenOpen only runs the probe and classifies it (no trigger/settings)",
         probeMethod.contains("root.su(Commands.screenProbeScript(), 10)")
-            && probeMethod.contains("Practice.screenState(\n          r == null ? \"\" : r.combined(), Commands.GOOGLE, Commands.BARD)")
+            && probeMethod.contains("Practice.screenProbe(\n          r == null ? \"\" : r.combined(), Commands.GOOGLE, Commands.BARD)")
             && !probeMethod.contains("settings put") && !probeMethod.contains("trigger(")
             && !probeMethod.contains("getSharedPreferences"));
     ok("v1.3.0 compare: leaving the screen ends the session with its summary so the shot stays usable on return",
@@ -7485,8 +7489,8 @@ public final class PadCtsTest {
             && centerSrc.contains("info.applicationInfo.minSdkVersion")
             && centerSrc.contains("info.getLongVersionCode()"));
     ok("v1.3.0 update: the card shows the release-note summary, latest APK size and pending minSdk/version code/size",
-        mainSrc.contains("AppUpdater.summarizeLine(UpdateCenter.latestBody(this), UPDATE_NOTES_MAX_CHARS)")
-            && mainSrc.contains("Lang.f(\"update_notes_summary\", notes)")
+        mainSrc.contains("String notes = AppUpdater.summarizeLine(body, UPDATE_NOTES_MAX_CHARS);")
+            && mainSrc.contains("Lang.f(\"update_notes_summary\", expanded ? AppUpdater.notesFull(body) : notes)")
             && mainSrc.contains("long apkSize = UpdateCenter.latestApkSize(this);")
             && mainSrc.contains("Lang.f(\"update_apk_size\", AppUpdater.formatBytes(apkSize))")
             && mainSrc.contains("UpdateCenter.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);")
@@ -7576,8 +7580,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\""));
+            && manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
     ok("v1.3.0: CHANGELOG has v1.3.0 above v1.2.9 and release notes record APK, tests and v1.3.1 candidates",
         fileContains("CHANGELOG.md", "## 변경점 (v1.3.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
@@ -7779,14 +7783,14 @@ public final class PadCtsTest {
     eq("v1.3.1 update: size labels still never use binary units", 0, badUnits);
 
     // ---- 27f. version / manifest / docs / 6-language READMEs ----
-    ok("v1.3.1: manifest 1.3.1 / 51 with exactly 5 permissions (no READ_LOGS, no new permission)",
+    ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no new permission)",
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.1\"")
-            && manifest.contains("android:versionCode=\"51\""));
-    ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.1 and 1.3.1 is newer than 1.3.0",
-        "PadCTS/1.3.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
+    ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.2 and 1.3.1 is newer than 1.3.0",
+        "PadCTS/1.3.2".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.0", "1.3.1")
             && !AppUpdater.isNewer("1.3.1", "1.3.0")
             && !AppUpdater.isNewer("1.3.1", "1.3.1"));
@@ -7800,7 +7804,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.1.md", "v1.3.2"));
     ok("v1.3.1: GUIDE keeps the 1.3.1 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.1**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.2**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -7818,6 +7822,465 @@ public final class PadCtsTest {
       if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib++;
     }
     eq("v1.3.1: CHANGELOG, GUIDE and v1.3.1 notes use KB/MB/GB only", 0, mib);
+  }
+
+  // ---------------------------------------------------------------- 28. 21st round (v1.3.2)
+
+  /**
+   * v1.3.2: precise screen-open classification (mCurrentFocus before mFocusedApp, visible window
+   * + :interactor process secondary clues, short probe reason), comparison failure codes
+   * (cooldown/lock/permission …) stored as codes only, update card long release-note collapse /
+   * expand + signing-key fingerprint summary, download / .sha256 URL hardening and fake HTTP
+   * server hop-by-hop blocking tests.
+   */
+  private static void twentyFirstRound() throws Exception {
+    System.out.println(
+        "[28] v1.3.2: screen priority classifier, comparison fail codes, note collapse + signer fingerprint, download hop policy");
+    String practiceSrc = read("src/dev/warage/padcts/Practice.java");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String triggerSrc = read("src/dev/warage/padcts/TriggerRunner.java");
+    String repo = read("src/dev/warage/padcts/CtsRepository.java");
+    String commandsSrc = read("src/dev/warage/padcts/Commands.java");
+    String manifest = read("AndroidManifest.xml");
+    String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    String gsa = "com.google.android.googlequicksearchbox";
+    String bard = "com.google.android.apps.bard";
+    String other = "dev.warage.padcts/dev.warage.padcts.MainActivity";
+
+    // ---- 28a. screen classification: mCurrentFocus takes priority over mFocusedApp ----
+    eq("v1.3.2 screen: a focused other app wins over a stale mFocusedApp of Google (NOT_OPENED)",
+        Practice.SCREEN_NOT_OPENED,
+        Practice.screenState(
+            "  mCurrentFocus=Window{5 u0 " + other + "}\n  mFocusedApp=Window{7 u0 " + gsa + "/.SearchActivity}\n",
+            gsa, bard));
+    eq("v1.3.2 screen: a focused Google window wins over an mFocusedApp of another app (OPENED)",
+        Practice.SCREEN_OPENED,
+        Practice.screenState(
+            "  mCurrentFocus=Window{5 u0 " + gsa + "/.SearchActivity}\n  mFocusedApp=Window{7 u0 " + other + "}\n",
+            gsa, bard));
+    eq("v1.3.2 screen: mCurrentFocus=null falls through to mFocusedApp (OPENED)",
+        Practice.SCREEN_OPENED,
+        Practice.screenState("  mCurrentFocus=null\n  mFocusedApp=Window{7 u0 " + gsa + "/.SearchActivity}\n", gsa, bard));
+    eq("v1.3.2 screen: null window focus lines fall through to the Gemini resumed activity (OPENED)",
+        Practice.SCREEN_OPENED,
+        Practice.screenState(
+            "  mCurrentFocus=null\n  mFocusedApp=null\n  topResumedActivity=ActivityRecord{9f u0 " + bard + "/.MainActivity t1}\n",
+            gsa, bard));
+    eq("v1.3.2 screen: mCurrentFocus on another app also wins over a Google resumed activity",
+        Practice.SCREEN_NOT_OPENED,
+        Practice.screenState(
+            "  mCurrentFocus=Window{5 u0 " + other + "}\n  topResumedActivity=ActivityRecord{9f u0 " + gsa + "/.SearchActivity t1}\n",
+            gsa, bard));
+    eq("v1.3.2 screen: mFocusedApp on another app wins over a Google resumed activity",
+        Practice.SCREEN_NOT_OPENED,
+        Practice.screenState(
+            "  mFocusedApp=Window{7 u0 " + other + "}\n  topResumedActivity=ActivityRecord{9f u0 " + gsa + "/.SearchActivity t1}\n",
+            gsa, bard));
+    eq("v1.3.2 screen: a package must end at a package boundary (googlequicksearchbox2 is not Google)",
+        Practice.SCREEN_NOT_OPENED,
+        Practice.screenState(
+            "  mCurrentFocus=Window{5 u0 " + gsa + "2/.Evil}\n", gsa, bard));
+
+    // ---- 28b. secondary clues: visible window block + :interactor process, both required ----
+    String googleVisible =
+        "  Window #3 Window{abc u0 " + gsa + "/com.google.android.apps.gsa.velvet.SearchActivity}:\n"
+            + "    mViewVisibility=0x0 mHasSurface=true isOnScreen=true isVisible=true\n";
+    String googleHidden =
+        "  Window #3 Window{abc u0 " + gsa + "/com.google.android.apps.gsa.velvet.SearchActivity}:\n"
+            + "    mViewVisibility=0x8 mHasSurface=true isVisible=false\n";
+    String otherVisible =
+        "  Window #1 Window{def u0 " + other + "}:\n"
+            + "    mViewVisibility=0x0 mHasSurface=true isVisible=true\n";
+    String interactorLine = "u0_a123 4567 890 " + gsa + ":interactor\n";
+    Practice.ScreenProbe bothClues =
+        Practice.screenProbe(googleVisible + interactorLine, gsa, bard);
+    ok("v1.3.2 screen: visible Google window block + Google :interactor process together confirm OPENED",
+        bothClues.state == Practice.SCREEN_OPENED && Practice.PROBE_OK.equals(bothClues.reason));
+    ok("v1.3.2 screen: a visible window clue alone or the :interactor process alone never guesses OPENED",
+        Practice.screenProbe(googleVisible, gsa, bard).state == Practice.SCREEN_UNKNOWN
+            && Practice.screenProbe(interactorLine, gsa, bard).state == Practice.SCREEN_UNKNOWN);
+    ok("v1.3.2 screen: an invisible Google window (isVisible=false) or another app's visible window is not a clue",
+        Practice.screenProbe(googleHidden + interactorLine, gsa, bard).state == Practice.SCREEN_UNKNOWN
+            && Practice.screenProbe(otherVisible + interactorLine, gsa, bard).state == Practice.SCREEN_UNKNOWN);
+    Practice.ScreenProbe permProbe =
+        Practice.screenProbe("Permission Denial: can't dump window from pid 1234\n", gsa, bard);
+    ok("v1.3.2 screen: probe reason codes — empty output, refused dumpsys (permission), no focus line",
+        Practice.screenProbe(null, gsa, bard).state == Practice.SCREEN_UNKNOWN
+            && Practice.PROBE_EMPTY.equals(Practice.screenProbe(null, gsa, bard).reason)
+            && Practice.PROBE_EMPTY.equals(Practice.screenProbe("", gsa, bard).reason)
+            && permProbe.state == Practice.SCREEN_UNKNOWN
+            && Practice.PROBE_PERMISSION.equals(permProbe.reason)
+            && Practice.PROBE_NO_FOCUS.equals(Practice.screenProbe("some unrelated line\n", gsa, bard).reason)
+            && Practice.PROBE_OK.equals(
+                Practice.screenProbe("mCurrentFocus=Window{1 u0 " + gsa + "/.X}\n", gsa, bard).reason));
+    ok("v1.3.2 screen: the probe script keeps the focus greps and adds bounded visible-window + :interactor clues",
+        commandsSrc.contains("dumpsys window 2>/dev/null | grep -m 4 -E 'mCurrentFocus|mFocusedApp' || true")
+            && commandsSrc.contains("dumpsys activity activities 2>/dev/null | grep -m 4 -E 'topResumedActivity|ResumedActivity' || true")
+            && commandsSrc.contains("dumpsys window windows 2>/dev/null | awk")
+            && commandsSrc.contains("head -n 12")
+            && commandsSrc.contains(":interactor")
+            && commandsSrc.contains("ps -A 2>/dev/null | grep -m 2 -E '"));
+
+    // ---- 28c. comparison failure codes: short codes only, no log text ----
+    ok("v1.3.2 fail codes: known codes pass and unknown/empty junk is rejected",
+        Practice.knownFailCode("")
+            && Practice.knownFailCode(Practice.FAIL_COOLDOWN)
+            && Practice.knownFailCode(Practice.FAIL_LOCK)
+            && Practice.knownFailCode(Practice.FAIL_SCREEN_OFF)
+            && Practice.knownFailCode(Practice.FAIL_PERMISSION)
+            && Practice.knownFailCode(Practice.FAIL_GOOGLE)
+            && Practice.knownFailCode(Practice.FAIL_CALL)
+            && Practice.knownFailCode(Practice.FAIL_PROBE)
+            && !Practice.knownFailCode("evil")
+            && !Practice.knownFailCode(null));
+    ok("v1.3.2 fail codes: each code maps to its Lang label key and junk maps to none",
+        "cmp_fail_cooldown".equals(Practice.failReasonKey(Practice.FAIL_COOLDOWN))
+            && "cmp_fail_lock".equals(Practice.failReasonKey(Practice.FAIL_LOCK))
+            && "cmp_fail_screen_off".equals(Practice.failReasonKey(Practice.FAIL_SCREEN_OFF))
+            && "cmp_fail_permission".equals(Practice.failReasonKey(Practice.FAIL_PERMISSION))
+            && "cmp_fail_google".equals(Practice.failReasonKey(Practice.FAIL_GOOGLE))
+            && "cmp_fail_call".equals(Practice.failReasonKey(Practice.FAIL_CALL))
+            && "cmp_fail_probe".equals(Practice.failReasonKey(Practice.FAIL_PROBE))
+            && "".equals(Practice.failReasonKey(""))
+            && "".equals(Practice.failReasonKey("evil")));
+    ok("v1.3.2 fail codes: outcome and probe results map to the short codes",
+        Practice.FAIL_COOLDOWN.equals(Practice.failCodeForOutcome("cooldown"))
+            && Practice.FAIL_LOCK.equals(Practice.failCodeForOutcome("lock"))
+            && Practice.FAIL_PERMISSION.equals(Practice.failCodeForOutcome("permission"))
+            && Practice.FAIL_CALL.equals(Practice.failCodeForOutcome(""))
+            && Practice.FAIL_CALL.equals(Practice.failCodeForOutcome(null))
+            && Practice.FAIL_CALL.equals(Practice.failCodeForOutcome("evil"))
+            && Practice.FAIL_NONE.equals(Practice.failCodeForScreen(Practice.SCREEN_OPENED, ""))
+            && Practice.FAIL_PERMISSION.equals(Practice.failCodeForScreen(Practice.SCREEN_UNKNOWN, Practice.PROBE_PERMISSION))
+            && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_UNKNOWN, Practice.PROBE_NO_FOCUS))
+            && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, "")));
+    Practice.Compare withFail =
+        new Practice.Compare(
+            LogLineMatcher.BAR,
+            LogLineMatcher.ACCEPT,
+            1_790_000_000_000L,
+            false,
+            "",
+            0L,
+            Practice.SCREEN_UNKNOWN,
+            1_790_000_002_000L,
+            Practice.FAIL_COOLDOWN);
+    Practice.Compare withFailBack = Practice.Compare.decode(withFail.encode());
+    ok("v1.3.2 fail codes: Compare encode/decode round-trips the 9th failCode field",
+        withFailBack != null
+            && Practice.FAIL_COOLDOWN.equals(withFailBack.failCode)
+            && withFail.encode().split("\\|", -1).length == 9
+            && Practice.FAIL_NONE.equals(new Practice.Compare(1, 0, 10L, true, "warm", 5L, 1, 9L).failCode));
+    ok("v1.3.2 fail codes: an old 8-field record still decodes and an unknown 9th code is rejected",
+        Practice.Compare.decode("1|0|100|1|warm|5|1|9") != null
+            && Practice.FAIL_NONE.equals(Practice.Compare.decode("1|0|100|1|warm|5|1|9").failCode)
+            && Practice.FAIL_LOCK.equals(Practice.Compare.decode("1|0|100|0||0|-1|9|lock").failCode)
+            && Practice.Compare.decode("1|0|100|1|warm|5|1|9|evil") == null
+            && Practice.Compare.decode("1|0|100|1|warm|5|1|9|cooldown|x") == null);
+    String compareBlock =
+        practiceSrc.substring(
+            practiceSrc.indexOf("public static final class Compare {"),
+            practiceSrc.indexOf("private static String two"));
+    ok("v1.3.2 fail codes: the saved Compare holds codes only (no outcome log / raw device text)",
+        compareBlock.contains("public final String failCode;")
+            && !compareBlock.contains("String message")
+            && !compareBlock.contains("String raw")
+            && !compareBlock.contains("outcome.log")
+            && !compareBlock.contains("dumpsys"));
+    ok("v1.3.2 fail codes: TriggerRunner and CtsRepository tag outcomes with the short codes",
+        triggerSrc.contains("Practice.FAIL_COOLDOWN")
+            && triggerSrc.contains("Practice.FAIL_LOCK")
+            && triggerSrc.contains("Practice.FAIL_SCREEN_OFF")
+            && triggerSrc.contains("Practice.FAIL_CALL")
+            && repo.contains("public final String failCode;")
+            && repo.contains("Practice.FAIL_PERMISSION")
+            && repo.contains("Practice.FAIL_GOOGLE")
+            && repo.contains("Practice.FAIL_CALL"));
+    ok("v1.3.2 compare: the card records the fail code from the outcome/probe and shows its reason line",
+        mainSrc.contains("Practice.failCodeForScreen(screen, probeReason)")
+            && mainSrc.contains("Practice.failCodeForOutcome(outcome == null ? null : outcome.failCode)")
+            && mainSrc.contains("String failKey = Practice.failReasonKey(practiceCompare.failCode);")
+            && mainSrc.contains("Views.caption(card, Lang.t(failKey));")
+            && mainSrc.contains("Practice.ScreenProbe probe = repo.probeScreen();"));
+    String[] failKeys = {
+      "cmp_fail_cooldown", "cmp_fail_lock", "cmp_fail_screen_off", "cmp_fail_permission",
+      "cmp_fail_google", "cmp_fail_call", "cmp_fail_probe"
+    };
+    int missingFail = 0, copiedFail = 0;
+    for (String k : failKeys) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missingFail++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingFail++;
+        if (!"ko".equals(code) && v.equals(ko)) copiedFail++;
+      }
+    }
+    eq("v1.3.2 compare: all 7 failure reason labels exist in all 6 languages", 0, missingFail);
+    eq("v1.3.2 compare: failure reason labels are translated (not Korean copy-paste)", 0, copiedFail);
+
+    // ---- 28d. update card: long release-note collapse/expand + signer fingerprint summary ----
+    ok("v1.3.2 update: shortFingerprint shows first 8…last 6 hex of a SHA-256 and rejects non-digests",
+        "baebebd3\u202666fdff".equals(
+            AppUpdater.shortFingerprint(
+                "baebebd35f79441fac798efea55058f0cc03a66b28c7115411dceee68f66fdff"))
+            && "baebebd3\u202666fdff".equals(
+                AppUpdater.shortFingerprint(
+                    "BAEBEBD35F79441FAC798EFEA55058F0CC03A66B28C7115411DCEEE68F66FDFF"))
+            && "".equals(AppUpdater.shortFingerprint("not-a-digest"))
+            && "".equals(AppUpdater.shortFingerprint(""))
+            && "".equals(AppUpdater.shortFingerprint(null)));
+    String longNotes = repeat("- 릴리스 항목 ", 60) + "\n";
+    ok("v1.3.2 update: notesCollapsible is true only for notes longer than the collapsed summary",
+        !AppUpdater.notesCollapsible("- 짧은 노트\n")
+            && !AppUpdater.notesCollapsible("")
+            && !AppUpdater.notesCollapsible(null)
+            && AppUpdater.notesCollapsible(longNotes));
+    String fullNotes = AppUpdater.notesFull("## v1.3.2\n\n- 하나\n- 둘\n");
+    ok("v1.3.2 update: notesFull keeps the cleaned multi-line notes (bullets, markdown stripped) within the cap",
+        fullNotes.contains("\n• 하나\n• 둘")
+            && !fullNotes.contains("#")
+            && AppUpdater.notesFull(longNotes).length() <= AppUpdater.NOTES_FULL_MAX_CHARS
+            && AppUpdater.notesFull(longNotes).length() > AppUpdater.NOTES_SUMMARY_CHARS);
+    ok("v1.3.2 update: the card shows a collapse/expand toggle for long notes and short notes stay plain",
+        mainSrc.contains("private static final String KEY_UPDATE_NOTES_OPEN = \"update_notes_open\";")
+            && mainSrc.contains("AppUpdater.notesCollapsible(body)")
+            && mainSrc.contains("Lang.t(expanded ? \"update_notes_less\" : \"update_notes_more\")")
+            && mainSrc.contains("uiPrefs.edit().putBoolean(KEY_UPDATE_NOTES_OPEN, !expanded).apply();")
+            && mainSrc.contains("expanded ? AppUpdater.notesFull(body) : notes"));
+    ok("v1.3.2 update: the update card shows the installed and pending APK signing-key fingerprints",
+        centerSrc.contains("static String installedSignerFingerprint(Context c)")
+            && centerSrc.contains("static String pendingSignerFingerprint(Context c, String fileName)")
+            && centerSrc.contains("info.signingInfo.getApkContentsSigners()")
+            && centerSrc.contains("AppUpdater.shortFingerprint(")
+            && mainSrc.contains("String signerFp = UpdateCenter.installedSignerFingerprint(this);")
+            && mainSrc.contains("Lang.f(\"update_signer_fingerprint\", signerFp)")
+            && mainSrc.contains("String pendingFp = UpdateCenter.pendingSignerFingerprint(this, pending);")
+            && mainSrc.contains("Lang.f(\"update_pending_signer_fingerprint\", pendingFp)"));
+    String[] newKeys = {
+      "update_notes_more", "update_notes_less", "update_signer_fingerprint",
+      "update_pending_signer_fingerprint"
+    };
+    int missingNew = 0, copiedNew = 0;
+    for (String k : newKeys) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missingNew++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingNew++;
+        if (!"ko".equals(code) && v.equals(ko)) copiedNew++;
+      }
+    }
+    eq("v1.3.2 update: all 4 new update-card strings exist in all 6 languages", 0, missingNew);
+    eq("v1.3.2 update: new update-card strings are translated (not Korean copy-paste)", 0, copiedNew);
+    ok("v1.3.2 update: fingerprint strings keep the {1} placeholder in the same position in all languages",
+        "{1},".equals(placeholders(Lang.t("ko", "update_signer_fingerprint")))
+            && "{1},".equals(placeholders(Lang.t("ko", "update_pending_signer_fingerprint"))));
+
+    // ---- 28e. download / .sha256 URL hardening (SmoothOS v0.4.1 cross-check) ----
+    ok("v1.3.2 download: real release APK + .sha256 URLs pass and other repos / paths are refused",
+        AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2.apk")
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2.apk.sha256")
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=ab%3D")
+            && AppUpdater.isAllowedDownloadUrl(
+                "https://api.github.com/repos/WaraGe/PadCTS/releases/assets/123")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/Other/Repo/releases/download/v1.3.2/PadCTS-1.3.2.apk")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS2/releases/download/v1.3.2/PadCTS-1.3.2.apk")
+            && !AppUpdater.isAllowedDownloadUrl("https://github.com/WaraGe/PadCTS/issues/1")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://api.github.com/repos/Other/Repo/releases/assets/123"));
+    ok("v1.3.2 download: dot segments, encoded dots, backslashes, spaces, format chars and long URLs are refused",
+        !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/../../Other/Repo/PadCTS-1.3.2.apk")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/./v1.3.2/PadCTS-1.3.2.apk")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/%2e%2e/PadCTS-1.3.2.apk")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2.apk\\@evil")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2.apk ")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2\u200B.apk")
+            && !AppUpdater.isAllowedDownloadUrl(
+                "https://github.com/WaraGe/PadCTS/releases/download/v1.3.2/PadCTS-1.3.2.apk?" + repeat("a", 2050)));
+    AppUpdater.ReleaseInfo fb = AppUpdater.fallbackRelease("v1.3.2");
+    ok("v1.3.2 download: the fallback release APK and .sha256 asset URLs both pass the download policy",
+        fb != null
+            && fb.assets.size() == 2
+            && "PadCTS-1.3.2.apk".equals(fb.assets.get(0).name)
+            && "PadCTS-1.3.2.apk.sha256".equals(fb.assets.get(1).name)
+            && AppUpdater.isAllowedDownloadUrl(fb.assets.get(0).url)
+            && AppUpdater.isAllowedDownloadUrl(fb.assets.get(1).url));
+    ok("v1.3.2 download: downloadBytes validates every hop against an injected policy (test seam) and caps hops at MAX_REDIRECT_HOPS",
+        updaterSrc.contains("static byte[] downloadBytes(String url, java.util.function.Predicate<String> allowed)")
+            && updaterSrc.contains("for (int hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {")
+            && updaterSrc.contains("if (allowed == null || !allowed.test(target)) return null;")
+            && !updaterSrc.contains("for (int hop = 0; hop < 5; hop++)")
+            && AppUpdater.MAX_REDIRECT_HOPS == 5);
+    // Local fake HTTP server: every redirect hop is checked before a connection to it is opened.
+    final String shaText =
+        "baebebd35f79441fac798efea55058f0cc03a66b28c7115411dceee68f66fdff  PadCTS-1.3.2.apk\n";
+    try (ServerSocket ss = new ServerSocket(0)) {
+      final int port = ss.getLocalPort();
+      final String base = "http://127.0.0.1:" + port;
+      final List<String> seen = java.util.Collections.synchronizedList(new ArrayList<String>());
+      final AtomicBoolean running = new AtomicBoolean(true);
+      Thread server =
+          new Thread(
+              () -> {
+                while (running.get()) {
+                  try (Socket sock = ss.accept()) {
+                    InputStream in = sock.getInputStream();
+                    byte[] buf = new byte[1024];
+                    int n;
+                    StringBuilder req = new StringBuilder();
+                    while ((n = in.read(buf)) != -1) {
+                      req.append(new String(buf, 0, n, StandardCharsets.ISO_8859_1));
+                      if (req.indexOf("\r\n\r\n") >= 0) break;
+                    }
+                    String line = req.toString().split("\r\n", 2)[0];
+                    String path = "/";
+                    String[] parts = line.split(" ");
+                    if (parts.length >= 2) path = parts[1];
+                    seen.add(path);
+                    OutputStream out = sock.getOutputStream();
+                    if ("/ok".equals(path) || "/blocked".equals(path)) {
+                      writeHttp(out, 200, null, "APK-BYTES");
+                    } else if ("/sha".equals(path)) {
+                      writeHttp(out, 200, null, shaText);
+                    } else if ("/hop1".equals(path)) {
+                      writeHttp(out, 302, "/ok", "");
+                    } else if ("/loop".equals(path)) {
+                      writeHttp(out, 302, "/loop", "");
+                    } else if ("/to-blocked".equals(path)) {
+                      writeHttp(out, 302, "/blocked", "");
+                    } else if ("/dir/to-rel".equals(path)) {
+                      writeHttp(out, 302, "../blocked", "");
+                    } else if ("/to-file".equals(path)) {
+                      writeHttp(out, 302, "file:///etc/passwd", "");
+                    } else if ("/to-sha-them-dir".equals(path)) {
+                      writeHttp(out, 302, "/sha", "");
+                    } else {
+                      writeHttp(out, 404, null, "");
+                    }
+                    out.flush();
+                  } catch (IOException e) {
+                    break;
+                  }
+                }
+              });
+      server.setDaemon(true);
+      server.start();
+      final java.util.function.Predicate<String> allowLocal =
+          u -> u.startsWith(base + "/") && !u.contains("/blocked");
+      byte[] ok = AppUpdater.downloadBytes(base + "/ok", allowLocal);
+      byte[] shaBytes = AppUpdater.downloadBytes(base + "/sha", allowLocal);
+      ok("v1.3.2 download hop: an allowed APK URL and an allowed .sha256 URL return their bytes",
+          ok != null && "APK-BYTES".equals(new String(ok, StandardCharsets.UTF_8))
+              && shaBytes != null
+              && AppUpdater.reconcileSha(null, new String(shaBytes, StandardCharsets.UTF_8))
+                  .equals("baebebd35f79441fac798efea55058f0cc03a66b28c7115411dceee68f66fdff"));
+      byte[] hop = AppUpdater.downloadBytes(base + "/hop1", allowLocal);
+      byte[] relSha = AppUpdater.downloadBytes(base + "/to-sha-them-dir", allowLocal);
+      ok("v1.3.2 download hop: an allowed relative redirect hop is resolved and fetched (APK and .sha256)",
+          hop != null && "APK-BYTES".equals(new String(hop, StandardCharsets.UTF_8))
+              && relSha != null
+              && new String(relSha, StandardCharsets.UTF_8).contains("PadCTS-1.3.2.apk"));
+      int beforeBlocked = seen.size();
+      byte[] toBlocked = AppUpdater.downloadBytes(base + "/to-blocked", allowLocal);
+      byte[] relBlocked = AppUpdater.downloadBytes(base + "/dir/to-rel", allowLocal);
+      byte[] toFile = AppUpdater.downloadBytes(base + "/to-file", allowLocal);
+      List<String> blockedHops = new ArrayList<>(seen.subList(beforeBlocked, seen.size()));
+      ok("v1.3.2 download hop: a redirect to a disallowed path, a relative escape or file:// returns null and the blocked hop is never requested",
+          toBlocked == null
+              && relBlocked == null
+              && toFile == null
+              && !blockedHops.contains("/blocked")
+              && blockedHops.contains("/to-blocked")
+              && blockedHops.contains("/dir/to-rel")
+              && blockedHops.contains("/to-file"));
+      int beforeLoop = seen.size();
+      byte[] loop = AppUpdater.downloadBytes(base + "/loop", allowLocal);
+      int loopCount = 0;
+      for (String p : new ArrayList<>(seen.subList(beforeLoop, seen.size()))) {
+        if ("/loop".equals(p)) loopCount++;
+      }
+      ok("v1.3.2 download hop: a redirect loop stops after MAX_REDIRECT_HOPS (5) requests and returns null",
+          loop == null && loopCount == AppUpdater.MAX_REDIRECT_HOPS);
+      int beforeHttp = seen.size();
+      byte[] plainHttp = AppUpdater.downloadBytes(base + "/ok");
+      int afterHttp = seen.size();
+      ok("v1.3.2 download hop: the default policy refuses a plain-http URL before any connection",
+          plainHttp == null && afterHttp == beforeHttp);
+      running.set(false);
+      try {
+        ss.close();
+      } catch (IOException ignored) {
+      }
+    }
+
+    // ---- 28f. version / manifest / docs / 6-language READMEs ----
+    ok("v1.3.2: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no new permission)",
+        countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+            && manifest.contains("android:versionName=\"1.3.2\"")
+            && manifest.contains("android:versionCode=\"52\""));
+    ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.2 and 1.3.2 is newer than 1.3.1",
+        "PadCTS/1.3.2".equals(AppUpdater.USER_AGENT)
+            && AppUpdater.isNewer("1.3.1", "1.3.2")
+            && !AppUpdater.isNewer("1.3.2", "1.3.1")
+            && !AppUpdater.isNewer("1.3.2", "1.3.2"));
+    ok("v1.3.2: CHANGELOG has v1.3.2 above v1.3.1 and the release notes record APK, tests and v1.3.3 candidates",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.3.2)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.1)")
+            && fileSize("docs/releases/v1.3.2.md") > 1200
+            && fileContains("docs/releases/v1.3.2.md", "PadCTS v1.3.2")
+            && fileContains("docs/releases/v1.3.2.md", "PadCTS-1.3.2.apk")
+            && fileContains("docs/releases/v1.3.2.md", "versionCode `52`")
+            && fileContains("docs/releases/v1.3.2.md", "v1.3.3"));
+    ok("v1.3.2: GUIDE keeps the 1.3.2 version line and changelog section",
+        fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.2**"));
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int stale = 0, binaryUnits = 0;
+    for (String r : readmes) {
+      String text = read(r);
+      if (!text.contains("1.3.2")) stale++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
+    }
+    eq("v1.3.2: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.2", 0, stale);
+    eq("v1.3.2: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, binaryUnits);
+    int mib = 0;
+    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.2.md"}) {
+      if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib++;
+    }
+    eq("v1.3.2: CHANGELOG, GUIDE and v1.3.2 notes use KB/MB/GB only", 0, mib);
+  }
+
+  /** Writes a minimal HTTP/1.1 response with Connection: close for the fake update server tests. */
+  private static void writeHttp(OutputStream out, int code, String location, String body)
+      throws IOException {
+    String status = code == 200 ? "OK" : code == 302 ? "Found" : code == 404 ? "Not Found" : "Status";
+    StringBuilder sb = new StringBuilder();
+    sb.append("HTTP/1.1 ").append(code).append(' ').append(status).append("\r\n");
+    if (location != null) sb.append("Location: ").append(location).append("\r\n");
+    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    sb.append("Content-Length: ").append(bytes.length).append("\r\n");
+    sb.append("Connection: close\r\n\r\n");
+    out.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
+    out.write(bytes);
   }
 
   /** Number of boundary-tick haptic calls in the tab bar drag block (1: the throttled CLOCK_TICK). */

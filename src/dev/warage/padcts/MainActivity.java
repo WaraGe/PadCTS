@@ -174,7 +174,9 @@ public final class MainActivity extends Activity {
   // the latest summary is saved as a compact numeric record (no raw log text).
   private static final String KEY_PRACTICE_COMPARE = "practice_compare";
   private static final long PRACTICE_COMPARE_PROBE_DELAY_MS = 700L;
-  private static final int UPDATE_NOTES_MAX_CHARS = 220;
+  private static final int UPDATE_NOTES_MAX_CHARS = AppUpdater.NOTES_SUMMARY_CHARS;
+  /** v1.3.2: ui pref holding whether the long release notes on the update card are expanded. */
+  private static final String KEY_UPDATE_NOTES_OPEN = "update_notes_open";
   private Practice.Compare practiceCompare;
   private boolean practiceCompareUsed;
   private boolean practiceCompareRunning;
@@ -1248,6 +1250,9 @@ public final class MainActivity extends Activity {
       } else if (practiceCompare.screen != Practice.SCREEN_OPENED) {
         Views.caption(card, Lang.t("cmp_tip_screen"));
       }
+      // v1.3.2: short localized failure reason from the saved code (cooldown/lock/permission …).
+      String failKey = Practice.failReasonKey(practiceCompare.failCode);
+      if (!failKey.isEmpty()) Views.caption(card, Lang.t(failKey));
     }
   }
 
@@ -1335,11 +1340,14 @@ public final class MainActivity extends Activity {
           submitTask(
               () -> {
                 int screen = Practice.SCREEN_UNKNOWN;
+                String probeReason = "";
                 if (callOk) {
                   CtsRepository repo = new CtsRepository(MainActivity.this);
                   // v1.3.1: probe at 0.7 s and again at 1.4 s unless the Google UI is confirmed;
                   // SCREEN_UNKNOWN (focus line not readable yet / dumpsys busy) is retried too —
                   // the old loop stopped on the first UNKNOWN and never took the second sample.
+                  // v1.3.2: probeScreen() also returns the short reason code (empty / permission /
+                  // no_focus) and the classifier now prefers mCurrentFocus over mFocusedApp.
                   for (int attempt = 0; attempt < 2; attempt++) {
                     try {
                       Thread.sleep(PRACTICE_COMPARE_PROBE_DELAY_MS);
@@ -1347,10 +1355,18 @@ public final class MainActivity extends Activity {
                       Thread.currentThread().interrupt();
                       break;
                     }
-                    screen = repo.probeScreenOpen();
+                    Practice.ScreenProbe probe = repo.probeScreen();
+                    screen = probe.state;
+                    probeReason = probe.reason;
                     if (screen == Practice.SCREEN_OPENED) break;
                   }
                 }
+                // v1.3.2: short failure code only (cooldown/lock/permission …) — the localized
+                // outcome log stays out of the saved comparison record.
+                final String failCode =
+                    callOk
+                        ? Practice.failCodeForScreen(screen, probeReason)
+                        : Practice.failCodeForOutcome(outcome == null ? null : outcome.failCode);
                 final Practice.Compare cmp =
                     new Practice.Compare(
                         candidate.kind,
@@ -1360,7 +1376,8 @@ public final class MainActivity extends Activity {
                         via,
                         elapsed,
                         screen,
-                        System.currentTimeMillis());
+                        System.currentTimeMillis(),
+                        failCode);
                 // Saved on the app context off the main thread so the one summary survives a
                 // screen that closes while the probe is still running.
                 try {
@@ -2870,11 +2887,35 @@ public final class MainActivity extends Activity {
     // v1.3.0: latest release notes summary (AppUpdater.summarizeBody via summarizeLine) and the
     // APK asset size in decimal KB/MB/GB units — only when a newer release is actually known.
     if (UpdateCenter.available(this) && !latest.isEmpty()) {
-      String notes = AppUpdater.summarizeLine(UpdateCenter.latestBody(this), UPDATE_NOTES_MAX_CHARS);
-      if (!notes.isEmpty()) Views.body(card, Lang.f("update_notes_summary", notes));
+      String body = UpdateCenter.latestBody(this);
+      String notes = AppUpdater.summarizeLine(body, UPDATE_NOTES_MAX_CHARS);
+      if (!notes.isEmpty()) {
+        // v1.3.2: long release notes collapse to the one-line summary and expand on request;
+        // the open state is kept in the ui prefs so a re-render or language switch keeps it.
+        final SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+        final boolean collapsible = AppUpdater.notesCollapsible(body);
+        final boolean expanded = collapsible && uiPrefs.getBoolean(KEY_UPDATE_NOTES_OPEN, false);
+        Views.body(
+            card,
+            Lang.f("update_notes_summary", expanded ? AppUpdater.notesFull(body) : notes));
+        if (collapsible) {
+          Views.button(
+              Views.actions(card),
+              Lang.t(expanded ? "update_notes_less" : "update_notes_more"),
+              () -> {
+                uiPrefs.edit().putBoolean(KEY_UPDATE_NOTES_OPEN, !expanded).apply();
+                render();
+              });
+        }
+      }
       long apkSize = UpdateCenter.latestApkSize(this);
       if (apkSize > 0L) {
         Views.caption(card, Lang.f("update_apk_size", AppUpdater.formatBytes(apkSize)));
+      }
+      // v1.3.2: short signing-key fingerprint summary (first 8…last 6 hex of the certificate).
+      String signerFp = UpdateCenter.installedSignerFingerprint(this);
+      if (!signerFp.isEmpty()) {
+        Views.caption(card, Lang.f("update_signer_fingerprint", signerFp));
       }
     }
 
@@ -2910,6 +2951,11 @@ public final class MainActivity extends Activity {
                 codeText,
                 minText,
                 AppUpdater.formatBytes(meta.sizeBytes)));
+      }
+      // v1.3.2: short signer fingerprint of the verified pending APK (when it can be read).
+      String pendingFp = UpdateCenter.pendingSignerFingerprint(this, pending);
+      if (!pendingFp.isEmpty()) {
+        Views.caption(card, Lang.f("update_pending_signer_fingerprint", pendingFp));
       }
       if (signer == UpdateCenter.SIGNER_MISMATCH) {
         // v1.1.1: Android cannot overwrite an app signed with another key (e.g. the re-signed

@@ -50,17 +50,34 @@ public final class CtsRepository {
     public final List<String> log;
     /** Wall time from the start of trigger() to the returned outcome (v0.2). */
     public final long elapsedMs;
+    /**
+     * v1.3.2: short code when the call did not run or failed (Practice.FAIL_COOLDOWN / FAIL_LOCK /
+     * FAIL_SCREEN_OFF / FAIL_PERMISSION / FAIL_GOOGLE / FAIL_CALL), "" when it succeeded. A code
+     * only — the localized log stays in this object and is never copied into the comparison record.
+     */
+    public final String failCode;
 
     TriggerOutcome(boolean success, String viaId, String viaLabel, List<String> log) {
-      this(success, viaId, viaLabel, log, 0L);
+      this(success, viaId, viaLabel, log, 0L, "");
     }
 
     TriggerOutcome(boolean success, String viaId, String viaLabel, List<String> log, long elapsedMs) {
+      this(success, viaId, viaLabel, log, elapsedMs, "");
+    }
+
+    TriggerOutcome(
+        boolean success,
+        String viaId,
+        String viaLabel,
+        List<String> log,
+        long elapsedMs,
+        String failCode) {
       this.success = success;
       this.viaId = viaId;
       this.viaLabel = viaLabel;
       this.log = log;
       this.elapsedMs = elapsedMs;
+      this.failCode = Practice.knownFailCode(failCode) ? failCode : "";
     }
 
     /** e.g. "제미나이 호출 완료 · 12ms (빠른 호출)" — pure-Java formatting in TriggerPlan. */
@@ -302,7 +319,8 @@ public final class CtsRepository {
     RootRunner.Result d = deployIfNeeded();
     if (!d.ok()) {
       log.add(Lang.f("tr_log_prepare_failed", d.failureDetail()));
-      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
+      return new TriggerOutcome(
+          false, null, null, log, msSince(startedNs), Practice.FAIL_PERMISSION);
     }
     if (WarmHelper.isAlive()) {
       String label = TriggerPlan.warmLabel(kind);
@@ -326,11 +344,12 @@ public final class CtsRepository {
     StatusParser.Status st = rr.status;
     if (!st.rootOk) {
       log.add(Lang.f("tr_log_su_needed", rr.error == null ? "" : rr.error));
-      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
+      return new TriggerOutcome(
+          false, null, null, log, msSince(startedNs), Practice.FAIL_PERMISSION);
     }
     if (!st.googleUsable()) {
       log.add(Lang.t("tr_log_google_unusable"));
-      return new TriggerOutcome(false, null, null, log, msSince(startedNs));
+      return new TriggerOutcome(false, null, null, log, msSince(startedNs), Practice.FAIL_GOOGLE);
     }
     TriggerPlan.Input in =
         new TriggerPlan.Input(
@@ -346,7 +365,7 @@ public final class CtsRepository {
         return new TriggerOutcome(true, step.id, step.label, log, msSince(startedNs));
       }
     }
-    return new TriggerOutcome(false, null, null, log, msSince(startedNs));
+    return new TriggerOutcome(false, null, null, log, msSince(startedNs), Practice.FAIL_CALL);
   }
 
   /**
@@ -356,12 +375,21 @@ public final class CtsRepository {
    * changes anything.
    */
   public int probeScreenOpen() {
+    return probeScreen().state;
+  }
+
+  /**
+   * v1.3.2: the same read-only screen probe with its short reason code (empty / permission /
+   * no_focus) so the comparison can record why the screen was not confirmed. Never throws,
+   * never changes anything, stores no output text.
+   */
+  public Practice.ScreenProbe probeScreen() {
     try {
       RootRunner.Result r = root.su(Commands.screenProbeScript(), 10);
-      return Practice.screenState(
+      return Practice.screenProbe(
           r == null ? "" : r.combined(), Commands.GOOGLE, Commands.BARD);
     } catch (Throwable ignored) {
-      return Practice.SCREEN_UNKNOWN;
+      return Practice.screenProbe(null, Commands.GOOGLE, Commands.BARD);
     }
   }
 

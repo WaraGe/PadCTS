@@ -164,34 +164,216 @@ public final class Practice {
   /** Screen probe results for the comparison's third step (was the Google UI really opened?). */
   public static final int SCREEN_UNKNOWN = -1, SCREEN_NOT_OPENED = 0, SCREEN_OPENED = 1;
 
+  /** v1.3.2: short screen-probe reason codes (stored as a code only — never device output text). */
+  public static final String PROBE_OK = "",
+      PROBE_EMPTY = "empty",
+      PROBE_PERMISSION = "permission",
+      PROBE_NO_FOCUS = "no_focus";
+
+  /** v1.3.2: the three-state screen result plus a short reason code (only when UNKNOWN). */
+  public static final class ScreenProbe {
+    public final int state;
+    public final String reason;
+
+    ScreenProbe(int state, String reason) {
+      this.state = state;
+      this.reason = reason == null ? PROBE_OK : reason;
+    }
+  }
+
   /**
    * v1.3.0: reads the read-only foreground probe output (mCurrentFocus / mFocusedApp /
    * topResumedActivity lines). {@link #SCREEN_OPENED} when a focus line names the Google app or
    * Gemini package, {@link #SCREEN_NOT_OPENED} when focus lines exist but name another package,
    * {@link #SCREEN_UNKNOWN} when the probe printed no focus line at all (dumpsys refused or
    * empty). Only the three-state result is kept; no output text is stored.
+   *
+   * <p>v1.3.2: delegates to {@link #screenProbe(String, String, String)} — mCurrentFocus now takes
+   * priority over mFocusedApp so a stale mFocusedApp does not report the Google UI as open while
+   * another window really has focus.
    */
   public static int screenState(String output, String googlePackage, String bardPackage) {
-    if (output == null) return SCREEN_UNKNOWN;
-    boolean sawFocus = false;
+    return screenProbe(output, googlePackage, bardPackage).state;
+  }
+
+  /**
+   * v1.3.2: precise screen-open classification. Priority order of the primary focus signals:
+   *
+   * <ol>
+   *   <li>{@code mCurrentFocus} — the window that really has input focus. When it is readable its
+   *       answer decides; {@code mFocusedApp} (which lags behind transitions and can still name
+   *       the Google app after the user left it) cannot override it.
+   *   <li>{@code mFocusedApp} — only when mCurrentFocus is absent or {@code null}.
+   *   <li>resumed activity lines ({@code topResumedActivity}/{@code ResumedActivity}) — only when
+   *       both window focus lines are absent or {@code null}.
+   * </ol>
+   *
+   * <p>Secondary clues, used only when the primary focus signals are all unusable: a Google/Bard
+   * window block reported visible ({@code isVisible=true}/{@code reportedVisible=true} or
+   * {@code mViewVisibility=0x0}) <em>and</em> the Google {@code :interactor} process line. Both
+   * clues must agree — either one alone stays {@link #SCREEN_UNKNOWN} (never guessed). The
+   * reason code is {@link #PROBE_EMPTY} (no output), {@link #PROBE_PERMISSION} (dumpsys refused)
+   * or {@link #PROBE_NO_FOCUS} otherwise.
+   */
+  public static ScreenProbe screenProbe(String output, String googlePackage, String bardPackage) {
+    if (output == null) return new ScreenProbe(SCREEN_UNKNOWN, PROBE_EMPTY);
+    String g = googlePackage == null ? "" : googlePackage.trim();
+    String b = bardPackage == null ? "" : bardPackage.trim();
+    boolean sawLine = false;
+    // 1 = names Google/Bard, 0 = names another window/app, -1 = no usable answer (=null).
+    int cur = -1, app = -1, resumed = -1;
+    boolean googleWindowOpen = false;
+    boolean googleWindowVisible = false;
+    boolean sawVisibleWindow = false;
+    boolean sawInteractor = false;
+    String lowerAll = output.toLowerCase(Locale.ROOT);
     for (String raw : output.split("\\r?\\n")) {
       String line = raw.trim();
       if (line.isEmpty()) continue;
+      sawLine = true;
       String low = line.toLowerCase(Locale.ROOT);
-      if (!low.contains("mcurrentfocus")
-          && !low.contains("mfocusedapp")
-          && !low.contains("topresumedactivity")
-          && !low.contains("mresumedactivity")
-          && !low.contains("resumedactivity")) {
+      boolean focusLine =
+          low.contains("mcurrentfocus")
+              || low.contains("mfocusedapp")
+              || low.contains("topresumedactivity")
+              || low.contains("mresumedactivity")
+              || low.contains("resumedactivity");
+      if (focusLine) {
+        // Finalize a Google window block that a focus line interrupted.
+        if (googleWindowOpen && googleWindowVisible) sawVisibleWindow = true;
+        googleWindowOpen = false;
+        googleWindowVisible = false;
+        boolean nullFocus = low.contains("=null") || low.endsWith("null");
+        int v = namesTarget(line, g, b) ? 1 : (nullFocus ? -1 : 0);
+        if (low.contains("mcurrentfocus")) {
+          if (v > cur) cur = v;
+        } else if (low.contains("mfocusedapp")) {
+          if (v > app) app = v;
+        } else {
+          if (v > resumed) resumed = v;
+        }
         continue;
       }
-      sawFocus = true;
-      if ((googlePackage != null && !googlePackage.isEmpty() && line.contains(googlePackage))
-          || (bardPackage != null && !bardPackage.isEmpty() && line.contains(bardPackage))) {
-        return SCREEN_OPENED;
+      // Secondary clue 1: a Google/Bard window block (header + its visibility lines).
+      if (low.contains("window{")) {
+        if (googleWindowOpen && googleWindowVisible) sawVisibleWindow = true;
+        googleWindowOpen = namesTarget(line, g, b);
+        googleWindowVisible = googleWindowOpen && visibleMarker(low);
+        continue;
       }
+      if (googleWindowOpen) {
+        if (visibleMarker(low)) googleWindowVisible = true;
+        if (low.contains(":interactor") && namesTarget(line, g, b)) sawInteractor = true;
+        continue;
+      }
+      // Secondary clue 2: the Google :interactor process line (ps -A output).
+      if (low.contains(":interactor") && namesTarget(line, g, b)) sawInteractor = true;
     }
-    return sawFocus ? SCREEN_NOT_OPENED : SCREEN_UNKNOWN;
+    if (googleWindowOpen && googleWindowVisible) sawVisibleWindow = true;
+
+    int state;
+    if (cur >= 0) state = cur == 1 ? SCREEN_OPENED : SCREEN_NOT_OPENED;
+    else if (app >= 0) state = app == 1 ? SCREEN_OPENED : SCREEN_NOT_OPENED;
+    else if (resumed >= 0) state = resumed == 1 ? SCREEN_OPENED : SCREEN_NOT_OPENED;
+    else if (sawVisibleWindow && sawInteractor) state = SCREEN_OPENED;
+    else state = SCREEN_UNKNOWN;
+
+    String reason = PROBE_OK;
+    if (state == SCREEN_UNKNOWN) {
+      if (!sawLine) reason = PROBE_EMPTY;
+      else if (permissionDenial(lowerAll)) reason = PROBE_PERMISSION;
+      else reason = PROBE_NO_FOCUS;
+    }
+    return new ScreenProbe(state, reason);
+  }
+
+  /** True when the line names the Google or Gemini package at a package boundary. */
+  static boolean namesTarget(String line, String googlePackage, String bardPackage) {
+    return packageNamed(line, googlePackage) || packageNamed(line, bardPackage);
+  }
+
+  private static boolean packageNamed(String line, String pkg) {
+    if (line == null || pkg == null || pkg.isEmpty()) return false;
+    int from = 0;
+    while (true) {
+      int i = line.indexOf(pkg, from);
+      if (i < 0) return false;
+      int end = i + pkg.length();
+      if (end >= line.length()) return true;
+      char next = line.charAt(end);
+      if (next == '/' || next == ':' || next == '}' || next == ' ' || next == '\t' || next == ',') {
+        return true;
+      }
+      from = i + 1;
+    }
+  }
+
+  /** Window visibility markers printed by dumpsys window windows. */
+  private static boolean visibleMarker(String lowLine) {
+    return lowLine.contains("isvisible=true")
+        || lowLine.contains("reportedvisible=true")
+        || lowLine.contains("mviewvisibility=0x0");
+  }
+
+  private static boolean permissionDenial(String lowerOutput) {
+    return lowerOutput.contains("permission denial")
+        || lowerOutput.contains("permission denied")
+        || lowerOutput.contains("securityexception")
+        || lowerOutput.contains("can't dump")
+        || lowerOutput.contains("cannot dump")
+        || lowerOutput.contains("not allowed to dump");
+  }
+
+  // ---------------------------------------------------------------- v1.3.2: comparison failure codes
+
+  /** Short codes for why a practice comparison did not confirm the Google screen (no log text). */
+  public static final String FAIL_NONE = "",
+      FAIL_COOLDOWN = "cooldown",
+      FAIL_LOCK = "lock",
+      FAIL_SCREEN_OFF = "screen_off",
+      FAIL_PERMISSION = "permission",
+      FAIL_GOOGLE = "google",
+      FAIL_CALL = "call",
+      FAIL_PROBE = "probe";
+
+  /** True for one of the known short failure codes (empty = no failure). */
+  public static boolean knownFailCode(String code) {
+    if (code == null) return false;
+    return code.isEmpty()
+        || FAIL_COOLDOWN.equals(code)
+        || FAIL_LOCK.equals(code)
+        || FAIL_SCREEN_OFF.equals(code)
+        || FAIL_PERMISSION.equals(code)
+        || FAIL_GOOGLE.equals(code)
+        || FAIL_CALL.equals(code)
+        || FAIL_PROBE.equals(code);
+  }
+
+  /** Lang key of a failure code label, or "" when no label is needed. */
+  public static String failReasonKey(String code) {
+    if (FAIL_COOLDOWN.equals(code)) return "cmp_fail_cooldown";
+    if (FAIL_LOCK.equals(code)) return "cmp_fail_lock";
+    if (FAIL_SCREEN_OFF.equals(code)) return "cmp_fail_screen_off";
+    if (FAIL_PERMISSION.equals(code)) return "cmp_fail_permission";
+    if (FAIL_GOOGLE.equals(code)) return "cmp_fail_google";
+    if (FAIL_CALL.equals(code)) return "cmp_fail_call";
+    if (FAIL_PROBE.equals(code)) return "cmp_fail_probe";
+    return "";
+  }
+
+  /** Maps the trigger outcome's own short code to a comparison failure code. */
+  public static String failCodeForOutcome(String outcomeCode) {
+    if (outcomeCode == null || outcomeCode.isEmpty() || FAIL_NONE.equals(outcomeCode)) {
+      return FAIL_CALL;
+    }
+    return knownFailCode(outcomeCode) ? outcomeCode : FAIL_CALL;
+  }
+
+  /** Maps the screen probe result to a comparison failure code ("" when the screen opened). */
+  public static String failCodeForScreen(int screen, String probeReason) {
+    if (screen == SCREEN_OPENED) return FAIL_NONE;
+    if (PROBE_PERMISSION.equals(probeReason)) return FAIL_PERMISSION;
+    return FAIL_PROBE;
   }
 
   /** True for a TriggerPlan step id that a Compare may hold (warm/direct/handoff/voice/assist/bard/search). */
@@ -220,6 +402,8 @@ public final class Practice {
     public final long elapsedMs;
     public final int screen;
     public final long comparedAtMs;
+    /** v1.3.2: short failure code ("" when the screen opened); a code only, never log text. */
+    public final String failCode;
 
     public Compare(
         int kind,
@@ -230,6 +414,19 @@ public final class Practice {
         long elapsedMs,
         int screen,
         long comparedAtMs) {
+      this(kind, gate, verdictTimeMs, callSuccess, viaId, elapsedMs, screen, comparedAtMs, FAIL_NONE);
+    }
+
+    public Compare(
+        int kind,
+        int gate,
+        long verdictTimeMs,
+        boolean callSuccess,
+        String viaId,
+        long elapsedMs,
+        int screen,
+        long comparedAtMs,
+        String failCode) {
       this.kind = kind;
       this.gate = gate;
       this.verdictTimeMs = Math.max(0L, verdictTimeMs);
@@ -238,6 +435,7 @@ public final class Practice {
       this.elapsedMs = Math.max(0L, elapsedMs);
       this.screen = screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED ? SCREEN_UNKNOWN : screen;
       this.comparedAtMs = Math.max(0L, comparedAtMs);
+      this.failCode = knownFailCode(failCode) ? failCode : FAIL_NONE;
     }
 
     /** Trigger kind this comparison actually called ({@code cts} or {@code gemini}), or null. */
@@ -261,15 +459,22 @@ public final class Practice {
           + "|"
           + screen
           + "|"
-          + comparedAtMs;
+          + comparedAtMs
+          + "|"
+          + failCode;
     }
 
-    /** Parses {@link #encode()}; any malformed or out-of-range value returns null. */
+    /**
+     * Parses {@link #encode()}; any malformed or out-of-range value returns null. v1.3.2 accepts
+     * the older 8-field record (no failure code) and the 9-field record with a trailing code.
+     */
     public static Compare decode(String encoded) {
       if (encoded == null) return null;
       String[] p = encoded.split("\\|", -1);
-      if (p.length != 8) return null;
+      if (p.length != 8 && p.length != 9) return null;
       try {
+        String fail = p.length == 9 ? p[8] : FAIL_NONE;
+        if (!knownFailCode(fail)) return null;
         int kind = Integer.parseInt(p[0]);
         int gate = Integer.parseInt(p[1]);
         long verdictTime = Long.parseLong(p[2]);
@@ -286,7 +491,7 @@ public final class Practice {
         if (verdictTime < 0L || elapsed < 0L || elapsed > 600_000L) return null;
         if (screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED) return null;
         if (at <= 0L) return null;
-        return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at);
+        return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at, fail);
       } catch (NumberFormatException e) {
         return null;
       }

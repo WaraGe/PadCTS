@@ -8,7 +8,7 @@
   <img src="icon.png" width="108" alt="PadCTS 图标" style="border-radius:24px;">
 </p>
 
-**v1.3.1** · **标签栏边界触感修复 + AppUpdater 仓库路径限制、protocol-relative 拦截与正文标签扫描 + 对比提示完善 + 重建时保留草稿** — 水晶标签栏在同一格内拖动时不再错误触发边界刻度触感（`TabBarMotion.crossedBoundary` 仅在格位改变时计数）。`AppUpdater` 的 `isAllowedCheckUrl` 只允许本仓库（`WaraGe/PadCTS`）路径，拒绝点段、非路径字符、格式字符和超过 2048 字符的 URL；`isAllowedTagLocation` 拦截 protocol-relative `//evil`、其他仓库和无效标签；200 HTML 回退只读取本仓库 `/releases/tag/<有效版本>` 链接（`tagFromLatestPageBody`）；发布 API 检查最多手动跟随 5 次跳转并校验首个 URL 与每个重定向。实际调用对比在“无法确认”时也会重试探测，并为调用失败或画面未确认显示对应的下一步提示，并在 `onResume` 时重新读取保存的对比记录。`render()` 期间失去焦点的透明度输入框不再丢失空白草稿（`rebuildingPage`）。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.3.1 发布说明](releases/v1.3.1.md)。v1.3.0 的判定练习→实际调用对比、更新卡片发布说明/大小/待安装 APK 元数据与数字草稿保留v1.2.9 的判定练习、发布页面与数字输入统一，以及 v1.2.8 的横屏对齐与水晶玻璃透明度缩放、v1.2.7/v1.2.6 的状态保持与水晶玻璃标签栏均保留。
+**v1.3.2** · **画面打开判定更精确 + 对比失败原因代码 + 长发布说明折叠/展开与签名密钥指纹摘要 + 下载路径/.sha256 策略强化** — 屏幕探测现在优先 `mCurrentFocus` 而不是 `mFocusedApp`（实际焦点窗口是其他应用时不再误报已打开），只有当焦点行无法读取时，才在 Google/Bard 可见窗口块与 Google `:interactor` 进程**同时**确认时判定为已打开。探测原因（`empty`/`permission`/`no_focus`）与对比失败原因（`cooldown`/`lock`/`screen_off`/`permission`/`google`/`call`/`probe`）只保存为短代码，并在对比摘要下方显示一行原因。更新卡片可用 **[查看完整发布说明]/[收起发布说明]** 展开长发布说明，并显示签名密钥指纹摘要（`baebebd3…66fdff`）。`AppUpdater` 的下载 URL 与 `.sha256` 资产同样应用 `hasSafePath`、字符与仓库路径限制，并用本地假 HTTP 服务器逐跳验证拦截。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.3.2 发布说明](releases/v1.3.2.md)。v1.3.1 的标签栏边界触感修复、AppUpdater 仓库路径限制、对比提示与草稿保留，以及 v1.3.0 的判定练习→实际调用对比、更新发布说明/大小/待安装 APK 元数据与数字草稿保留均保留。 v1.2.6 的全体半透明水晶玻璃标签栏与 v1.2.5 的 UI/UX 改版、分步诊断也保留。
 
 长按底部手势条启动“圈定即搜”，长按电源键打开 Gemini。也可以使用快捷设置磁贴，保留按键原有功能。仅长按操作需要监听 Breeno 日志。应用需要临时 root 权限。
 

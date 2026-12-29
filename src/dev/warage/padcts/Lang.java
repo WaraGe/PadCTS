@@ -689,11 +689,24 @@ public final class Lang {
     // ---- v1.3.1: next-step hints for a failed real call / an unconfirmed screen ----
     row("cmp_tip_call", "호출이 실패했다면 2.5초 간격·임시 루팅(su)·Google 앱 상태를 확인하세요.", "If the call failed, check the 2.5 s interval, temporary root (su) and the Google app state.", "如果调用失败，请检查 2.5 秒间隔、临时 root（su）与 Google 应用状态。", "呼び出しが失敗した場合は、2.5 秒の間隔・一時 root（su）・Google アプリの状態を確認してください。", "Если вызов не удался, проверьте интервал 2,5 с, временный root (su) и состояние приложения Google.", "หากเรียกไม่สำเร็จ ให้ตรวจสอบระยะห่าง 2.5 วินาที รูทชั่วคราว (su) และสถานะแอป Google");
     row("cmp_tip_screen", "화면이 안 열렸다면 배터리 → 앱 빠른 동결에서 PadCTS·Google 제외, 기본 어시스턴트(Google), 제스처 가이드 바 설정을 확인하세요.", "If the screen did not open, check battery → App quick freeze exceptions for PadCTS and Google, the default assistant (Google) and the gesture guide bar setting.", "如果画面没有打开，请检查电池 → 应用快速冻结中排除 PadCTS 与 Google、默认助手（Google）以及手势导航条设置。", "画面が開かなかった場合は、バッテリー → アプリのクイック凍結で PadCTS・Google を除外、既定のアシスタント（Google）、ジェスチャー ガイド バーの設定を確認してください。", "Если экран не открылся, проверьте исключения быстрой заморозки приложений для PadCTS и Google (батарея), помощника по умолчанию (Google) и настройку панели жестов.", "หากหน้าจอไม่เปิด ให้ตรวจสอบการยกเว้นการแช่แข็งแอปด่วนของ PadCTS และ Google (แบตเตอรี่) ผู้ช่วยเริ่มต้น (Google) และการตั้งค่าแถบนำทางด้วยท่าทาง");
+    // ---- v1.3.2: short comparison failure reason labels (from the saved code only) ----
+    row("cmp_fail_cooldown", "사유: 쿨다운(직전 호출과 2.5초 간격 필요)", "Reason: cooldown (needs 2.5 s since the last call)", "原因：冷却中（距上次调用需满 2.5 秒）", "理由: クールダウン（前回の呼び出しから 2.5 秒必要）", "Причина: пауза (нужно 2,5 с после прошлого вызова)", "สาเหตุ: กำลังคูลดาวน์ (ต้องเว้น 2.5 วินาทีจากครั้งก่อน)");
+    row("cmp_fail_lock", "사유: 화면 잠금", "Reason: screen locked", "原因：屏幕锁定", "理由: 画面ロック中", "Причина: экран заблокирован", "สาเหตุ: หน้าจอล็อก");
+    row("cmp_fail_screen_off", "사유: 화면 꺼짐", "Reason: screen off", "原因：屏幕已关闭", "理由: 画面オフ", "Причина: экран выключен", "สาเหตุ: หน้าจอปิด");
+    row("cmp_fail_permission", "사유: su 권한 없음", "Reason: no su permission", "原因：没有 su 权限", "理由: su 権限なし", "Причина: нет прав su", "สาเหตุ: ไม่มีสิทธิ์ su");
+    row("cmp_fail_google", "사유: Google 앱 사용 불가", "Reason: Google app unavailable", "原因：Google 应用不可用", "理由: Google アプリを利用不可", "Причина: приложение Google недоступно", "สาเหตุ: ใช้แอป Google ไม่ได้");
+    row("cmp_fail_call", "사유: 호출 단계 실패", "Reason: call step failed", "原因：调用步骤失败", "理由: 呼び出し手順が失敗", "Причина: сбой шага вызова", "สาเหตุ: ขั้นตอนเรียกไม่สำเร็จ");
+    row("cmp_fail_probe", "사유: 화면 포커스 확인 불가", "Reason: screen focus unconfirmed", "原因：无法确认画面焦点", "理由: 画面フォーカスを確認できず", "Причина: не удалось проверить фокус экрана", "สาเหตุ: ตรวจสอบโฟกัสหน้าจอไม่ได้");
 
     // ---- v1.3.0: update card release notes/size + pending APK metadata ----
     row("update_notes_summary", "릴리스 노트 요약: {1}", "Release notes: {1}", "发布说明摘要：{1}", "リリースノート要約: {1}", "Заметки к релизу: {1}", "สรุปบันทึกรีลีส: {1}");
     row("update_apk_size", "최신 APK 크기: {1}", "Latest APK size: {1}", "最新 APK 大小：{1}", "最新 APK サイズ: {1}", "Размер последнего APK: {1}", "ขนาด APK ล่าสุด: {1}");
     row("update_pending_meta", "대기 APK: {1} · 버전 코드 {2} · minSdk {3} · {4}", "Pending APK: {1} · version code {2} · minSdk {3} · {4}", "待安装 APK：{1} · 版本代码 {2} · minSdk {3} · {4}", "待機 APK: {1} · バージョンコード {2} · minSdk {3} · {4}", "Ожидающий APK: {1} · код версии {2} · minSdk {3} · {4}", "APK ที่รอติดตั้ง: {1} · รหัสเวอร์ชัน {2} · minSdk {3} · {4}");
+    // ---- v1.3.2: long release notes collapse/expand + signing-key fingerprint summary ----
+    row("update_notes_more", "릴리스 노트 더 보기", "Show full release notes", "查看完整发布说明", "リリースノートをすべて表示", "Показать полные заметки к релизу", "แสดงบันทึกรีลีสทั้งหมด");
+    row("update_notes_less", "릴리스 노트 접기", "Collapse release notes", "收起发布说明", "リリースノートを折りたたむ", "Свернуть заметки к релизу", "ยุบบันทึกรีลีส");
+    row("update_signer_fingerprint", "서명 키 지문: {1}", "Signing key fingerprint: {1}", "签名密钥指纹：{1}", "署名キーの指紋: {1}", "Отпечаток ключа подписи: {1}", "ลายนิ้วมือคีย์ลงนาม: {1}");
+    row("update_pending_signer_fingerprint", "대기 APK 서명 키 지문: {1}", "Pending APK signing key: {1}", "待安装 APK 签名密钥指纹：{1}", "待機 APK の署名キー指紋: {1}", "Отпечаток ключа ожидающего APK: {1}", "ลายนิ้วมือคีย์ลงนามของ APK ที่รอติดตั้ง: {1}");
 
   }
 

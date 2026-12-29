@@ -301,7 +301,20 @@ public final class Commands {
    */
   public static String screenProbeScript() {
     return "dumpsys window 2>/dev/null | grep -m 4 -E 'mCurrentFocus|mFocusedApp' || true\n"
-        + "dumpsys activity activities 2>/dev/null | grep -m 4 -E 'topResumedActivity|ResumedActivity' || true\n";
+        + "dumpsys activity activities 2>/dev/null | grep -m 4 -E 'topResumedActivity|ResumedActivity' || true\n"
+        // v1.3.2 secondary clues: a Google/Bard window block plus its visibility lines (bounded
+        // to 12 lines) and the Google :interactor process line. Classified in
+        // Practice.screenProbe only when the focus lines are unusable; still read-only.
+        + "dumpsys window windows 2>/dev/null | awk '/Window\\{/ {show = ($0 ~ /"
+        + GOOGLE
+        + "|"
+        + BARD
+        + "/)} show && (/Window\\{/ || /isVisible=/ || /reportedVisible=/ || /mViewVisibility=/) {print}' | head -n 12 || true\n"
+        + "ps -A 2>/dev/null | grep -m 2 -E '"
+        + GOOGLE
+        + ":interactor|"
+        + BARD
+        + ":interactor' || true\n";
   }
 
   /**

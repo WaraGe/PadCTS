@@ -61,7 +61,9 @@ public final class TriggerRunner {
           long lastMs = prefs.getLong(KEY_LAST_TRIGGER_MS, 0L);
           if (TriggerPlan.cooldownRemainingMs(lastMs, nowMs) > 0) {
             log.add(Lang.t("trigger_interval_wait"));
-            outcome = new CtsRepository.TriggerOutcome(false, null, null, log, 0L);
+            outcome =
+                new CtsRepository.TriggerOutcome(
+                    false, null, null, log, 0L, Practice.FAIL_COOLDOWN);
             final CtsRepository.TriggerOutcome cooldownOutcome = outcome;
             MAIN.post(
                 () -> {
@@ -71,17 +73,23 @@ public final class TriggerRunner {
           }
           if (!interactive) {
             log.add(Lang.t("tr_screen_off"));
-            outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+            outcome =
+                new CtsRepository.TriggerOutcome(
+                    false, null, null, log, 0L, Practice.FAIL_SCREEN_OFF);
           } else if (locked) {
             log.add(Lang.t("tr_locked"));
-            outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+            outcome =
+                new CtsRepository.TriggerOutcome(
+                    false, null, null, log, 0L, Practice.FAIL_LOCK);
           } else {
             try {
               outcome = new CtsRepository(app).trigger(kind);
             } catch (Throwable t) {
               String msg = t.getMessage() == null ? t.toString() : t.getMessage();
               log.add(Lang.f("error_run_failed", msg));
-              outcome = new CtsRepository.TriggerOutcome(false, null, null, log);
+              outcome =
+                  new CtsRepository.TriggerOutcome(
+                      false, null, null, log, 0L, Practice.FAIL_CALL);
             }
           }
           record(app, kind, source, outcome);

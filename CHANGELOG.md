@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.2)
+
+- **화면 열림 판정 정확도 보강 (`Practice.screenProbe`, `Commands.screenProbeScript`, `CtsRepository.probeScreen`, `MainActivity`)** — `Practice.screenState`의 단순 "어느 포커스 줄이든 Google/Gemini 패키지가 보이면 열림" 규칙을 **`mCurrentFocus` → `mFocusedApp` → resumed activity** 우선순위로 바꿨습니다. `mFocusedApp`이 뒤늦게 Google을 가리키고 있어도 실제 포커스 창이 다른 앱이면 `SCREEN_NOT_OPENED`로 정직하게 판정하고, 앞 신호가 `null`일 때만 다음 신호로 내려갑니다. 포커스 줄을 하나도 못 읽었을 때만 보조 단서 — **Google/Bard 창 블록의 가시 상태**(`isVisible=true`/`reportedVisible=true`/`mViewVisibility=0x0`)와 **Google `:interactor` 프로세스**(`ps -A`) — 가 **둘 다** 확인되면 열림으로 인정하고, 한쪽만이면 추측하지 않고 `SCREEN_UNKNOWN`으로 둡니다. 패키지 경계 검사로 `...googlequicksearchbox2/...` 같은 비슷한 이름을 오인하지 않으며, `Practice.ScreenProbe`가 `reason`(`""`/`empty`/`permission`/`no_focus`)도 돌려줍니다. 프로브 스크립트는 기존 grep 두 줄을 유지한 채 `dumpsys window windows` 창 블록(최대 12줄)과 `ps -A` `:interactor` 줄(최대 2줄)만 추가한 읽기 전용 명령입니다.
+- **비교 실패 사유 코드 (`Practice.Compare.failCode`, `TriggerOutcome.failCode`, `TriggerRunner`, `CtsRepository`, `MainActivity`)** — 비교 기록에 9번째 필드 `failCode`(`cooldown`/`lock`/`screen_off`/`permission`/`google`/`call`/`probe`)를 더해 **코드만 저장**하고(현지화 로그·원본 출력 미저장), 호출 결과가 쿨다운·잠금·화면 꺼짐·su/준비 실패·Google 사용 불가·단계 실패를 코드로 태그합니다. 비교 요약 아래에 코드에 맞는 한 줄 사유를 표시하며, 신규 7키 × 6개 언어(`cmp_fail_*`). 이전 8필드 비교 기록도 그대로 디코드됩니다.
+- **업데이트 카드 후속 (`AppUpdater.notesCollapsible`/`notesFull`/`shortFingerprint`, `UpdateCenter.installedSignerFingerprint`/`pendingSignerFingerprint`, `MainActivity`)** — 정리된 릴리스 노트가 접힌 요약(220자)보다 길면 **[릴리스 노트 더 보기] / [릴리스 노트 접기]** 버튼으로 여러 줄 전체 노트(최대 4,000자)를 펼쳐 볼 수 있고, 펼침 상태는 `ui` 프리퍼런스 `update_notes_open`에 저장합니다. 설치된 앱과 대기 APK의 서명 인증서 SHA-256을 앞 8자…뒤 6자(`baebebd3…66fdff`)로 요약한 지문 줄(`update_signer_fingerprint`, `update_pending_signer_fingerprint`)을 추가했습니다.
+- **`AppUpdater` 다운로드 경로·`.sha256` 강화 + 로컬 가짜 HTTP 서버 홉 테스트 (SmoothOS v0.4.1 교차 패치)** — `isAllowedDownloadUrl`에 `hasUrlSafeChars`·2048자 상한·`hasSafePath`(점 세그먼트·`%`·`\`·공백 거부)와 이 저장소 경로 제한(`/WaraGe/PadCTS/releases/download/...`, `/repos/WaraGe/PadCTS/...`)을 적용하고 `.apk.sha256` 동반 자산도 같은 정책으로 받습니다. `downloadBytes(url, allowed)` 테스트 시드와 `MAX_REDIRECT_HOPS`를 도입하고, 로컬 가짜 HTTP 서버로 허용 홉·차단 홉(미요청 확인)·상대 경로 탈출·`file://`·순환 5홉·평문 http 무연결을 검증합니다.
+- **해외 ColorOS 17 / 서클 투 서치 동향 (2026-12-29 재확인)** — `ColorOS-Assistant-Restore` v1.0.8(10-12), `ColorGoogle` 17.0.1-reconnect.1(12-08), `coogle` v1.6.1(12-26), `OPD2515_CST` 0.6.0-beta2(12-11) 모두 최신 커밋·릴리스 변동 없음(저장소 메타데이터만 갱신). OPD2515 최신 펌웨어는 `OPD2515_17.0.2.300(CN01)`(C.10, 12-01 보안 패치), 글로벌 OPD2516은 ColorOS 16 유지.
+- 신규 UI 문자열 11개(`cmp_fail_*` 7, `update_notes_more`/`update_notes_less`, `update_signer_fingerprint`, `update_pending_signer_fingerprint`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.2.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.2` (`versionName="1.3.2"`, `versionCode="52"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.2` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,349,786 bytes · 약 1.35 MB · SHA-256 `088e91f4a533ec8748ce9b16a041aed7bbc218cc640e02376e3b8f98515e75ce`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,827(신규 `twentyFirstRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,115체크
+- 릴리스 노트: [docs/releases/v1.3.2.md](docs/releases/v1.3.2.md)
 
 ## 변경점 (v1.3.1)
 

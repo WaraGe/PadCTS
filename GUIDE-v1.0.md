@@ -39,7 +39,7 @@ OPPO Pad Mini (OPD2515 · ColorOS 17)에서 **임시 루팅(`su`)만으로 서�
 - **인터랙티브 STATUS 체크리스트 (v0.2)** — STATUS 카드 상단에 `N/7 준비됨` 배지, 9개 항목(임시 루팅·알림 권한·Google 앱·기본 어시스턴트·화면 읽기·Breeno·HeyTap 앱스토어·Breeno 로그 감시·빠른 호출 `대기 중/꺼짐`)을 **탭하면 그 항목만 바로 재검사**(리플 + `확인 중…` + 결과 콜아웃). 부족한 항목은 고치는 방법으로 연결: 알림 권한은 탭 한 번으로 권한 요청 또는 앱 알림 설정(`ACTION_APP_NOTIFICATION_SETTINGS`) 이동, HeyTap 앱스토어는 앱 설정 열기, su 실패는 Shark-en/KernelSU 안내.
 - **호출 소요 시간 + 경로 표시 (v0.2)** — 원탭 테스트·타일 결과 콜아웃과 마지막 실행 기록에 실제 호출 시간(ms)과 경로(`빠른 호출` / `기본 호출` / `폴백`)를 표시합니다(예: `제미나이 호출 완료 · 12ms (빠른 호출)`).
 
-버전: **v1.3.1** (v1.3.1: 탭 바 같은 칸 드래그 경계 햅틱 오작동 수정·`AppUpdater` 저장소 경로 제한/protocol-relative 차단/200 본문 태그 스캔/첫 홉 검증·릴리스 페이지 URL 제한·`formatBytes` 반올림 승격 · 연습→실제 호출 비교 프로브 UNKNOWN 재시도·상태별 다음 확인 안내(`cmp_tip_call`/`cmp_tip_screen`)·`onResume` 비교 기록 재읽기 · 페이지 재구성 중 빈 칸 초안 보존(`rebuildingPage`) · v1.3.0: 판정 연습 → 실제 호출 비교·업데이트 카드 요약·숫자 입력 초안 보존)
+버전: **v1.3.2** (v1.3.2: 화면 열림 판정 `mCurrentFocus` 우선 규칙+가시 창·`:interactor` 보조 단서 결합+프로브 사유 코드 · 비교 실패 사유 코드(`cooldown`/`lock`/`permission` …) 9번째 필드 저장·사유 줄 표시 · 업데이트 카드 긴 릴리스 노트 접기/펼치기·서명 키 지문 요약(`baebebd3…66fdff`) · `AppUpdater` 다운로드 경로·`.sha256` `hasSafePath`/저장소 경로 제한·로컬 가짜 HTTP 서버 홉 차단 테스트 · v1.3.1: 탭 바 같은 칸 드래그 경계 햅틱 오작동 수정·`AppUpdater` 저장소 경로 제한/protocol-relative 차단/200 본문 태그 스캔/첫 홉 검증·릴리스 페이지 URL 제한·`formatBytes` 반올림 승격 · 연습→실제 호출 비교 프로브 UNKNOWN 재시도·상태별 다음 확인 안내(`cmp_tip_call`/`cmp_tip_screen`)·`onResume` 비교 기록 재읽기 · 페이지 재구성 중 빈 칸 초안 보존(`rebuildingPage`) · v1.3.0: 판정 연습 → 실제 호출 비교·업데이트 카드 요약·숫자 입력 초안 보존)
 
 > 버전 규칙(v0.2부터): 뒷자리가 10을 넘으면 올림하고 끝 `.0`은 생략합니다. `v0.1.12`(versionCode 13) → `v0.2`(14) → `v0.2.1`(15) → `v0.2.2`(16) → `v0.2.3`(17) → `v0.2.4`(18) → `v0.2.5`(19) → `v0.2.6`(20) → `v0.2.7`(21) → `v0.2.8`(22) → `v0.2.9`(23) → `v0.2.10`(24) → **`v0.3`(25)** → **`v0.3.1`(26)** → **`v0.3.2`(27)** → **`v0.3.3`(28)** → **`v1.0.0`(29, 정식 출시)** → **`v1.1`(31, 서명키 복원)** → **`v1.1.1`(32, 브릿지 개편·자동 테마·인앱 아이콘)** → **`v1.1.2`(33, 403 폴백·침묵 스톨 감지·재시도 백오프)** → **`v1.1.3`(34, 상시 설치 버튼·실시간 카운트다운·watchAlive 필드 밀림 수정·cgroup 동결 감지)** → **`v1.1.4`(35, 중복 `onLongPress` 꼬리 오발화 수정·`padcts.sh` 동결 감시 정직 표시·업데이트 APK 원자적 저장·App Quick Freeze FAQ)** → **`v1.1.5`(36, 업데이트 다운로드 중 재생성 콜백 이어받기·알림 꺼짐 감시 정직 표시·`UpdateProvider` projection 위생·재생+중복 POWER 테스트)** → **`v1.1.6`(37, 대기 APK 설정 정리·확인 중 재생성 이어받기·비검사 예외 `.part` 정리·설치 인텐트 직접 실행)** → **`v1.1.7`(38, 전달 직전 재생성 경합 창 `SingleFlight`·확인/다운로드 큐 분리)** → **`v1.1.8`(39, 좁은 창 360~480 dp 6개 언어 레이아웃: 아이콘 3열·언어 2열·STATUS pill 아래 배치·다이얼로그 버튼 세로)**. → **`v1.2`(40, 백그라운드 설정 바로가기 · 실행 시 업데이트 팝업 ON/OFF · 고급 Liquid Glass 0~100% 투명도 슬라이더)** → **`v1.2.1`(41, 100% 맑은 유리 수정 · 하단 바/카드 투명도 분리 · 라이트 선택 버튼 대비 · 커스텀 슬라이더 · 앰비언트 배경)**. → **`v1.2.2`(42, 팝업 투명도 완전 제외 · 뉴트럴 화이트/다크 배경 · UI 디테일 전수 점검 · 도크 dirty-only·재연결 타이머 최적화)**. → **`v1.2.3`(43, 슬라이더 트랙 8 dp 두께 수정)**. → **`v1.2.4`(44, 멈춘·동결된 watcher·warm도 SIGKILL로 실제 종료)**. → **`v1.2.5`(45, UI/UX 개편: LiquidGlassTabBar·평평한 유리·순수 #FFFFFF/#000000 배경·8/16/24 여백·아코디언 설정 · 이슈 #1 단계별 진단 · Google 앱 동결 감지·2.5초 간격 · 엄격 파서·진단 정화)**. → **`v1.2.6`(46, 전면 리디자인·전체 반투명 크리스탈 유리 탭바·Nothing OS/애플 설정 스타일 히어로·구분선 아코디언·`?` 도움말·공용 실패 상세 정제)** → **`v1.2.7`(47, 상태 유지·큰 글꼴 히어로 자동 축소·TalkBack 순서·경계 틱 햅틱·보안 변형 감사)** → **`v1.2.8`(48, 가로모드 상단 바 960 dp 정렬·큰 글꼴 3줄/줄바꿈·`?` 도움말 라이브 리전·크리스탈 유리 `setAlpha` 알파 스케일·`html_url`/리다이렉트 검증·릴리스 노트 정제·C.10 OTA 체크리스트) → **`v1.2.9`(49, 판정 연습(읽기 전용)·릴리스 페이지 열기·설치 요약·숫자 입력 통일(피커·±1·키패드)·탭 바 교차 패치)* → **`v1.3.0`(50, 판정 연습→실제 호출 비교·업데이트 릴리스 노트/크기/대기 APK 메타·숫자 입력 초안 보존)* → **`v1.3.1`(51, 탭 바 경계 햅틱 수정·AppUpdater 저장소 경로/protocol-relative 차단·본문 태그 스캔·비교 안내 다듬기·재구성 중 초안 보존)**.
 
@@ -325,6 +325,16 @@ zipalign -c 4 PadCTS-1.0.0.apk
 - **다른 감시 앱과 함께 켜면 두 번 실행될 수 있음** — OpdCTS 등 다른 감시 앱의 감시/접근성 기능을 끄고 사용하세요.
 
 ---
+
+## 변경점 (v1.3.2)
+
+- 화면 열림 판정: `Practice.screenProbe`가 `mCurrentFocus` → `mFocusedApp` → resumed activity 순서로 판정(`mFocusedApp`이 남아 있어도 실제 포커스 창이 다른 앱이면 `SCREEN_NOT_OPENED`), 포커스 줄을 못 읽을 때만 Google/Bard 가시 창 블록과 Google `:interactor` 프로세스가 **둘 다** 있을 때 `SCREEN_OPENED`, 한쪽만이면 `SCREEN_UNKNOWN`. 패키지 경계 검사, 프로브 사유 코드(`empty`/`permission`/`no_focus`), 프로브 스크립트에 `dumpsys window windows` 창 블록(≤12줄)·`ps -A` `:interactor`(≤2줄) 추가(읽기 전용).
+- 비교 실패 사유: `Practice.Compare` 9번째 필드 `failCode`(코드만 저장, 로그·원문 미저장) + `TriggerOutcome.failCode`(`TriggerRunner`/`CtsRepository` 태그) + 카드 사유 줄(신규 7키 × 6개 언어), 8필드 이전 기록 하위 호환.
+- 업데이트 카드: 긴 릴리스 노트 접기/펼치기(`update_notes_more`/`update_notes_less`, `ui` 프리퍼런스 `update_notes_open`) + 서명 키 지문 요약(`AppUpdater.shortFingerprint`·`UpdateCenter.installedSignerFingerprint`/`pendingSignerFingerprint`, `update_signer_fingerprint`/`update_pending_signer_fingerprint`).
+- `AppUpdater`: `isAllowedDownloadUrl`에 `hasUrlSafeChars`·2048자·`hasSafePath`·저장소 경로 제한 적용, `.apk.sha256` 동반 자산 동일 정책, `downloadBytes(url, allowed)` 테스트 시드 + `MAX_REDIRECT_HOPS`, 로컬 가짜 HTTP 서버 홉 단위 차단 테스트.
+- 동향: ColorOS 17 관련 4개 저장소 변동 없음, OPD2515 최신 `OPD2515_17.0.2.300(CN01)`(C.10).
+- 자산: `PadCTS-1.3.2.apk` + `PadCTS-1.3.2.apk.sha256` · versionName `1.3.2` · versionCode `52`.
+- 상세 릴리스 노트: [docs/releases/v1.3.2.md](docs/releases/v1.3.2.md).
 
 ## 변경점 (v1.3.1)
 

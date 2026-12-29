@@ -609,6 +609,56 @@ final class UpdateCenter {
     return out;
   }
 
+  /**
+   * v1.3.2: short fingerprint (first 8…last 6 hex) of the installed app's signing certificate —
+   * the release key future updates must match to overwrite in place. "" when unknown.
+   */
+  static String installedSignerFingerprint(Context c) {
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageInfo(
+                  c.getPackageName(),
+                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
+              : pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+      return currentSignerFingerprint(info);
+    } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+      return "";
+    }
+  }
+
+  /** v1.3.2: short fingerprint of a verified pending APK's signing certificate, or "". */
+  static String pendingSignerFingerprint(Context c, String fileName) {
+    if (!UpdateProvider.isSafeName(fileName)) return "";
+    File f = new File(UpdateProvider.updatesDir(c), fileName);
+    if (!f.isFile()) return "";
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageArchiveInfo(
+                  f.getAbsolutePath(),
+                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
+              : pm.getPackageArchiveInfo(
+                  f.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+      return currentSignerFingerprint(info);
+    } catch (RuntimeException e) {
+      return "";
+    }
+  }
+
+  /** The certificate that signed the APK contents (current signer), short fingerprint or "". */
+  private static String currentSignerFingerprint(PackageInfo info) {
+    if (info == null || info.signingInfo == null) return "";
+    Signature[] signers = info.signingInfo.getApkContentsSigners();
+    if (signers == null || signers.length == 0) {
+      signers = info.signingInfo.getSigningCertificateHistory();
+    }
+    if (signers == null || signers.length == 0) return "";
+    return AppUpdater.shortFingerprint(AppUpdater.sha256Hex(signers[0].toByteArray()));
+  }
+
   // ---------------------------------------------------------------- install
 
   /** True when the user already allowed PadCTS to open APK install screens. */
