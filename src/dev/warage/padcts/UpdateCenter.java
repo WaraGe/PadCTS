@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import java.io.File;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -315,7 +316,10 @@ final class UpdateCenter {
 
   static String pendingSha(Context c) {
     if (pendingApk(c).isEmpty()) return "";
-    return prefs(c).getString(KEY_PENDING_SHA, "");
+    String sha = prefs(c).getString(KEY_PENDING_SHA, "");
+    // v1.3.4 audit: only a 64-hex digest is a verified SHA-256. A missing, old-format or damaged
+    // pref value must never be printed as "SHA-256 일치" on the update card.
+    return AppUpdater.isSha256Hex(sha) ? sha.toLowerCase(Locale.ROOT) : "";
   }
 
   // ---------------------------------------------------------------- check
@@ -619,10 +623,20 @@ final class UpdateCenter {
   }
 
   /**
+   * v1.3.4 (SmoothOS v0.4.3 cross-patch): the installed app's signer cannot change while this
+   * process lives (reinstalling kills the process), so a successful non-empty fingerprint is
+   * cached for the process lifetime instead of re-querying PackageManager on every re-render.
+   * Failures and empty reads are NOT cached, so a transient failure is retried next time.
+   */
+  private static volatile String installedFingerprintCache = "";
+
+  /**
    * v1.3.2: short fingerprint (first 8…last 6 hex) of the installed app's signing certificate —
    * the release key future updates must match to overwrite in place. "" when unknown.
    */
   static String installedSignerFingerprint(Context c) {
+    String cached = installedFingerprintCache;
+    if (!cached.isEmpty()) return cached;
     try {
       PackageManager pm = c.getPackageManager();
       PackageInfo info =
@@ -631,7 +645,9 @@ final class UpdateCenter {
                   c.getPackageName(),
                   PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
               : pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
-      return currentSignerFingerprint(info);
+      String fp = currentSignerFingerprint(info);
+      if (!fp.isEmpty()) installedFingerprintCache = fp;
+      return fp;
     } catch (PackageManager.NameNotFoundException | RuntimeException e) {
       return "";
     }

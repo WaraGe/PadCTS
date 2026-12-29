@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.4)
+
+- **비교 실패 사유 `not_open` 분리 (`Practice.FAIL_NOT_OPEN`, `failCodeForScreen`, `Lang`, `MainActivity`)** — 화면이 "안 열림"으로 명확히 판정된 `SCREEN_NOT_OPENED`가 `probe`("화면 포커스 확인 불가")로 저장되던 것을 `not_open` 코드와 6개 언어 라벨(`cmp_fail_not_open` — "사유: Google 화면이 열리지 않음")로 분리했습니다. `probe`는 포커스를 못 읽은 `SCREEN_UNKNOWN` 전용이고, dumpsys 권한 거부는 화면 상태와 무관하게 `permission`이 우선입니다. `not_open`은 호출이 실행된 결과라 [다시 비교] 대상이 아니며 10필드 기록 `|not_open|0`이 왕복하고 8·9필드 기록도 호환됩니다.
+- **업데이트 카드 마무리 (PayCal v0.4.8 교차 패치)** — `[릴리스 페이지 열기]` 옆에 **[주소 복사]**·**[공유]**(`ACTION_SEND` 선택 창) 버튼을 추가했습니다. 둘 다 누를 때 `AppUpdater.isAllowedReleasePageUrl`을 다시 검증하고 공유 창을 못 열면 주소를 복사합니다. 600 dp에서 세 버튼을 한 줄에 넣으면 글자 폭이 약 130 dp로 줄어 1.15× 러시아어가 잘리므로 `[릴리스 페이지 열기]`는 자기 줄, `[주소 복사]`·`[공유]`는 둘째 줄(버튼당 약 216 dp)로 나눴습니다. 카드에 `릴리스 페이지: <주소>` 줄 추가. 대기 APK의 전체 64자 SHA-256은 기본 짧은 형식(`6a9e1decd4e6…`)으로 보이고 **[SHA-256 전문 보기] / [SHA-256 접기]** 토글(ui prefs `update_sha_open`)로 펼칩니다.
+- **교차 패치 (`SmoothOS v0.4.3`)** — ① `TabBarMotion.boundaryHapticDue`: 경계 햅틱 45 ms 스로틀을 함수로 옮기고 `nowMs < lastTickMs` 선검사로 시계 역행·뺄셈 오버플로를 막음(`LiquidGlassTabBar.track`). ② `TabBarMotion`의 `slotWidth`·`slotCenter`·`indicatorLeft`·`indicatorWidth`에 NaN/±∞ fail-closed 가드 추가. ③ `AppUpdater.summarizeBody`의 `#` 제거를 인덱스 한 번 훑기로 선형화(200,000개 `#` 줄 O(n²) → 선형). ④ `UpdateCenter.installedSignerFingerprint`가 성공한 지문을 프로세스 수명 동안 캐시(실패·빈 값은 캐시 안 함). ⑤ `DOWNLOAD_URL_MAX = 2048`·정확 자산 호스트·`downloadBytes` 홉 정책 유지, 실제 v1.3.4 자산 302 `Location`(@@LOC_LEN@@자) 라이브 통과 확인.
+- **심층 감사 수정 6건** — ① `SCREEN_NOT_OPENED`가 `probe`로 뭉뚱그려지던 문제, ② `summarizeBody` 이차 시간 `#` 제거, ③ `TabBarMotion` 기하 헬퍼 4곳의 비유한 입력, ④ `UpdateCenter.pendingSha`가 64-hex가 아닌 저장 값도 "SHA-256 일치"로 보여 주던 문제(`AppUpdater.isSha256Hex` 검증·소문자 정규화), ⑤ 경계 햅틱 시계 역행 오버플로, ⑥ 3버튼 한 줄의 600 dp·1.15× 잘림 위험.
+- **동향 (2026-12-29 재확인 — 변동 없음)** — `ColorOS-Assistant-Restore` `a575ee8`(v1.0.8, 10-12), `ColorGoogle` `2388dfb`(12-08), `coogle` `797856b`(v1.6.1, 12-26), `OPD2515_CST` `6df27c2`(12-11) 최신 커밋·릴리스 변동 없음.
+- 신규 UI 문자열 8개(`cmp_fail_not_open`, `update_sha_more`, `update_sha_less`, `update_copy_url_btn`, `update_share_btn`, `update_url_copied_toast`, `update_share_chooser`, `update_release_url`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.4.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.4` (`versionName="1.3.4"`, `versionCode="54"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.4` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,353,882 bytes · 약 1.35 MB · SHA-256 `3b02619b71343948afaf4c381b105be3a7c80afd60f9485a1d0ba9b9e7597c94`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,886(+31, 신규 `twentyThirdRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,174체크
+- 릴리스 노트: [docs/releases/v1.3.4.md](docs/releases/v1.3.4.md)
 
 ## 변경점 (v1.3.3)
 

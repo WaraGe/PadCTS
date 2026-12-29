@@ -129,6 +129,7 @@ public final class PadCtsTest {
     twentiethRound();
     twentyFirstRound();
     twentySecondRound();
+    twentyThirdRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2045,8 +2046,8 @@ public final class PadCtsTest {
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2380,8 +2381,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.3\""));
-    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"53\""));
+    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.4\""));
+    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"54\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3012,9 +3013,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.3",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.4",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.3.3\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.3.4\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4604,8 +4605,8 @@ public final class PadCtsTest {
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("manifest is v1.3.2 / versionCode 52",
-        manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
+        manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6034,13 +6035,13 @@ public final class PadCtsTest {
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
     ok("v1.3.1: manifest versionName 1.3.2 / versionCode 51 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\"")
+        manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     ok("v1.3.0: AppUpdater UA is PadCTS/1.3.0 and compares 1.3.0 newer than 1.2.9",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.3.3")
+        AppUpdater.USER_AGENT.equals("PadCTS/1.3.4")
             && AppUpdater.isNewer("1.2.9", "1.3.0")
             && !AppUpdater.isNewer("1.3.0", "1.2.9")
             && !AppUpdater.isNewer("1.3.0", "1.3.0"));
@@ -6382,7 +6383,7 @@ public final class PadCtsTest {
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.3\"") && manifest.contains("android:versionCode=\"53\"")
+        manifest.contains("android:versionName=\"1.3.4\"") && manifest.contains("android:versionCode=\"54\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6570,7 +6571,8 @@ public final class PadCtsTest {
     ok("v1.2.7: LiquidGlassTabBar ticks CLOCK_TICK on a boundary crossing (throttled) while keeping v1.2.6 crystal keep-set",
         tabBarSrc.contains("int crossed = TabBarMotion.crossedBoundary(pos, next);")
             && countOf(tabBarSrc, "performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)") == 2
-            && tabBarSrc.contains("TabBarMotion.BOUNDARY_HAPTIC_MIN_MS")
+            && tabBarSrc.contains("TabBarMotion.boundaryHapticDue(lastBoundaryTickMs, now)")
+            && motionSrc.contains("BOUNDARY_HAPTIC_MIN_MS = 45L")
             && tabBarSrc.contains("lastBoundaryTickMs = -1L;")
             && TabBarMotion.BOUNDARY_HAPTIC_MIN_MS > 0L && TabBarMotion.BOUNDARY_HAPTIC_MIN_MS <= 120L
             && motionSrc.contains("public static int crossedBoundary(float prevPos, float nextPos)")
@@ -6638,11 +6640,11 @@ public final class PadCtsTest {
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.3\"") && manifest.contains("android:versionCode=\"53\"")
+        manifest.contains("android:versionName=\"1.3.4\"") && manifest.contains("android:versionCode=\"54\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.3", "PadCTS/1.3.3", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.4", "PadCTS/1.3.4", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6836,11 +6838,11 @@ public final class PadCtsTest {
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.3\"") && manifest.contains("android:versionCode=\"53\"")
+        manifest.contains("android:versionName=\"1.3.4\"") && manifest.contains("android:versionCode=\"54\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.3", "PadCTS/1.3.3", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.4", "PadCTS/1.3.4", AppUpdater.USER_AGENT);
     ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
@@ -7091,7 +7093,8 @@ public final class PadCtsTest {
     ok("v1.2.9 update: pending APK shows the one-line install summary (short SHA-256 + signer state)",
         mainSrc.contains("Lang.f(\n                \"update_install_summary\",\n                AppUpdater.shortSha(sha),\n                Lang.t(AppUpdater.signerSummaryKey(signer)))")
             && mainSrc.contains("int signer = UpdateCenter.signerState(this, pending);")
-            && mainSrc.contains("Lang.f(\"update_sha_ok_caption\", sha)"));
+            && mainSrc.contains(
+                "Lang.f(\"update_sha_ok_caption\", shaOpen ? sha : AppUpdater.shortSha(sha))"));
 
     // ---- 25e. Cross-patch: PayCal v0.4.4 tab bar fixes (isTapWithin / POINTER_UP / scaleRectInside / NaN) ----
     ok("v1.2.9 cross-patch: TabBarMotion.isTapWithin accepts only a tap inside the bar within touch slop",
@@ -7271,8 +7274,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
   }
 
   // ---------------------------------------------------------------- 26. 19th round (v1.3.0)
@@ -7582,8 +7585,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
     ok("v1.3.0: CHANGELOG has v1.3.0 above v1.2.9 and release notes record APK, tests and v1.3.1 candidates",
         fileContains("CHANGELOG.md", "## 변경점 (v1.3.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
@@ -7638,8 +7641,8 @@ public final class PadCtsTest {
             tabBarSrc.indexOf("private void selectByTap(int index)"));
     ok("v1.3.1 tab bar: the drag tick is still throttled and fed by crossedBoundary(pos, next)",
         trackBlock.contains("int crossed = TabBarMotion.crossedBoundary(pos, next);")
-            && trackBlock.contains("lastBoundaryTickMs < 0")
-            && trackBlock.contains("now - lastBoundaryTickMs >= TabBarMotion.BOUNDARY_HAPTIC_MIN_MS")
+            && trackBlock.contains("TabBarMotion.boundaryHapticDue(lastBoundaryTickMs, now)")
+            && !trackBlock.contains("now - lastBoundaryTickMs")
             && trackBlock.contains("if (Float.isNaN(x)) return;")
             && TrackHapticCount(trackBlock) == 1);
     ok("v1.3.1 tab bar: tap-inside / pointer-up cancel / pill clipping / NaN guards all stay wired",
@@ -7789,10 +7792,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
-    ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.3 and 1.3.1 is newer than 1.3.0",
-        "PadCTS/1.3.3".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
+    ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.4 and 1.3.1 is newer than 1.3.0",
+        "PadCTS/1.3.4".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.0", "1.3.1")
             && !AppUpdater.isNewer("1.3.1", "1.3.0")
             && !AppUpdater.isNewer("1.3.1", "1.3.1"));
@@ -7806,7 +7809,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.1.md", "v1.3.2"));
     ok("v1.3.1: GUIDE keeps the 1.3.1 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.3**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.4**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -7957,7 +7960,7 @@ public final class PadCtsTest {
             && Practice.FAIL_NONE.equals(Practice.failCodeForScreen(Practice.SCREEN_OPENED, ""))
             && Practice.FAIL_PERMISSION.equals(Practice.failCodeForScreen(Practice.SCREEN_UNKNOWN, Practice.PROBE_PERMISSION))
             && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_UNKNOWN, Practice.PROBE_NO_FOCUS))
-            && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, "")));
+            && Practice.FAIL_NOT_OPEN.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, "")));
     Practice.Compare withFail =
         new Practice.Compare(
             LogLineMatcher.BAR,
@@ -8235,10 +8238,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
-    ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.3 and 1.3.2 is newer than 1.3.1",
-        "PadCTS/1.3.3".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
+    ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.4 and 1.3.2 is newer than 1.3.1",
+        "PadCTS/1.3.4".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.1", "1.3.2")
             && !AppUpdater.isNewer("1.3.2", "1.3.1")
             && !AppUpdater.isNewer("1.3.2", "1.3.2"));
@@ -8252,7 +8255,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.2.md", "v1.3.3"));
     ok("v1.3.2: GUIDE keeps the 1.3.2 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.3**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.4**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8445,7 +8448,7 @@ public final class PadCtsTest {
         trackBlock.contains("boolean wasDragging = dragMoved;")
             && trackBlock.contains("dragMoved = true;")
             && trackBlock.contains("if (wasDragging")
-            && trackBlock.contains("TabBarMotion.BOUNDARY_HAPTIC_MIN_MS")
+            && trackBlock.contains("TabBarMotion.boundaryHapticDue(lastBoundaryTickMs, now)")
             && trackBlock.contains("int crossed = TabBarMotion.crossedBoundary(pos, next);")
             && trackBlock.contains("if (Float.isNaN(x)) return;")
             && trackBlock.contains("if (Float.isInfinite(x)) return;")
@@ -8549,10 +8552,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.3\"")
-            && manifest.contains("android:versionCode=\"53\""));
-    ok("v1.3.3: AppUpdater User-Agent is PadCTS/1.3.3 and 1.3.3 is newer than 1.3.2",
-        "PadCTS/1.3.3".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
+    ok("v1.3.3: AppUpdater User-Agent is PadCTS/1.3.4 and 1.3.3 is newer than 1.3.2",
+        "PadCTS/1.3.4".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.2", "1.3.3")
             && !AppUpdater.isNewer("1.3.3", "1.3.2")
             && !AppUpdater.isNewer("1.3.3", "1.3.3"));
@@ -8566,7 +8569,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.3.md", "v1.3.4"));
     ok("v1.3.3: GUIDE keeps the 1.3.3 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.3)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.3**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.4**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8584,6 +8587,287 @@ public final class PadCtsTest {
       if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib++;
     }
     eq("v1.3.3: CHANGELOG, GUIDE and v1.3.3 notes use KB/MB/GB only", 0, mib);
+  }
+
+  /**
+   * v1.3.4: probe vs not_open failure code split, update card finish (full SHA-256 toggle, copy /
+   * share the release page), SmoothOS v0.4.3 cross-patch (boundary haptic clock guard, linear '#'
+   * strip, signer fingerprint cache), audit fixes and version/docs checks.
+   */
+  private static void twentyThirdRound() throws Exception {
+    System.out.println(
+        "[30] v1.3.4: not_open failure code, update card copy/share/full SHA-256, boundary haptic clock guard, linear notes, signer cache, audit");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String practiceSrc = read("src/dev/warage/padcts/Practice.java");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String motionSrc = read("src/dev/warage/padcts/TabBarMotion.java");
+    String tabBarSrc = read("src/dev/warage/padcts/LiquidGlassTabBar.java");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String manifest = read("AndroidManifest.xml");
+    String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+
+    // ---- 30a. probe / not_open split ----
+    String g = "com.google.android.googlequicksearchbox";
+    String b = "com.google.android.apps.bard";
+    Practice.ScreenProbe otherApp =
+        Practice.screenProbe(
+            "  mCurrentFocus=Window{1a2b u0 com.other.app/com.other.app.Main}\n"
+                + "  mFocusedApp=ActivityRecord{3c4d u0 com.other.app/.Main t5}\n",
+            g,
+            b);
+    Practice.ScreenProbe nullFocus =
+        Practice.screenProbe("  mCurrentFocus=null\n  mFocusedApp=null\n", g, b);
+    Practice.ScreenProbe denied =
+        Practice.screenProbe("Permission Denial: can't dump window", g, b);
+    ok("v1.3.4 not_open: a clearly not-opened screen (another app focused) maps to not_open, not probe",
+        otherApp.state == Practice.SCREEN_NOT_OPENED
+            && Practice.FAIL_NOT_OPEN.equals(Practice.failCodeForScreen(otherApp.state, otherApp.reason))
+            && Practice.FAIL_NOT_OPEN.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, ""))
+            && !Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, "")));
+    ok("v1.3.4 not_open: an unreadable focus stays probe and a dumpsys refusal stays permission",
+        nullFocus.state == Practice.SCREEN_UNKNOWN
+            && Practice.PROBE_NO_FOCUS.equals(nullFocus.reason)
+            && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(nullFocus.state, nullFocus.reason))
+            && Practice.FAIL_PROBE.equals(Practice.failCodeForScreen(Practice.SCREEN_UNKNOWN, Practice.PROBE_EMPTY))
+            && denied.state == Practice.SCREEN_UNKNOWN
+            && Practice.PROBE_PERMISSION.equals(denied.reason)
+            && Practice.FAIL_PERMISSION.equals(Practice.failCodeForScreen(denied.state, denied.reason))
+            && Practice.FAIL_PERMISSION.equals(Practice.failCodeForScreen(Practice.SCREEN_NOT_OPENED, Practice.PROBE_PERMISSION))
+            && Practice.FAIL_NONE.equals(Practice.failCodeForScreen(Practice.SCREEN_OPENED, "")));
+    ok("v1.3.4 not_open: the code is known, has its own label key and is never auto-retried (a real call ran)",
+        Practice.knownFailCode(Practice.FAIL_NOT_OPEN)
+            && Practice.knownFailCode("not_open")
+            && !Practice.knownFailCode("not_opened")
+            && !Practice.knownFailCode("not open")
+            && "cmp_fail_not_open".equals(Practice.failReasonKey(Practice.FAIL_NOT_OPEN))
+            && "cmp_fail_probe".equals(Practice.failReasonKey(Practice.FAIL_PROBE))
+            && !Practice.retryableFailCode(Practice.FAIL_NOT_OPEN)
+            && !Practice.retryableFailCode(Practice.FAIL_PROBE)
+            && Practice.startsCooldown(true, Practice.FAIL_NONE));
+    Practice.Compare notOpenCmp =
+        new Practice.Compare(
+            LogLineMatcher.BAR, LogLineMatcher.ACCEPT, 1000L, true, "warm", 12L,
+            Practice.SCREEN_NOT_OPENED, 2000L, Practice.FAIL_NOT_OPEN, 0);
+    Practice.Compare notOpenBack = Practice.Compare.decode(notOpenCmp.encode());
+    ok("v1.3.4 not_open: the 10-field compare record round-trips not_open and older probe records still decode",
+        notOpenBack != null
+            && notOpenBack.screen == Practice.SCREEN_NOT_OPENED
+            && Practice.FAIL_NOT_OPEN.equals(notOpenBack.failCode)
+            && !Practice.canRetryCompare(notOpenBack)
+            && notOpenCmp.encode().endsWith("|not_open|0")
+            && Practice.Compare.decode("1|0|100|1|warm|5|0|9|not_open|0") != null
+            && Practice.Compare.decode("1|0|100|1|warm|5|-1|9|probe|2") != null
+            && Practice.Compare.decode("1|0|100|1|warm|5|0|9|notopen|0") == null
+            && Practice.Compare.decode("1|0|100|1|warm|5|0|9|not_open") != null);
+    ok("v1.3.4 not_open: compare flow assigns the screen code from failCodeForScreen and shows its reason label",
+        practiceSrc.contains("FAIL_NOT_OPEN = \"not_open\"")
+            && practiceSrc.contains("if (screen == SCREEN_NOT_OPENED) return FAIL_NOT_OPEN;")
+            && mainSrc.contains("Practice.failCodeForScreen(screen, probeReason)")
+            && mainSrc.contains("String failKey = Practice.failReasonKey(practiceCompare.failCode);")
+            && mainSrc.contains("if (!failKey.isEmpty()) Views.caption(card, Lang.t(failKey));")
+            && mainSrc.contains("Lang.t(\"cmp_screen_not_open\")")
+            && mainSrc.contains("Lang.t(\"cmp_screen_unknown\")"));
+    String[] failKeys = {
+      "cmp_fail_cooldown", "cmp_fail_lock", "cmp_fail_screen_off", "cmp_fail_permission",
+      "cmp_fail_google", "cmp_fail_call", "cmp_fail_probe", "cmp_fail_not_open"
+    };
+    int missingFail = 0, copiedFail = 0, sameNotOpenProbe = 0;
+    for (String k : failKeys) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missingFail++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingFail++;
+        if (!"ko".equals(code) && v.equals(ko)) copiedFail++;
+        if ("cmp_fail_not_open".equals(k) && v.equals(Lang.t(code, "cmp_fail_probe"))) sameNotOpenProbe++;
+      }
+    }
+    eq("v1.3.4 not_open: all 8 failure reason labels exist in all 6 languages", 0, missingFail);
+    eq("v1.3.4 not_open: failure reason labels are translated (not Korean copy-paste)", 0, copiedFail);
+    eq("v1.3.4 not_open: the not_open label is distinct from the probe label in every language", 0, sameNotOpenProbe);
+
+    // ---- 30b. update card finish: copy / share release page + full SHA-256 toggle ----
+    String updCard =
+        mainSrc.substring(
+            mainSrc.indexOf("private void buildUpdateCard("),
+            mainSrc.indexOf("private String formatCheckTime("));
+    ok("v1.3.4 update: the card adds [주소 복사] and [공유] beside [릴리스 페이지 열기], both re-checking the release-page rule",
+        updCard.contains("Views.button(rr, Lang.t(\"update_release_page_btn\"), () -> openReleasePage(releasePage));")
+            && updCard.contains("LinearLayout rl = Views.actions(card);")
+            && updCard.contains("Views.button(rl, Lang.t(\"update_copy_url_btn\"), () -> {")
+            && updCard.contains("if (!AppUpdater.isAllowedReleasePageUrl(releasePage)) return;")
+            && updCard.contains("copyWithToast(releasePage, \"update_url_copied_toast\", \"guide_ps_copy_failed\");")
+            && updCard.contains("Views.button(rl, Lang.t(\"update_share_btn\"), () -> shareReleasePage(releasePage));")
+            && updCard.contains("Lang.f(\"update_release_url\", releasePage)")
+            && mainSrc.contains("private void shareReleasePage(final String url)")
+            && mainSrc.contains("if (!GuideLinks.isWebUrl(url) || !AppUpdater.isAllowedReleasePageUrl(url)) return;")
+            && mainSrc.contains("new Intent(Intent.ACTION_SEND)")
+            && mainSrc.contains("send.setType(\"text/plain\")")
+            && mainSrc.contains("send.putExtra(Intent.EXTRA_TEXT, url)")
+            && mainSrc.contains("Intent.createChooser(send, Lang.t(\"update_share_chooser\"))"));
+    int rrAt = updCard.indexOf("LinearLayout rr = Views.actions(card);");
+    int rlAt = updCard.indexOf("LinearLayout rl = Views.actions(card);");
+    String rrBlock = rrAt >= 0 && rlAt > rrAt ? updCard.substring(rrAt, rlAt) : "";
+    ok("v1.3.4 update: [릴리스 페이지 열기] keeps its own row and [주소 복사]·[공유] share a second row (no 3-up 600 dp squeeze)",
+        countOf(rrBlock, "Views.button(") == 1
+            && countOf(updCard.substring(rlAt >= 0 ? rlAt : 0, rlAt > 0 ? Math.min(updCard.length(), rlAt + 700) : 0),
+                "Views.button(") == 2);
+    ok("v1.3.4 update: the pending APK SHA-256 is collapsed to the short form and its full digest is behind a remembered toggle",
+        mainSrc.contains("private static final String KEY_UPDATE_SHA_OPEN = \"update_sha_open\";")
+            && updCard.contains("final boolean shaOpen = shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false);")
+            && updCard.contains("Lang.f(\"update_sha_ok_caption\", shaOpen ? sha : AppUpdater.shortSha(sha))")
+            && updCard.contains("Lang.t(shaOpen ? \"update_sha_less\" : \"update_sha_more\")")
+            && updCard.contains("shaPrefs.edit().putBoolean(KEY_UPDATE_SHA_OPEN, !shaOpen).apply();"));
+    String fullSha = "6a9e1decd4e6862b2ec7e61c8ba9cc9deac621d6f5660cb546c3557ee5da12e2";
+    ok("v1.3.4 update: the collapsed SHA caption is the short form and the expanded one is the full 64-hex digest",
+        AppUpdater.shortSha(fullSha).length() == 13
+            && fullSha.length() == 64
+            && AppUpdater.shortSha(fullSha).contains("\u2026"));
+    ok("v1.3.4 update: release page address validation accepts this repo's release page and refuses others",
+        AppUpdater.isAllowedReleasePageUrl(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.isAllowedReleasePageUrl("https://github.com/WaraGe/PadCTS/releases/tag/v1.3.4")
+            && !AppUpdater.isAllowedReleasePageUrl("https://github.com/Other/Repo/releases/tag/v1.3.4")
+            && !AppUpdater.isAllowedReleasePageUrl("https://github.com/WaraGe/PadCTS/issues/1")
+            && !AppUpdater.isAllowedReleasePageUrl("http://github.com/WaraGe/PadCTS/releases/tag/v1.3.4"));
+    String[] newUpdateKeys = {
+      "update_sha_more", "update_sha_less", "update_copy_url_btn", "update_share_btn",
+      "update_url_copied_toast", "update_share_chooser", "update_release_url"
+    };
+    int missingUpdate = 0, copiedUpdate = 0;
+    for (String k : newUpdateKeys) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missingUpdate++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingUpdate++;
+        if (!"ko".equals(code) && v.equals(ko)) copiedUpdate++;
+      }
+    }
+    eq("v1.3.4 update: all 7 new update-card strings exist in all 6 languages", 0, missingUpdate);
+    eq("v1.3.4 update: new update-card strings are translated (not Korean copy-paste)", 0, copiedUpdate);
+    ok("v1.3.4 update: update_release_url keeps its {1} placeholder in the same position in all 6 languages",
+        "{1},".equals(placeholders(Lang.t("ko", "update_release_url")))
+            && "{1},".equals(placeholders(Lang.t("en", "update_release_url")))
+            && "{1},".equals(placeholders(Lang.t("ru", "update_release_url")))
+            && "{1},".equals(placeholders(Lang.t("th", "update_release_url"))));
+    double maxRelBtn = 0, maxCopyShare = 0;
+    for (String code : codes) {
+      maxRelBtn = Math.max(maxRelBtn, estWidthDp(Lang.t(code, "update_release_page_btn"), 15f) * 1.15);
+      for (String k : new String[] {"update_copy_url_btn", "update_share_btn"}) {
+        maxCopyShare = Math.max(maxCopyShare, estWidthDp(Lang.t(code, k), 15f) * 1.15);
+      }
+    }
+    double relBudget600 = NarrowLayout.cardButtonTextWidthDp(600);
+    double twoUpBudget600 = (NarrowLayout.cardContentWidthDp(600) - 8f) / 2f - 32f;
+    ok("v1.3.4 update: at 600 dp and 1.15× font the release button alone fits its row and copy/share fit a 2-up row ("
+            + Math.round(maxRelBtn) + "dp ≤ " + Math.round(relBudget600) + "dp; "
+            + Math.round(maxCopyShare) + "dp ≤ " + Math.round(twoUpBudget600) + "dp)",
+        maxRelBtn <= relBudget600 && maxCopyShare <= twoUpBudget600);
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    ok("v1.3.4 update: [주소 복사]·[공유]·[SHA-256 전문 보기] use the shared 48 dp button with a visible text label (TalkBack)",
+        viewsSrc.contains("static final int TOUCH_MIN_DP = 48;")
+            && viewsSrc.contains("b.setMinHeight(dp(c, TOUCH_MIN_DP));")
+            && viewsSrc.contains("b.setMinimumHeight(dp(c, TOUCH_MIN_DP));")
+            && updCard.contains("Views.button(\n            Views.actions(card),\n            Lang.t(shaOpen ? \"update_sha_less\" : \"update_sha_more\"),"));
+
+    // ---- 30c. SmoothOS v0.4.3 cross-patch ----
+    ok("v1.3.4 haptic: boundaryHapticDue throttles 45 ms and rejects a backwards clock before subtracting",
+        TabBarMotion.boundaryHapticDue(-1L, 100L)
+            && TabBarMotion.boundaryHapticDue(-1L, 0L)
+            && !TabBarMotion.boundaryHapticDue(1000L, 1000L)
+            && !TabBarMotion.boundaryHapticDue(1000L, 1044L)
+            && TabBarMotion.boundaryHapticDue(1000L, 1045L)
+            && TabBarMotion.boundaryHapticDue(1000L, 2000L)
+            && !TabBarMotion.boundaryHapticDue(1000L, 999L)
+            && !TabBarMotion.boundaryHapticDue(1000L, Long.MIN_VALUE)
+            && !TabBarMotion.boundaryHapticDue(Long.MAX_VALUE, Long.MIN_VALUE)
+            && !TabBarMotion.boundaryHapticDue(Long.MAX_VALUE, 0L)
+            && motionSrc.contains("public static boolean boundaryHapticDue(long lastTickMs, long nowMs)")
+            && motionSrc.contains("if (nowMs < lastTickMs) return false;"));
+    ok("v1.3.4 haptic: the drag track uses boundaryHapticDue instead of an overflowing inline subtraction",
+        tabBarSrc.contains("TabBarMotion.boundaryHapticDue(lastBoundaryTickMs, now)")
+            && !tabBarSrc.contains("now - lastBoundaryTickMs"));
+    ok("v1.3.4 finite: bar geometry helpers fail closed on NaN / ±Infinite input and keep normal values",
+        TabBarMotion.slotWidth(Float.NaN, 3) == 0f
+            && TabBarMotion.slotWidth(Float.POSITIVE_INFINITY, 3) == 0f
+            && TabBarMotion.slotCenter(1, Float.NaN, 3) == 0f
+            && TabBarMotion.slotCenter(1, Float.POSITIVE_INFINITY, 3) == 0f
+            && TabBarMotion.indicatorLeft(Float.NaN, 312f, 3, 4) == 0f
+            && TabBarMotion.indicatorLeft(Float.POSITIVE_INFINITY, 312f, 3, 4) == 0f
+            && TabBarMotion.indicatorLeft(1f, Float.POSITIVE_INFINITY, 3, 4) == 0f
+            && TabBarMotion.indicatorWidth(Float.NaN, 3, 4) == 0f
+            && TabBarMotion.indicatorWidth(Float.POSITIVE_INFINITY, 3, 4) == 0f
+            && TabBarMotion.slotWidth(312f, 3) == 104f
+            && TabBarMotion.slotCenter(1, 312f, 3) == 156f
+            && TabBarMotion.indicatorLeft(1f, 312f, 3, 4) == 108f
+            && TabBarMotion.indicatorWidth(312f, 3, 4) == 96f);
+    long hashStart = System.nanoTime();
+    String hostile = AppUpdater.summarizeBody(repeat("#", 200000) + " 제목", 0);
+    long hashMs = (System.nanoTime() - hashStart) / 1_000_000L;
+    ok("v1.3.4 notes: a 200,000-hash heading line is stripped in linear time to the same text (" + hashMs + " ms)",
+        "제목".equals(hostile)
+            && hashMs < 3000L
+            && "제목".equals(AppUpdater.summarizeBody("## 제목\n", 0))
+            && "".equals(AppUpdater.summarizeBody("###\n", 0))
+            && AppUpdater.summarizeBody("# 제목\n- 항목", 0).equals("제목\n• 항목")
+            && AppUpdater.notesFull(repeat("#", 200000) + " 제목").length() <= AppUpdater.NOTES_FULL_MAX_CHARS
+            && updaterSrc.contains("while (hash < hashLen && line.charAt(hash) == '#') hash++;")
+            && !updaterSrc.contains("while (line.startsWith(\"#\")) line = line.substring(1).trim();"));
+    ok("v1.3.4 center: the installed signer fingerprint is cached for the process once read (failures are not cached)",
+        centerSrc.contains("private static volatile String installedFingerprintCache = \"\";")
+            && centerSrc.contains("String cached = installedFingerprintCache;")
+            && centerSrc.contains("if (!cached.isEmpty()) return cached;")
+            && centerSrc.contains("if (!fp.isEmpty()) installedFingerprintCache = fp;")
+            && centerSrc.indexOf("String cached = installedFingerprintCache;") < centerSrc.indexOf("pm.getPackageInfo(", centerSrc.indexOf("static String installedSignerFingerprint(Context c)"))
+            && centerSrc.contains("private static String currentSignerFingerprint(PackageInfo info)"));
+    ok("v1.3.4 center: pendingSha returns only a 64-hex digest (lowercased), never a damaged pref value",
+        centerSrc.contains("static String pendingSha(Context c) {\n    if (pendingApk(c).isEmpty()) return \"\";")
+            && centerSrc.contains("return AppUpdater.isSha256Hex(sha) ? sha.toLowerCase(Locale.ROOT) : \"\";")
+            && centerSrc.contains("import java.util.Locale;")
+            && AppUpdater.isSha256Hex(fullSha)
+            && !AppUpdater.isSha256Hex("not-a-sha")
+            && !AppUpdater.isSha256Hex(null));
+
+    // ---- 30d. version / manifest / docs ----
+    ok("v1.3.4: manifest 1.3.4 / 54 with exactly 5 permissions (no READ_LOGS, no new permission)",
+        countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+            && manifest.contains("android:versionName=\"1.3.4\"")
+            && manifest.contains("android:versionCode=\"54\""));
+    ok("v1.3.4: AppUpdater User-Agent is PadCTS/1.3.4 and 1.3.4 is newer than 1.3.3",
+        "PadCTS/1.3.4".equals(AppUpdater.USER_AGENT)
+            && AppUpdater.isNewer("1.3.3", "1.3.4")
+            && !AppUpdater.isNewer("1.3.4", "1.3.3")
+            && !AppUpdater.isNewer("1.3.4", "1.3.4"));
+    ok("v1.3.4: CHANGELOG has v1.3.4 above v1.3.3 and the release notes record APK, tests and v1.3.5 candidates",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.3.4)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.3)")
+            && fileSize("docs/releases/v1.3.4.md") > 1200
+            && fileContains("docs/releases/v1.3.4.md", "PadCTS v1.3.4")
+            && fileContains("docs/releases/v1.3.4.md", "PadCTS-1.3.4.apk")
+            && fileContains("docs/releases/v1.3.4.md", "versionCode `54`")
+            && fileContains("docs/releases/v1.3.4.md", "v1.3.5"));
+    ok("v1.3.4: GUIDE keeps the 1.3.4 version line and changelog section",
+        fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.4)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.4**"));
+    String[] readmes = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int stale = 0, binaryUnits = 0;
+    for (String r : readmes) {
+      String text = read(r);
+      if (!text.contains("1.3.4")) stale++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
+    }
+    eq("v1.3.4: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.4", 0, stale);
+    eq("v1.3.4: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, binaryUnits);
+    int mib = 0;
+    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.4.md"}) {
+      if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib++;
+    }
+    eq("v1.3.4: CHANGELOG, GUIDE and v1.3.4 notes use KB/MB/GB only", 0, mib);
   }
 
   /** Writes a minimal HTTP/1.1 response with Connection: close for the fake update server tests. */

@@ -337,7 +337,10 @@ public final class Practice {
       FAIL_PERMISSION = "permission",
       FAIL_GOOGLE = "google",
       FAIL_CALL = "call",
-      FAIL_PROBE = "probe";
+      FAIL_PROBE = "probe",
+      /** v1.3.4: the call ran but the focused window was clearly another app — the Google UI did
+       * not open. Separate from {@link #FAIL_PROBE} (the focus could not be read at all). */
+      FAIL_NOT_OPEN = "not_open";
 
   /** True for one of the known short failure codes (empty = no failure). */
   public static boolean knownFailCode(String code) {
@@ -349,7 +352,8 @@ public final class Practice {
         || FAIL_PERMISSION.equals(code)
         || FAIL_GOOGLE.equals(code)
         || FAIL_CALL.equals(code)
-        || FAIL_PROBE.equals(code);
+        || FAIL_PROBE.equals(code)
+        || FAIL_NOT_OPEN.equals(code);
   }
 
   /** Lang key of a failure code label, or "" when no label is needed. */
@@ -361,6 +365,7 @@ public final class Practice {
     if (FAIL_GOOGLE.equals(code)) return "cmp_fail_google";
     if (FAIL_CALL.equals(code)) return "cmp_fail_call";
     if (FAIL_PROBE.equals(code)) return "cmp_fail_probe";
+    if (FAIL_NOT_OPEN.equals(code)) return "cmp_fail_not_open";
     return "";
   }
 
@@ -368,7 +373,7 @@ public final class Practice {
    * v1.3.3: true when a comparison that failed with this code may run again from the same
    * practice — the call never started because of a temporary condition (2.5 s cooldown, screen
    * locked, screen off), so fixing the condition and pressing [다시 비교] is safe. Every other
-   * code (permission/google/call/probe or success) keeps the one-shot rule.
+   * code (permission/google/call/probe/not_open or success) keeps the one-shot rule.
    */
   public static boolean retryableFailCode(String code) {
     return FAIL_COOLDOWN.equals(code) || FAIL_LOCK.equals(code) || FAIL_SCREEN_OFF.equals(code);
@@ -399,10 +404,18 @@ public final class Practice {
     return knownFailCode(outcomeCode) ? outcomeCode : FAIL_CALL;
   }
 
-  /** Maps the screen probe result to a comparison failure code ("" when the screen opened). */
+  /**
+   * Maps the screen probe result to a comparison failure code ("" when the screen opened).
+   *
+   * <p>v1.3.4: a clearly-not-opened screen ({@link #SCREEN_NOT_OPENED} — focus lines existed and
+   * named another app) is {@link #FAIL_NOT_OPEN}, no longer lumped with {@link #FAIL_PROBE}
+   * ("screen focus unconfirmed"), which is now only for {@link #SCREEN_UNKNOWN} where the focus
+   * line could not be read. A dumpsys permission refusal stays {@link #FAIL_PERMISSION}.
+   */
   public static String failCodeForScreen(int screen, String probeReason) {
     if (screen == SCREEN_OPENED) return FAIL_NONE;
     if (PROBE_PERMISSION.equals(probeReason)) return FAIL_PERMISSION;
+    if (screen == SCREEN_NOT_OPENED) return FAIL_NOT_OPEN;
     return FAIL_PROBE;
   }
 

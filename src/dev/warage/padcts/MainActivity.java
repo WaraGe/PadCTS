@@ -177,6 +177,8 @@ public final class MainActivity extends Activity {
   private static final int UPDATE_NOTES_MAX_CHARS = AppUpdater.NOTES_SUMMARY_CHARS;
   /** v1.3.2: ui pref holding whether the long release notes on the update card are expanded. */
   private static final String KEY_UPDATE_NOTES_OPEN = "update_notes_open";
+  /** v1.3.4: ui pref holding whether the pending APK's full SHA-256 is shown on the update card. */
+  private static final String KEY_UPDATE_SHA_OPEN = "update_sha_open";
   private Practice.Compare practiceCompare;
   private boolean practiceCompareUsed;
   private boolean practiceCompareRunning;
@@ -2738,6 +2740,24 @@ public final class MainActivity extends Activity {
     }
   }
 
+  /**
+   * v1.3.4: shares the verified release page address with another app (ACTION_SEND chooser).
+   * Only an https GitHub release page of this repository (the same rule as [릴리스 페이지 열기])
+   * is shared; when no share target can be opened, the address is copied to the clipboard.
+   */
+  private void shareReleasePage(final String url) {
+    if (!GuideLinks.isWebUrl(url) || !AppUpdater.isAllowedReleasePageUrl(url)) return;
+    try {
+      Intent send = new Intent(Intent.ACTION_SEND);
+      send.setType("text/plain");
+      send.putExtra(Intent.EXTRA_TEXT, url);
+      startActivity(Intent.createChooser(send, Lang.t("update_share_chooser")));
+    } catch (RuntimeException e) {
+      copyToClipboard(url);
+      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+    }
+  }
+
   /** Copies plain text (a guide URL or the PowerShell command) to the system clipboard. */
   private boolean copyToClipboard(String text) {
     try {
@@ -2962,7 +2982,20 @@ public final class MainActivity extends Activity {
                 "update_install_summary",
                 AppUpdater.shortSha(sha),
                 Lang.t(AppUpdater.signerSummaryKey(signer))));
-        Views.caption(card, Lang.f("update_sha_ok_caption", sha));
+        // v1.3.4 (PayCal v0.4.8 parity): the 64-hex SHA-256 is long, so the caption shows the
+        // short form by default and the full digest sits behind [SHA-256 전문 보기]; the open
+        // state lives in the ui prefs so a re-render or language switch keeps it.
+        final SharedPreferences shaPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+        final boolean shaOpen = shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false);
+        Views.caption(
+            card, Lang.f("update_sha_ok_caption", shaOpen ? sha : AppUpdater.shortSha(sha)));
+        Views.button(
+            Views.actions(card),
+            Lang.t(shaOpen ? "update_sha_less" : "update_sha_more"),
+            () -> {
+              shaPrefs.edit().putBoolean(KEY_UPDATE_SHA_OPEN, !shaOpen).apply();
+              render();
+            });
       }
       // v1.3.0: pending APK metadata read from the verified file itself — version, version code,
       // minSdk and decimal size (KB/MB/GB). Fields the platform could not parse show "?".
@@ -3046,6 +3079,18 @@ public final class MainActivity extends Activity {
     if (GuideLinks.isWebUrl(releasePage)) {
       LinearLayout rr = Views.actions(card);
       Views.button(rr, Lang.t("update_release_page_btn"), () -> openReleasePage(releasePage));
+      // v1.3.4 (PayCal v0.4.8 parity): copy the verified page address or hand it to another app.
+      // [주소 복사] · [공유] sit in their own actions row: three buttons in one 600 dp tablet row
+      // left ~130 dp of text per button and cut the Russian label at 1.15× font, while two-up
+      // keeps ~216 dp. Both re-check the release-page rule before touching the clipboard / share
+      // sheet, the same rule [릴리스 페이지 열기] already passed.
+      LinearLayout rl = Views.actions(card);
+      Views.button(rl, Lang.t("update_copy_url_btn"), () -> {
+        if (!AppUpdater.isAllowedReleasePageUrl(releasePage)) return;
+        copyWithToast(releasePage, "update_url_copied_toast", "guide_ps_copy_failed");
+      });
+      Views.button(rl, Lang.t("update_share_btn"), () -> shareReleasePage(releasePage));
+      Views.caption(card, Lang.f("update_release_url", releasePage));
     }
     Views.caption(card, Lang.t("update_auto_caption"));
     Views.caption(card, Lang.t("update_perm_caption"));

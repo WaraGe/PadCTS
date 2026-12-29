@@ -59,13 +59,13 @@ public final class TabBarMotion {
 
   /** Width of one tab slot for the given bar width. */
   public static float slotWidth(float width, int count) {
-    if (count <= 0 || width <= 0f) return 0f;
+    if (count <= 0 || !Float.isFinite(width) || width <= 0f) return 0f;
     return width / count;
   }
 
   /** Center x of a slot in the bar's own coordinate space. */
   public static float slotCenter(int index, float width, int count) {
-    if (count <= 0 || width <= 0f) return 0f;
+    if (count <= 0 || !Float.isFinite(width) || width <= 0f) return 0f;
     float slot = slotWidth(width, count);
     int clamped = Math.max(0, Math.min(count - 1, index));
     return slot * clamped + slot / 2f;
@@ -140,14 +140,15 @@ public final class TabBarMotion {
 
   /** Indicator left/right edges for a continuous position, inside the bar padding. */
   public static float indicatorLeft(float pos, float width, int count, int padding) {
-    if (count <= 0) return 0f;
+    // v1.3.4 audit: a NaN or ±Infinite position/width must never become a NaN indicator rect.
+    if (count <= 0 || !Float.isFinite(pos) || !Float.isFinite(width) || width <= 0f) return 0f;
     float slot = slotWidth(width, count);
     return padding + slot * pos;
   }
 
   /** Indicator width: one slot minus the same 4 dp padding on both sides. */
   public static float indicatorWidth(float width, int count, int padding) {
-    if (count <= 0) return 0f;
+    if (count <= 0 || !Float.isFinite(width) || width <= 0f) return 0f;
     return Math.max(0f, slotWidth(width, count) - 2f * padding);
   }
 
@@ -188,6 +189,19 @@ public final class TabBarMotion {
     if (a == b) return -1;
     int boundary = Math.max(a, b);
     return boundary >= 1 ? boundary : -1;
+  }
+
+  /**
+   * v1.3.4 (SmoothOS v0.4.3 / PadFont cross-patch): true when the drag event at {@code nowMs}
+   * may fire a boundary tick haptic. {@code lastTickMs < 0} means no tick yet. The clock is
+   * compared BEFORE subtracting: an event time that moved backwards (now < last) — including an
+   * extreme value such as {@code Long.MIN_VALUE}, where {@code now - last} overflows to a positive
+   * number — is never "due". The same {@link #BOUNDARY_HAPTIC_MIN_MS} 45 ms throttle applies.
+   */
+  public static boolean boundaryHapticDue(long lastTickMs, long nowMs) {
+    if (lastTickMs < 0L) return true;
+    if (nowMs < lastTickMs) return false;
+    return nowMs - lastTickMs >= BOUNDARY_HAPTIC_MIN_MS;
   }
 
   /** Scale applied the moment the pill is grabbed (1.07, inside the 1.06–1.08 lens range). */

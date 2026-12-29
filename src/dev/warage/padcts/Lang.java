@@ -697,6 +697,8 @@ public final class Lang {
     row("cmp_fail_google", "사유: Google 앱 사용 불가", "Reason: Google app unavailable", "原因：Google 应用不可用", "理由: Google アプリを利用不可", "Причина: приложение Google недоступно", "สาเหตุ: ใช้แอป Google ไม่ได้");
     row("cmp_fail_call", "사유: 호출 단계 실패", "Reason: call step failed", "原因：调用步骤失败", "理由: 呼び出し手順が失敗", "Причина: сбой шага вызова", "สาเหตุ: ขั้นตอนเรียกไม่สำเร็จ");
     row("cmp_fail_probe", "사유: 화면 포커스 확인 불가", "Reason: screen focus unconfirmed", "原因：无法确认画面焦点", "理由: 画面フォーカスを確認できず", "Причина: не удалось проверить фокус экрана", "สาเหตุ: ตรวจสอบโฟกัสหน้าจอไม่ได้");
+    // ---- v1.3.4: "not opened" stays separate from "could not confirm" ----
+    row("cmp_fail_not_open", "사유: Google 화면이 열리지 않음", "Reason: Google screen did not open", "原因：Google 界面未打开", "理由: Google の画面が開きませんでした", "Причина: экран Google не открылся", "สาเหตุ: หน้าจอ Google ไม่ได้เปิดขึ้น");
     // ---- v1.3.3: retry compare after a call that never ran + no-focus probe count ----
     row("cmp_retry_btn", "다시 비교", "Compare again", "再次对比", "もう一度比較", "Сравнить снова", "เปรียบเทียบอีกครั้ง");
     row("cmp_retry_caption", "직전 호출이 실행되지 못했어요(쿨다운·잠금·화면 꺼짐). 조건을 고친 뒤 누르면 다시 시도해요.", "The last call did not run (cooldown, lock or screen off). Fix that, then press to try again.", "上次调用没有执行（冷却、锁定或屏幕关闭）。处理后按一下即可重试。", "前回の呼び出しは実行されませんでした（クールダウン・ロック・画面オフ）。条件を直してから押すと再試行します。", "Прошлый вызов не выполнился (пауза, блокировка или экран выключен). Исправьте условие и нажмите, чтобы повторить.", "การเรียกครั้งก่อนไม่ได้ทำงาน (คูลดาวน์ ล็อก หรือหน้าจอปิด) แก้เงื่อนไขแล้วกดเพื่อลองอีกครั้ง");
@@ -711,6 +713,14 @@ public final class Lang {
     row("update_notes_less", "릴리스 노트 접기", "Collapse release notes", "收起发布说明", "リリースノートを折りたたむ", "Свернуть заметки к релизу", "ยุบบันทึกรีลีส");
     row("update_signer_fingerprint", "서명 키 지문: {1}", "Signing key fingerprint: {1}", "签名密钥指纹：{1}", "署名キーの指紋: {1}", "Отпечаток ключа подписи: {1}", "ลายนิ้วมือคีย์ลงนาม: {1}");
     row("update_pending_signer_fingerprint", "대기 APK 서명 키 지문: {1}", "Pending APK signing key: {1}", "待安装 APK 签名密钥指纹：{1}", "待機 APK の署名キー指紋: {1}", "Отпечаток ключа ожидающего APK: {1}", "ลายนิ้วมือคีย์ลงนามของ APK ที่รอติดตั้ง: {1}");
+    // ---- v1.3.4: update card finish — full SHA-256 toggle, copy / share the release page ----
+    row("update_sha_more", "SHA-256 전문 보기", "Show full SHA-256", "查看完整 SHA-256", "SHA-256 をすべて表示", "Показать полный SHA-256", "แสดง SHA-256 ทั้งหมด");
+    row("update_sha_less", "SHA-256 접기", "Collapse SHA-256", "收起 SHA-256", "SHA-256 を折りたたむ", "Свернуть SHA-256", "ยุบ SHA-256");
+    row("update_copy_url_btn", "주소 복사", "Copy address", "复制地址", "アドレスをコピー", "Копировать адрес", "คัดลอกที่อยู่");
+    row("update_share_btn", "공유", "Share", "分享", "共有", "Поделиться", "แชร์");
+    row("update_url_copied_toast", "릴리스 페이지 주소를 복사했어요.", "Release page address copied.", "已复制发布页面地址。", "リリースページのアドレスをコピーしました。", "Адрес страницы релиза скопирован.", "คัดลอกที่อยู่หน้ารีลีสแล้ว");
+    row("update_share_chooser", "PadCTS 릴리스 페이지 공유", "Share PadCTS release page", "分享 PadCTS 发布页面", "PadCTS リリースページを共有", "Поделиться страницей релиза PadCTS", "แชร์หน้ารีลีส PadCTS");
+    row("update_release_url", "릴리스 페이지: {1}", "Release page: {1}", "发布页面：{1}", "リリースページ: {1}", "Страница релиза: {1}", "หน้ารีลีส: {1}");
 
   }
 

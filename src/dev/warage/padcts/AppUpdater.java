@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.3";
+  public static final String USER_AGENT = "PadCTS/1.3.4";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -1010,7 +1010,13 @@ public final class AppUpdater {
       // bidi/zero-width FORMAT characters, Unicode line separators) before markdown stripping.
       String line = Diagnostics.clean(raw);
       if (line.isEmpty()) continue;
-      while (line.startsWith("#")) line = line.substring(1).trim();
+      // v1.3.4 audit (SmoothOS v0.4.3 cross-patch): strip a run of heading '#' with one index
+      // scan — the repeated substring(1).trim() was quadratic on a hostile release note made of
+      // hundreds of thousands of '#' and ran on the UI thread when the update card rendered.
+      int hash = 0;
+      int hashLen = line.length();
+      while (hash < hashLen && line.charAt(hash) == '#') hash++;
+      if (hash > 0) line = line.substring(hash).trim();
       if (line.startsWith("- ") || line.startsWith("* ")) line = "• " + line.substring(2).trim();
       line = line.replace("**", "").replace("`", "").replace("__", "");
       if (line.isEmpty()) continue;

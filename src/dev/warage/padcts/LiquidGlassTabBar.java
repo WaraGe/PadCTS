@@ -302,11 +302,12 @@ public final class LiquidGlassTabBar extends FrameLayout {
     boolean wasDragging = dragMoved;
     dragMoved = true;
     // v1.2.7: a light boundary tick haptic when the dragged pill passes into the next tab slot.
+    // v1.3.4 (SmoothOS v0.4.3 cross-patch): the 45 ms throttle is TabBarMotion.boundaryHapticDue,
+    // which rejects a backwards event clock before subtracting so the difference cannot overflow.
     int crossed = TabBarMotion.crossedBoundary(pos, next);
     if (wasDragging
         && crossed >= 0
-        && (lastBoundaryTickMs < 0
-            || now - lastBoundaryTickMs >= TabBarMotion.BOUNDARY_HAPTIC_MIN_MS)) {
+        && TabBarMotion.boundaryHapticDue(lastBoundaryTickMs, now)) {
       performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
       lastBoundaryTickMs = now;
     }
