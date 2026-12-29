@@ -103,6 +103,19 @@ public final class MainActivity extends Activity {
    * updates its text in place instead of rebuilding the whole page. Cleared on every render.
    */
   private TextView updateBusyView;
+  /**
+   * v1.3.14: the solid horizontal progress bar under the UPDATE card's progress row. Determinate
+   * 0..100 from UpdateProgress.percent, indeterminate while the total is unknown, GONE on cancel /
+   * completion / failure. Cleared on every render like {@link #updateBusyView}.
+   */
+  private ProgressBar updateProgressBar;
+  /**
+   * v1.3.14 audit (PayCal v0.5.8 parity): the user tapped [다운로드 취소] for this download —
+   * progress/retry callbacks no longer overwrite the canceling sentence, and if the worker had
+   * already produced a verified APK the installer must not open behind their back. Reset on a
+   * new download and on every delivered result.
+   */
+  private boolean updateCancelRequested;
   private String updateNotice;
   private boolean updateNoticeError;
   // v1.1.2: the "returning from Install unknown apps settings" intent is persisted in
@@ -321,6 +334,8 @@ public final class MainActivity extends Activity {
     if (UpdateCenter.isDownloadInFlight()) {
       updateBusy = true;
       updateBusyText = Lang.t("update_downloading");
+      // v1.3.14: a [다운로드 취소] tapped before the recreation stays in effect on the new screen.
+      updateCancelRequested = UpdateCenter.isDownloadCancelling();
       UpdateCenter.adoptDownload(downloadCallback());
     } else if (UpdateCenter.isCheckInFlight()) {
       // v1.1.6: a manual/auto release check was running when this screen was recreated. Keep
@@ -643,6 +658,7 @@ public final class MainActivity extends Activity {
     // The page is rebuilt from scratch: any previous callout view (and its countdown) is gone.
     reconnectBody = null;
     updateBusyView = null;
+    updateProgressBar = null;
     main.removeCallbacks(reconnectTick);
 
     LinearLayout shell = new LinearLayout(this);
@@ -3255,6 +3271,13 @@ public final class MainActivity extends Activity {
                   : updateBusyText);
       updateBusyView = addBusyRow(card, busyStart);
       updateBusyView.setContentDescription(busyStart);
+      // v1.3.14: the horizontal progress bar sits right under the progress row — determinate
+      // 0..100 from UpdateProgress.percent, indeterminate while the total is unknown, hidden
+      // while there is no in-flight download or it is being cancelled.
+      if (updateBusy && UpdateCenter.isDownloadInFlight()) {
+        updateProgressBar = addUpdateProgressBar(card);
+        applyUpdateProgressBar();
+      }
     }
     // v1.3.12: while a download (or its retry pause) runs, [다운로드 취소] interrupts the worker.
     // The download stops at once (InterruptedException in the retry pause), removes its .part
@@ -3583,6 +3606,24 @@ public final class MainActivity extends Activity {
       installBtn.setAlpha(installEnabled ? 1f : 0.45f);
     }
 
+    // v1.3.14: the recent three download outcomes (result · time · file · reason) with their own
+    // [기록 비우기] — independent of the check history, so they stay visible when the last check
+    // failed or the check history was cleared. The same lines go into the diagnostics report.
+    List<DownloadHistory.Record> downloadHistory = UpdateCenter.downloadHistory(this);
+    if (!downloadHistory.isEmpty()) {
+      Views.caption(card, Lang.f("update_dl_history_title", downloadHistory.size()));
+      for (DownloadHistory.Record dlRec : downloadHistory) {
+        Views.caption(
+            card, "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs)));
+      }
+      LinearLayout dlRow = Views.actions(card);
+      Button clearDownloads =
+          Views.button(
+              dlRow, Lang.t("update_history_clear_btn"), () -> confirmClearDownloadHistory());
+      clearDownloads.setContentDescription(
+          Lang.f("update_dl_history_clear_a11y", downloadHistory.size()));
+    }
+
     LinearLayout row = Views.actions(card);
     // Only the card's core CTA keeps the accent colour: install when an update waits, otherwise
     // the manual check button. The other stays tonal.
@@ -3687,6 +3728,28 @@ public final class MainActivity extends Activity {
   }
 
   /**
+   * v1.3.14: [기록 비우기] for the download history — clears only the stored download records
+   * after a count confirmation dialog; the pending APK and the update-check history stay as they
+   * are.
+   */
+  private void confirmClearDownloadHistory() {
+    final int count = UpdateCenter.downloadHistory(this).size();
+    if (count <= 0) return;
+    showGlassDialog(
+        Lang.t("update_dl_history_clear_title"),
+        Lang.f("update_dl_history_clear_body", count),
+        Lang.t("update_history_clear_positive"),
+        Lang.t("update_history_clear_negative"),
+        () -> {
+          UpdateCenter.clearDownloadHistory(this);
+          Toast.makeText(this, Lang.t("update_dl_history_cleared_toast"), Toast.LENGTH_SHORT)
+              .show();
+          render();
+        },
+        null);
+  }
+
+  /**
    * v1.3.11: failure-detail dialog for one failed check-history row — the time, elapsed ms,
    * result, the token-masked full failure reason (up to 400 chars) and the classified next step
    * (offline · HTTP 403 · timeout). Single [닫기] button; successful rows never open a dialog.
@@ -3765,12 +3828,12 @@ public final class MainActivity extends Activity {
     String collapseLine =
         UpdateHistory.collapseStateLine(
             currentFilter, hist, safeBoolPref(uiPrefs, KEY_UPDATE_HISTORY_OPEN, false));
-    String lastDlLine = "";
-    UpdateCenter.LastDownload lastDl = UpdateCenter.lastDownload(this);
-    if (lastDl != null) {
-      lastDlLine =
-          UpdateHistory.lastDownloadLine(
-              lastDl.result, lastDl.file, lastDl.detail, formatHistoryTime(lastDl.atMs));
+    // v1.3.14: the single v1.3.13 last-download line becomes the recent structured download
+    // records — the same lines the UPDATE card shows — listed under their own heading in the report.
+    List<String> downloadLines = new java.util.ArrayList<>();
+    for (DownloadHistory.Record dlRec : UpdateCenter.downloadHistory(this)) {
+      if (downloadLines.size() >= DownloadHistory.MAX_RECORDS) break;
+      downloadLines.add(DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs)));
     }
     List<String> histLines = new java.util.ArrayList<>();
     for (UpdateHistory.Record rec : hist) {
@@ -3786,7 +3849,7 @@ public final class MainActivity extends Activity {
         histLines,
         filterStats,
         collapseLine,
-        lastDlLine);
+        downloadLines);
   }
 
   /** v1.3.9: [진단 복사] — honest toast: the copied sentence only when the clipboard took it. */
@@ -4102,9 +4165,15 @@ public final class MainActivity extends Activity {
     updateBusy = true;
     updateBusyText = Lang.t("update_downloading");
     updateNotice = null;
-    render();
+    updateCancelRequested = false;
+    // v1.3.14 audit: start the flight BEFORE the render. UpdateCenter.downloadAndVerify marks the
+    // download in flight synchronously (before its worker is queued), so the render that follows
+    // now sees isDownloadInFlight() == true and draws [다운로드 취소] and the progress bar right
+    // away. Before, the render ran first, the flight began afterwards, and the cancel button (and
+    // any bar) stayed missing until the next unrelated re-render (rotation, tab switch, theme).
     UpdateCenter.downloadAndVerify(
         this, release, release.version, downloadCallback());
+    render();
   }
 
   /**
@@ -4116,14 +4185,16 @@ public final class MainActivity extends Activity {
     return new UpdateCenter.DownloadCallback() {
       @Override
       public void onDownloadRetry(int retry, int totalRetries) {
-        if (!alive()) return;
+        // v1.3.14 audit: once the user asked to cancel, retry/progress callbacks no longer
+        // overwrite the canceling sentence (PayCal v0.5.8 parity).
+        if (!alive() || updateCancelRequested) return;
         updateBusyText = Lang.f("update_download_retry", retry, totalRetries);
         applyUpdateBusyText();
       }
 
       @Override
       public void onDownloadProgress(long bytesRead, long totalBytes) {
-        if (!alive()) return;
+        if (!alive() || updateCancelRequested) return;
         // v1.3.13: the throttled progress line (45% · 621 KB / 1.39 MB) — only the busy row's
         // text changes, no whole-page rebuild.
         updateBusyText = UpdateCenter.downloadProgressText();
@@ -4143,24 +4214,80 @@ public final class MainActivity extends Activity {
    * the page (a render would rebuild every card for each progress update). When the card is not
    * on screen (another tab, before the first render) the text is picked up on the next render
    * from {@link UpdateCenter#downloadProgressText()}.
+   * v1.3.14: the horizontal progress bar is updated in the same pass.
    */
   private void applyUpdateBusyText() {
     if (!alive() || updateBusyView == null) return;
     updateBusyView.setText(updateBusyText);
     updateBusyView.setContentDescription(updateBusyText);
+    applyUpdateProgressBar();
+  }
+
+  /**
+   * v1.3.14: solid horizontal progress bar under the UPDATE card's progress row — a 6 dp rounded
+   * track drawn by the existing single-colour SliderTrack (primary fill on the slider track,
+   * 0% gradient). Hidden from TalkBack because the progress row beside it already carries the
+   * same state as its contentDescription.
+   */
+  private ProgressBar addUpdateProgressBar(LinearLayout parent) {
+    ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+    bar.setMax(100);
+    bar.setProgressDrawable(new Views.SliderTrack(this));
+    bar.setIndeterminateTintList(ColorStateList.valueOf(ink(R.color.op_primary)));
+    bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    LinearLayout.LayoutParams lp =
+        new LinearLayout.LayoutParams(-1, Views.dp(this, Views.GLASS_TRACK_DP));
+    lp.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, Views.dp(this, 4));
+    parent.addView(bar, lp);
+    return bar;
+  }
+
+  /**
+   * v1.3.14: applies {@link UpdateCenter#downloadProgressBarPercent()} to the bar without a
+   * rebuild — determinate 0..100 from UpdateProgress.percent, indeterminate while the total is
+   * unknown, and GONE (hidden) when there is no active download or it is being cancelled.
+   */
+  private void applyUpdateProgressBar() {
+    if (!alive() || updateProgressBar == null) return;
+    int pct = UpdateCenter.downloadProgressBarPercent();
+    if (pct == UpdateProgress.BAR_HIDDEN) {
+      updateProgressBar.setVisibility(View.GONE);
+      return;
+    }
+    if (updateProgressBar.getVisibility() != View.VISIBLE) {
+      updateProgressBar.setVisibility(View.VISIBLE);
+    }
+    if (pct == UpdateProgress.BAR_INDETERMINATE) {
+      if (!updateProgressBar.isIndeterminate()) updateProgressBar.setIndeterminate(true);
+      return;
+    }
+    if (updateProgressBar.isIndeterminate()) updateProgressBar.setIndeterminate(false);
+    if (updateProgressBar.getProgress() != pct) updateProgressBar.setProgress(pct);
   }
 
   /**
    * v1.3.12: [다운로드 취소] — interrupts the download worker. The retry pause wakes up with
    * InterruptedException and the body loop notices the flag at the next read, so the download
    * ends as cancelled with its .part removed and any earlier verified APK untouched.
+   * v1.3.14 audit (PayCal v0.5.8 parity): when the background work already finished and only the
+   * main-thread delivery is pending, cancelDownload() returns false — the cancel mark is undone
+   * and the screen is rebuilt so the button never stays stuck on 취소하는 중….
    */
   private void cancelUpdateDownload() {
     if (!updateBusy || !UpdateCenter.isDownloadInFlight()) return;
+    if (updateCancelRequested) return;
+    updateCancelRequested = true;
     updateBusyText = Lang.t("update_download_canceling");
     // v1.3.13 audit: cancel first so UpdateCenter.downloadProgressText() reports the canceling
     // sentence — a render or a late progress callback can then never bring the % back.
-    UpdateCenter.cancelDownload();
+    boolean requested = UpdateCenter.cancelDownload();
+    if (!requested) {
+      // v1.3.14 audit: the result is already being delivered — nothing left to interrupt.
+      updateCancelRequested = false;
+      updateBusyText = UpdateCenter.downloadProgressText();
+      render();
+      return;
+    }
     if (updateBusyView != null) {
       applyUpdateBusyText();
     } else {
@@ -4176,8 +4303,23 @@ public final class MainActivity extends Activity {
   private void handleUpdateDownloadResult(
       boolean ok, String fileName, String sha, String reasonKey, String detail) {
     if (!alive()) return;
+    final boolean cancelRequested = updateCancelRequested;
     updateBusy = false;
     updateBusyText = "";
+    updateCancelRequested = false;
+    // v1.3.14: the progress bar is hidden as soon as the download ends (complete, cancel, fail).
+    if (updateProgressBar != null) updateProgressBar.setVisibility(View.GONE);
+    // v1.3.14 audit (PayCal v0.5.8 parity): a cancel tapped after the worker already verified
+    // the APK must not open the installer behind the user's back — say it was too late and leave
+    // the verified pending APK for the [업데이트 설치] button.
+    final boolean interrupted = !ok && AppUpdater.isInterruptError(detail);
+    if (UpdateProgress.cancelOutcome(cancelRequested, ok, interrupted)
+        == UpdateProgress.CANCEL_TOO_LATE) {
+      updateNotice = Lang.t("update_download_cancel_late");
+      updateNoticeError = false;
+      render();
+      return;
+    }
     if (!ok) {
       if ("update_download_canceled".equals(reasonKey)) {
         // v1.3.12: a user cancel is not an error — say so plainly instead of a failure sentence.

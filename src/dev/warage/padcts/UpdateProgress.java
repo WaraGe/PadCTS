@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// PadCTS v1.3.13 — in-app update download progress formatting (pure Java, no Android imports).
+// PadCTS v1.3.13 → v1.3.14 — in-app update download progress formatting, the horizontal progress
+// bar state and the cancel-outcome model (pure Java, no Android imports).
 package dev.warage.padcts;
 
 /**
@@ -72,5 +73,45 @@ public final class UpdateProgress {
     if (!isDeterminate(total)) return "";
     long shown = Math.max(0L, Math.min(done, total));
     return percent(done, total) + "% \u00b7 " + size(shown) + " / " + size(total);
+  }
+
+  // ---- v1.3.14: horizontal progress bar state + cancel outcome
+
+  /** v1.3.14: bar state while the total is unknown — the bar flows indeterminately (no fake %). */
+  public static final int BAR_INDETERMINATE = -1;
+  /** v1.3.14: bar state when there is no active download or it is being cancelled (bar hidden). */
+  public static final int BAR_HIDDEN = -2;
+
+  /**
+   * v1.3.14: state of the horizontal progress bar under the UPDATE card's progress row —
+   * {@code 0..100} ({@link #percent(long, long)}) when a download is active and the response
+   * declared a {@code Content-Length}, {@link #BAR_INDETERMINATE} (-1) while the total is
+   * unknown, and {@link #BAR_HIDDEN} (-2) once there is no active download or the user asked to
+   * cancel — so the bar disappears on cancel, completion and failure.
+   */
+  public static int barState(boolean active, boolean canceling, long done, long total) {
+    if (!active || canceling) return BAR_HIDDEN;
+    if (!isDeterminate(total)) return BAR_INDETERMINATE;
+    return percent(done, total);
+  }
+
+  /** v1.3.14: cancel outcome — no cancel was requested (or the failure had another cause). */
+  public static final int CANCEL_NONE = 0;
+  /** v1.3.14: cancel outcome — the worker stopped because of the cancel (interrupted). */
+  public static final int CANCEL_DONE = 1;
+  /** v1.3.14: cancel outcome — the download had already finished successfully: do not install. */
+  public static final int CANCEL_TOO_LATE = 2;
+
+  /**
+   * v1.3.14 (PayCal v0.5.8 parity): combines a [다운로드 취소] request with the delivered result.
+   * No request → {@link #CANCEL_NONE}; a request whose result is {@code ok} → {@link
+   * #CANCEL_TOO_LATE} (the worker had already verified the APK — the installer must not open
+   * behind the user's back); a request that ended as an interrupted failure → {@link #CANCEL_DONE}.
+   * A request followed by a failure for another reason (e.g. out of space) is not a cancel.
+   */
+  public static int cancelOutcome(boolean cancelRequested, boolean ok, boolean interrupted) {
+    if (!cancelRequested) return CANCEL_NONE;
+    if (ok) return CANCEL_TOO_LATE;
+    return interrupted ? CANCEL_DONE : CANCEL_NONE;
   }
 }

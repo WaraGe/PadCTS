@@ -59,6 +59,8 @@ final class UpdateCenter {
   static final String KEY_LAST_DL_RESULT = "last_download_result";
   static final String KEY_LAST_DL_FILE = "last_download_file";
   static final String KEY_LAST_DL_DETAIL = "last_download_detail";
+  /** v1.3.14: the recent three download outcomes (DownloadHistory JSON, newest first). */
+  static final String KEY_DOWNLOAD_HISTORY = "download_history";
 
   /** Result of comparing the installed app's signer with a downloaded APK (v1.1.1). */
   static final int SIGNER_UNKNOWN = AppUpdater.SIGNER_UNKNOWN;
@@ -193,6 +195,22 @@ final class UpdateCenter {
     return body;
   }
 
+  /**
+   * v1.3.14: state of the solid horizontal progress bar under the progress row — 0..100 when the
+   * download is active and the Content-Length is known, -1 ({@link UpdateProgress#BAR_INDETERMINATE})
+   * when the total is unknown, and -2 ({@link UpdateProgress#BAR_HIDDEN}) when there is no active
+   * download or the user asked to cancel (the bar hides on cancel/complete/failure).
+   */
+  static int downloadProgressBarPercent() {
+    DownloadProgress p = downloadProgress;
+    return UpdateProgress.barState(isDownloadInFlight(), downloadCanceling, p.done, p.total);
+  }
+
+  /** v1.3.14: true while a [다운로드 취소] request is in progress for the in-flight download. */
+  static boolean isDownloadCancelling() {
+    return downloadCanceling;
+  }
+
   /** True while a download+verify is running in this process (v1.1.5). */
   static boolean isDownloadInFlight() {
     return DOWNLOAD.isBusy();
@@ -211,13 +229,18 @@ final class UpdateCenter {
    * InterruptedException and the body/redirect loops notice the flag at the next read, so the
    * download ends as "interrupted" with its .part removed and any earlier verified APK untouched.
    * A cancel arriving before the worker thread started is remembered and applied at its start.
+   *
+   * <p>v1.3.14 audit (PayCal v0.5.8 parity): returns false when the background work already
+   * finished and its result is on the way to the main thread ({@link SingleFlight#isDelivering})
+   * — there is no worker left to interrupt, and the screen must not pretend it was cancelled.
    */
-  static void cancelDownload() {
-    if (!DOWNLOAD.isBusy()) return;
+  static boolean cancelDownload() {
+    if (!DOWNLOAD.isBusy() || DOWNLOAD.isDelivering()) return false;
     downloadCancelRequested = true;
     downloadCanceling = true;
     final Thread t = DOWNLOAD_THREAD;
     if (t != null) t.interrupt();
+    return true;
   }
 
   /** True while a manual release check is running in this process (v1.1.6). */
@@ -856,15 +879,25 @@ final class UpdateCenter {
             // v1.3.13: remember the last download outcome for the diagnostics report (time,
             // result code, file, cleaned reason). A damaged prefs file must not turn the
             // already-decided result into a failure — the write is guarded like the pending one.
+            // v1.3.14: the same edit appends the outcome to the structured three-record download
+            // history (result · time · file · reason) shown on the card and in the report.
             try {
-              prefs(app)
-                  .edit()
+              SharedPreferences sp = prefs(app);
+              sp.edit()
                   .putLong(KEY_LAST_DL_AT, System.currentTimeMillis())
                   .putString(KEY_LAST_DL_RESULT, ok ? "ok" : downloadResultCode(reasonKey))
                   .putString(KEY_LAST_DL_FILE, outFile == null ? "" : outFile)
                   .putString(
                       KEY_LAST_DL_DETAIL,
                       detail == null ? "" : Diagnostics.clip(detail, 200))
+                  .putString(
+                      KEY_DOWNLOAD_HISTORY,
+                      DownloadHistory.append(
+                          safeStringPref(sp, KEY_DOWNLOAD_HISTORY, ""),
+                          ok ? "ok" : downloadResultCode(reasonKey),
+                          System.currentTimeMillis(),
+                          outFile == null ? "" : outFile,
+                          detail == null ? "" : detail))
                   .apply();
             } catch (RuntimeException ignored) {
             }
@@ -961,6 +994,43 @@ final class UpdateCenter {
         result,
         safeStringPref(p, KEY_LAST_DL_FILE, ""),
         safeStringPref(p, KEY_LAST_DL_DETAIL, ""));
+  }
+
+  /**
+   * v1.3.14: the recent download records (newest first, at most 3) for the UPDATE card and the
+   * diagnostics report. An install upgraded from v1.3.13 has only the single last-download keys,
+   * so those seed the first record until the next download writes the structured history. A
+   * damaged history pref reads as empty.
+   */
+  static List<DownloadHistory.Record> downloadHistory(Context c) {
+    List<DownloadHistory.Record> list =
+        DownloadHistory.parse(safeStringPref(prefs(c), KEY_DOWNLOAD_HISTORY, ""));
+    if (!list.isEmpty()) return list;
+    LastDownload last = lastDownload(c);
+    if (last == null) return list;
+    List<DownloadHistory.Record> one = new java.util.ArrayList<>();
+    one.add(new DownloadHistory.Record(last.result, last.atMs, last.file, last.detail));
+    return one;
+  }
+
+  /**
+   * v1.3.14: [기록 비우기] for the download history — clears the stored records and the legacy
+   * v1.3.13 single keys (otherwise the last record would come back through the migration
+   * fallback). The pending APK and the check history stay untouched; a damaged prefs file is
+   * guarded like every other update pref write.
+   */
+  static void clearDownloadHistory(Context c) {
+    try {
+      prefs(c)
+          .edit()
+          .remove(KEY_DOWNLOAD_HISTORY)
+          .remove(KEY_LAST_DL_AT)
+          .remove(KEY_LAST_DL_RESULT)
+          .remove(KEY_LAST_DL_FILE)
+          .remove(KEY_LAST_DL_DETAIL)
+          .apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   private static void deliver(

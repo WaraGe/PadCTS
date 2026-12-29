@@ -1285,7 +1285,8 @@ final class Views {
 
   /**
    * v1.2.6 divider-row accordion (Nothing OS · Apple Settings): a 48 dp header row with the
-   * section title, an optional "?" help toggle (48 × 48 dp) and a chevron. The expanded content
+   * section title, an optional round ⓘ help toggle (48 × 48 dp) and a chevron. The whole header
+   * row is the expand/collapse tap target (v1.3.14). The expanded content
    * sits on one flat surface panel ({@link LiquidGlassDrawable#card}, 24 dp radius,
    * 24/16/24/16 padding — the single left alignment axis). Open state persists under
    * "open." + key in the "ui" preferences.
@@ -1304,6 +1305,17 @@ final class Views {
     }
   }
 
+  /**
+   * v1.3.14: 48 dp round background of the accordion help toggle — ripple only when the help is
+   * closed, and a solid primary_container circle under the ripple when it is open (selected
+   * state; a single solid fill, no gradient).
+   */
+  private static Drawable helpToggleBackground(Context c, boolean open) {
+    Drawable content = open ? rounded(c, color(c, R.color.op_primary_container), 24) : null;
+    return new RippleDrawable(
+        ColorStateList.valueOf(color(c, R.color.op_outline)), content, rounded(c, 0xffffffff, 24));
+  }
+
   static LinearLayout sectionAccordion(
       LinearLayout parent, String key, String title, String help, boolean openByDefault) {
     Context c = parent.getContext();
@@ -1313,7 +1325,7 @@ final class Views {
     // v1.3.8 audit: every accordion reads two booleans from the "ui" prefs on each render — a
     // wrong-typed or damaged value previously threw ClassCastException and blanked the page.
     final boolean open = prefBool(prefs, pref, openByDefault);
-    // v1.2.7: the "?" help open state persists too, so a re-render (rotation, dark-mode switch,
+    // v1.2.7: the ⓘ help open state persists too, so a re-render (rotation, dark-mode switch,
     // row re-check, language change, process recreation) no longer closes an open help text.
     final String helpPref = "help." + key;
     final boolean helpOpen = help != null && !help.isEmpty() && prefBool(prefs, helpPref, false);
@@ -1326,21 +1338,30 @@ final class Views {
     LinearLayout header = new LinearLayout(c);
     header.setOrientation(LinearLayout.HORIZONTAL);
     header.setGravity(Gravity.CENTER_VERTICAL);
-
-    LinearLayout tap = new LinearLayout(c);
-    tap.setOrientation(LinearLayout.HORIZONTAL);
-    tap.setGravity(Gravity.CENTER_VERTICAL);
-    // v1.2.7 TalkBack: explicit traversal order — accordion header (title/expand) → ? help →
-    // help text → the expanded panel — instead of relying on the default tree order.
-    tap.setId(View.generateViewId());
-    tap.setMinimumHeight(dp(c, TOUCH_MIN_DP));
-    tap.setClickable(true);
-    tap.setFocusable(true);
-    tap.setBackground(
+    // v1.3.14 (user UI directive): the whole header row — title, empty space and the chevron —
+    // is one 48 dp tap target that expands/collapses the section. Before, the click listener sat
+    // on the title-only child, so tapping the chevron (or the area below it) did nothing.
+    header.setId(View.generateViewId());
+    header.setMinimumHeight(dp(c, TOUCH_MIN_DP));
+    header.setClickable(true);
+    header.setFocusable(true);
+    header.setBackground(
         new RippleDrawable(
             ColorStateList.valueOf(color(c, R.color.op_outline)),
             null,
             rounded(c, 0xffffffff, 12)));
+    header.setContentDescription(
+        open ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
+
+    LinearLayout tap = new LinearLayout(c);
+    tap.setOrientation(LinearLayout.HORIZONTAL);
+    tap.setGravity(Gravity.CENTER_VERTICAL);
+    // v1.2.7 TalkBack: explicit traversal order — accordion header (title/expand) → ⓘ help →
+    // help text → the expanded panel — instead of relying on the default tree order.
+    // v1.3.14: tap is only the title container now (not clickable/focusable) — the header row
+    // handles the tap and carries the expanded/collapsed description.
+    tap.setId(View.generateViewId());
+    tap.setMinimumHeight(dp(c, TOUCH_MIN_DP));
     TextView label = new TextView(c);
     label.setText(title);
     label.setTextSize(HEADING);
@@ -1351,32 +1372,34 @@ final class Views {
     // 6-language section titles are not ellipsized at big system fonts.
     label.setMaxLines(3);
     label.setEllipsize(TextUtils.TruncateAt.END);
+    // v1.3.14 TalkBack: the header row's contentDescription already names the section and its
+    // expanded/collapsed state, so the title child is not read a second time.
+    label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     tap.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
-    tap.setContentDescription(
-        open ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
     header.addView(tap, new LinearLayout.LayoutParams(0, -2, 1f));
 
-    int lastHeaderId = tap.getId();
+    int lastHeaderId = header.getId();
     final TextView helpView;
     if (help != null && !help.isEmpty()) {
-      final TextView helpBtn = new TextView(c);
+      // v1.3.14 (user UI directive): the bare question-mark glyph is replaced by a round
+      // outlined ⓘ line icon (op_ic_info, 24 dp, single solid colour, 0% gradient) inside the
+      // same 48 dp touch target. An open help swaps to a × (op_ic_close) with the accent tint
+      // and a solid primary_container circle behind it, so open and closed are unmistakable.
+      final ImageButton helpBtn = new ImageButton(c);
       helpBtn.setId(View.generateViewId());
       helpBtn.setAccessibilityTraversalAfter(lastHeaderId);
       lastHeaderId = helpBtn.getId();
-      helpBtn.setText(helpOpen ? "×" : "?");
-      helpBtn.setTextSize(CAPTION + 2);
-      helpBtn.setTypeface(medium());
-      helpBtn.setTextColor(color(c, R.color.op_text_secondary));
-      helpBtn.setGravity(Gravity.CENTER);
-      helpBtn.setMinWidth(dp(c, TOUCH_MIN_DP));
-      helpBtn.setMinHeight(dp(c, TOUCH_MIN_DP));
+      helpBtn.setImageResource(helpOpen ? R.drawable.op_ic_close : R.drawable.op_ic_info);
+      helpBtn.setImageTintList(
+          ColorStateList.valueOf(
+              color(c, helpOpen ? R.color.op_primary : R.color.op_text_secondary)));
+      helpBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+      helpBtn.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
+      helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));
+      helpBtn.setMinimumHeight(dp(c, TOUCH_MIN_DP));
       helpBtn.setClickable(true);
       helpBtn.setFocusable(true);
-      helpBtn.setBackground(
-          new RippleDrawable(
-              ColorStateList.valueOf(color(c, R.color.op_outline)),
-              null,
-              rounded(c, 0xffffffff, 24)));
+      helpBtn.setBackground(helpToggleBackground(c, helpOpen));
       helpBtn.setContentDescription(
           Lang.f(helpOpen ? "a11y_help_hide" : "a11y_help_show", title));
       helpBtn.setTooltipText(
@@ -1389,14 +1412,18 @@ final class Views {
       helpView.setTextColor(color(c, R.color.op_text_secondary));
       helpView.setLineSpacing(0, 1.15f);
       // v1.2.8 TalkBack: the help body is a polite live region, and opening it announces the
-      // text right away (focus stays on the ? button, whose description switches to hide).
+      // text right away (focus stays on the ⓘ button, whose description switches to hide).
       helpView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
       helpView.setVisibility(helpOpen ? View.VISIBLE : View.GONE);
       helpBtn.setOnClickListener(
           v -> {
             boolean show = helpView.getVisibility() != View.VISIBLE;
             helpView.setVisibility(show ? View.VISIBLE : View.GONE);
-            helpBtn.setText(show ? "×" : "?");
+            helpBtn.setImageResource(show ? R.drawable.op_ic_close : R.drawable.op_ic_info);
+            helpBtn.setImageTintList(
+                ColorStateList.valueOf(
+                    color(c, show ? R.color.op_primary : R.color.op_text_secondary)));
+            helpBtn.setBackground(helpToggleBackground(c, show));
             helpBtn.setContentDescription(
                 Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
             helpBtn.setTooltipText(Lang.f(show ? "a11y_help_hide" : "a11y_help_show", title));
@@ -1412,6 +1439,10 @@ final class Views {
     ImageView chevron =
         icon(c, R.drawable.op_ic_expand_more, color(c, R.color.op_text_muted), 24);
     chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    // v1.3.14: the chevron is decoration only — it must never take the tap away from the header
+    // row, so every point of the row (title, gap, chevron and its lower area) toggles alike.
+    chevron.setClickable(false);
+    chevron.setFocusable(false);
     header.addView(chevron, new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
     block.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
@@ -1438,12 +1469,12 @@ final class Views {
     pp.setMargins(0, dp(c, SPACE_BLOCK_DP), 0, 0);
     block.addView(panel, pp);
     chevron.setRotation(open ? 180 : 0);
-    tap.setOnClickListener(
+    header.setOnClickListener(
         v -> {
           boolean show = panel.getVisibility() != View.VISIBLE;
           panel.setVisibility(show ? View.VISIBLE : View.GONE);
           chevron.animate().rotation(show ? 180 : 0).setDuration(150).start();
-          tap.setContentDescription(
+          header.setContentDescription(
               show ? Lang.f("a11y_expanded", title) : Lang.f("a11y_collapsed", title));
           prefs.edit().putBoolean(pref, show).apply();
         });
