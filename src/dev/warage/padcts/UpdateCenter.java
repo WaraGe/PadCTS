@@ -264,7 +264,12 @@ final class UpdateCenter {
     String latest = latestVersion(c);
     if (latest.isEmpty()) return false;
     if (!AppUpdater.isNewer(currentVersion(c), latest)) {
-      prefs(c).edit().putBoolean(KEY_AVAILABLE, false).apply();
+      // v1.3.10 audit (NextStop v0.1.29 · PadRemote v0.1.26 cross-patch): this runs on every card
+      // render, so a damaged prefs file that throws on edit() must not crash the UPDATE card.
+      try {
+        prefs(c).edit().putBoolean(KEY_AVAILABLE, false).apply();
+      } catch (RuntimeException ignored) {
+      }
       return false;
     }
     return true;
@@ -277,7 +282,10 @@ final class UpdateCenter {
 
   /** Persisted so returning from Settings still continues the install after the activity was recreated. */
   static void setWaitingInstallPermission(Context c, boolean waiting) {
-    prefs(c).edit().putBoolean(KEY_WAIT_INSTALL, waiting).apply();
+    try {
+      prefs(c).edit().putBoolean(KEY_WAIT_INSTALL, waiting).apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   static String lastError(Context c) {
@@ -292,11 +300,14 @@ final class UpdateCenter {
 
   /** [나중에]: holds back the automatic prompt for this version for 24 hours. */
   static void snoozeVersion(Context c, String version) {
-    prefs(c)
-        .edit()
-        .putString(KEY_SNOOZE_VERSION, version == null ? "" : version)
-        .putLong(KEY_SNOOZE_UNTIL, System.currentTimeMillis() + AppUpdater.SNOOZE_MS)
-        .apply();
+    try {
+      prefs(c)
+          .edit()
+          .putString(KEY_SNOOZE_VERSION, version == null ? "" : version)
+          .putLong(KEY_SNOOZE_UNTIL, System.currentTimeMillis() + AppUpdater.SNOOZE_MS)
+          .apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   static boolean isSnoozed(Context c, String version) {
@@ -329,7 +340,10 @@ final class UpdateCenter {
 
   /** v1.3.7: [기록 비우기] — removes only the check history, keeping the last result and pending APK. */
   static void clearCheckHistory(Context c) {
-    prefs(c).edit().remove(KEY_CHECK_HISTORY).apply();
+    try {
+      prefs(c).edit().remove(KEY_CHECK_HISTORY).apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   /** v1.2: the "update popup on launch" toggle (stored under UpdatePopup.KEY_ENABLED, default ON). */
@@ -341,7 +355,10 @@ final class UpdateCenter {
   }
 
   static void setPopupEnabled(Context c, boolean enabled) {
-    prefs(c).edit().putString(UpdatePopup.KEY_ENABLED, UpdatePopup.store(enabled)).apply();
+    try {
+      prefs(c).edit().putString(UpdatePopup.KEY_ENABLED, UpdatePopup.store(enabled)).apply();
+    } catch (RuntimeException ignored) {
+    }
   }
 
   /** Installed app versionName, e.g. "1.0.0" (never null; "" when unreadable). */
@@ -368,7 +385,10 @@ final class UpdateCenter {
     // safe name is forgotten together with its SHA key — not only the stale installed version.
     int state = AppUpdater.pendingState(name, safe, exists, currentVersion(c));
     if (state == AppUpdater.PENDING_CLEAR) {
-      prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
+      try {
+        prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
+      } catch (RuntimeException ignored) {
+      }
       return "";
     }
     return state == AppUpdater.PENDING_USE ? name : "";
@@ -425,8 +445,14 @@ final class UpdateCenter {
             boolean newer = false;
             String error = null;
             long recordAt = 0L;
+            // v1.3.10: how long this check took (monotonic clock) — stored with the record and
+            // shown on the card line and in the diagnostics report.
+            long elapsedMs = 0L;
+            final long startNanos = System.nanoTime();
             try {
               final AppUpdater.CheckResult r = AppUpdater.fetchLatest();
+              elapsedMs =
+                  UpdateHistory.cleanElapsed((System.nanoTime() - startNanos) / 1_000_000L);
               final long now = System.currentTimeMillis();
               recordAt = now;
               if (!r.ok) {
@@ -472,6 +498,8 @@ final class UpdateCenter {
             } catch (Throwable t) {
               // v1.3.8 audit: a failure inside the success branch must not leave ok=true with a
               // release/error mix — reset the delivered outcome to a plain failed check.
+              elapsedMs =
+                  UpdateHistory.cleanElapsed((System.nanoTime() - startNanos) / 1_000_000L);
               ok = false;
               release = null;
               newer = false;
@@ -493,13 +521,18 @@ final class UpdateCenter {
             // v1.3.7: every result (manual, launch popup, silent daily, check-then-install and
             // runtime failure) is appended to the five-line UpdateHistory in the same worker,
             // before delivery. The stored string is re-read (bounded JSON, damaged = empty).
+            // v1.3.10: the check's elapsed ms is stored in the same record.
             try {
               SharedPreferences sp = prefs(app);
               sp.edit()
                   .putString(
                       KEY_CHECK_HISTORY,
                       UpdateHistory.append(
-                          safeStringPref(sp, KEY_CHECK_HISTORY, ""), ok, recordAt, ok ? "" : error))
+                          safeStringPref(sp, KEY_CHECK_HISTORY, ""),
+                          ok,
+                          recordAt,
+                          ok ? "" : error,
+                          elapsedMs))
                   .apply();
             } catch (RuntimeException ignored) {
             }

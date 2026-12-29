@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.9";
+  public static final String USER_AGENT = "PadCTS/1.3.10";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -1301,16 +1301,35 @@ public final class AppUpdater {
    * Test seam that also injects the API-hop URL policy: production passes {@link
    * #isAllowedCheckUrl(String)} (https api.github.com /repos/WaraGe/PadCTS only); the local HTTP
    * server tests pass a policy that additionally permits their own 127.0.0.1 URL.
+   *
+   * <p>v1.3.10 (SmoothOS v0.4.8 · PayCal v0.5.4 · NextStop v0.1.29 cross-patch): one monotonic
+   * deadline ({@link UpdateCheck#TOTAL_MS} = 16 s) bounds the whole check — the API attempt and
+   * the web fallback together.
    */
   static CheckResult fetchLatestFromUrls(
       final String apiUrl,
       final String webLatestUrl,
       final java.util.function.Predicate<String> apiAllowed) {
-    CheckResult api = fetchLatestApi(apiUrl, apiAllowed);
+    return fetchLatestFromUrls(
+        apiUrl, webLatestUrl, apiAllowed, UpdateCheck.deadline(System.nanoTime()));
+  }
+
+  /** v1.3.10: the same check under an explicit deadline (tests pass a tiny budget to prove the cap). */
+  static CheckResult fetchLatestFromUrls(
+      final String apiUrl,
+      final String webLatestUrl,
+      final java.util.function.Predicate<String> apiAllowed,
+      final long deadlineNanos) {
+    CheckResult api = fetchLatestApi(apiUrl, apiAllowed, deadlineNanos);
     if (api.ok && api.release != null && !api.release.version.isEmpty()) return api;
     String apiError = api.error == null || api.error.isEmpty() ? "API failed" : api.error;
+    // v1.3.10: a spent 16 s budget stops here — no further connection is opened, so a black-holed
+    // network cannot stretch the check past the budget (before, API 5 hops × 8 s + fallback 8 s).
+    if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+      return CheckResult.error(apiError + " / timeout");
+    }
     try {
-      String tag = fetchLatestTag(webLatestUrl);
+      String tag = fetchLatestTag(webLatestUrl, deadlineNanos);
       ReleaseInfo rel = fallbackRelease(tag);
       if (rel == null) throw new IOException("bad release tag");
       return CheckResult.ok(rel);
@@ -1331,6 +1350,15 @@ public final class AppUpdater {
    * so a caller-supplied non-GitHub URL was fetched without validation.
    */
   static CheckResult fetchLatestApi(String apiUrl, java.util.function.Predicate<String> allowed) {
+    return fetchLatestApi(apiUrl, allowed, UpdateCheck.deadline(System.nanoTime()));
+  }
+
+  /**
+   * v1.3.10: per-hop timeout capped by the check deadline ({@link UpdateCheck#hopTimeout}) — a
+   * 5-hop redirect chain or a slow body can no longer spend TIMEOUT_MS on every hop.
+   */
+  static CheckResult fetchLatestApi(
+      String apiUrl, java.util.function.Predicate<String> allowed, long deadlineNanos) {
     HttpURLConnection conn = null;
     try {
       String target = apiUrl;
@@ -1338,10 +1366,14 @@ public final class AppUpdater {
         if (allowed == null || !allowed.test(target)) {
           return CheckResult.error("disallowed check url");
         }
+        // v1.3.10: when the budget is spent hopTimeout is 0 — never pass 0 to
+        // setConnectTimeout (that means an infinite wait); stop before opening a connection.
+        final int hopWait = UpdateCheck.hopTimeout(TIMEOUT_MS, deadlineNanos, System.nanoTime());
+        if (hopWait <= 0) return CheckResult.error("timeout");
         URL url = new URL(target);
         conn = (HttpURLConnection) url.openConnection();
-        conn.setConnectTimeout(TIMEOUT_MS);
-        conn.setReadTimeout(TIMEOUT_MS);
+        conn.setConnectTimeout(hopWait);
+        conn.setReadTimeout(hopWait);
         conn.setRequestMethod("GET");
         conn.setRequestProperty("User-Agent", USER_AGENT);
         conn.setRequestProperty("Accept", "application/vnd.github+json");
@@ -1362,7 +1394,12 @@ public final class AppUpdater {
         if (code != HttpURLConnection.HTTP_OK) {
           return CheckResult.error("HTTP " + code);
         }
-        String body = readText(conn.getInputStream());
+        // v1.3.10: re-fit the read timeout to the budget left after the headers arrived, and
+        // check the deadline between reads (readText).
+        final int bodyWait = UpdateCheck.hopTimeout(TIMEOUT_MS, deadlineNanos, System.nanoTime());
+        if (bodyWait <= 0) return CheckResult.error("timeout");
+        conn.setReadTimeout(bodyWait);
+        String body = readText(conn.getInputStream(), deadlineNanos);
         ReleaseInfo info = parseReleaseJson(body);
         if (info == null || info.version.isEmpty()) return CheckResult.error("invalid release JSON");
         return CheckResult.ok(info);
@@ -1381,11 +1418,21 @@ public final class AppUpdater {
    * it. GitHub answers 302 with {@code Location: https://github.com/WaraGe/PadCTS/releases/tag/v1.1.2}.
    */
   static String fetchLatestTag(String webLatestUrl) throws IOException {
+    return fetchLatestTag(webLatestUrl, UpdateCheck.deadline(System.nanoTime()));
+  }
+
+  /**
+   * v1.3.10: the same web fallback under the check deadline — its connect/read timeouts and the
+   * HTML body read are all capped by the budget left ({@link UpdateCheck#hopTimeout}).
+   */
+  static String fetchLatestTag(String webLatestUrl, long deadlineNanos) throws IOException {
     HttpURLConnection c = null;
     try {
+      final int hopWait = UpdateCheck.hopTimeout(TIMEOUT_MS, deadlineNanos, System.nanoTime());
+      if (hopWait <= 0) throw new IOException("timeout");
       c = (HttpURLConnection) new URL(webLatestUrl).openConnection();
-      c.setConnectTimeout(TIMEOUT_MS);
-      c.setReadTimeout(TIMEOUT_MS);
+      c.setConnectTimeout(hopWait);
+      c.setReadTimeout(hopWait);
       c.setRequestMethod("GET");
       c.setInstanceFollowRedirects(false);
       c.setRequestProperty("User-Agent", USER_AGENT);
@@ -1407,7 +1454,10 @@ public final class AppUpdater {
         // prefixed https://github.com, so a link of another repository (or a bogus tag) could
         // be trusted as this app's latest release. tagFromLatestPageBody only accepts this
         // repository's path with a dotted numeric version.
-        String body = readText(c.getInputStream());
+        final int bodyWait = UpdateCheck.hopTimeout(TIMEOUT_MS, deadlineNanos, System.nanoTime());
+        if (bodyWait <= 0) throw new IOException("timeout");
+        c.setReadTimeout(bodyWait);
+        String body = readText(c.getInputStream(), deadlineNanos);
         String t = tagFromLatestPageBody(body);
         if (t != null) return t;
         throw new IOException("latest release tag not found in page");
@@ -1756,12 +1806,21 @@ public final class AppUpdater {
     }
   }
 
-  private static String readText(InputStream in) throws IOException {
+  /**
+   * v1.3.10: reads a response body — between reads the whole-check deadline is checked so a slow
+   * drip of bytes cannot stretch the fallback past the 16 s budget (IOException "timeout").
+   */
+  private static String readText(InputStream in, long deadlineNanos) throws IOException {
     try {
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       byte[] buf = new byte[8 * 1024];
       int n;
-      while ((n = in.read(buf)) > 0) {
+      while (true) {
+        if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+          throw new IOException("timeout");
+        }
+        n = in.read(buf);
+        if (n <= 0) break;
         out.write(buf, 0, n);
         if (out.size() > 2 * 1024 * 1024) break;
       }

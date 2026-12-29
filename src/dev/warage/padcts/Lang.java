@@ -803,6 +803,9 @@ public final class Lang {
     row("update_diag_history", "확인 기록 (최근 {1}건)", "Check history (last {1})", "检查记录（最近 {1} 条）", "確認履歴（直近 {1} 件）", "История проверок (последние {1})", "ประวัติการตรวจ (ล่าสุด {1} รายการ)");
     row("update_diag_never_checked", "아직 확인하지 않음", "Not checked yet", "尚未检查", "まだ確認していません", "Ещё не проверялось", "ยังไม่ได้ตรวจสอบ");
 
+    // ---- v1.3.10: check elapsed time (ms) ----
+    row("update_hist_elapsed", "{1} ms", "{1} ms", "{1} 毫秒", "{1} ミリ秒", "{1} мс", "{1} มิลลิวินาที");
+
   }
 
   private Lang() {}

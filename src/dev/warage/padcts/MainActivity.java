@@ -3296,6 +3296,7 @@ public final class MainActivity extends Activity {
         // v1.3.9 (v1.3.8 next candidate 2): 전체/성공/실패 filter chips — shown only when there is
         // history, kept in the ui prefs across rotation/theme/language changes and reset to 전체
         // when the history is cleared. They flow onto a second line in a 360 dp window.
+        // v1.3.10: each chip also shows its count (전체 5 · 성공 3 · 실패 2) via UpdateHistory.chipLabel.
         final String currentFilter =
             UpdateHistory.normalizeFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
         ViewGroup filterRow = Views.chipFlow(this);
@@ -3303,7 +3304,7 @@ public final class MainActivity extends Activity {
           filterRow.addView(
               Views.filterChip(
                   this,
-                  UpdateHistory.filterLabel(f),
+                  UpdateHistory.chipLabel(f, checkHistory),
                   f.equals(currentFilter),
                   () -> {
                     if (f.equals(
@@ -3326,6 +3327,10 @@ public final class MainActivity extends Activity {
         // v1.3.8: a one-line next step for the newest failure (offline · HTTP 403 · timed out);
         // other reasons and successful checks show nothing extra.
         String nextAction = UpdateHistory.nextAction(checkHistory.get(0));
+        // v1.3.10 audit: when the last check failed but its history write did not land, the
+        // newest stored record can still be an older success — fall back to the last error so
+        // the [다음 행동] callout is not lost.
+        if (nextAction.isEmpty() && !lastOk) nextAction = UpdateHistory.nextAction(err);
         if (!nextAction.isEmpty()) {
           Views.callout(card, Views.Tone.WARNING, Lang.t("update_next_title"), nextAction);
         }
@@ -3615,6 +3620,8 @@ public final class MainActivity extends Activity {
     String cur = UpdateCenter.currentVersion(this);
     String appVersion = cur.isEmpty() ? "?" : "v" + cur;
     long last = UpdateCenter.lastCheckedMs(this);
+    // v1.3.10: the same stored history feeds the last-check elapsed time and the history lines.
+    List<UpdateHistory.Record> hist = UpdateCenter.checkHistory(this);
     String lastLine;
     if (last <= 0L) {
       lastLine = Lang.t("update_diag_never_checked");
@@ -3622,6 +3629,11 @@ public final class MainActivity extends Activity {
       StringBuilder sb = new StringBuilder(formatCheckTime(last));
       boolean lastOk = UpdateCenter.lastCheckOk(this);
       sb.append(" \u00b7 ").append(Lang.t(lastOk ? "update_hist_ok" : "update_hist_fail"));
+      // v1.3.10: the elapsed ms of the newest record when it is the last check.
+      if (!hist.isEmpty() && hist.get(0) != null && hist.get(0).atMs == last) {
+        String elapsed = UpdateHistory.elapsedText(hist.get(0).elapsedMs);
+        if (!elapsed.isEmpty()) sb.append(" \u00b7 ").append(elapsed);
+      }
       if (!lastOk) {
         String err = UpdateCenter.lastError(this);
         if (!err.isEmpty()) sb.append(" \u2014 ").append(UpdateHistory.reasonLabel(err));
@@ -3649,7 +3661,7 @@ public final class MainActivity extends Activity {
     String apkSizeLine = apkSize > 0L ? AppUpdater.formatBytes(apkSize) : "";
     String installedFp = UpdateCenter.installedSignerFingerprint(this);
     List<String> histLines = new java.util.ArrayList<>();
-    for (UpdateHistory.Record rec : UpdateCenter.checkHistory(this)) {
+    for (UpdateHistory.Record rec : hist) {
       histLines.add(UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
     }
     return UpdateHistory.diagnostics(

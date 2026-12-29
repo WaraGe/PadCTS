@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// PadCTS v1.3.7 → v1.3.9 — last five update-check results (success/failure, time, classified reason),
-// per-failure next-step guidance, failure-reason count summary, 전체/성공/실패 filter and the
-// diagnostics report copied/shared from the update card, pure Java.
+// PadCTS v1.3.7 → v1.3.10 — last five update-check results (success/failure, time, classified reason,
+// elapsed ms), per-failure next-step guidance, failure-reason count summary, 전체/성공/실패 filter
+// chips with counts and the diagnostics report copied/shared from the update card, pure Java.
 package dev.warage.padcts;
 
 import java.util.ArrayList;
@@ -40,6 +40,17 @@ import java.util.Map;
  *       String)} and {@link #emptyFilterText(String)} — plus the [진단 복사]/[진단 공유]
  *       report builder {@link #diagnostics(String, String, String, String, String, String,
  *       java.util.List)}.</li>
+ *   <li>v1.3.10: each record stores how long the check took in milliseconds ({@link
+ *       Record#elapsedMs}, JSON {@code "ms"}, {@link #MAX_ELAPSED_MS}, {@link #cleanElapsed(long)},
+ *       {@link #elapsedText(long)}) shown on the card line and in the diagnostics report;
+ *       {@link #count(java.util.List, String)} / {@link #chipLabel(String, java.util.List)} put the
+ *       counts on the filter chips ({@code 전체 5} · {@code 성공 3} · {@code 실패 2}).</li>
+ *   <li>v1.3.10 (SmoothOS v0.4.8 · PayCal v0.5.4 · NextStop v0.1.29 · PadRemote v0.1.26
+ *       cross-patch): {@link #httpStatus(String)} reads only a word-boundary {@code HTTP 400–599}
+ *       ({@code myhttp 500} is refused) and HTTP is checked before offline/timeout ({@code HTTP 403 /
+ *       timed out} → HTTP 403); {@link #failureReasonKey(String)} also treats a host-only DNS error
+ *       ({@code api.github.com}) as offline only when a GitHub host is really present (a
+ *       separator-only string is not offline).</li>
  * </ul>
  */
 public final class UpdateHistory {
@@ -59,6 +70,11 @@ public final class UpdateHistory {
   public static final int MAX_REPORT_CHARS = 2000;
   /** Longest failure reason on one line (surrogate-safe clip with an ellipsis). */
   public static final int MAX_ERROR_CHARS = 120;
+  /**
+   * v1.3.10: sane upper bound for a stored check elapsed time — the check itself is budgeted at
+   * {@link UpdateCheck#TOTAL_MS} (16 s), so anything past 60 s is a damaged value and is not shown.
+   */
+  public static final long MAX_ELAPSED_MS = 60000L;
   /** Stored history text longer than this is treated as damaged and not read. */
   public static final int MAX_RAW_CHARS = 4096;
   /** Longest raw failure text inspected before cleaning (guards against huge exception text). */
@@ -78,17 +94,40 @@ public final class UpdateHistory {
     public final boolean ok;
     public final long atMs;
     public final String error;
+    /** v1.3.10: how long the check took in milliseconds (0 = not recorded / damaged). */
+    public final long elapsedMs;
 
     public Record(boolean ok, long atMs, String error) {
+      this(ok, atMs, error, 0L);
+    }
+
+    /** v1.3.10: a record with the check's elapsed time in milliseconds. */
+    public Record(boolean ok, long atMs, String error, long elapsedMs) {
       this.ok = ok;
       this.atMs = atMs;
       this.error = error == null ? "" : error;
+      this.elapsedMs = cleanElapsed(elapsedMs);
     }
 
     /** True only for a failed check with a reason. */
     public boolean hasError() {
       return !ok && !error.isEmpty();
     }
+  }
+
+  /** v1.3.10: a plausible elapsed time — strictly positive and at most {@link #MAX_ELAPSED_MS}, else 0. */
+  public static long cleanElapsed(long elapsedMs) {
+    return elapsedMs > 0L && elapsedMs <= MAX_ELAPSED_MS ? elapsedMs : 0L;
+  }
+
+  /**
+   * v1.3.10: localized elapsed-time fragment — {@code 1,234 ms} (ko/en/…, group separators), or ""
+   * when the record has no sane elapsed time (old records, damaged values).
+   */
+  public static String elapsedText(long elapsedMs) {
+    long ms = cleanElapsed(elapsedMs);
+    if (ms <= 0L) return "";
+    return Lang.f("update_hist_elapsed", String.format(Locale.ROOT, "%,d", ms));
   }
 
   /**
@@ -127,15 +166,20 @@ public final class UpdateHistory {
     String error = sanitizeError(rawError);
     if (error.isEmpty()) return "";
     String lower = error.toLowerCase(Locale.ROOT);
-    if (containsAny(lower, "unable to resolve host", "unknownhost", "no address associated",
-        "failed to connect", "network is unreachable", "network unreachable", "no route to host",
-        "enetcunnreach", "enetunreach", "errname not resolved", "could not resolve host")) {
-      return "update_reason_offline";
-    }
-    if (containsAny(lower, "timed out", "timeout", "time out")) return "update_reason_timeout";
+    // v1.3.10 cross-patch (NextStop v0.1.29 · PadRemote v0.1.26 · PadFont v1.3.7): the HTTP status
+    // is checked before every other rule. The checker joins the API error and the web-fallback
+    // error with " / ", so "HTTP 403 / timed out" is a rate-limited API first (and HTTP 503 keeps
+    // its status instead of being classified as a timeout).
     int code = httpCode(lower);
     if (code == 403) return "update_reason_http_403";
     if (code > 0) return "update_reason_http";
+    if (containsAny(lower, "unable to resolve host", "unknownhost", "no address associated",
+        "failed to connect", "network is unreachable", "network unreachable", "no route to host",
+        "enetcunnreach", "enetunreach", "errname not resolved", "could not resolve host")
+        || isHostOnlyOffline(lower)) {
+      return "update_reason_offline";
+    }
+    if (containsAny(lower, "timed out", "timeout", "time out")) return "update_reason_timeout";
     if (containsAny(lower, "ssl", "handshake", "certificate", "trust anchor")) {
       return "update_reason_tls";
     }
@@ -164,6 +208,37 @@ public final class UpdateHistory {
     return Lang.t(key);
   }
 
+  /** v1.3.10: GitHub hosts whose bare host name is a desktop-JVM UnknownHostException message. */
+  private static final String[] GITHUB_HOSTS = {
+    "api.github.com", "github.com", "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com"
+  };
+
+  /**
+   * v1.3.10 (NextStop v0.1.29 · PadRemote v0.1.26 cross-patch): true only when the cleaned error
+   * is made of GitHub host names plus separators — {@code api.github.com} or
+   * {@code github.com / api.github.com}. At least one GitHub host must really be present: a
+   * separator-only string ({@code "/ , "}) used to leave {@code rest} empty and was misreported
+   * as offline.
+   */
+  private static boolean isHostOnlyOffline(String lower) {
+    boolean anyHost = false;
+    String rest = lower;
+    for (String host : GITHUB_HOSTS) {
+      if (rest.contains(host)) {
+        anyHost = true;
+        rest = rest.replace(host, " ");
+      }
+    }
+    if (!anyHost) return false;
+    rest = rest.replace("/", " ").replace(",", " ").replace(" ", "");
+    return rest.isEmpty();
+  }
+
+  private static boolean isWordChar(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+  }
+
   private static boolean containsAny(String text, String... needles) {
     for (String n : needles) {
       if (n != null && !n.isEmpty() && text.contains(n)) return true;
@@ -171,12 +246,27 @@ public final class UpdateHistory {
     return false;
   }
 
-  /** First "HTTP <3 digits>" status code (400–599) in the lower-cased text, or 0. */
+  /**
+   * v1.3.10: the first word-boundary {@code HTTP <3-digit>} status code (400–599) in the cleaned
+   * reason — also matches the checker's {@code redirect HTTP 404} wording — or 0. {@code myhttp
+   * 500} or {@code http_403} (inside a longer word) is not an HTTP status.
+   */
+  public static int httpStatus(String rawError) {
+    return httpCode(sanitizeError(rawError).toLowerCase(Locale.ROOT));
+  }
+
+  /** First "HTTP <3 digits>" status code (400–599, at a word start) in the lower-cased text, or 0. */
   private static int httpCode(String lower) {
     int from = 0;
     while (from < lower.length()) {
       int i = lower.indexOf("http ", from);
       if (i < 0) return 0;
+      // v1.3.10 audit: "http " inside a longer word ("myhttp 500") is not an HTTP status.
+      boolean wordStart = i == 0 || !isWordChar(lower.charAt(i - 1));
+      if (!wordStart) {
+        from = i + 5;
+        continue;
+      }
       int p = i + 5;
       if (p + 3 <= lower.length()) {
         char a = lower.charAt(p);
@@ -205,6 +295,9 @@ public final class UpdateHistory {
     StringBuilder sb = new StringBuilder();
     sb.append(Lang.t(rec.ok ? "update_hist_ok" : "update_hist_fail"));
     if (!t.isEmpty()) sb.append(" \u00b7 ").append(t);
+    // v1.3.10: the check's elapsed time (ms) sits between the time and a failure reason.
+    String elapsed = elapsedText(rec.elapsedMs);
+    if (!elapsed.isEmpty()) sb.append(" \u00b7 ").append(elapsed);
     if (rec.hasError()) {
       String why = reasonLabel(rec.error);
       if (!why.isEmpty()) sb.append(" \u2014 ").append(why);
@@ -320,6 +413,31 @@ public final class UpdateHistory {
     return "";
   }
 
+  // ---------------------------------------------------------------- v1.3.10 chip counts + elapsed
+
+  /**
+   * v1.3.10: number of stored records matching the filter (null lists and null records are
+   * skipped, an unknown filter counts everything).
+   */
+  public static int count(List<Record> source, String filter) {
+    if (source == null) return 0;
+    String f = normalizeFilter(filter);
+    int n = 0;
+    for (Record r : source) {
+      if (r == null) continue;
+      if (FILTER_SUCCESS.equals(f) && !r.ok) continue;
+      if (FILTER_FAILURE.equals(f) && r.ok) continue;
+      n++;
+    }
+    return n;
+  }
+
+  /** v1.3.10: filter chip label with its count — {@code 전체 5} · {@code 성공 3} · {@code 실패 2}. */
+  public static String chipLabel(String filter, List<Record> history) {
+    String f = normalizeFilter(filter);
+    return filterLabel(f) + " " + count(history, f);
+  }
+
   // ---------------------------------------------------------------- v1.3.9 diagnostics report
 
   /**
@@ -398,7 +516,10 @@ public final class UpdateHistory {
       boolean ok = (Boolean) okVal;
       Object errVal = m.get("error");
       String err = !ok && errVal instanceof String ? sanitizeError((String) errVal) : "";
-      out.add(new Record(ok, at, err));
+      // v1.3.10: the optional elapsed ms — wrong types, non-positive, fractional or over-cap
+      // values read as 0 (no elapsed shown); old records without "ms" stay valid.
+      long elapsedMs = cleanElapsed(wholeNumber(m.get("ms")));
+      out.add(new Record(ok, at, err, elapsedMs));
     }
     return out;
   }
@@ -423,10 +544,19 @@ public final class UpdateHistory {
    * a damaged old value is ignored.
    */
   public static String append(String raw, boolean ok, long atMs, String error) {
+    return append(raw, ok, atMs, error, 0L);
+  }
+
+  /**
+   * v1.3.10: the same append with the check's elapsed time in milliseconds (stored as "ms" only
+   * when sane and positive).
+   */
+  public static String append(
+      String raw, boolean ok, long atMs, String error, long elapsedMs) {
     List<Record> prev = parse(raw);
     List<Record> all = new ArrayList<>(MAX_RECORDS);
     if (atMs > 0L && atMs <= MAX_AT_MS) {
-      all.add(new Record(ok, atMs, ok ? "" : sanitizeError(error)));
+      all.add(new Record(ok, atMs, ok ? "" : sanitizeError(error), elapsedMs));
     }
     for (Record r : prev) {
       if (all.size() >= MAX_RECORDS) break;
@@ -439,7 +569,9 @@ public final class UpdateHistory {
       if (i > 0) b.append(',');
       b.append("{\"ok\":").append(r.ok)
           .append(",\"at\":").append(r.atMs)
-          .append(",\"error\":").append(jsonString(r.error)).append('}');
+          .append(",\"error\":").append(jsonString(r.error));
+      if (r.elapsedMs > 0L) b.append(",\"ms\":").append(r.elapsedMs);
+      b.append('}');
     }
     return b.append(']').toString();
   }
