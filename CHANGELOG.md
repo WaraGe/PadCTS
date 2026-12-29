@@ -1,6 +1,16 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.0)
+
+- **이슈 #1 3단계 — 판정 연습 → 실제 호출 비교 (`Practice.Compare`, `Commands.screenProbeScript`, `CtsRepository.probeScreenOpen`, `MainActivity`)** — 판정 연습이 끝나면 연습에서 수락된 최신 하단 바/전원 판정 옆에 **[이 판정으로 실제 호출해 보기]**(연습당 1회) 버튼이 생깁니다. 누르면 `TriggerRunner`로 실제 서클 투 서치/제미나이를 한 번 호출하고, 0.7초·1.4초 뒤 두 번 `dumpsys window`/`dumpsys activity activities`의 포커스·재개 앱을 읽어 **입력 인식 → 호출 요청 → 화면 열림**을 진단 카드 한 줄(`cmp_summary`)로 비교합니다. 최근 1회 요약만 구조 값(`kind|gate|time|ok|via|elapsed|screen|at`)으로 `ui` 프리퍼런스 `practice_compare`에 저장하며 원본 로그·출력 텍스트는 저장하지 않고 새 권한도 없습니다. 화면을 나갔다 돌아와도 연습 종료 요약과 비교 버튼이 유지됩니다.
+- **업데이트 카드 — 릴리스 노트 요약·APK 크기·대기 APK 메타 (`AppUpdater.summarizeLine`/`formatBytes`, `UpdateCenter.latestApkSize`/`PendingMeta`/`pendingMeta`, `MainActivity`)** — 새 버전이 있으면 최신 릴리스 노트 요약(`summarizeBody` 재사용, 줄은 ` · `로 결합, 서로게이트 안전 절단)과 APK 자산 크기(십진 `KB`/`MB`/`GB`/`TB`, 1,000,000 B = 1 MB)를 표시합니다. 확인 성공 시 `latest_apk_size`를 저장하고, 대기 APK는 `PackageManager.getPackageArchiveInfo`로 읽은 **버전·버전 코드·minSdk·크기**를 `update_pending_meta` 한 줄로 보여 줍니다.
+- **숫자 입력 재점검 — 초안 보존과 NumberPicker 클램프 차단 (`GlassOpacity.Draft`, `MainActivity`)** — 투명도 % 두 칸의 빈 칸/범위 밖 입력(예: 150)을 `GlassOpacity.Draft`로 보존해 `onPause`·재생성(`onSaveInstanceState`의 `glassDraftDock`/`glassDraftCard`)·언어 전환·임의 재렌더 뒤에도 같은 글자와 (활성 언어로 다시 만든) 인라인 오류를 보여 주고, 유효한 0~100 값만 적용·저장합니다. NumberPicker 내부 EditText의 포커스 이탈 검증을 감싸 **150 → 100 조용한 클램프**를 막았고, 0/100 경계의 `−`/`+`·피커 선택·IME 완료에서 초안을 정리하며 "050" → "50"으로 정규화합니다.
+- **해외 ColorOS 17 / 서클 투 서치 동향 (2026-12-29)** — `zopulus/coogle` v1.6.0(2026-12-22: 실시간 자막 지원, 圈定即搜 구현 재작성으로 일부 앱 WebView 흰 화면 수정)과 v1.6.1(2026-12-26: Hey Google 권한·MediaTek 호환·실시간 자막 재시작 수정, 재서명으로 재설치 필요; 테스트 ColorOS 17.0.2.301·Google 앱 17.86.10.ve.arm64). `JngVedere/OPD2515_CST` 최신은 여전히 0.6.0-beta2(2026-12-11)로 변동 없음. OPD2515 C.10(`OPD2515_17.0.2.300(CN01)`)이 최신이며 글로벌 OPD2516은 ColorOS 16 유지 — PadCTS의 `su logcat`·`showSessionFromSession omni.entry_point=1` 경로는 그대로 유효합니다.
+- 버전: `v1.3.0` (`versionName="1.3.0"`, `versionCode="50"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.0` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,345,690 bytes · 약 1.35 MB · SHA-256 `5573b52432196f77f8054f2609c63e8c35113410a5abb4423dd578c61f33d4e8`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,749(신규 `nineteenthRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,037체크
+- 릴리스 노트: [docs/releases/v1.3.0.md](docs/releases/v1.3.0.md)
 
 ## 변경점 (v1.2.9)
 

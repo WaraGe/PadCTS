@@ -281,4 +281,43 @@ public final class GlassOpacity {
   public static String inputErrorKey(int validation) {
     return validation == INPUT_EMPTY ? "num_err_empty" : "num_invalid_range";
   }
+
+  /**
+   * v1.3.0 numeric audit: a pending text typed into a 0–100 % field that is not applied yet
+   * (blank mid-edit or rejected out of range). Carrying this draft across onPause, recreation
+   * and a language switch keeps the typed text and its range error on screen; it can never be
+   * applied because only {@link #INPUT_OK} values are applied by the caller.
+   */
+  public static final class Draft {
+    public final String text;
+    public final int validation;
+
+    private Draft(String text, int validation) {
+      this.text = text;
+      this.validation = validation;
+    }
+
+    public static Draft of(String raw) {
+      String t = raw == null ? "" : raw;
+      return new Draft(t, validateInput(t));
+    }
+
+    /** True when the text is a valid 0–100 % value (the caller applies it and drops the draft). */
+    public boolean valid() {
+      return validation == INPUT_OK;
+    }
+
+    /** True when the field should show its inline range error (rejected, not merely blank). */
+    public boolean showError() {
+      return validation != INPUT_OK && validation != INPUT_EMPTY;
+    }
+
+    public String errorKey() {
+      return inputErrorKey(validation);
+    }
+
+    public int value() {
+      return inputValue(text);
+    }
+  }
 }

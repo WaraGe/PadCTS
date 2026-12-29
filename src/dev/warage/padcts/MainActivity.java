@@ -170,6 +170,19 @@ public final class MainActivity extends Activity {
   private static final long PRACTICE_PAUSE_WAIT_MS = 1500L;
   private static final long PRACTICE_PAUSE_POLL_MS = 60L;
   private static final long PRACTICE_TICK_MS = 1000L;
+  // v1.3.0 (issue #1 step 3): practice verdict → real call comparison. One shot per practice;
+  // the latest summary is saved as a compact numeric record (no raw log text).
+  private static final String KEY_PRACTICE_COMPARE = "practice_compare";
+  private static final long PRACTICE_COMPARE_PROBE_DELAY_MS = 700L;
+  private static final int UPDATE_NOTES_MAX_CHARS = 220;
+  private Practice.Compare practiceCompare;
+  private boolean practiceCompareUsed;
+  private boolean practiceCompareRunning;
+  // v1.3.0 numeric audit: uncommitted text typed into the two transparency fields (dock / card).
+  // null = show the saved value; a draft (blank or rejected) is restored on rebuild so onPause,
+  // recreation and a language switch keep the text and its inline range error without applying it.
+  private GlassOpacity.Draft glassDraftDock;
+  private GlassOpacity.Draft glassDraftCard;
   // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
   private String triggerHeadline;
   private boolean triggerSucceeded;
@@ -227,6 +240,9 @@ public final class MainActivity extends Activity {
       lastRenderedTabIndex = tabIndex(tab);
       updateNotice = state.getString("updateNotice");
       updateNoticeError = state.getBoolean("updateNoticeError", false);
+      // v1.3.0 numeric audit: pending (blank or rejected) transparency entries follow recreation.
+      if (state.containsKey("glassDraftDock")) glassDraftDock = glassDraftFor(state.getString("glassDraftDock"));
+      if (state.containsKey("glassDraftCard")) glassDraftCard = glassDraftFor(state.getString("glassDraftCard"));
     }
     // v0.2.1: load the saved icon choice and repair drifted alias states (fresh install: no-op).
     iconChoice = LauncherIcons.selected(this);
@@ -236,6 +252,8 @@ public final class MainActivity extends Activity {
     diagTile = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_TILE, PathDiagnosis.RESULT_UNKNOWN));
     diagBar = PathDiagnosis.normalizeResult(diagPrefs.getString(KEY_DIAG_BAR, PathDiagnosis.RESULT_UNKNOWN));
     diagLastMs = diagPrefs.getLong(KEY_DIAG_LAST_MS, 0L);
+    // v1.3.0: the latest practice → real call comparison summary (one only, numeric record).
+    practiceCompare = Practice.Compare.decode(diagPrefs.getString(KEY_PRACTICE_COMPARE, null));
     // v1.1.5: a download that was running when this screen was recreated (system recreation,
     // "don't keep activities" while the user waited in another app, low memory) is still running
     // in this process. Take its completion callback over so the finished pending APK appears on
@@ -287,6 +305,9 @@ public final class MainActivity extends Activity {
     out.putString("tab", tab);
     out.putString("updateNotice", updateNotice);
     out.putBoolean("updateNoticeError", updateNoticeError);
+    // v1.3.0 numeric audit: carry an uncommitted transparency entry across recreation.
+    out.putString("glassDraftDock", glassDraftDock == null ? null : glassDraftDock.text);
+    out.putString("glassDraftCard", glassDraftCard == null ? null : glassDraftCard.text);
   }
 
   @Override
@@ -740,7 +761,8 @@ public final class MainActivity extends Activity {
 
     boolean rooted = status != null && status.rootOk;
     boolean googleUsable = status != null && status.googleUsable();
-    boolean canTrigger = !busy && !triggering && rooted && googleUsable;
+    boolean canTrigger =
+        !busy && !triggering && !practiceCompareRunning && rooted && googleUsable;
 
     LinearLayout ctaBlock = new LinearLayout(this);
     ctaBlock.setOrientation(LinearLayout.VERTICAL);
@@ -1134,6 +1156,7 @@ public final class MainActivity extends Activity {
               && !busy
               && !triggering
               && !watchBusy
+              && !practiceCompareRunning
               && status != null
               && status.rootOk;
       LinearLayout sr = Views.actions(card);
@@ -1145,10 +1168,16 @@ public final class MainActivity extends Activity {
           Lang.t(
               status != null && status.rootOk ? "practice_no_call_caption" : "practice_need_root"));
     }
+    // v1.3.0 (issue #1 step 3): after practice ends, the newest accepted callable verdict gets
+    // the one-shot [이 판정으로 실제 호출해 보기] button right beside it.
+    final int callable =
+        !practicing && practiceFinished ? Practice.callableIndex(practiceLog) : -1;
     if (practiceLog.size() > 0) {
       Views.caption(card, Lang.t("practice_verdicts_title"));
       for (int i = 0; i < practiceLog.size(); i++) {
+        Practice.Verdict verdict = practiceLog.row(i);
         Views.body(card, Practice.rowText(practiceLog.row(i)));
+        if (i == callable) buildPracticeCompareControls(card, verdict);
       }
     } else if (practiceFinished && (practiceError == null || practiceError.isEmpty())) {
       Views.caption(card, Lang.t("practice_empty"));
@@ -1170,6 +1199,147 @@ public final class MainActivity extends Activity {
                 practiceLog.ignoredCount()));
       }
     }
+    if (!practicing
+        && practiceFinished
+        && callable < 0
+        && practiceLog.size() > 0
+        && (practiceError == null || practiceError.isEmpty())) {
+      Views.caption(card, Lang.t("cmp_none"));
+    }
+    // v1.3.0: the latest saved comparison (one only), rebuilt from Lang keys in the active
+    // language — input recognized → call request → screen opened on one line.
+    if (practiceCompare != null) {
+      TextView cmp = Views.body(card, practiceCompareText(practiceCompare));
+      cmp.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    }
+  }
+
+  /**
+   * v1.3.0 (issue #1 step 3): beside the accepted verdict, the one-shot [이 판정으로 실제 호출해
+   * 보기] control shown after practice ends. It runs the real TriggerRunner call once and probes
+   * which app is focused, so "input recognized → call request → screen opened" can be compared
+   * on one screen. A new practice resets the shot.
+   */
+  private void buildPracticeCompareControls(LinearLayout card, Practice.Verdict verdict) {
+    String kind = Practice.callKind(verdict);
+    if (kind == null) return;
+    String label = TriggerPlan.kindLabel(kind);
+    if (practiceCompareRunning) {
+      addBusyRow(card, Lang.f("cmp_running", label));
+      return;
+    }
+    if (practiceCompareUsed) {
+      Views.caption(card, Lang.t("cmp_used"));
+      return;
+    }
+    boolean canCompare =
+        !busy
+            && !triggering
+            && !watchBusy
+            && !diagRunning
+            && !statusLoading
+            && status != null
+            && status.rootOk;
+    LinearLayout row = Views.actions(card);
+    Button btn = Views.button(row, Lang.t("cmp_btn"), () -> runPracticeCompare());
+    btn.setEnabled(canCompare);
+    btn.setAlpha(canCompare ? 1f : 0.45f);
+    btn.setContentDescription(Lang.t("cmp_btn") + ", " + Practice.rowText(verdict));
+    Views.caption(card, Lang.f("cmp_btn_caption", label));
+  }
+
+  /** v1.3.0: one-line comparison text — input recognized → call request → screen opened. */
+  private String practiceCompareText(Practice.Compare cmp) {
+    String call;
+    if (cmp.callSuccess) {
+      String path = cmp.viaId.isEmpty() ? null : TriggerPlan.pathLabel(cmp.viaId);
+      String route = path != null ? path : "-";
+      call = Lang.f("cmp_call_ok", cmp.elapsedMs, route);
+    } else {
+      call = Lang.t("cmp_call_fail");
+    }
+    String screen =
+        cmp.screen == Practice.SCREEN_OPENED
+            ? Lang.t("cmp_screen_open")
+            : cmp.screen == Practice.SCREEN_NOT_OPENED
+                ? Lang.t("cmp_screen_not_open")
+                : Lang.t("cmp_screen_unknown");
+    return Lang.f(
+        "cmp_summary",
+        Practice.clock(cmp.verdictTimeMs),
+        Lang.t(Practice.verdictKey(cmp.kind, cmp.gate)),
+        call,
+        screen);
+  }
+
+  /**
+   * v1.3.0 (issue #1 step 3): runs the real call for the newest accepted practice verdict (one
+   * shot per practice), then probes the focused app twice (0.7 s / 1.4 s later) to tell whether
+   * the Google UI really opened. Only the structural comparison summary is saved (latest one, in
+   * "ui" prefs) — no raw log line or dumpsys text; no new permission (su only).
+   */
+  private void runPracticeCompare() {
+    if (practiceCompareRunning || practiceCompareUsed) return;
+    if (busy || triggering || watchBusy || diagRunning || statusLoading) return;
+    if (status == null || !status.rootOk) return;
+    final Practice.Verdict candidate = Practice.newestCallable(practiceLog);
+    final String kind = Practice.callKind(candidate);
+    if (candidate == null || kind == null) return;
+    practiceCompareRunning = true;
+    render();
+    TriggerRunner.trigger(
+        this,
+        kind,
+        Lang.t("source_practice_compare"),
+        outcome -> {
+          final boolean callOk = outcome != null && outcome.success;
+          final String via = outcome == null || outcome.viaId == null ? "" : outcome.viaId;
+          final long elapsed = outcome == null ? 0L : Math.max(0L, outcome.elapsedMs);
+          submitTask(
+              () -> {
+                int screen = Practice.SCREEN_UNKNOWN;
+                if (callOk) {
+                  CtsRepository repo = new CtsRepository(MainActivity.this);
+                  for (int attempt = 0; attempt < 2; attempt++) {
+                    try {
+                      Thread.sleep(PRACTICE_COMPARE_PROBE_DELAY_MS);
+                    } catch (InterruptedException ignored) {
+                      Thread.currentThread().interrupt();
+                      break;
+                    }
+                    screen = repo.probeScreenOpen();
+                    if (screen != Practice.SCREEN_NOT_OPENED) break;
+                  }
+                }
+                final Practice.Compare cmp =
+                    new Practice.Compare(
+                        candidate.kind,
+                        candidate.gate,
+                        candidate.timeMillis,
+                        callOk,
+                        via,
+                        elapsed,
+                        screen,
+                        System.currentTimeMillis());
+                // Saved on the app context off the main thread so the one summary survives a
+                // screen that closes while the probe is still running.
+                try {
+                  getApplicationContext()
+                      .getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+                      .edit()
+                      .putString(KEY_PRACTICE_COMPARE, cmp.encode())
+                      .apply();
+                } catch (RuntimeException ignored) {
+                }
+                postUi(
+                    () -> {
+                      practiceCompareRunning = false;
+                      practiceCompareUsed = true;
+                      practiceCompare = cmp;
+                      render();
+                    });
+              });
+        });
   }
 
   /** One diagnosis question (tile or bottom bar) with three explicit answers. */
@@ -1310,12 +1480,15 @@ public final class MainActivity extends Activity {
    * Circle to Search / Gemini call, no raw log stored, no new permission.
    */
   private void startPractice() {
-    if (practiceStarting || PracticeSession.isRunning()) return;
+    if (practiceStarting || PracticeSession.isRunning() || practiceCompareRunning) return;
     if (status == null || !status.rootOk) return;
     practiceLog.clear();
     practiceFinished = false;
     practiceTimedOut = false;
     practiceError = null;
+    // v1.3.0: a new practice resets the one-shot compare (the last comparison summary stays).
+    practiceCompareUsed = false;
+    practiceCompareRunning = false;
     practiceStarting = true;
     practicePausedWatch = WatcherService.pauseForPractice(this);
     practiceWaitDeadline = SystemClock.uptimeMillis() + PRACTICE_PAUSE_WAIT_MS;
@@ -1356,16 +1529,17 @@ public final class MainActivity extends Activity {
    */
   private void endPractice(boolean userEnded) {
     boolean wasActive = practiceStarting || PracticeSession.isRunning();
+    boolean wasRunning = PracticeSession.isRunning();
     main.removeCallbacks(startPracticeWhenWatcherStopped);
     main.removeCallbacks(practiceTick);
     practiceStarting = false;
-    if (PracticeSession.isRunning()) {
+    if (wasRunning) {
       PracticeSession.stop();
-      if (userEnded) {
-        practiceFinished = true;
-        practiceTimedOut = false;
-        practiceError = null;
-      }
+      // v1.3.0: leaving the screen also ends the session with its summary — the accepted
+      // verdicts and the one-shot compare control stay on return (nothing is applied).
+      practiceFinished = true;
+      practiceTimedOut = false;
+      practiceError = null;
     }
     resumeWatcherAfterPractice();
     if (wasActive) render();
@@ -1594,7 +1768,8 @@ public final class MainActivity extends Activity {
   private void buildTriggersCard(LinearLayout card) {
     boolean rooted = status != null && status.rootOk;
     boolean googleUsable = status != null && status.googleUsable();
-    boolean canTrigger = !busy && !triggering && rooted && googleUsable;
+    boolean canTrigger =
+        !busy && !triggering && !practiceCompareRunning && rooted && googleUsable;
     SharedPreferences prefs = getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
     String last = prefs.getString(TriggerRunner.KEY_LAST_TRIGGER, null);
     if (last != null) Views.caption(card, Lang.f("last_trigger_caption", last));
@@ -1793,6 +1968,19 @@ public final class MainActivity extends Activity {
 
   // ---------------------------------------------------------------- LIQUID GLASS TRANSPARENCY (v1.2)
 
+  /** v1.3.0 numeric audit: a pending (blank / rejected) text draft, or null when it is valid. */
+  private static GlassOpacity.Draft glassDraftFor(String text) {
+    if (text == null) return null;
+    GlassOpacity.Draft d = GlassOpacity.Draft.of(text);
+    return d.valid() ? null : d;
+  }
+
+  /** v1.3.0 numeric audit: stores or clears the pending text of one transparency field. */
+  private void setGlassDraft(boolean dock, GlassOpacity.Draft draft) {
+    if (dock) glassDraftDock = draft;
+    else glassDraftCard = draft;
+  }
+
   /**
    * LIQUID GLASS card (v1.2.1): two independent 0–100 % SeekBars — bottom dock (capsule bar +
    * selection pill + blur backdrop) and cards. Each value is shown live in a pill badge next to
@@ -1862,8 +2050,12 @@ public final class MainActivity extends Activity {
     pill.setGravity(Gravity.CENTER_VERTICAL);
     pill.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));
     pill.setPadding(Views.dp(this, 4), 0, Views.dp(this, 10), 0);
+    // v1.3.0 numeric audit: a pending draft (blank mid-edit or rejected out of range) survives
+    // onPause, recreate() and a language switch — the field shows it again instead of the saved
+    // value, and its range error is rebuilt in the active language.
+    final GlassOpacity.Draft draft = dock ? glassDraftDock : glassDraftCard;
     final EditText value = new EditText(this);
-    value.setText(String.valueOf(GlassOpacity.clamp(saved)));
+    value.setText(draft != null ? draft.text : String.valueOf(GlassOpacity.clamp(saved)));
     value.setInputType(InputType.TYPE_CLASS_NUMBER);
     value.setImeOptions(EditorInfo.IME_ACTION_DONE);
     value.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});
@@ -1932,6 +2124,8 @@ public final class MainActivity extends Activity {
           private void apply(int progress, boolean persist) {
             int pct = GlassOpacity.clamp(progress);
             applied[0] = pct;
+            // A valid apply (slider, stepper, picker, accessibility) replaces any pending draft.
+            setGlassDraft(dock, null);
             syncing[0] = true;
             String text = String.valueOf(pct);
             if (!value.getText().toString().equals(text)) value.setText(text);
@@ -1981,17 +2175,29 @@ public final class MainActivity extends Activity {
           error.setVisibility(View.GONE);
           value.setTextColor(ink(R.color.op_primary));
         };
+    // v1.3.0: rebuild the inline range error for a restored draft (same rule, active language);
+    // the draft is shown but never applied because only INPUT_OK values reach the slider/save.
+    if (draft != null && draft.showError()) {
+      showError.accept(Lang.f(draft.errorKey(), Lang.t("num_range_percent")));
+    }
     final java.util.function.Consumer<Boolean> commitText =
         announceEmpty -> {
           String raw = value.getText().toString();
           int result = GlassOpacity.validateInput(raw);
           if (result == GlassOpacity.INPUT_OK) {
             clearError.run();
+            setGlassDraft(dock, null);
             int pct = GlassOpacity.inputValue(raw);
             if (pct != applied[0]) bar.setProgress(pct);
+            // Normalize e.g. "050" → "50" once the entry is committed (Done / focus loss).
+            syncing[0] = true;
+            String canon = String.valueOf(applied[0]);
+            if (!value.getText().toString().equals(canon)) value.setText(canon);
+            syncing[0] = false;
           } else if (result == GlassOpacity.INPUT_EMPTY && !announceEmpty) {
             clearError.run();
           } else {
+            setGlassDraft(dock, GlassOpacity.Draft.of(raw));
             showError.accept(
                 Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
           }
@@ -2012,13 +2218,16 @@ public final class MainActivity extends Activity {
             int result = GlassOpacity.validateInput(raw);
             if (result == GlassOpacity.INPUT_OK) {
               clearError.run();
+              setGlassDraft(dock, null);
               int pct = GlassOpacity.inputValue(raw);
               if (pct != applied[0]) bar.setProgress(pct);
             } else if (result == GlassOpacity.INPUT_EMPTY) {
-              // Mid-edit: no error while the field is momentarily empty; Done / focus loss checks.
+              // Mid-edit: no error while the field is momentarily empty; the blank draft is kept.
               clearError.run();
+              setGlassDraft(dock, GlassOpacity.Draft.of(raw));
             } else {
               // Out of range (e.g. 150) or not a number: show the range error, apply nothing.
+              setGlassDraft(dock, GlassOpacity.Draft.of(raw));
               showError.accept(
                   Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
             }
@@ -2035,20 +2244,21 @@ public final class MainActivity extends Activity {
     value.setOnFocusChangeListener(
         (v, hasFocus) -> {
           if (hasFocus) return;
+          if (!v.isAttachedToWindow()) return; // page rebuild, not a user commit
           String raw = value.getText().toString();
           int result = GlassOpacity.validateInput(raw);
           if (result == GlassOpacity.INPUT_OK) {
-            int pct = GlassOpacity.inputValue(raw);
-            if (pct != applied[0]) bar.setProgress(pct);
-            clearError.run();
+            commitText.accept(false);
           } else if (result == GlassOpacity.INPUT_EMPTY) {
             // Empty on leave: restore the last applied number instead of keeping a blank field.
+            setGlassDraft(dock, null);
             syncing[0] = true;
             value.setText(String.valueOf(applied[0]));
             syncing[0] = false;
             clearError.run();
           } else {
             // Invalid text stays visible with its error (not applied) so it can be corrected.
+            setGlassDraft(dock, GlassOpacity.Draft.of(raw));
             showError.accept(
                 Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
           }
@@ -2063,7 +2273,17 @@ public final class MainActivity extends Activity {
     final java.util.function.IntConsumer stepBy =
         delta -> {
           int next = GlassOpacity.step(applied[0], delta);
-          if (next != applied[0]) bar.setProgress(next);
+          if (next != applied[0]) {
+            bar.setProgress(next);
+          } else {
+            // At the 0 / 100 edge: still replace a pending blank/invalid entry with the applied value.
+            setGlassDraft(dock, null);
+            clearError.run();
+            syncing[0] = true;
+            String canon = String.valueOf(applied[0]);
+            if (!value.getText().toString().equals(canon)) value.setText(canon);
+            syncing[0] = false;
+          }
         };
     Button dec = Views.button(steps, "\u2212", () -> stepBy.accept(-GlassOpacity.STEP));
     dec.setContentDescription(Lang.f("a11y_num_dec", labelText));
@@ -2076,7 +2296,16 @@ public final class MainActivity extends Activity {
                     labelText,
                     applied[0],
                     picked -> {
-                      if (picked != applied[0]) bar.setProgress(picked);
+                      setGlassDraft(dock, null);
+                      clearError.run();
+                      if (picked != applied[0]) {
+                        bar.setProgress(picked);
+                      } else {
+                        syncing[0] = true;
+                        String canon = String.valueOf(applied[0]);
+                        if (!value.getText().toString().equals(canon)) value.setText(canon);
+                        syncing[0] = false;
+                      }
                     }));
     pick.setContentDescription(Lang.f("a11y_num_pick", labelText));
     Button inc = Views.button(steps, "+", () -> stepBy.accept(GlassOpacity.STEP));
@@ -2152,6 +2381,22 @@ public final class MainActivity extends Activity {
               }
               showPickerValidation(result, error, input, result != GlassOpacity.INPUT_OK);
             }
+          });
+      // v1.3.0 numeric audit: NumberPicker's own focus listener silently clamps an invalid entry
+      // (e.g. 150 → 100) when the field loses focus (screen off, app switch). Keep the invalid
+      // text and its range error instead — a rejected value is never applied or clamped.
+      final View.OnFocusChangeListener inner = input.getOnFocusChangeListener();
+      input.setOnFocusChangeListener(
+          (v, hasFocus) -> {
+            if (!hasFocus && v.isAttachedToWindow()) {
+              String raw = input.getText().toString();
+              int result = GlassOpacity.validateInput(raw);
+              if (result != GlassOpacity.INPUT_OK && result != GlassOpacity.INPUT_EMPTY) {
+                showPickerValidation(result, error, input, true);
+                return; // skip NumberPicker's clamping validator for a rejected entry
+              }
+            }
+            if (inner != null) inner.onFocusChange(v, hasFocus);
           });
     }
 
@@ -2580,6 +2825,17 @@ public final class MainActivity extends Activity {
       Views.caption(card, Lang.f("update_last_checked", formatCheckTime(last)));
     }
 
+    // v1.3.0: latest release notes summary (AppUpdater.summarizeBody via summarizeLine) and the
+    // APK asset size in decimal KB/MB/GB units — only when a newer release is actually known.
+    if (UpdateCenter.available(this) && !latest.isEmpty()) {
+      String notes = AppUpdater.summarizeLine(UpdateCenter.latestBody(this), UPDATE_NOTES_MAX_CHARS);
+      if (!notes.isEmpty()) Views.body(card, Lang.f("update_notes_summary", notes));
+      long apkSize = UpdateCenter.latestApkSize(this);
+      if (apkSize > 0L) {
+        Views.caption(card, Lang.f("update_apk_size", AppUpdater.formatBytes(apkSize)));
+      }
+    }
+
     String pending = UpdateCenter.pendingApk(this);
     boolean installAction = false;
     if (!pending.isEmpty()) {
@@ -2596,6 +2852,22 @@ public final class MainActivity extends Activity {
                 AppUpdater.shortSha(sha),
                 Lang.t(AppUpdater.signerSummaryKey(signer))));
         Views.caption(card, Lang.f("update_sha_ok_caption", sha));
+      }
+      // v1.3.0: pending APK metadata read from the verified file itself — version, version code,
+      // minSdk and decimal size (KB/MB/GB). Fields the platform could not parse show "?".
+      UpdateCenter.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
+      if (meta != null) {
+        String vName = meta.versionName.isEmpty() ? "?" : "v" + meta.versionName;
+        String codeText = meta.versionCode > 0L ? String.valueOf(meta.versionCode) : "?";
+        String minText = meta.minSdk > 0 ? String.valueOf(meta.minSdk) : "?";
+        Views.caption(
+            card,
+            Lang.f(
+                "update_pending_meta",
+                vName,
+                codeText,
+                minText,
+                AppUpdater.formatBytes(meta.sizeBytes)));
       }
       if (signer == UpdateCenter.SIGNER_MISMATCH) {
         // v1.1.1: Android cannot overwrite an app signed with another key (e.g. the re-signed
@@ -3230,7 +3502,7 @@ public final class MainActivity extends Activity {
   }
 
   private void runTrigger(final String kind) {
-    if (busy || triggering) return;
+    if (busy || triggering || practiceCompareRunning) return;
     triggering = true;
     triggeringKind = kind;
     triggerOutput = null;

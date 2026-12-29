@@ -349,6 +349,22 @@ public final class CtsRepository {
     return new TriggerOutcome(false, null, null, log, msSince(startedNs));
   }
 
+  /**
+   * v1.3.0 (issue #1 step 3): read-only screen probe for the practice comparison — is the Google
+   * app / Gemini the focused or resumed app right now? Returns {@link Practice#SCREEN_OPENED},
+   * {@link Practice#SCREEN_NOT_OPENED} or {@link Practice#SCREEN_UNKNOWN}; never throws and never
+   * changes anything.
+   */
+  public int probeScreenOpen() {
+    try {
+      RootRunner.Result r = root.su(Commands.screenProbeScript(), 10);
+      return Practice.screenState(
+          r == null ? "" : r.combined(), Commands.GOOGLE, Commands.BARD);
+    } catch (Throwable ignored) {
+      return Practice.SCREEN_UNKNOWN;
+    }
+  }
+
   private static long msSince(long startedNs) {
     return Math.max(0L, (System.nanoTime() - startedNs) / 1_000_000L);
   }

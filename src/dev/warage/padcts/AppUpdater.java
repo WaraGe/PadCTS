@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.2.9";
+  public static final String USER_AGENT = "PadCTS/1.3.0";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -989,6 +989,55 @@ public final class AppUpdater {
       out = out.substring(0, end).trim() + "…";
     }
     return out;
+  }
+
+  /**
+   * v1.3.0: compact one-line form of {@link #summarizeBody} for the update card: the cleaned
+   * lines are joined with " · " and the result is capped at {@code maxChars} (surrogate-safe,
+   * never a doubled ellipsis). Empty input returns "".
+   */
+  public static String summarizeLine(String body, int maxChars) {
+    String s = summarizeBody(body, maxChars);
+    if (s.isEmpty()) return "";
+    StringBuilder sb = new StringBuilder();
+    for (String raw : s.split("\n")) {
+      String line = raw.trim();
+      if (line.isEmpty()) continue;
+      if (sb.length() > 0) sb.append(" \u00b7 ");
+      sb.append(line);
+    }
+    String out = sb.toString();
+    if (maxChars > 0 && out.length() > maxChars) {
+      int end = Math.max(0, maxChars - 1);
+      if (end > 0 && Character.isHighSurrogate(out.charAt(end - 1))) end--;
+      out = out.substring(0, end).trim();
+      if (!out.endsWith("\u2026")) out = out + "\u2026";
+    }
+    return out;
+  }
+
+  /**
+   * v1.3.0: decimal size label using only KB/MB/GB/TB (1,000 B = 1 KB, 1,000,000 B = 1 MB).
+   * Negative input returns "". Never emits binary units (KiB/MiB/GiB).
+   */
+  public static String formatBytes(long bytes) {
+    if (bytes < 0L) return "";
+    if (bytes < 1000L) return bytes + " B";
+    double v = bytes / 1000.0;
+    String unit = "KB";
+    if (v >= 1000.0) {
+      v /= 1000.0;
+      unit = "MB";
+    }
+    if (v >= 1000.0) {
+      v /= 1000.0;
+      unit = "GB";
+    }
+    if (v >= 1000.0) {
+      v /= 1000.0;
+      unit = "TB";
+    }
+    return String.format(Locale.ROOT, "%.2f %s", v, unit);
   }
 
   // ---------------------------------------------------------------- network

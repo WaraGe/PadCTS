@@ -294,6 +294,17 @@ public final class Commands {
   }
 
   /**
+   * v1.3.0 (issue #1 step 3): read-only foreground probe for the practice comparison's third
+   * step. Prints at most four focus lines from WindowManager and four resumed-activity lines;
+   * {@code || true} keeps a refused or empty dumpsys from failing the probe. The printed lines
+   * are classified in pure-Java {@link Practice#screenState} and never stored.
+   */
+  public static String screenProbeScript() {
+    return "dumpsys window 2>/dev/null | grep -m 4 -E 'mCurrentFocus|mFocusedApp' || true\n"
+        + "dumpsys activity activities 2>/dev/null | grep -m 4 -E 'topResumedActivity|ResumedActivity' || true\n";
+  }
+
+  /**
    * Root liveness probe for a silent watcher (v1.1.2, hardened in v1.1.3). Prints
    * {@code watch-alive=1} only when the pid recorded in watch.pid is still live, its cmdline is
    * still the watcher (logcat after the script's exec, or the padcts.sh watch shell just before

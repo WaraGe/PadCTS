@@ -133,6 +133,166 @@ public final class Practice {
     return deadlineElapsedMs > 0L && nowElapsedMs >= deadlineElapsedMs;
   }
 
+  // ---------------------------------------------------------------- v1.3.0: practice → real call compare
+
+  /** Trigger kind an accepted verdict would call ({@code cts} for bar/home, {@code gemini} for power), or null. */
+  public static String callKind(int kind, int gate) {
+    if (!wouldCall(kind, gate)) return null;
+    return kind == LogLineMatcher.POWER ? TriggerPlan.KIND_GEMINI : TriggerPlan.KIND_CTS;
+  }
+
+  /** Trigger kind of a verdict that would have called, or null when it would not call. */
+  public static String callKind(Verdict verdict) {
+    return verdict == null ? null : callKind(verdict.kind, verdict.gate);
+  }
+
+  /** Index (0 = newest) of the newest verdict in the log that would have called, or -1. */
+  public static int callableIndex(Log log) {
+    if (log == null) return -1;
+    for (int i = 0; i < log.size(); i++) {
+      if (callKind(log.row(i)) != null) return i;
+    }
+    return -1;
+  }
+
+  /** Newest verdict in the log that would have called, or null. */
+  public static Verdict newestCallable(Log log) {
+    int i = callableIndex(log);
+    return i < 0 ? null : log.row(i);
+  }
+
+  /** Screen probe results for the comparison's third step (was the Google UI really opened?). */
+  public static final int SCREEN_UNKNOWN = -1, SCREEN_NOT_OPENED = 0, SCREEN_OPENED = 1;
+
+  /**
+   * v1.3.0: reads the read-only foreground probe output (mCurrentFocus / mFocusedApp /
+   * topResumedActivity lines). {@link #SCREEN_OPENED} when a focus line names the Google app or
+   * Gemini package, {@link #SCREEN_NOT_OPENED} when focus lines exist but name another package,
+   * {@link #SCREEN_UNKNOWN} when the probe printed no focus line at all (dumpsys refused or
+   * empty). Only the three-state result is kept; no output text is stored.
+   */
+  public static int screenState(String output, String googlePackage, String bardPackage) {
+    if (output == null) return SCREEN_UNKNOWN;
+    boolean sawFocus = false;
+    for (String raw : output.split("\\r?\\n")) {
+      String line = raw.trim();
+      if (line.isEmpty()) continue;
+      String low = line.toLowerCase(Locale.ROOT);
+      if (!low.contains("mcurrentfocus")
+          && !low.contains("mfocusedapp")
+          && !low.contains("topresumedactivity")
+          && !low.contains("mresumedactivity")
+          && !low.contains("resumedactivity")) {
+        continue;
+      }
+      sawFocus = true;
+      if ((googlePackage != null && !googlePackage.isEmpty() && line.contains(googlePackage))
+          || (bardPackage != null && !bardPackage.isEmpty() && line.contains(bardPackage))) {
+        return SCREEN_OPENED;
+      }
+    }
+    return sawFocus ? SCREEN_NOT_OPENED : SCREEN_UNKNOWN;
+  }
+
+  /** True for a TriggerPlan step id that a Compare may hold (warm/direct/handoff/voice/assist/bard/search). */
+  static boolean knownViaId(String viaId) {
+    return TriggerPlan.STEP_WARM.equals(viaId)
+        || TriggerPlan.STEP_DIRECT.equals(viaId)
+        || TriggerPlan.STEP_HANDOFF.equals(viaId)
+        || TriggerPlan.STEP_VOICE.equals(viaId)
+        || TriggerPlan.STEP_ASSIST.equals(viaId)
+        || TriggerPlan.STEP_BARD.equals(viaId)
+        || TriggerPlan.STEP_SEARCH.equals(viaId);
+  }
+
+  /**
+   * v1.3.0 (issue #1 step 3): one saved practice → real call comparison. It holds only the
+   * verdict (kind/gate/time), whether the call request succeeded (plus route id + elapsed ms)
+   * and the three-state screen result — the same structural values the verdict and the
+   * TriggerRunner outcome already expose. No raw log line, no device output text.
+   */
+  public static final class Compare {
+    public final int kind;
+    public final int gate;
+    public final long verdictTimeMs;
+    public final boolean callSuccess;
+    public final String viaId;
+    public final long elapsedMs;
+    public final int screen;
+    public final long comparedAtMs;
+
+    public Compare(
+        int kind,
+        int gate,
+        long verdictTimeMs,
+        boolean callSuccess,
+        String viaId,
+        long elapsedMs,
+        int screen,
+        long comparedAtMs) {
+      this.kind = kind;
+      this.gate = gate;
+      this.verdictTimeMs = Math.max(0L, verdictTimeMs);
+      this.callSuccess = callSuccess;
+      this.viaId = viaId != null && knownViaId(viaId) ? viaId : "";
+      this.elapsedMs = Math.max(0L, elapsedMs);
+      this.screen = screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED ? SCREEN_UNKNOWN : screen;
+      this.comparedAtMs = Math.max(0L, comparedAtMs);
+    }
+
+    /** Trigger kind this comparison actually called ({@code cts} or {@code gemini}), or null. */
+    public String callKind() {
+      return Practice.callKind(kind, gate);
+    }
+
+    /** Compact single-line encoding for the one saved summary (no whitespace, no raw text). */
+    public String encode() {
+      return kind
+          + "|"
+          + gate
+          + "|"
+          + verdictTimeMs
+          + "|"
+          + (callSuccess ? "1" : "0")
+          + "|"
+          + viaId
+          + "|"
+          + elapsedMs
+          + "|"
+          + screen
+          + "|"
+          + comparedAtMs;
+    }
+
+    /** Parses {@link #encode()}; any malformed or out-of-range value returns null. */
+    public static Compare decode(String encoded) {
+      if (encoded == null) return null;
+      String[] p = encoded.split("\\|", -1);
+      if (p.length != 8) return null;
+      try {
+        int kind = Integer.parseInt(p[0]);
+        int gate = Integer.parseInt(p[1]);
+        long verdictTime = Long.parseLong(p[2]);
+        if (!"0".equals(p[3]) && !"1".equals(p[3])) return null;
+        boolean ok = "1".equals(p[3]);
+        String via = p[4];
+        if (!via.isEmpty() && !knownViaId(via)) return null;
+        long elapsed = Long.parseLong(p[5]);
+        int screen = Integer.parseInt(p[6]);
+        long at = Long.parseLong(p[7]);
+        if (kind < LogLineMatcher.NONE || kind > LogLineMatcher.HOME) return null;
+        if (gate < LogLineMatcher.ACCEPT || gate > LogLineMatcher.DUPLICATE) return null;
+        if (Practice.callKind(kind, gate) == null) return null;
+        if (verdictTime < 0L || elapsed < 0L || elapsed > 600_000L) return null;
+        if (screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED) return null;
+        if (at <= 0L) return null;
+        return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at);
+      } catch (NumberFormatException e) {
+        return null;
+      }
+    }
+  }
+
   private static String two(int n) {
     return String.format(Locale.ROOT, "%02d", n);
   }

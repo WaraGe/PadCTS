@@ -36,6 +36,8 @@ final class UpdateCenter {
   static final String KEY_LATEST_NAME = "latest_name";
   static final String KEY_LATEST_BODY = "latest_body";
   static final String KEY_LATEST_URL = "latest_html_url";
+  /** v1.3.0: byte size of the release's APK asset from the last successful check (0 when unknown). */
+  static final String KEY_LATEST_SIZE = "latest_apk_size";
   static final String KEY_AVAILABLE = "available";
   static final String KEY_LAST_ERROR = "last_error";
   /** Whether the last check succeeded: a failed check retries after FAILED_RETRY_MS, not a day. */
@@ -146,6 +148,58 @@ final class UpdateCenter {
 
   static String latestBody(Context c) {
     return prefs(c).getString(KEY_LATEST_BODY, "");
+  }
+
+  /** v1.3.0: APK asset size recorded by the last successful check, or 0 when unknown. */
+  static long latestApkSize(Context c) {
+    long v = prefs(c).getLong(KEY_LATEST_SIZE, 0L);
+    return v < 0L ? 0L : v;
+  }
+
+  /** v1.3.0: metadata read from the verified pending APK on disk (no network, no install). */
+  static final class PendingMeta {
+    final int minSdk;
+    final long versionCode;
+    final String versionName;
+    final long sizeBytes;
+
+    PendingMeta(int minSdk, long versionCode, String versionName, long sizeBytes) {
+      this.minSdk = minSdk;
+      this.versionCode = versionCode;
+      this.versionName = versionName == null ? "" : versionName;
+      this.sizeBytes = sizeBytes;
+    }
+  }
+
+  /**
+   * v1.3.0: reads the pending APK's manifest metadata with PackageManager (minSdk, version code
+   * and name) plus its byte size. Returns null when the name is not a safe file in the updates
+   * folder; fields the platform could not parse stay 0 / "" instead of being guessed.
+   */
+  static PendingMeta pendingMeta(Context c, String fileName) {
+    if (!UpdateProvider.isSafeName(fileName)) return null;
+    File f = new File(UpdateProvider.updatesDir(c), fileName);
+    if (!f.isFile()) return null;
+    long size = f.length();
+    int minSdk = 0;
+    long code = 0L;
+    String versionName = "";
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageArchiveInfo(
+                  f.getAbsolutePath(), PackageManager.PackageInfoFlags.of(0))
+              : pm.getPackageArchiveInfo(f.getAbsolutePath(), 0);
+      if (info != null) {
+        if (info.applicationInfo != null) minSdk = info.applicationInfo.minSdkVersion;
+        if (Build.VERSION.SDK_INT >= 28) code = info.getLongVersionCode();
+        else code = info.versionCode;
+        versionName = info.versionName == null ? "" : info.versionName.trim();
+      }
+    } catch (RuntimeException ignored) {
+    }
+    return new PendingMeta(minSdk, code, versionName, size);
   }
 
   static String latestUrl(Context c) {
@@ -322,6 +376,8 @@ final class UpdateCenter {
                 newer = AppUpdater.isNewer(current, r.release.version);
                 ok = true;
                 release = r.release;
+                AppUpdater.Asset apkAsset = AppUpdater.pickApkAsset(r.release, r.release.version);
+                long apkSize = apkAsset == null ? 0L : apkAsset.size;
                 prefs(app)
                     .edit()
                     .putLong(KEY_LAST_CHECK, now)
@@ -329,6 +385,7 @@ final class UpdateCenter {
                     .putString(KEY_LATEST_NAME, r.release.name)
                     .putString(KEY_LATEST_BODY, r.release.body)
                     .putString(KEY_LATEST_URL, r.release.htmlUrl)
+                    .putLong(KEY_LATEST_SIZE, apkSize)
                     .putBoolean(KEY_AVAILABLE, newer)
                     .putBoolean(KEY_LAST_OK, true)
                     .putString(KEY_LAST_ERROR, "")
