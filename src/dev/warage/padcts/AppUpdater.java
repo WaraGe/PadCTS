@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.6";
+  public static final String USER_AGENT = "PadCTS/1.3.7";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -442,6 +442,21 @@ public final class AppUpdater {
   }
 
   // ---------------------------------------------------------------- JSON parsing
+
+  /**
+   * v1.3.7: strict JSON reader shared with {@link UpdateHistory} (one complete JSON value, no
+   * trailing garbage, nesting capped at 64). Returns null on any parse error — never throws.
+   */
+  static Object parseJsonValue(String json) {
+    if (json == null) return null;
+    try {
+      return new JsonParser(json).parseDocument();
+    } catch (RuntimeException e) {
+      return null;
+    } catch (StackOverflowError e) {
+      return null;
+    }
+  }
 
   /** Parses GitHub's /releases/latest JSON. Returns null when the payload is not usable. */
   public static ReleaseInfo parseReleaseJson(String json) {
@@ -1471,6 +1486,13 @@ public final class AppUpdater {
    * ({@code /WaraGe/PadCTS/releases/download/...}, {@code /repos/WaraGe/PadCTS/...}). The
    * {@code .apk.sha256} companion asset goes through the same check. Signed githubusercontent
    * asset URLs keep their query string (not part of the path) and literal path only.
+   *
+   * <p>v1.3.7 (SmoothOS v0.4.6 · PadRemote v0.1.24 · PadFont v1.3.5 · NextStop v0.1.26
+   * cross-patch): the github.com release path is bound to exactly two segments —
+   * {@code <tag>/<asset>} with the canonical {@code v<version>} tag and only this release's own
+   * {@code PadCTS-<version>.apk} or {@code PadCTS-<version>.apk.sha256} asset. The old
+   * prefix-only rule admitted any file of any release. api.github.com downloads are limited to
+   * this repository's {@code /releases...} endpoints (no other API path).
    */
   public static boolean isAllowedDownloadUrl(String url) {
     if (url == null) return false;
@@ -1489,10 +1511,13 @@ public final class AppUpdater {
       if (host == null || host.isEmpty()) return false;
       host = host.toLowerCase(Locale.ROOT);
       if (host.equals("github.com")) {
-        return path.startsWith("/" + REPO + "/releases/download/");
+        return releaseDownloadPath(path);
       }
       if (host.equals("api.github.com")) {
-        return path.equals("/repos/" + REPO) || path.startsWith("/repos/" + REPO + "/");
+        // v1.3.7: only this repository's releases endpoints (e.g. releases/assets/<id>) —
+        // issues / other API paths are not update downloads.
+        return path.equals("/repos/" + REPO + "/releases")
+            || path.startsWith("/repos/" + REPO + "/releases/");
       }
       // v1.3.3 audit: exact GitHub release-asset hosts only — the old wildcard
       // "*.githubusercontent.com" also admitted raw/user-images hosts.
@@ -1501,6 +1526,29 @@ public final class AppUpdater {
     } catch (Exception e) {
       return false;
     }
+  }
+
+  /**
+   * v1.3.7 (SmoothOS v0.4.6 · PadRemote v0.1.24 · PadFont v1.3.5 cross-patch): binds a github.com
+   * release download path to exactly {@code /WaraGe/PadCTS/releases/download/<tag>/<asset>} where
+   * the tag is the canonical lowercase {@code v<version>} and the asset is this version's own
+   * {@code PadCTS-<version>.apk} or {@code PadCTS-<version>.apk.sha256}. Any other tag, asset
+   * name, extra path segment, uppercase {@code V} or dot-segment escape is refused.
+   */
+  static boolean releaseDownloadPath(String path) {
+    String prefix = "/" + REPO + "/releases/download/";
+    if (path == null || !path.startsWith(prefix)) return false;
+    String rest = path.substring(prefix.length());
+    int slash = rest.indexOf('/');
+    if (slash <= 0 || slash == rest.length() - 1 || rest.indexOf('/', slash + 1) >= 0) return false;
+    String tag = rest.substring(0, slash);
+    String asset = rest.substring(slash + 1);
+    if (!tag.startsWith("v")) return false;
+    String ver = normalizeVersion(tag);
+    if (!isValidVersion(ver)) return false;
+    if (!("v" + ver).equals(tag)) return false;
+    return asset.equals(APK_PREFIX + ver + APK_SUFFIX)
+        || asset.equals(APK_PREFIX + ver + APK_SUFFIX + ".sha256");
   }
 
   /**

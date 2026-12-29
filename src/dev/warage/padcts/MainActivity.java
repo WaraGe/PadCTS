@@ -1320,8 +1320,14 @@ public final class MainActivity extends Activity {
     // v1.3.0: the latest saved comparison (one only), rebuilt from Lang keys in the active
     // language — input recognized → call request → screen opened on one line.
     if (practiceCompare != null) {
-      TextView cmp = Views.body(card, practiceCompareText(practiceCompare));
+      String cmpText = practiceCompareText(practiceCompare);
+      TextView cmp = Views.body(card, cmpText);
       cmp.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      // v1.3.7: when the status re-check reports the Google app system-frozen (google_frozen=1),
+      // the appended status line carries the emphasized frozen tag and is highlighted here.
+      if (practiceCompareStatusAtMs > 0L && StatusCheck.compareStatusFrozen(status)) {
+        Views.emphasizeLastLine(cmp, cmpText, R.color.op_warning);
+      }
       // v1.3.1: short next-step hint when the real call failed or the screen was not confirmed
       // — the three states say what to check (2.5 s interval/root/Google, frozen Google,
       // default assistant, gesture guide bar) in the active language.
@@ -1400,7 +1406,23 @@ public final class MainActivity extends Activity {
           }
         }
       }
+      // v1.3.7: copy a plain-text structural summary of the recent comparisons (Compare fields and
+      // Lang keys only — no raw log or screen text) with distinct success/failure toasts.
+      LinearLayout copyRow = Views.actions(card);
+      Button copySummary =
+          Views.button(copyRow, Lang.t("cmp_hist_copy_btn"), this::copyCompareHistorySummary);
+      copySummary.setContentDescription(Lang.t("cmp_hist_copy_a11y"));
     }
+  }
+
+  /**
+   * v1.3.7: copies the structural summary of the recent comparisons (newest first, at most 5) to
+   * the clipboard. Only Compare fields and Lang keys — never raw log or screen text — and the
+   * toast reports whether the clipboard really received it.
+   */
+  private void copyCompareHistorySummary() {
+    String text = Practice.historyExportText(practiceCompareHistory);
+    copyWithToast(text, "cmp_hist_copied_toast", "cmp_hist_copy_failed");
   }
 
   /** v1.3.5: whether a failed-comparison shortcut button can run right now. */
@@ -3202,6 +3224,22 @@ public final class MainActivity extends Activity {
         Views.body(card, Lang.f("update_failed", err));
       }
       Views.caption(card, Lang.f("update_last_checked", formatCheckTime(last)));
+      // v1.3.7 (SmoothOS v0.4.6 · PadRemote v0.1.24 · PadFont v1.3.5 · NextStop v0.1.26
+      // cross-patch): the last three check results — success/failure · time · classified reason
+      // (HTTP 403 · offline · timed out …), with a count-checked [기록 비우기] button.
+      List<UpdateHistory.Record> checkHistory = UpdateCenter.checkHistory(this);
+      if (!checkHistory.isEmpty()) {
+        Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
+        for (UpdateHistory.Record rec : checkHistory) {
+          Views.caption(card, "\u2022 " + UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
+        }
+        LinearLayout historyRow = Views.actions(card);
+        Button clearHistory =
+            Views.button(
+                historyRow, Lang.t("update_history_clear_btn"), () -> confirmClearCheckHistory());
+        clearHistory.setContentDescription(
+            Lang.f("update_history_clear_a11y", checkHistory.size()));
+      }
     }
 
     // v1.3.0: latest release notes summary (AppUpdater.summarizeBody via summarizeLine) and the
@@ -3423,6 +3461,37 @@ public final class MainActivity extends Activity {
   }
 
   /**
+   * v1.3.7: [기록 비우기] — clears only the stored update check history (UpdateHistory) after a
+   * count confirmation dialog; the last check result and any pending update stay as they are.
+   */
+  private void confirmClearCheckHistory() {
+    final int count = UpdateCenter.checkHistory(this).size();
+    if (count <= 0) return;
+    showGlassDialog(
+        Lang.t("update_history_clear_title"),
+        Lang.f("update_history_clear_body", count),
+        Lang.t("update_history_clear_positive"),
+        Lang.t("update_history_clear_negative"),
+        () -> {
+          UpdateCenter.clearCheckHistory(this);
+          Toast.makeText(this, Lang.t("update_history_cleared_toast"), Toast.LENGTH_SHORT).show();
+          render();
+        },
+        null);
+  }
+
+  /** v1.3.7: short check-history time (MM-dd HH:mm) so a line stays compact at 360 dp · 1.15×. */
+  private String formatHistoryTime(long ms) {
+    try {
+      long t = Math.min(UpdateHistory.MAX_TIME_MS, Math.max(0L, ms));
+      return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+          .format(new Date(t));
+    } catch (RuntimeException e) {
+      return String.valueOf(ms);
+    }
+  }
+
+  /**
    * v1.2: on app launch, check GitHub quietly and pop the update dialog straight away when a newer
    * release exists. Controlled by the Settings ON/OFF toggle (default ON) and guarded by a short
    * duplicate-protection cooldown; offline / 403 responses stay silent and the same-version
@@ -3468,7 +3537,7 @@ public final class MainActivity extends Activity {
           updateBusy = false;
           updateBusyText = "";
           if (!ok) {
-            updateNotice = Lang.f("update_failed", error == null ? "" : error);
+            updateNotice = Lang.f("update_failed", UpdateHistory.sanitizeError(error));
             updateNoticeError = true;
             render();
           } else if (newer && release != null) {
@@ -3508,7 +3577,7 @@ public final class MainActivity extends Activity {
           updateBusy = false;
           updateBusyText = "";
           if (!ok || release == null) {
-            updateNotice = Lang.f("update_failed", error == null ? "" : error);
+            updateNotice = Lang.f("update_failed", UpdateHistory.sanitizeError(error));
             updateNoticeError = true;
             render();
           } else if (newer) {
@@ -3630,7 +3699,7 @@ public final class MainActivity extends Activity {
     updateBusy = false;
     updateBusyText = "";
     if (!ok) {
-      updateNotice = Lang.f("update_failed", error == null ? "" : error);
+      updateNotice = Lang.f("update_failed", UpdateHistory.sanitizeError(error));
       updateNoticeError = true;
       render();
     } else if (newer && release != null) {
@@ -3670,7 +3739,7 @@ public final class MainActivity extends Activity {
               ? Lang.t("update_sha_failed")
               : Lang.f(
                   reasonKey == null ? "update_download_failed" : reasonKey,
-                  detail == null ? "" : detail);
+                  UpdateHistory.sanitizeError(detail));
       updateNoticeError = true;
       render();
       return;
@@ -3772,7 +3841,7 @@ public final class MainActivity extends Activity {
       i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
       startActivity(i);
     } catch (RuntimeException e) {
-      updateNotice = Lang.f("update_install_failed", e.getMessage() == null ? "settings" : e.getMessage());
+      updateNotice = Lang.f("update_install_failed", UpdateHistory.sanitizeError(e.getMessage() == null ? "settings" : e.getMessage()));
       updateNoticeError = true;
       render();
     }

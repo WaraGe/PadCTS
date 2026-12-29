@@ -102,6 +102,9 @@ public final class Practice {
 
   /** "HH:mm:ss" wall-clock text of a verdict's entry time (locale independent, 24 h). */
   public static String clock(long timeMillis) {
+    // v1.3.7 audit: a damaged or tampered record outside the sane clock range (before 1970 or
+    // after year 3000) is not turned into a bogus clock time.
+    if (timeMillis < 0L || timeMillis > MAX_TIME_MS) return "--:--:--";
     Calendar c = Calendar.getInstance();
     c.setTimeInMillis(timeMillis);
     return two(c.get(Calendar.HOUR_OF_DAY))
@@ -373,6 +376,11 @@ public final class Practice {
    * before split() allocates an array for it. */
   public static final int MAX_ENCODED_LEN = 128;
 
+  /** v1.3.7 audit: sane upper bound for a stored comparison time (year 3000) — a tampered record
+   * beyond this is refused by {@link Compare#decode} and shows no clock time in {@link #clock}.
+   * Same bound as {@link UpdateHistory#MAX_TIME_MS}. */
+  public static final long MAX_TIME_MS = UpdateHistory.MAX_TIME_MS;
+
   /** True for one of the known short failure codes (empty = no failure). */
   public static boolean knownFailCode(String code) {
     if (code == null) return false;
@@ -604,9 +612,9 @@ public final class Practice {
         if (kind < LogLineMatcher.NONE || kind > LogLineMatcher.HOME) return null;
         if (gate < LogLineMatcher.ACCEPT || gate > LogLineMatcher.DUPLICATE) return null;
         if (Practice.callKind(kind, gate) == null) return null;
-        if (verdictTime < 0L || elapsed < 0L || elapsed > 600_000L) return null;
+        if (verdictTime < 0L || verdictTime > MAX_TIME_MS || elapsed < 0L || elapsed > 600_000L) return null;
         if (screen < SCREEN_UNKNOWN || screen > SCREEN_OPENED) return null;
-        if (at <= 0L) return null;
+        if (at <= 0L || at > MAX_TIME_MS) return null;
         return new Compare(kind, gate, verdictTime, ok, via, elapsed, screen, at, fail, noFocus);
       } catch (NumberFormatException e) {
         return null;
@@ -824,6 +832,44 @@ public final class Practice {
     if (summary == null || summary.isEmpty()) return "";
     if (statusLine == null || statusLine.isEmpty()) return summary;
     return summary + "\n" + statusLine;
+  }
+
+  // ---------------------------------------------------------------- v1.3.7: history export
+
+  /** v1.3.7: longest exported history summary (surrogate-safe clip). */
+  public static final int EXPORT_MAX_CHARS = 2000;
+
+  /**
+   * v1.3.7: plain-text structural summary of the recent comparisons for the clipboard — a title
+   * line (count) and, for each of the newest {@link #HISTORY_MAX} records, the one-line summary
+   * plus its step detail lines, numbered. Built ONLY from the structural {@link Compare} fields
+   * and Lang keys (the same builders the card uses): no raw log line, device output or screen
+   * text can ever enter it. Empty when there is no valid record.
+   */
+  public static String historyExportText(List<Compare> history) {
+    if (history == null || history.isEmpty()) return "";
+    List<Compare> valid = new ArrayList<>();
+    for (Compare c : history) {
+      if (c == null) continue;
+      if (valid.size() >= HISTORY_MAX) break;
+      valid.add(c);
+    }
+    if (valid.isEmpty()) return "";
+    StringBuilder sb = new StringBuilder();
+    sb.append(Lang.f("cmp_export_title", valid.size()));
+    for (int i = 0; i < valid.size(); i++) {
+      Compare c = valid.get(i);
+      sb.append('\n').append(i + 1).append(". ").append(historyLine(c));
+      for (String detail : historyDetailLines(c)) {
+        sb.append("\n   - ").append(detail);
+      }
+    }
+    if (sb.length() > EXPORT_MAX_CHARS) {
+      int end = EXPORT_MAX_CHARS - 1;
+      if (end > 0 && Character.isHighSurrogate(sb.charAt(end - 1))) end--;
+      return sb.substring(0, end).trim() + "\u2026";
+    }
+    return sb.toString();
   }
 
   private static String two(int n) {

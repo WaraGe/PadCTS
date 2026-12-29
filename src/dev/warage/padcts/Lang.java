@@ -740,6 +740,31 @@ public final class Lang {
     row("update_share_chooser", "PadCTS 릴리스 페이지 공유", "Share PadCTS release page", "分享 PadCTS 发布页面", "PadCTS リリースページを共有", "Поделиться страницей релиза PadCTS", "แชร์หน้ารีลีส PadCTS");
     row("update_release_url", "릴리스 페이지: {1}", "Release page: {1}", "发布页面：{1}", "リリースページ: {1}", "Страница релиза: {1}", "หน้ารีลีส: {1}");
 
+    // ---- v1.3.7: compare history export + frozen status tag + update check history ----
+    row("cmp_hist_copy_btn", "요약 복사", "Copy summary", "复制摘要", "要約をコピー", "Копировать сводку", "คัดลอกสรุป");
+    row("cmp_hist_copy_a11y", "최근 비교 요약 복사", "Copy recent comparison summary", "复制最近对比摘要", "最近の比較要約をコピー", "Копировать сводку недавних сравнений", "คัดลอกสรุปการเปรียบเทียบล่าสุด");
+    row("cmp_hist_copied_toast", "최근 비교 요약을 복사했어요.", "Copied the recent comparison summary.", "已复制最近对比摘要。", "最近の比較要約をコピーしました。", "Сводка недавних сравнений скопирована.", "คัดลอกสรุปการเปรียบเทียบล่าสุดแล้ว");
+    row("cmp_hist_copy_failed", "요약을 복사하지 못했어요.", "Could not copy the summary.", "无法复制摘要。", "要約をコピーできませんでした。", "Не удалось скопировать сводку.", "คัดลอกสรุปไม่สำเร็จ");
+    row("cmp_export_title", "PadCTS 최근 비교 요약 ({1}건)", "PadCTS recent comparison summary ({1})", "PadCTS 最近对比摘要（{1} 条）", "PadCTS 最近の比較要約（{1} 件）", "PadCTS — сводка недавних сравнений ({1})", "สรุปการเปรียบเทียบล่าสุดของ PadCTS ({1} รายการ)");
+    row("cmp_status_recheck_frozen", "⚠ Google 앱 동결 · 상태 다시 확인 {1}: {2} · {3}", "⚠ Google app frozen · Status re-check {1}: {2} · {3}", "⚠ Google 应用冻结 · 状态再检查 {1}：{2} · {3}", "⚠ Google アプリ凍結 · 状態の再確認 {1}: {2} · {3}", "⚠ Приложение Google заморожено · Проверка статуса {1}: {2} · {3}", "⚠ แอป Google ถูกแช่แข็ง · ตรวจสอบสถานะอีกครั้ง {1}: {2} · {3}");
+    row("update_history_title", "확인 기록 (최근 {1}건)", "Check history (last {1})", "检查记录（最近 {1} 条）", "確認履歴（直近 {1} 件）", "История проверок (последние {1})", "ประวัติการตรวจ (ล่าสุด {1} รายการ)");
+    row("update_hist_ok", "성공", "OK", "成功", "成功", "успех", "สำเร็จ");
+    row("update_hist_fail", "실패", "Failed", "失败", "失敗", "ошибка", "ล้มเหลว");
+    row("update_history_clear_btn", "기록 비우기", "Clear history", "清空记录", "履歴を消去", "Очистить историю", "ล้างประวัติ");
+    row("update_history_clear_a11y", "업데이트 확인 기록 {1}건 비우기", "Clear {1} update check record(s)", "清空 {1} 条更新检查记录", "更新確認履歴 {1} 件を消去", "Очистить историю проверок ({1})", "ล้างประวัติการตรวจอัปเดต {1} รายการ");
+    row("update_history_clear_title", "확인 기록을 비울까요?", "Clear the check history?", "要清空检查记录吗？", "確認履歴を消去しますか？", "Очистить историю проверок?", "ล้างประวัติการตรวจใช่ไหม?");
+    row("update_history_clear_body", "최근 업데이트 확인 기록 {1}건을 지웁니다. 마지막 확인 결과와 받아 둔 업데이트는 그대로 남습니다.", "Removes the last {1} update check record(s). The last result and any downloaded update stay.", "将删除最近 {1} 条更新检查记录。上次检查结果和已下载的更新会保留。", "直近の更新確認履歴 {1} 件を削除します。最後の確認結果とダウンロード済みの更新は残ります。", "Удаляет последние записи проверок ({1}). Последний результат и загруженное обновление остаются.", "ลบประวัติการตรวจอัปเดตล่าสุด {1} รายการ ผลการตรวจล่าสุดและอัปเดตที่ดาวน์โหลดไว้ยังคงอยู่");
+    row("update_history_clear_positive", "비우기", "Clear", "清空", "消去", "Очистить", "ล้าง");
+    row("update_history_clear_negative", "취소", "Cancel", "取消", "キャンセル", "Отмена", "ยกเลิก");
+    row("update_history_cleared_toast", "업데이트 확인 기록을 비웠어요.", "Update check history cleared.", "已清空更新检查记录。", "更新確認履歴を消去しました。", "История проверок обновлений очищена.", "ล้างประวัติการตรวจอัปเดตแล้ว");
+    row("update_reason_offline", "오프라인", "Offline", "离线", "オフライン", "Нет соединения", "ออฟไลน์");
+    row("update_reason_timeout", "시간 초과", "Timed out", "超时", "タイムアウト", "Тайм-аут", "หมดเวลา");
+    row("update_reason_http_403", "HTTP 403 (한도 초과·접근 거부)", "HTTP 403 (rate limit / access denied)", "HTTP 403（限额或访问被拒）", "HTTP 403（回数制限・アクセス拒否）", "HTTP 403 (лимит запросов / доступ запрещён)", "HTTP 403 (เกินโควตาหรือถูกปฏิเสธ)");
+    row("update_reason_http", "HTTP {1}", "HTTP {1}", "HTTP {1}", "HTTP {1}", "HTTP {1}", "HTTP {1}");
+    row("update_reason_tls", "보안 연결 실패", "TLS connection failed", "安全连接失败", "セキュア接続に失敗", "Ошибка защищённого соединения", "การเชื่อมต่อแบบปลอดภัยล้มเหลว");
+    row("update_reason_bad_response", "응답 형식 오류", "Unexpected response", "响应格式错误", "応答形式のエラー", "Неожиданный ответ", "รูปแบบการตอบกลับผิดพลาด");
+    row("update_reason_blocked", "요청 차단됨", "Request blocked", "请求已被拦截", "リクエストがブロックされました", "Запрос заблокирован", "คำขอถูกบล็อก");
+
   }
 
   private Lang() {}

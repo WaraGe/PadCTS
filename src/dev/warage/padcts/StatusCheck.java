@@ -638,14 +638,28 @@ public final class StatusCheck {
   }
 
   /**
+   * v1.3.7: true when the status snapshot is readable (su) and explicitly reports the Google app
+   * as system-frozen ({@code google_frozen=1}) — the comparison status line then carries the
+   * emphasized frozen tag and the screen highlights it.
+   */
+  public static boolean compareStatusFrozen(StatusParser.Status st) {
+    return st != null && st.rootOk && StatusParser.isGoogleFrozen(st.googleFrozen);
+  }
+
+  /**
    * v1.3.6: one line reflecting an explicit status re-check in the comparison summary sentence —
    * e.g. "상태 다시 확인 18:02:11: 5/7 준비됨 · …". Empty when no re-check ran yet or there is no
    * snapshot. Built only from structural status values through the localized Lang keys.
+   *
+   * <p>v1.3.7: when the Google app is system-frozen the line uses the emphasized
+   * {@code cmp_status_recheck_frozen} form ("⚠ Google 앱 동결 · 상태 다시 확인 …") so the cause
+   * stands out instead of being buried in the generic summary.
    */
   public static String compareStatusLine(long checkedAtMs, StatusParser.Status st, Env env) {
     if (checkedAtMs <= 0L || st == null || env == null) return "";
+    String key = compareStatusFrozen(st) ? "cmp_status_recheck_frozen" : "cmp_status_recheck";
     return Lang.f(
-        "cmp_status_recheck",
+        key,
         Practice.clock(checkedAtMs),
         readinessBadge(st, env),
         heroSummary(st, env));

@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,6 +49,8 @@ final class UpdateCenter {
   static final String KEY_SNOOZE_UNTIL = "snooze_until_ms";
   static final String KEY_PENDING_APK = "pending_apk";
   static final String KEY_PENDING_SHA = "pending_sha";
+  /** v1.3.7: last three check results (UpdateHistory JSON) — success/failure, time, reason code. */
+  static final String KEY_CHECK_HISTORY = "check_history";
   /** True while the user is in the "Install unknown apps" settings screen for the pending APK. */
   static final String KEY_WAIT_INSTALL = "waiting_install_permission";
 
@@ -133,22 +136,43 @@ final class UpdateCenter {
     return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
   }
 
+  /**
+   * v1.3.7 audit: type-safe preference reads. A value of another type (older build or a damaged
+   * XML file) must never throw ClassCastException on the UI thread (the update card reads these
+   * on every render) — wrong types read as the default, the same rule MainActivity's update
+   * toggles already follow.
+   */
+  static String safeStringPref(SharedPreferences p, String key, String def) {
+    Object v = p.getAll().get(key);
+    return v instanceof String ? (String) v : def;
+  }
+
+  static boolean safeBoolPref(SharedPreferences p, String key, boolean def) {
+    Object v = p.getAll().get(key);
+    return v instanceof Boolean ? (Boolean) v : def;
+  }
+
+  static long safeLongPref(SharedPreferences p, String key, long def) {
+    Object v = p.getAll().get(key);
+    return v instanceof Long ? (Long) v : def;
+  }
+
   // ---------------------------------------------------------------- state
 
   static long lastCheckedMs(Context c) {
-    return prefs(c).getLong(KEY_LAST_CHECK, 0L);
+    return safeLongPref(prefs(c), KEY_LAST_CHECK, 0L);
   }
 
   static String latestVersion(Context c) {
-    return prefs(c).getString(KEY_LATEST_VERSION, "");
+    return safeStringPref(prefs(c), KEY_LATEST_VERSION, "");
   }
 
   static String latestName(Context c) {
-    return prefs(c).getString(KEY_LATEST_NAME, "");
+    return safeStringPref(prefs(c), KEY_LATEST_NAME, "");
   }
 
   static String latestBody(Context c) {
-    return prefs(c).getString(KEY_LATEST_BODY, "");
+    return safeStringPref(prefs(c), KEY_LATEST_BODY, "");
   }
 
   /** v1.3.0: APK asset size recorded by the last successful check, or 0 when unknown. */
@@ -156,7 +180,7 @@ final class UpdateCenter {
     // v1.3.5 audit: a value stored by an older build (or a damaged pref) is held to the same
     // bounds as the parsed asset — 0, negative, overflowing and over-cap sizes read as 0 so the
     // update card never shows a bogus size.
-    return AppUpdater.cleanAssetSize(prefs(c).getLong(KEY_LATEST_SIZE, 0L));
+    return AppUpdater.cleanAssetSize(safeLongPref(prefs(c), KEY_LATEST_SIZE, 0L));
   }
 
   /** v1.3.0: metadata read from the verified pending APK on disk (no network, no install). */
@@ -206,7 +230,7 @@ final class UpdateCenter {
   }
 
   static String latestUrl(Context c) {
-    String url = prefs(c).getString(KEY_LATEST_URL, "");
+    String url = safeStringPref(prefs(c), KEY_LATEST_URL, "");
     // v1.2.8 audit: older builds stored html_url without validation; re-check on read so only an
     // https GitHub release page URL is ever returned.
     return GuideLinks.isWebUrl(url) && AppUpdater.isAllowedCheckUrl(url) ? url : "";
@@ -218,7 +242,7 @@ final class UpdateCenter {
    * "new version v1.1.2 available (current v1.1.2)" until the next daily check (up to 24h).
    */
   static boolean available(Context c) {
-    if (!prefs(c).getBoolean(KEY_AVAILABLE, false)) return false;
+    if (!safeBoolPref(prefs(c), KEY_AVAILABLE, false)) return false;
     String latest = latestVersion(c);
     if (latest.isEmpty()) return false;
     if (!AppUpdater.isNewer(currentVersion(c), latest)) {
@@ -230,7 +254,7 @@ final class UpdateCenter {
 
   /** True while the user went to the install-permission settings and the install continues on return. */
   static boolean waitingInstallPermission(Context c) {
-    return prefs(c).getBoolean(KEY_WAIT_INSTALL, false);
+    return safeBoolPref(prefs(c), KEY_WAIT_INSTALL, false);
   }
 
   /** Persisted so returning from Settings still continues the install after the activity was recreated. */
@@ -239,11 +263,13 @@ final class UpdateCenter {
   }
 
   static String lastError(Context c) {
-    return prefs(c).getString(KEY_LAST_ERROR, "");
+    // v1.3.7 audit: stored error text may carry remote or exception text — cleaned and clipped
+    // on every read as well as on write, so it can never spoil the card layout.
+    return Diagnostics.clip(safeStringPref(prefs(c), KEY_LAST_ERROR, ""), 220);
   }
 
   static String snoozedVersion(Context c) {
-    return prefs(c).getString(KEY_SNOOZE_VERSION, "");
+    return safeStringPref(prefs(c), KEY_SNOOZE_VERSION, "");
   }
 
   /** [나중에]: holds back the automatic prompt for this version for 24 hours. */
@@ -258,21 +284,34 @@ final class UpdateCenter {
   static boolean isSnoozed(Context c, String version) {
     return AppUpdater.snoozeActive(
         version,
-        prefs(c).getString(KEY_SNOOZE_VERSION, ""),
-        prefs(c).getLong(KEY_SNOOZE_UNTIL, 0L),
+        safeStringPref(prefs(c), KEY_SNOOZE_VERSION, ""),
+        safeLongPref(prefs(c), KEY_SNOOZE_UNTIL, 0L),
         System.currentTimeMillis());
   }
 
   static boolean shouldAutoCheck(Context c) {
     return AppUpdater.shouldAutoCheck(
         lastCheckedMs(c),
-        prefs(c).getBoolean(KEY_LAST_OK, true),
+        safeBoolPref(prefs(c), KEY_LAST_OK, true),
         System.currentTimeMillis());
   }
 
   /** Whether the last recorded release check succeeded (defaults to true before any check). */
   static boolean lastCheckOk(Context c) {
-    return prefs(c).getBoolean(KEY_LAST_OK, true);
+    return safeBoolPref(prefs(c), KEY_LAST_OK, true);
+  }
+
+  /**
+   * v1.3.7: the last three update-check results (newest first). A damaged or wrong-typed pref
+   * value reads as an empty history.
+   */
+  static List<UpdateHistory.Record> checkHistory(Context c) {
+    return UpdateHistory.parse(safeStringPref(prefs(c), KEY_CHECK_HISTORY, ""));
+  }
+
+  /** v1.3.7: [기록 비우기] — removes only the check history, keeping the last result and pending APK. */
+  static void clearCheckHistory(Context c) {
+    prefs(c).edit().remove(KEY_CHECK_HISTORY).apply();
   }
 
   /** v1.2: the "update popup on launch" toggle (stored under UpdatePopup.KEY_ENABLED, default ON). */
@@ -303,7 +342,7 @@ final class UpdateCenter {
 
   /** True when a verified APK is waiting in cache/updates to be installed. */
   static String pendingApk(Context c) {
-    String name = prefs(c).getString(KEY_PENDING_APK, "");
+    String name = safeStringPref(prefs(c), KEY_PENDING_APK, "");
     boolean safe = UpdateProvider.isSafeName(name);
     boolean exists = safe && new File(UpdateProvider.updatesDir(c), name).isFile();
     // v1.1.6: a recorded name whose file is gone (cache cleared, file deleted) or that is not a
@@ -318,7 +357,7 @@ final class UpdateCenter {
 
   static String pendingSha(Context c) {
     if (pendingApk(c).isEmpty()) return "";
-    String sha = prefs(c).getString(KEY_PENDING_SHA, "");
+    String sha = safeStringPref(prefs(c), KEY_PENDING_SHA, "");
     // v1.3.4 audit: only a 64-hex digest is a verified SHA-256. A missing, old-format or damaged
     // pref value must never be printed as "SHA-256 일치" on the update card.
     return AppUpdater.isSha256Hex(sha) ? sha.toLowerCase(Locale.ROOT) : "";
@@ -366,16 +405,20 @@ final class UpdateCenter {
             AppUpdater.ReleaseInfo release = null;
             boolean newer = false;
             String error = null;
+            long recordAt = 0L;
             try {
               final AppUpdater.CheckResult r = AppUpdater.fetchLatest();
               final long now = System.currentTimeMillis();
+              recordAt = now;
               if (!r.ok) {
                 error = r.error;
                 prefs(app)
                     .edit()
                     .putLong(KEY_LAST_CHECK, now)
                     .putBoolean(KEY_LAST_OK, false)
-                    .putString(KEY_LAST_ERROR, r.error)
+                    // v1.3.7 audit: remote/exception error text is cleaned and clipped before it
+                    // is stored or shown on the card.
+                    .putString(KEY_LAST_ERROR, Diagnostics.clip(r.error, 220))
                     .apply();
               } else {
                 final String current = currentVersion(app);
@@ -399,15 +442,29 @@ final class UpdateCenter {
               }
             } catch (Throwable t) {
               error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+              recordAt = System.currentTimeMillis();
               // v1.3.3 audit: an unexpected runtime failure must also record the failed check
               // time/ok flag, otherwise the retry interval never starts and every launch would
               // immediately re-run the check.
               prefs(app)
                   .edit()
-                  .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+                  .putLong(KEY_LAST_CHECK, recordAt)
                   .putBoolean(KEY_LAST_OK, false)
-                  .putString(KEY_LAST_ERROR, error)
+                  .putString(KEY_LAST_ERROR, Diagnostics.clip(error, 220))
                   .apply();
+            }
+            // v1.3.7: every result (manual, launch popup, silent daily, check-then-install and
+            // runtime failure) is appended to the three-line UpdateHistory in the same worker,
+            // before delivery. The stored string is re-read (bounded JSON, damaged = empty).
+            try {
+              SharedPreferences sp = prefs(app);
+              sp.edit()
+                  .putString(
+                      KEY_CHECK_HISTORY,
+                      UpdateHistory.append(
+                          safeStringPref(sp, KEY_CHECK_HISTORY, ""), ok, recordAt, ok ? "" : error))
+                  .apply();
+            } catch (RuntimeException ignored) {
             }
             // v1.1.7: the flight stays adoptable (DELIVERING) until the main-thread take, so a
             // screen recreated between the end of the fetch and this delivery still gets it.

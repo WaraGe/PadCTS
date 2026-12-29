@@ -15,7 +15,11 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -331,6 +335,26 @@ final class Views {
     TextView t = styled(parent, value, CAPTION, R.color.op_text_muted, false);
     t.setPadding(0, 0, 0, dp(parent.getContext(), SPACE_TIGHT_DP / 2));
     return t;
+  }
+
+  /**
+   * v1.3.7: visually emphasizes the LAST line of a multi-line text view (the status re-check line
+   * appended to the comparison summary) with the warning tone and a bold weight. Only the part
+   * after the last newline is styled; a single-line value or null text leaves the view as is.
+   */
+  static void emphasizeLastLine(TextView view, String text, int colorRes) {
+    if (view == null || text == null) return;
+    int idx = text.lastIndexOf('\n');
+    if (idx < 0 || idx + 1 >= text.length()) return;
+    SpannableString sp = new SpannableString(text);
+    sp.setSpan(
+        new ForegroundColorSpan(color(view.getContext(), colorRes)),
+        idx + 1,
+        text.length(),
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    sp.setSpan(
+        new StyleSpan(Typeface.BOLD), idx + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    view.setText(sp);
   }
 
   /**
