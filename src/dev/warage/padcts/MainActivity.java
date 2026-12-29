@@ -183,6 +183,13 @@ public final class MainActivity extends Activity {
   // recreation and a language switch keep the text and its inline range error without applying it.
   private GlassOpacity.Draft glassDraftDock;
   private GlassOpacity.Draft glassDraftCard;
+  /**
+   * v1.3.1 audit: true while {@link #renderPage()} tears down and rebuilds the page. Removing a
+   * focused transparency field fires its focus listener while the view is still attached, so
+   * the listener must not mistake that clearFocus() for a user commit (it used to reset a
+   * blank mid-edit field to the applied number and drop the blank draft on every re-render).
+   */
+  private boolean rebuildingPage;
   // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
   private String triggerHeadline;
   private boolean triggerSucceeded;
@@ -332,6 +339,18 @@ public final class MainActivity extends Activity {
     // v1.2.2: the reconnect countdown only runs while this screen is visible. On the first resume
     // the page was already rendered in onCreate (while resumed was false), so (re)start it here.
     scheduleReconnectTickIfNeeded();
+    // v1.3.1: a comparison that finished while this screen was away or being recreated is
+    // picked up from the saved record (it is written off the main thread), unless one is in flight.
+    if (!practiceCompareRunning) {
+      Practice.Compare saved =
+          Practice.Compare.decode(
+              getSharedPreferences(DIAG_PREFS, MODE_PRIVATE).getString(KEY_PRACTICE_COMPARE, null));
+      if (saved != null
+          && (practiceCompare == null || !saved.encode().equals(practiceCompare.encode()))) {
+        practiceCompare = saved;
+        render();
+      }
+    }
     if (firstResume) {
       firstResume = false;
       return;
@@ -530,6 +549,16 @@ public final class MainActivity extends Activity {
   }
 
   private void render() {
+    rebuildingPage = true;
+    try {
+      renderPage();
+    } finally {
+      rebuildingPage = false;
+    }
+  }
+
+  /** Builds the whole page from scratch; called only through {@link #render()}. */
+  private void renderPage() {
     boolean toTop = scrollToTopNext;
     int oldY = toTop ? 0 : currentScrollY();
     ScrollAnchor.Anchor oldAnchor = toTop ? null : liveAnchor();
@@ -1211,6 +1240,14 @@ public final class MainActivity extends Activity {
     if (practiceCompare != null) {
       TextView cmp = Views.body(card, practiceCompareText(practiceCompare));
       cmp.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      // v1.3.1: short next-step hint when the real call failed or the screen was not confirmed
+      // — the three states say what to check (2.5 s interval/root/Google, frozen Google,
+      // default assistant, gesture guide bar) in the active language.
+      if (!practiceCompare.callSuccess) {
+        Views.caption(card, Lang.t("cmp_tip_call"));
+      } else if (practiceCompare.screen != Practice.SCREEN_OPENED) {
+        Views.caption(card, Lang.t("cmp_tip_screen"));
+      }
     }
   }
 
@@ -1300,6 +1337,9 @@ public final class MainActivity extends Activity {
                 int screen = Practice.SCREEN_UNKNOWN;
                 if (callOk) {
                   CtsRepository repo = new CtsRepository(MainActivity.this);
+                  // v1.3.1: probe at 0.7 s and again at 1.4 s unless the Google UI is confirmed;
+                  // SCREEN_UNKNOWN (focus line not readable yet / dumpsys busy) is retried too —
+                  // the old loop stopped on the first UNKNOWN and never took the second sample.
                   for (int attempt = 0; attempt < 2; attempt++) {
                     try {
                       Thread.sleep(PRACTICE_COMPARE_PROBE_DELAY_MS);
@@ -1308,7 +1348,7 @@ public final class MainActivity extends Activity {
                       break;
                     }
                     screen = repo.probeScreenOpen();
-                    if (screen != Practice.SCREEN_NOT_OPENED) break;
+                    if (screen == Practice.SCREEN_OPENED) break;
                   }
                 }
                 final Practice.Compare cmp =
@@ -2244,7 +2284,9 @@ public final class MainActivity extends Activity {
     value.setOnFocusChangeListener(
         (v, hasFocus) -> {
           if (hasFocus) return;
-          if (!v.isAttachedToWindow()) return; // page rebuild, not a user commit
+          // v1.3.1 audit: page rebuild (render) clears focus while still attached; never commit
+          // or reset the draft for that, only for a real user focus change.
+          if (rebuildingPage || !v.isAttachedToWindow()) return; // page rebuild, not a user commit
           String raw = value.getText().toString();
           int result = GlassOpacity.validateInput(raw);
           if (result == GlassOpacity.INPUT_OK) {

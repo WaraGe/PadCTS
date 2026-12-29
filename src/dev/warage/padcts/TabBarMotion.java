@@ -171,11 +171,17 @@ public final class TabBarMotion {
    * v1.2.7: the tab boundary crossed when the dragged pill moves from {@code prevPos} to
    * {@code nextPos} (a continuous 0 … count−1 slot position). Returns the boundary index k
    * (between slot k−1 and k, 1 … count−1), or −1 when no integer boundary was crossed.
+   *
+   * <p>v1.3.1 audit (PadFont v1.3.0 / PadRemote v0.1.20 parity): a drag that stays inside one
+   * slot (same floor for both positions, e.g. 1.2 → 1.4) crosses no boundary. The old code
+   * returned Math.max(a, b) = 1 for it, so every move within a slot fired the boundary tick
+   * haptic. Only a change of floor counts.
    */
   public static int crossedBoundary(float prevPos, float nextPos) {
     if (Float.isNaN(prevPos) || Float.isNaN(nextPos) || prevPos == nextPos) return -1;
     int a = (int) Math.floor(prevPos);
     int b = (int) Math.floor(nextPos);
+    if (a == b) return -1;
     int boundary = Math.max(a, b);
     return boundary >= 1 ? boundary : -1;
   }

@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.1)
+
+- **크리스탈 탭 바 경계 햅틱 오작동 수정 (`TabBarMotion.crossedBoundary`, `LiquidGlassTabBar`)** — 드래그 위치의 `floor`가 같은(같은 칸 안) 이동에서도 `Math.max(a, b)`를 경계로 반환해 한 칸 안에서 손가락만 움직여도 `CLOCK_TICK` 경계 틱이 울리던 버그를 고쳤습니다. 이제 **floor가 바뀔 때만** 경계를 반환하고 45 ms 스로틀은 유지합니다. `isTapWithin`·`ACTION_POINTER_UP`(2곳)·`scaleRectInside`·NaN 방어 재확인.
+- **`AppUpdater` 교차 패치 — 저장소 경로 제한 · protocol-relative 차단 · 본문 태그 스캔 (PadFont v1.3.0 · PadRemote v0.1.20)** — `isAllowedCheckUrl`이 `https://api.github.com/repos/WaraGe/PadCTS/...`와 `https://github.com/WaraGe/PadCTS/...`만 허용(`hasSafePath` 점 세그먼트·비허용 문자 거부, `hasUrlSafeChars` 공백/제어/FORMAT 거부, 2048자 상한). `isAllowedTagLocation`은 root-relative `//evil`(protocol-relative)과 다른 저장소·잘못된 태그를 거부하고 이 저장소의 `/releases/tag/<유효 버전>`만 통과(`isValidVersion`). 200 HTML 폴백은 새 `tagFromLatestPageBody`로 이 저장소의 `/WaraGe/PadCTS/releases/tag/<tag>` 링크만 읽습니다. `fetchLatestApi`는 `MAX_REDIRECT_HOPS = 5` 동안 첫 URL까지 포함해 모든 홉을 정책 predicate로 검증합니다. `isAllowedReleasePageUrl`로 릴리스 페이지 열기도 github.com 이 저장소 `/releases/` 페이지만 받습니다. `formatBytes`는 `999,999 B`를 `1000.00 KB`로 표시하던 반올림 경계를 고쳐 `1.00 MB`로 승격합니다.
+- **연습 → 실제 호출 비교 안내·UI 다듬기 (`MainActivity`, `Lang`)** — 0.7초·1.4초 화면 프로브가 `SCREEN_UNKNOWN`(확인 불가)에서도 재시도하고 `SCREEN_OPENED`일 때만 멈춥니다. 비교 요약 아래에 호출 실패(`cmp_tip_call`)·화면 미확인(`cmp_tip_screen`) 상태별 다음 확인 안내를 한 줄로 붙이고, `onResume`에서 저장된 비교 기록을 다시 읽어 화면 밖에서 끝난 비교도 반영합니다.
+- **투명도 % 초안 보존 안정성 (`MainActivity`)** — `render()`가 페이지를 다시 만들며 포커스된 투명도 칸을 정리할 때 `clearFocus()`가 아직 창에 붙은 상태에서 리스너를 불러 빈 칸 초안이 마지막 적용 값으로 되돌아가던 문제를 `rebuildingPage` 플래그(`render()` 래퍼 → `renderPage()`)로 고쳤습니다. 실제 사용자 포커스 이탈·IME 완료·`onPause`·`recreate()`·언어 전환에서의 초안 복원은 그대로입니다.
+- **해외 ColorOS 17 / 서클 투 서치 동향 (2026-12-29 재확인)** — `ColorOS-Assistant-Restore` v1.0.8(10-12), `ColorGoogle` 17.0.1-reconnect.1(12-08), `coogle` v1.6.1(12-26), `OPD2515_CST` 0.6.0-beta2(12-11) 모두 v1.3.0 확인 이후 변동 없음. OPD2515 최신 펌웨어는 `OPD2515_17.0.2.300(CN01)`(C.10, 12-01 보안 패치), 글로벌 OPD2516은 ColorOS 16 유지.
+- 신규 UI 문자열 2개(`cmp_tip_call`, `cmp_tip_screen`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.1.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.1` (`versionName="1.3.1"`, `versionCode="51"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.1` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,345,690 bytes · 약 1.35 MB · SHA-256 `dc7f4b08cc7f1a51b34fe0cc70b2143de5ab301728f4f932098642703208fb42`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 1,781(신규 `twentiethRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,069체크
+- 릴리스 노트: [docs/releases/v1.3.1.md](docs/releases/v1.3.1.md)
 
 ## 변경점 (v1.3.0)
 

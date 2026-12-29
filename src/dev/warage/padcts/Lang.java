@@ -686,6 +686,9 @@ public final class Lang {
     row("cmp_screen_open", "확인됨", "confirmed", "已确认", "確認済み", "подтверждено", "ยืนยันแล้ว");
     row("cmp_screen_not_open", "안 열림", "not opened", "未打开", "開かず", "не открыт", "ไม่เปิด");
     row("cmp_screen_unknown", "확인 불가", "unconfirmed", "无法确认", "確認不可", "не подтверждено", "ยืนยันไม่ได้");
+    // ---- v1.3.1: next-step hints for a failed real call / an unconfirmed screen ----
+    row("cmp_tip_call", "호출이 실패했다면 2.5초 간격·임시 루팅(su)·Google 앱 상태를 확인하세요.", "If the call failed, check the 2.5 s interval, temporary root (su) and the Google app state.", "如果调用失败，请检查 2.5 秒间隔、临时 root（su）与 Google 应用状态。", "呼び出しが失敗した場合は、2.5 秒の間隔・一時 root（su）・Google アプリの状態を確認してください。", "Если вызов не удался, проверьте интервал 2,5 с, временный root (su) и состояние приложения Google.", "หากเรียกไม่สำเร็จ ให้ตรวจสอบระยะห่าง 2.5 วินาที รูทชั่วคราว (su) และสถานะแอป Google");
+    row("cmp_tip_screen", "화면이 안 열렸다면 배터리 → 앱 빠른 동결에서 PadCTS·Google 제외, 기본 어시스턴트(Google), 제스처 가이드 바 설정을 확인하세요.", "If the screen did not open, check battery → App quick freeze exceptions for PadCTS and Google, the default assistant (Google) and the gesture guide bar setting.", "如果画面没有打开，请检查电池 → 应用快速冻结中排除 PadCTS 与 Google、默认助手（Google）以及手势导航条设置。", "画面が開かなかった場合は、バッテリー → アプリのクイック凍結で PadCTS・Google を除外、既定のアシスタント（Google）、ジェスチャー ガイド バーの設定を確認してください。", "Если экран не открылся, проверьте исключения быстрой заморозки приложений для PadCTS и Google (батарея), помощника по умолчанию (Google) и настройку панели жестов.", "หากหน้าจอไม่เปิด ให้ตรวจสอบการยกเว้นการแช่แข็งแอปด่วนของ PadCTS และ Google (แบตเตอรี่) ผู้ช่วยเริ่มต้น (Google) และการตั้งค่าแถบนำทางด้วยท่าทาง");
 
     // ---- v1.3.0: update card release notes/size + pending APK metadata ----
     row("update_notes_summary", "릴리스 노트 요약: {1}", "Release notes: {1}", "发布说明摘要：{1}", "リリースノート要約: {1}", "Заметки к релизу: {1}", "สรุปบันทึกรีลีส: {1}");
