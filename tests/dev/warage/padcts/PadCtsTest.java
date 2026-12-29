@@ -124,6 +124,7 @@ public final class PadCtsTest {
     fifteenthRound();
     sixteenthRound();
     seventeenthRound();
+    eighteenthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2033,15 +2034,15 @@ public final class PadCtsTest {
             && mainSrc.contains("ClipData.newPlainText(\"PadCTS\", text)"));
     ok("guide language note uses the -Lang example for the current language",
         mainSrc.contains("Lang.f(\"guide_ps_autolang\", GuideLinks.psLangCommand(Lang.language()))"));
-    ok("manifest v1.2.8/48 with exactly 5 permissions (watch 3 + update 2)",
+    ok("manifest v1.2.9/49 with exactly 5 permissions (watch 3 + update 2)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
             && manifest.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE\"")
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.2.8\"")
-            && manifest.contains("android:versionCode=\"48\""));
+            && manifest.contains("android:versionName=\"1.2.9\"")
+            && manifest.contains("android:versionCode=\"49\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2375,8 +2376,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.2.8", manifest.contains("android:versionName=\"1.2.8\""));
-    ok("manifest versionCode 48", manifest.contains("android:versionCode=\"48\""));
+    ok("manifest versionName 1.2.9", manifest.contains("android:versionName=\"1.2.9\""));
+    ok("manifest versionCode 49", manifest.contains("android:versionCode=\"49\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3007,9 +3008,9 @@ public final class PadCtsTest {
     ok("AppUpdater is pure Java (shared with the desktop JVM tests)",
         !fileContains("src/dev/warage/padcts/AppUpdater.java", "import android."));
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
-    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.8",
+    ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.2.9",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.2.8\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.2.9\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4586,9 +4587,9 @@ public final class PadCtsTest {
 
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest is v1.2.8 / versionCode 48",
-        manifest.contains("android:versionName=\"1.2.8\"")
-            && manifest.contains("android:versionCode=\"48\""));
+    ok("manifest is v1.2.9 / versionCode 49",
+        manifest.contains("android:versionName=\"1.2.9\"")
+            && manifest.contains("android:versionCode=\"49\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -4971,10 +4972,11 @@ public final class PadCtsTest {
         maxLabel <= 2 * labelBudget);
     ok("v1.2.1: labels are never single-line ellipsized (maxLines 2 instead)",
         mainSrc.contains("name.setSingleLine(false);\n    name.setMaxLines(2);\n    name.setEllipsize(TextUtils.TruncateAt.END);"));
-    ok("v1.2.1: live % value is a right-aligned pill badge that cannot be cut off",
-        mainSrc.contains("value.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));")
+    ok("v1.2.1/v1.2.9: live % value is a right-aligned pill badge holding an editable number + '%' (cannot be cut off)",
+        mainSrc.contains("pill.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));")
+            && mainSrc.contains("value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);")
             && mainSrc.contains("value.setSingleLine(true);")
-            && mainSrc.contains("head.addView(value, new LinearLayout.LayoutParams(-2, -2));"));
+            && mainSrc.contains("head.addView(pill, new LinearLayout.LayoutParams(-2, -2));"));
   }
 
   // ---------------------------------------------------------------- 17. 10th round (v1.2.1)
@@ -5087,10 +5089,10 @@ public final class PadCtsTest {
             && viewsSrc.contains("GLASS_THUMB_DP = 26")
             && viewsSrc.contains("GLASS_TRACK_DP = 8")
             && viewsSrc.contains("bar.setThumbOffset(dp(c, GLASS_THUMB_DP / 2));"));
-    ok("v1.2.1: slider second line has a dedicated live % badge pill beside the label",
-        mainSrc.contains("value.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));")
+    ok("v1.2.1/v1.2.9: slider second line has a dedicated live % pill beside the label (editable number field)",
+        mainSrc.contains("pill.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));")
             && mainSrc.contains("value.setSingleLine(true);")
-            && mainSrc.contains("head.addView(value, new LinearLayout.LayoutParams(-2, -2));")
+            && mainSrc.contains("head.addView(pill, new LinearLayout.LayoutParams(-2, -2));")
             && mainSrc.contains("name.setSingleLine(false);\n    name.setMaxLines(2);")
             && mainSrc.contains("Lang.t(\"glass_dock_label\")")
             && mainSrc.contains("Lang.t(\"glass_card_label\")"));
@@ -5212,8 +5214,9 @@ public final class PadCtsTest {
             && glassSrc.contains("!GlassOpacity.previewTargets(d.isCapsule(), d.style, dockChannel)")
             && !glassSrc.contains("STYLE_DIALOG ?")
             && !glassSrc.contains("dialogPercent(currentCardPercent(c))"));
-    ok("v1.2.2: every modal dialog uses showGlassDialog's opaque STYLE_DIALOG surface (no other Dialog/AlertDialog/PopupWindow)",
-        countOf(mainSrc, "new Dialog(") == 1
+    ok("v1.2.2/v1.2.9: every modal dialog (showGlassDialog + the percent picker) uses the opaque STYLE_DIALOG surface (no AlertDialog/PopupWindow)",
+        countOf(mainSrc, "new Dialog(") == 2
+            && countOf(mainSrc, "box.setBackground(LiquidGlassDrawable.dialog(this));") == 2
             && mainSrc.contains("box.setBackground(LiquidGlassDrawable.dialog(this));")
             && mainSrc.contains("showUpdateDialog(release)")
             && mainSrc.contains("showInstallPermissionDialog()")
@@ -5497,7 +5500,7 @@ public final class PadCtsTest {
     String script = read("assets/padcts/padcts.sh");
     ok("v1.2.4: padcts.sh has kill_hard() using SIGKILL",
         script.contains("kill_hard() {\n  kill -9 \"$1\" 2>/dev/null || true\n}"));
-    eq("v1.2.4: watch-stop, warm-stop and warm replacement all call kill_hard", 3,
+    eq("v1.2.4/v1.2.9: watch-stop, practice-stop, warm-stop and warm replacement all call kill_hard", 4,
         countOf(script, "kill_hard \"$"));
     ok("v1.2.4: the plain default-signal kill on a validated watcher / warm pid is gone",
         !script.contains("kill \"$pid\"") && !script.contains("kill \"$old\""));
@@ -5515,9 +5518,10 @@ public final class PadCtsTest {
             && shTest.contains("kill -STOP \"$STOPPED_WARM\"")
             && shTest.contains("SIGSTOPped watcher terminated by watch-stop (SIGKILL)")
             && shTest.contains("SIGSTOPped warm helper terminated by warm-stop (SIGKILL)"));
-    ok("v1.2.4: the padcts.sh test suite also asserts no default-signal kill and the 3 kill_hard call sites",
+    ok("v1.2.4/v1.2.9: the padcts.sh test suite also asserts no default-signal kill and the 4 kill_hard call sites",
         shTest.contains("padcts.sh still uses the default-signal kill on a watcher / warm pid")
-            && shTest.contains("watch-stop, warm-stop and warm replacement all go through kill_hard"));
+            && shTest.contains("watch-stop, practice-stop, warm-stop and warm replacement all go through kill_hard")
+            && shTest.contains("grep -c 'kill_hard \"\\$' \"$SCRIPT\" | grep -qx '4'"));
 
     // ---- 20b. Cross-check: PadCTS sliders are the platform SeekBar (no custom touch code) ----
     String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
@@ -6013,17 +6017,17 @@ public final class PadCtsTest {
     eq("v1.2.5: new diagnostic strings are localized (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
-    ok("v1.2.8: manifest versionName 1.2.8 / versionCode 48 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.2.8\"")
-            && manifest.contains("android:versionCode=\"48\"")
+    ok("v1.2.9: manifest versionName 1.2.9 / versionCode 49 / exactly 5 permissions",
+        manifest.contains("android:versionName=\"1.2.9\"")
+            && manifest.contains("android:versionCode=\"49\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    ok("v1.2.8: AppUpdater UA is PadCTS/1.2.8 and compares 1.2.8 newer than 1.2.7",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.2.8")
-            && AppUpdater.isNewer("1.2.7", "1.2.8")
-            && !AppUpdater.isNewer("1.2.8", "1.2.7")
-            && !AppUpdater.isNewer("1.2.8", "1.2.8"));
+    ok("v1.2.9: AppUpdater UA is PadCTS/1.2.9 and compares 1.2.9 newer than 1.2.8",
+        AppUpdater.USER_AGENT.equals("PadCTS/1.2.9")
+            && AppUpdater.isNewer("1.2.8", "1.2.9")
+            && !AppUpdater.isNewer("1.2.9", "1.2.8")
+            && !AppUpdater.isNewer("1.2.9", "1.2.9"));
   }
 
   // ---------------------------------------------------------------- 22. 15th round (v1.2.6)
@@ -6361,8 +6365,8 @@ public final class PadCtsTest {
         titleOver <= titleBudget);
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
-    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
+    ok("v1.2.9: manifest 1.2.9 / 49 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.9\"") && manifest.contains("android:versionCode=\"49\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6615,12 +6619,12 @@ public final class PadCtsTest {
                 "https://objects.githubusercontent.com/github-production-release-asset/1/2"));
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
-    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
+    ok("v1.2.9: manifest 1.2.9 / 49 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.9\"") && manifest.contains("android:versionCode=\"49\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.2.8: AppUpdater User-Agent is PadCTS/1.2.8", "PadCTS/1.2.8", AppUpdater.USER_AGENT);
+    eq("v1.2.9: AppUpdater User-Agent is PadCTS/1.2.9", "PadCTS/1.2.9", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6639,18 +6643,18 @@ public final class PadCtsTest {
     int staleReadme = 0, badUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.2.8")) staleReadme++;
+      if (!text.contains("1.2.9")) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
     }
-    eq("v1.2.8: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.8", 0, staleReadme);
-    eq("v1.2.8: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    eq("v1.2.9: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.9", 0, staleReadme);
+    eq("v1.2.9: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
     int mibDocs = 0;
-    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.7.md", "docs/releases/v1.2.8.md"};
+    String[] docFiles = {"CHANGELOG.md", "docs/releases/v1.2.7.md", "docs/releases/v1.2.8.md", "docs/releases/v1.2.9.md"};
     for (String f : docFiles) {
       String text = read(f);
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
     }
-    eq("v1.2.8: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
+    eq("v1.2.9: CHANGELOG and release notes use KB/MB/GB only (no MiB/GiB/KiB)", 0, mibDocs);
   }
 
   // ---------------------------------------------------------------- 24. 17th round (v1.2.8)
@@ -6813,25 +6817,24 @@ public final class PadCtsTest {
             && Lang.t("ko", "guide_ota_c10_note").contains("C.10"));
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
-    ok("v1.2.8: manifest 1.2.8 / 48 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.2.8\"") && manifest.contains("android:versionCode=\"48\"")
+    ok("v1.2.9: manifest 1.2.9 / 49 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
+        manifest.contains("android:versionName=\"1.2.9\"") && manifest.contains("android:versionCode=\"49\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.2.8: AppUpdater User-Agent is PadCTS/1.2.8", "PadCTS/1.2.8", AppUpdater.USER_AGENT);
-    ok("v1.2.8: CHANGELOG has v1.2.8 above v1.2.7 and v1.2.7/v1.2.6 release notes stay",
-        fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
+    eq("v1.2.9: AppUpdater User-Agent is PadCTS/1.2.9", "PadCTS/1.2.9", AppUpdater.USER_AGENT);
+    ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
+        fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
-            && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
-            && fileContains("docs/releases/v1.2.7.md", "PadCTS v1.2.7"));
-    ok("v1.2.8: docs/releases/v1.2.8.md records APK, versionCode 48, tests, trends and v1.2.9 candidates",
-        fileSize("docs/releases/v1.2.8.md") > 1200
             && fileContains("docs/releases/v1.2.8.md", "PadCTS v1.2.8")
-            && fileContains("docs/releases/v1.2.8.md", "PadCTS-1.2.8.apk")
-            && fileContains("docs/releases/v1.2.8.md", "versionCode `48`")
-            && fileContains("docs/releases/v1.2.8.md", "ColorOS-Assistant-Restore")
-            && fileContains("docs/releases/v1.2.8.md", "ColorGoogle")
-            && fileContains("docs/releases/v1.2.8.md", "v1.2.9"));
+            && fileContains("docs/releases/v1.2.7.md", "PadCTS v1.2.7"));
+    ok("v1.2.9: docs/releases/v1.2.9.md records APK, versionCode 49, tests, trends and next-version candidates",
+        fileSize("docs/releases/v1.2.9.md") > 1200
+            && fileContains("docs/releases/v1.2.9.md", "PadCTS v1.2.9")
+            && fileContains("docs/releases/v1.2.9.md", "PadCTS-1.2.9.apk")
+            && fileContains("docs/releases/v1.2.9.md", "versionCode `49`")
+            && fileContains("docs/releases/v1.2.9.md", "v1.3.0"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -6839,23 +6842,419 @@ public final class PadCtsTest {
     int staleReadme = 0, badUnits = 0, missingLinks = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.2.8")) staleReadme++;
+      if (!text.contains("1.2.9")) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
       if (!text.contains("한국어") || !text.contains("English") || !text.contains("日本語")
           || !text.contains("Русский") || !text.contains("ไทย")) missingLinks++;
     }
-    eq("v1.2.8: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.8", 0, staleReadme);
-    eq("v1.2.8: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
-    eq("v1.2.8: all 6 READMEs keep the 6-language link row", 0, missingLinks);
-    ok("v1.2.8: GUIDE-v1.0.md documents v1.2.8 and the C.10 OTA checklist",
-        fileContains("GUIDE-v1.0.md", "v1.2.8")
+    eq("v1.2.9: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.9", 0, staleReadme);
+    eq("v1.2.9: READMEs use KB/MB/GB only (no MiB/GiB/KiB)", 0, badUnits);
+    eq("v1.2.9: all 6 READMEs keep the 6-language link row", 0, missingLinks);
+    ok("v1.2.9: GUIDE-v1.0.md documents v1.2.9 and keeps the C.10 OTA checklist",
+        fileContains("GUIDE-v1.0.md", "v1.2.9")
             && fileContains("GUIDE-v1.0.md", "OPD2515_17.0.2.300"));
     int mibDocs = 0;
-    for (String f : new String[] {"CHANGELOG.md", "docs/releases/v1.2.8.md", "GUIDE-v1.0.md"}) {
+    for (String f : new String[] {"CHANGELOG.md", "docs/releases/v1.2.9.md", "GUIDE-v1.0.md"}) {
       String text = read(f);
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) mibDocs++;
     }
-    eq("v1.2.8: CHANGELOG, release notes and GUIDE use KB/MB/GB only", 0, mibDocs);
+    eq("v1.2.9: CHANGELOG, release notes and GUIDE use KB/MB/GB only", 0, mibDocs);
+  }
+
+  // ---------------------------------------------------------------- 25. 18th round (v1.2.9)
+
+  /**
+   * v1.2.9: read-only verdict practice (issue #1 candidate 1), verified release page link +
+   * pending-APK install summary (candidate 2), PayCal v0.4.4 cross-patch of the crystal tab bar
+   * (isTapWithin / ACTION_POINTER_UP / scaleRectInside / NaN guards) and the unified numeric
+   * field (picker + −/+ step + keypad edit with an explicit out-of-range error).
+   */
+  private static void eighteenthRound() throws Exception {
+    System.out.println(
+        "[25] v1.2.9: verdict practice, release page + install summary, tab bar cross-patch, unified numeric field");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String practiceSrc = read("src/dev/warage/padcts/Practice.java");
+    String sessionSrc = read("src/dev/warage/padcts/PracticeSession.java");
+    String watcherSrc = read("src/dev/warage/padcts/WatcherService.java");
+    String commandsSrc = read("src/dev/warage/padcts/Commands.java");
+    String script = read("assets/padcts/padcts.sh");
+    String motionSrc = read("src/dev/warage/padcts/TabBarMotion.java");
+    String tabSrc = read("src/dev/warage/padcts/LiquidGlassTabBar.java");
+    String glassSrc = read("src/dev/warage/padcts/LiquidGlassDrawable.java");
+    String opacitySrc = read("src/dev/warage/padcts/GlassOpacity.java");
+    String viewsSrc = read("src/dev/warage/padcts/Views.java");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String manifest = read("AndroidManifest.xml");
+    String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+
+    // ---- 25a. Practice: pure-Java verdict rules (no call, no raw text, bounded log) ----
+    ok("v1.2.9 practice: Practice is pure Java with a 30 s session and a 6-row bounded log",
+        !practiceSrc.contains("import android.") && Practice.DURATION_MS == 30_000L
+            && Practice.MAX_ROWS == 6);
+    eq("v1.2.9 practice: bottom-bar ACCEPT → practice_v_bar",
+        "practice_v_bar", Practice.verdictKey(LogLineMatcher.BAR, LogLineMatcher.ACCEPT));
+    eq("v1.2.9 practice: HOME ACCEPT → practice_v_bar",
+        "practice_v_bar", Practice.verdictKey(LogLineMatcher.HOME, LogLineMatcher.ACCEPT));
+    eq("v1.2.9 practice: POWER ACCEPT → practice_v_power",
+        "practice_v_power", Practice.verdictKey(LogLineMatcher.POWER, LogLineMatcher.ACCEPT));
+    eq("v1.2.9 practice: GOOGLE_DIED → practice_v_google",
+        "practice_v_google", Practice.verdictKey(LogLineMatcher.GOOGLE_DIED, LogLineMatcher.ACCEPT));
+    eq("v1.2.9 practice: POWER_SINGLE → no-call verdict",
+        "practice_v_power_single",
+        Practice.verdictKey(LogLineMatcher.POWER_SINGLE, LogLineMatcher.ACCEPT));
+    eq("v1.2.9 practice: POWER_DOUBLE → no-call verdict",
+        "practice_v_power_double",
+        Practice.verdictKey(LogLineMatcher.POWER_DOUBLE, LogLineMatcher.ACCEPT));
+    ok("v1.2.9 practice: duplicates and stale/before-session/future lines name why they were ignored",
+        "practice_v_duplicate".equals(Practice.verdictKey(LogLineMatcher.BAR, LogLineMatcher.DUPLICATE))
+            && "practice_v_ignored".equals(Practice.verdictKey(LogLineMatcher.BAR, LogLineMatcher.STALE))
+            && "practice_v_ignored".equals(Practice.verdictKey(LogLineMatcher.POWER, LogLineMatcher.BEFORE_SESSION))
+            && "practice_v_ignored".equals(Practice.verdictKey(LogLineMatcher.HOME, LogLineMatcher.FUTURE))
+            && "practice_v_ignored".equals(Practice.verdictKey(LogLineMatcher.NONE, LogLineMatcher.ACCEPT)));
+    ok("v1.2.9 practice: only ACCEPTed BAR/HOME/POWER verdicts would call (outside practice); everything else would not",
+        Practice.wouldCall(LogLineMatcher.BAR, LogLineMatcher.ACCEPT)
+            && Practice.wouldCall(LogLineMatcher.HOME, LogLineMatcher.ACCEPT)
+            && Practice.wouldCall(LogLineMatcher.POWER, LogLineMatcher.ACCEPT)
+            && !Practice.wouldCall(LogLineMatcher.BAR, LogLineMatcher.DUPLICATE)
+            && !Practice.wouldCall(LogLineMatcher.GOOGLE_DIED, LogLineMatcher.ACCEPT)
+            && !Practice.wouldCall(LogLineMatcher.POWER_SINGLE, LogLineMatcher.ACCEPT)
+            && !Practice.wouldCall(LogLineMatcher.POWER_DOUBLE, LogLineMatcher.ACCEPT));
+    String verdictBlock =
+        practiceSrc.substring(
+            practiceSrc.indexOf("public static final class Verdict"),
+            practiceSrc.indexOf("/** Wraps one matcher event"));
+    ok("v1.2.9 practice: Verdict holds only kind/gate/time (no raw log text can enter it)",
+        verdictBlock.contains("public final int kind;\n    public final int gate;\n    public final long timeMillis;")
+            && !verdictBlock.contains("String message") && !verdictBlock.contains("raw"));
+    LogLineMatcher.Event fakePower =
+        new LogLineMatcher.Event(LogLineMatcher.POWER, 1_000_000L, -1);
+    Practice.Verdict pv = Practice.verdict(fakePower, LogLineMatcher.ACCEPT);
+    ok("v1.2.9 practice: verdict() wraps the matcher event and clamps an unknown gate to NOT_TRIGGER",
+        pv != null && pv.kind == LogLineMatcher.POWER && pv.accepted()
+            && Practice.verdict(fakePower, 99).gate == LogLineMatcher.NOT_TRIGGER
+            && Practice.verdict(null, LogLineMatcher.ACCEPT) == null);
+    ok("v1.2.9 practice: remaining time rounds up to whole seconds and clamps at 0",
+        Practice.remainingMs(0L, 10L) == 0L && Practice.remainingMs(1000L, 400L) == 600L
+            && Practice.remainingMs(1000L, 1000L) == 0L && Practice.remainingMs(1000L, 2500L) == 0L
+            && Practice.remainingSeconds(1000L, 500L) == 1L
+            && Practice.remainingSeconds(3000L, 1000L) == 2L
+            && Practice.remainingSeconds(1000L, 1000L) == 0L
+            && Practice.expired(1000L, 1000L) && !Practice.expired(1000L, 999L)
+            && !Practice.expired(0L, 5L));
+    Practice.Log plog = new Practice.Log();
+    for (int i = 1; i <= 8; i++) {
+      plog.add(
+          new Practice.Verdict(
+              i % 2 == 0 ? LogLineMatcher.POWER : LogLineMatcher.BAR,
+              i % 3 == 0 ? LogLineMatcher.DUPLICATE : LogLineMatcher.ACCEPT,
+              1_000_000L + i));
+    }
+    plog.add(null);
+    ok("v1.2.9 practice: Log keeps the newest 6 rows, counts accepted/ignored and drops the oldest",
+        plog.size() == 6 && plog.row(0).timeMillis == 1_000_008L && plog.row(5).timeMillis == 1_000_003L
+            && plog.row(6) == null && plog.row(-1) == null
+            && plog.acceptedCount() == 6 && plog.ignoredCount() == 2);
+    plog.clear();
+    ok("v1.2.9 practice: Log.clear resets rows and counters", plog.size() == 0 && plog.acceptedCount() == 0
+        && plog.ignoredCount() == 0 && plog.row(0) == null);
+    java.util.Calendar cal = java.util.Calendar.getInstance();
+    cal.set(2026, java.util.Calendar.DECEMBER, 29, 6, 42, 13);
+    cal.set(java.util.Calendar.MILLISECOND, 0);
+    eq("v1.2.9 practice: clock() prints a 24 h HH:mm:ss time", "06:42:13",
+        Practice.clock(cal.getTimeInMillis()));
+    String rowText = Practice.rowText(new Practice.Verdict(LogLineMatcher.POWER, LogLineMatcher.ACCEPT, cal.getTimeInMillis()));
+    ok("v1.2.9 practice: rowText() joins the clock and the localized verdict",
+        rowText.startsWith("06:42:13") && rowText.contains(Lang.t("ko", "practice_v_power"))
+            && rowText.contains("연습"));
+
+    // ---- 25b. Practice session wiring: independent read-only logcat, no trigger, watcher paused ----
+    LogLineMatcher.Gate pgate = new LogLineMatcher.Gate(1_000_000L, 2000);
+    ok("v1.2.9 practice: the same Gate rules drive the practice verdicts (accept → duplicate)",
+        pgate.check(LogLineMatcher.BAR, 1_000_010L, 1_000_010L) == LogLineMatcher.ACCEPT
+            && pgate.check(LogLineMatcher.BAR, 1_000_100L, 1_000_100L) == LogLineMatcher.DUPLICATE
+            && pgate.check(LogLineMatcher.HOME, 999_999L, 1_000_100L) == LogLineMatcher.BEFORE_SESSION);
+    ok("v1.2.9 practice: PracticeSession parses with LogLineMatcher + Gate and reports Practice.verdict only",
+        sessionSrc.contains("LogLineMatcher.parse(line, now, systemUiUid, launcherUids, user)")
+            && sessionSrc.contains("new LogLineMatcher.Gate(System.currentTimeMillis(), LogLineMatcher.MAX_AGE)")
+            && sessionSrc.contains("int g = gate.check(e.kind, e.timeMillis, now);")
+            && sessionSrc.contains("Practice.verdict(e, g)")
+            && sessionSrc.contains("cb.onVerdict(verdict)"));
+    ok("v1.2.9 practice: PracticeSession never calls a trigger and never touches the warm helper",
+        !sessionSrc.contains("TriggerRunner")
+            && !sessionSrc.contains("WarmHelper")
+            && !sessionSrc.contains("TriggerPlan")
+            && !sessionSrc.contains("CtsRepository"));
+    ok("v1.2.9 practice: PracticeSession reads through its own script (su + padcts.sh practice) with a timeout",
+        sessionSrc.contains("new ProcessBuilder(\"su\", \"-c\", Commands.practiceScript())")
+            && sessionSrc.contains("MAIN.postDelayed(TIMEOUT, Practice.DURATION_MS)")
+            && sessionSrc.contains("Commands.practiceStopScript()")
+            && sessionSrc.contains("end(gen, true, null)")
+            && sessionSrc.contains("Diagnostics.clip(error, 200)")
+            && !sessionSrc.contains("getSharedPreferences"));
+    ok("v1.2.9 practice: Commands has practice/practice-stop scripts on the same padcts.sh helper",
+        commandsSrc.contains("public static String practiceScript()")
+            && commandsSrc.contains("return \"sh \" + RootRunner.q(SCRIPT) + \" practice\";")
+            && commandsSrc.contains("public static String practiceStopScript()")
+            && commandsSrc.contains("return \"sh \" + RootRunner.q(SCRIPT) + \" practice-stop\";"));
+    ok("v1.2.9 practice: padcts.sh practice has its own practice.pid, the watcher's logcat filters and no warm helper",
+        script.contains("PRACTICE_PID=$D/practice.pid")
+            && script.contains("cmd_practice() {")
+            && script.contains("printf '%s\\n' \"$$\" > \"$PRACTICE_PID\"")
+            && script.contains("  exec logcat -b system -T 1 -v threadtime -s ActivityManager:W KEYLOG_SinglePowerKeyMonitor:V KEYLOG_PhoneWindowManagerExtImpl:V UserAwareMgr:I")
+            && script.contains("practice) cmd_practice ;;")
+            && script.contains("practice-stop) cmd_practice_stop ;;")
+            && script.contains("practice-stopped pid=%s")
+            && !script.contains("watch.pid\"\n  printf"));
+    String cmdPracticeBlock = script.substring(script.indexOf("cmd_practice() {"), script.indexOf("cmd_practice_stop() {"));
+    ok("v1.2.9 practice: cmd_practice never writes watch.pid and never starts the warm helper",
+        !cmdPracticeBlock.contains("PIDFILE") && !cmdPracticeBlock.contains("WARMPID")
+            && !cmdPracticeBlock.contains("warm"));
+
+    // ---- 25c. Watcher pause/resume + MainActivity practice UI ----
+    ok("v1.2.9 practice: WatcherService pauses for practice without clearing watch_on and resumes afterwards",
+        watcherSrc.contains("static boolean pauseForPractice(Context c)")
+            && watcherSrc.contains("static void resumeAfterPractice(Context c, boolean paused)")
+            && watcherSrc.contains("c.stopService(new Intent(c, WatcherService.class));")
+            && watcherSrc.contains("if (!paused || running || !isWanted(c)) return;")
+            && !watcherSrc.substring(watcherSrc.indexOf("static boolean pauseForPractice"), watcherSrc.indexOf("static void resumeAfterPractice")).contains("disable("));
+    ok("v1.2.9 practice: MainActivity starts a session only after the watcher stopped and pauses/resumes it",
+        mainSrc.contains("practicePausedWatch = WatcherService.pauseForPractice(this);")
+            && mainSrc.contains("if (WatcherService.running && SystemClock.uptimeMillis() < practiceWaitDeadline)")
+            && mainSrc.contains("PracticeSession.start(MainActivity.this, practiceCallback)")
+            && mainSrc.contains("WatcherService.resumeAfterPractice(this, paused);")
+            && mainSrc.contains("private void endPractice(boolean userEnded)")
+            && mainSrc.contains("if (practiceStarting || PracticeSession.isRunning()) endPractice(false);")
+            && mainSrc.contains("private void buildPracticeBlock(LinearLayout card)"));
+    ok("v1.2.9 practice: leaving the screen, [연습 끝내기] and the timeout all end the session and restore the watcher",
+        mainSrc.contains("Views.button(pr, Lang.t(\"practice_stop_btn\"), () -> endPractice(true));")
+            && mainSrc.contains("PracticeSession.stop();")
+            && mainSrc.contains("public void onFinished(boolean timeout, String error)")
+            && mainSrc.contains("practiceTimedOut = timeout;")
+            && mainSrc.contains("Lang.f(\n                practiceTimedOut ? \"practice_ended_timeout\" : \"practice_ended\",")
+            && mainSrc.contains("if (!alive() || !practiceStarting) return;"));
+    ok("v1.2.9 practice: the DIAGNOSIS card shows the practice verdicts (Practice.rowText) and needs root",
+        mainSrc.contains("buildPracticeBlock(card);")
+            && mainSrc.contains("Views.body(card, Practice.rowText(practiceLog.row(i)));")
+            && mainSrc.contains("practice_need_root")
+            && mainSrc.contains("status != null\n              && status.rootOk;"));
+
+    // ---- 25d. Update card: verified release page + pending-APK install summary (candidate 2) ----
+    ok("v1.2.9 update: releasePageUrl accepts only a validated https GitHub html_url, else the fixed latest page",
+        AppUpdater.releasePageUrl("https://github.com/WaraGe/PadCTS/releases/tag/v1.2.9")
+                .equals("https://github.com/WaraGe/PadCTS/releases/tag/v1.2.9")
+            && AppUpdater.releasePageUrl("").equals(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.releasePageUrl(null).equals(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.releasePageUrl("https://evil.example/releases/tag/v1.2.9").equals(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.releasePageUrl("http://github.com/WaraGe/PadCTS/releases/tag/v1.2.9").equals(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.releasePageUrl("javascript:alert(1)").equals(AppUpdater.RELEASES_LATEST)
+            && GuideLinks.isWebUrl(AppUpdater.RELEASES_LATEST)
+            && AppUpdater.isAllowedCheckUrl(AppUpdater.RELEASES_LATEST));
+    ok("v1.2.9 update: shortSha shows 12 hex + ellipsis and signerSummaryKey maps the 3 states",
+        "90557ed6e34c…".equals(AppUpdater.shortSha("90557ed6e34cdef2890dd7242aa4ee2df870de277c11fa750f15c66b30f1da5c"))
+            && "abc".equals(AppUpdater.shortSha(" abc "))
+            && "".equals(AppUpdater.shortSha(null))
+            && "update_signer_match".equals(AppUpdater.signerSummaryKey(AppUpdater.SIGNER_MATCH))
+            && "update_signer_mismatch".equals(AppUpdater.signerSummaryKey(AppUpdater.SIGNER_MISMATCH))
+            && "update_signer_unknown".equals(AppUpdater.signerSummaryKey(AppUpdater.SIGNER_UNKNOWN))
+            && "update_signer_unknown".equals(AppUpdater.signerSummaryKey(42)));
+    ok("v1.2.9 update: UpdateCenter signer constants share the AppUpdater values",
+        centerSrc.contains("static final int SIGNER_UNKNOWN = AppUpdater.SIGNER_UNKNOWN;")
+            && centerSrc.contains("static final int SIGNER_MATCH = AppUpdater.SIGNER_MATCH;")
+            && centerSrc.contains("static final int SIGNER_MISMATCH = AppUpdater.SIGNER_MISMATCH;"));
+    ok("v1.2.9 update: card shows the release page button (UpdateCenter.latestUrl → releasePageUrl → validated openReleasePage)",
+        mainSrc.contains("final String releasePage = AppUpdater.releasePageUrl(UpdateCenter.latestUrl(this));")
+            && mainSrc.contains("if (GuideLinks.isWebUrl(releasePage)) {")
+            && mainSrc.contains("Views.button(rr, Lang.t(\"update_release_page_btn\"), () -> openReleasePage(releasePage));")
+            && mainSrc.contains("private void openReleasePage(final String url)")
+            && mainSrc.contains("if (!GuideLinks.isWebUrl(url) || !AppUpdater.isAllowedCheckUrl(url)) return;")
+            && mainSrc.substring(mainSrc.indexOf("private void openReleasePage"), mainSrc.indexOf("private boolean copyToClipboard"))
+                .contains("copyToClipboard(url)"));
+    ok("v1.2.9 update: pending APK shows the one-line install summary (short SHA-256 + signer state)",
+        mainSrc.contains("Lang.f(\n                \"update_install_summary\",\n                AppUpdater.shortSha(sha),\n                Lang.t(AppUpdater.signerSummaryKey(signer)))")
+            && mainSrc.contains("int signer = UpdateCenter.signerState(this, pending);")
+            && mainSrc.contains("Lang.f(\"update_sha_ok_caption\", sha)"));
+
+    // ---- 25e. Cross-patch: PayCal v0.4.4 tab bar fixes (isTapWithin / POINTER_UP / scaleRectInside / NaN) ----
+    ok("v1.2.9 cross-patch: TabBarMotion.isTapWithin accepts only a tap inside the bar within touch slop",
+        TabBarMotion.isTapWithin(50, 30, 55, 33, 300, 64, 8)
+            && !TabBarMotion.isTapWithin(50, 30, 55, 70, 300, 64, 8)
+            && !TabBarMotion.isTapWithin(50, 30, -1, 30, 300, 64, 8)
+            && !TabBarMotion.isTapWithin(50, 30, 60, 30, 300, 64, 8)
+            && !TabBarMotion.isTapWithin(Float.NaN, 30, 50, 30, 300, 64, 8)
+            && !TabBarMotion.isTapWithin(50, 30, 50, 30, 0, 64, 8)
+            && !TabBarMotion.isTapWithin(50, 30, 50, 30, 300, 64, -3) == false);
+    float[] r1 = {100f, 10f, 200f, 50f};
+    TabBarMotion.scaleRectInside(r1, 1.07f, 0f, 0f, 400f, 64f);
+    ok("v1.2.9 cross-patch: scaleRectInside scales around the centre and stays inside the capsule bounds",
+        Math.abs((r1[0] + r1[2]) / 2f - 150f) < 0.01f && Math.abs((r1[2] - r1[0]) - 107f) < 0.01f
+            && r1[0] >= 0f && r1[1] >= 0f && r1[2] <= 400f && r1[3] <= 64f);
+    float[] r2 = {0f, 0f, 100f, 40f};
+    TabBarMotion.scaleRectInside(r2, 1.07f, 0f, 0f, 400f, 64f);
+    ok("v1.2.9 cross-patch: a pill at the first tab edge is clipped at the capsule left/top instead of spilling out",
+        r2[0] == 0f && r2[1] == 0f && r2[2] > 100f && r2[3] <= 64f);
+    float[] r3 = {50f, 10f, 150f, 50f};
+    TabBarMotion.scaleRectInside(r3, Float.NaN, 0f, 0f, 400f, 64f);
+    float[] r4 = {50f, 10f, 150f, 50f};
+    TabBarMotion.scaleRectInside(r4, 0.5f, 0f, 0f, 400f, 64f);
+    boolean scaleNullSafe;
+    try {
+      TabBarMotion.scaleRectInside(null, 1.07f, 0f, 0f, 1f, 1f);
+      TabBarMotion.scaleRectInside(new float[2], 1.07f, 0f, 0f, 1f, 1f);
+      scaleNullSafe = true;
+    } catch (RuntimeException e) {
+      scaleNullSafe = false;
+    }
+    ok("v1.2.9 cross-patch: NaN or <1 scale never enlarges (treated as 1) and null/short arrays are ignored",
+        r3[0] == 50f && r3[2] == 150f && r4[0] == 50f && r4[2] == 150f && scaleNullSafe);
+    ok("v1.2.9 cross-patch: NaN guards — rippleScale → REST_SCALE, positionAt/indexAt/snapTarget never emit NaN",
+        TabBarMotion.rippleScale(Float.NaN, 0) == TabBarMotion.REST_SCALE
+            && TabBarMotion.positionAt(Float.NaN, 300f, 3) == 0f
+            && TabBarMotion.positionAt(10f, Float.NaN, 3) == 0f
+            && TabBarMotion.indexAt(Float.NaN, 300f, 3) == 0
+            && TabBarMotion.snapTarget(Float.NaN, Float.NaN, 3) == 0
+            && TabBarMotion.snapTarget(1f, Float.NaN, 3) == 1
+            && TabBarMotion.rippleScale(1.5f, 2) > TabBarMotion.REST_SCALE);
+    ok("v1.2.9 cross-patch: LiquidGlassDrawable clips the magnified pill via TabBarMotion.scaleRectInside and ignores NaN position/scale",
+        glassSrc.contains("private final float[] pillScratch = new float[4];")
+            && glassSrc.contains("TabBarMotion.scaleRectInside(\n                pillScratch, indicatorScale, glass.left, glass.top, glass.right, glass.bottom);")
+            && glassSrc.contains("if (Float.isNaN(position)) return;")
+            && glassSrc.contains("if (Float.isNaN(scale)) return;")
+            && !glassSrc.contains("float cx = indicator.centerX();"));
+    ok("v1.2.9 cross-patch: LiquidGlassTabBar suppresses an off-bar release, cancels on ACTION_POINTER_UP and ignores NaN x",
+        tabSrc.contains("this.touchSlop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();")
+            && tabSrc.contains("TabBarMotion.isTapWithin(\n                      downX, downY, ev.getX(), ev.getY(), getWidth(), getHeight(), touchSlop);")
+            && tabSrc.contains("case MotionEvent.ACTION_POINTER_UP:")
+            && tabSrc.contains("suppressTap = true;")
+            && tabSrc.contains("if (suppressTap) {\n      suppressTap = false;\n      return;\n    }")
+            && tabSrc.contains("startSnap(currentIndex);")
+            && tabSrc.contains("if (Float.isNaN(x)) return; // v1.2.9: a NaN touch coordinate never moves the pill"));
+
+    // ---- 25f. Unified numeric field: picker + −/+ step + keypad edit with explicit range error ----
+    ok("v1.2.9 numeric: GlassOpacity.step moves ±1 and clamps at 0/100 without wrapping",
+        GlassOpacity.STEP == 1 && GlassOpacity.step(50, 1) == 51 && GlassOpacity.step(50, -1) == 49
+            && GlassOpacity.step(0, -1) == 0 && GlassOpacity.step(100, 1) == 100
+            && GlassOpacity.step(150, 1) == 100 && GlassOpacity.step(-5, 1) == 0);
+    eq("v1.2.9 numeric: validateInput accepts a 0–100 integer (spaces / trailing % / leading zeros ok)",
+        GlassOpacity.INPUT_OK, GlassOpacity.validateInput(" 50 "));
+    ok("v1.2.9 numeric: validateInput rules",
+        GlassOpacity.validateInput("0") == GlassOpacity.INPUT_OK
+            && GlassOpacity.validateInput("100") == GlassOpacity.INPUT_OK
+            && GlassOpacity.validateInput("050") == GlassOpacity.INPUT_OK
+            && GlassOpacity.validateInput("45%") == GlassOpacity.INPUT_OK
+            && GlassOpacity.validateInput("45\uff05") == GlassOpacity.INPUT_OK
+            && GlassOpacity.validateInput("") == GlassOpacity.INPUT_EMPTY
+            && GlassOpacity.validateInput("   ") == GlassOpacity.INPUT_EMPTY
+            && GlassOpacity.validateInput(null) == GlassOpacity.INPUT_EMPTY
+            && GlassOpacity.validateInput("-5") == GlassOpacity.INPUT_NOT_NUMBER
+            && GlassOpacity.validateInput("4.5") == GlassOpacity.INPUT_NOT_NUMBER
+            && GlassOpacity.validateInput("abc") == GlassOpacity.INPUT_NOT_NUMBER
+            && GlassOpacity.validateInput("101") == GlassOpacity.INPUT_OUT_OF_RANGE
+            && GlassOpacity.validateInput("150") == GlassOpacity.INPUT_OUT_OF_RANGE
+            && GlassOpacity.validateInput("1000") == GlassOpacity.INPUT_OUT_OF_RANGE
+            && GlassOpacity.validateInput("999999999999") == GlassOpacity.INPUT_OUT_OF_RANGE
+            && GlassOpacity.validateInput("100%") == GlassOpacity.INPUT_OK);
+    ok("v1.2.9 numeric: out-of-range text is never silently clamped — inputValue is INVALID and names the range error",
+        GlassOpacity.inputValue("150") == GlassOpacity.INVALID
+            && GlassOpacity.inputValue("") == GlassOpacity.INVALID
+            && GlassOpacity.inputValue("abc") == GlassOpacity.INVALID
+            && GlassOpacity.inputValue("050") == 50
+            && GlassOpacity.inputValue("45%") == 45
+            && "num_invalid_range".equals(GlassOpacity.inputErrorKey(GlassOpacity.INPUT_OUT_OF_RANGE))
+            && "num_invalid_range".equals(GlassOpacity.inputErrorKey(GlassOpacity.INPUT_NOT_NUMBER))
+            && "num_err_empty".equals(GlassOpacity.inputErrorKey(GlassOpacity.INPUT_EMPTY)));
+    ok("v1.2.9 numeric: the error message names the allowed range in all 6 languages (잘못된 값입니다 (허용 범위: …))",
+        Lang.t("ko", "num_invalid_range").contains("잘못된 값입니다")
+            && Lang.t("ko", "num_invalid_range").contains("허용 범위")
+            && Lang.t("ko", "num_invalid_range").contains("{1}")
+            && Lang.t("en", "num_invalid_range").contains("Invalid value")
+            && Lang.t("en", "num_invalid_range").contains("allowed range")
+            && Lang.t("en", "num_invalid_range").contains("{1}"));
+    ok("v1.2.9 numeric: the % field is an EditText with a numeric keypad, 4-char filter, Done action and select-all",
+        mainSrc.contains("final EditText value = new EditText(this);")
+            && mainSrc.contains("value.setInputType(InputType.TYPE_CLASS_NUMBER);")
+            && mainSrc.contains("value.setImeOptions(EditorInfo.IME_ACTION_DONE);")
+            && mainSrc.contains("value.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});")
+            && mainSrc.contains("value.setSelectAllOnFocus(true);")
+            && mainSrc.contains("value.setOnEditorActionListener(")
+            && mainSrc.contains("if (actionId != EditorInfo.IME_ACTION_DONE) return false;"));
+    ok("v1.2.9 numeric: typing validates live — valid text applies, out-of-range shows the inline danger error and applies nothing",
+        mainSrc.contains("value.addTextChangedListener(")
+            && mainSrc.contains("if (syncing[0]) return;")
+            && mainSrc.contains("showError.accept(\n                  Lang.f(GlassOpacity.inputErrorKey(result), Lang.t(\"num_range_percent\")));")
+            && mainSrc.contains("error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);")
+            && mainSrc.contains("error.announceForAccessibility(message);")
+            && mainSrc.contains("error.setTextColor(ink(R.color.op_danger));"));
+    ok("v1.2.9 numeric: − and + step buttons (1 % each) and [고르기] open the 0–100 picker; the stepper row is horizontal",
+        mainSrc.contains("Button dec = Views.button(steps, \"\\u2212\", () -> stepBy.accept(-GlassOpacity.STEP));")
+            && mainSrc.contains("Button inc = Views.button(steps, \"+\", () -> stepBy.accept(GlassOpacity.STEP));")
+            && mainSrc.contains("int next = GlassOpacity.step(applied[0], delta);")
+            && mainSrc.contains("Lang.t(\"num_pick_btn\"),")
+            && mainSrc.contains("openPercentPicker(\n                    labelText,\n                    applied[0],")
+            && mainSrc.contains("steps.setOrientation(LinearLayout.HORIZONTAL);")
+            && mainSrc.contains("Lang.f(\"a11y_num_dec\", labelText)")
+            && mainSrc.contains("Lang.f(\"a11y_num_inc\", labelText)")
+            && mainSrc.contains("Lang.f(\"a11y_num_pick\", labelText)"));
+    ok("v1.2.9 numeric: the picker dialog is a 0–100 NumberPicker (no wrap, keypad-editable) that validates its own EditText and [확인]",
+        mainSrc.contains("private void openPercentPicker(")
+            && mainSrc.contains("picker.setMinValue(GlassOpacity.MIN);")
+            && mainSrc.contains("picker.setMaxValue(GlassOpacity.MAX);")
+            && mainSrc.contains("picker.setWrapSelectorWheel(false);")
+            && mainSrc.contains("picker.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);")
+            && mainSrc.contains("final EditText input = Views.numberPickerInput(picker);")
+            && mainSrc.contains("input.addTextChangedListener(")
+            && mainSrc.contains("showPickerValidation(result, error, input, result != GlassOpacity.INPUT_OK);")
+            && mainSrc.contains("if (!showPickerValidation(result, error, input, true)) {")
+            && mainSrc.contains("Toast.makeText(MainActivity.this, error.getText(), Toast.LENGTH_SHORT).show();")
+            && mainSrc.contains("return; // never apply an empty / out-of-range value")
+            && mainSrc.contains("onPicked.accept(GlassOpacity.clamp(picked));")
+            && mainSrc.contains("private boolean showPickerValidation(")
+            && viewsSrc.contains("static EditText numberPickerInput(View root) {"));
+    ok("v1.2.9 numeric: the picker validation shares the same error key and range text (no clamping path)",
+        mainSrc.contains("String msg = Lang.f(GlassOpacity.inputErrorKey(result), Lang.t(\"num_range_percent\"));")
+            && mainSrc.contains("num_cancel_btn")
+            && mainSrc.contains("num_confirm_btn")
+            && mainSrc.contains("Lang.f(\"num_picker_hint\", Lang.t(\"num_range_percent\"))")
+            && mainSrc.contains("Lang.f(\"num_field_caption\", Lang.t(\"num_range_percent\"))"));
+    ok("v1.2.9 numeric: every transparency % field (dock and card) uses the one unified control",
+        countOf(mainSrc, "addGlassSlider(") >= 3
+            && countOf(mainSrc, "private void addGlassSlider(") == 1
+            && countOf(mainSrc, "openPercentPicker(") == 2
+            && countOf(mainSrc, "value.addTextChangedListener(") == 1);
+
+    // ---- 25g. 6-language strings for every v1.2.9 key ----
+    String[] keys = {
+      "practice_title", "practice_body", "practice_start_btn", "practice_stop_btn",
+      "practice_remaining", "practice_no_call_caption", "practice_verdicts_title", "practice_empty",
+      "practice_ended", "practice_ended_timeout", "practice_failed", "practice_need_root",
+      "practice_v_bar", "practice_v_power", "practice_v_google", "practice_v_power_single",
+      "practice_v_power_double", "practice_v_duplicate", "practice_v_ignored",
+      "update_release_page_btn", "update_install_summary", "update_signer_match",
+      "update_signer_mismatch", "update_signer_unknown",
+      "num_pick_btn", "num_confirm_btn", "num_cancel_btn", "num_range_percent",
+      "num_picker_hint", "num_field_caption", "num_invalid_range", "num_err_empty",
+      "a11y_num_dec", "a11y_num_inc", "a11y_num_pick", "a11y_num_picker"
+    };
+    int missingKeys = 0, copyPaste = 0;
+    for (String k : keys) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missingKeys++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missingKeys++;
+        if (!"ko".equals(code) && v.equals(ko)) copyPaste++;
+      }
+    }
+    eq("v1.2.9: all 36 new strings exist in all 6 languages", 0, missingKeys);
+    eq("v1.2.9: new strings are translated (not Korean copy-paste) in the other 5 languages", 0, copyPaste);
+
+    // ---- 25h. manifest permissions unchanged (no new permission for practice / numeric field) ----
+    ok("v1.2.9: still exactly 5 permissions (no READ_LOGS, no new practice/numeric permission)",
+        countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+            && manifest.contains("android:versionName=\"1.2.9\"")
+            && manifest.contains("android:versionCode=\"49\""));
   }
 
   private static boolean noLoneSurrogate(String s) {

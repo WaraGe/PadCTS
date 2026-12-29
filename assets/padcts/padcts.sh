@@ -3,7 +3,7 @@
 #
 # Deployed by the app to /data/adb/padcts/padcts.sh. Every command runs through `su`.
 # Usage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status
-#               | warm | warm-stop | warm-status
+#               | practice | practice-stop | warm | warm-stop | warm-status
 #
 # `warm` is the resident (warm) helper daemon: the app holds its stdin/stdout pipes and sends one
 # line per press (cts|gemini|ping|quit) to the app_process helper, which keeps the
@@ -20,6 +20,7 @@ CGROUP=${PADCTS_CGROUP:-/sys/fs/cgroup}
 DEX=$D/trigger-helper.dex
 PIDFILE=$D/watch.pid
 WARMPID=$D/warm.pid
+PRACTICE_PID=$D/practice.pid
 HELPER_CLASS=dev.warage.padcts.helper.TriggerHelper
 GOOGLE=com.google.android.googlequicksearchbox
 BREENO=com.heytap.speechassist
@@ -203,6 +204,37 @@ cmd_watch() {
   exec logcat -b system -T 1 -v threadtime -s ActivityManager:W KEYLOG_SinglePowerKeyMonitor:V KEYLOG_PhoneWindowManagerExtImpl:V UserAwareMgr:I
 }
 
+# v1.2.9: the read-only verdict practice reader. Same logcat filters as the watcher, but its
+# own pidfile (practice.pid) so it never overwrites watch.pid and watch-stop never kills it.
+# It only prints log lines to the app; nothing here starts a trigger or the warm helper.
+is_practice_pid() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null || return 1
+  # Never touch the process the watcher pidfile names (a recycled pid must not hit the watcher).
+  if [ -f "$PIDFILE" ] && [ "$(cat "$PIDFILE" 2>/dev/null || true)" = "$1" ]; then return 1; fi
+  _cmdline=$(tr '\000' ' ' < "$PROC/$1/cmdline" 2>/dev/null || true)
+  case "$_cmdline" in *logcat*ActivityManager:W*) return 0 ;; esac
+  return 1
+}
+
+cmd_practice() {
+  mkdir -p "$D"
+  printf '%s\n' "$$" > "$PRACTICE_PID"
+  exec logcat -b system -T 1 -v threadtime -s ActivityManager:W KEYLOG_SinglePowerKeyMonitor:V KEYLOG_PhoneWindowManagerExtImpl:V UserAwareMgr:I
+}
+
+cmd_practice_stop() {
+  pid=none
+  if [ -f "$PRACTICE_PID" ]; then
+    pid=$(cat "$PRACTICE_PID" 2>/dev/null || true)
+    if is_practice_pid "$pid"; then
+      kill_hard "$pid"
+    fi
+    rm -f "$PRACTICE_PID"
+  fi
+  printf 'practice-stopped pid=%s\n' "${pid:-none}"
+}
+
 cmd_watch_stop() {
   if [ -f "$PIDFILE" ]; then
     pid=$(cat "$PIDFILE" 2>/dev/null || true)
@@ -281,11 +313,13 @@ case "$cmd" in
   watch) cmd_watch ;;
   watch-stop) cmd_watch_stop ;;
   watch-status) cmd_watch_status ;;
+  practice) cmd_practice ;;
+  practice-stop) cmd_practice_stop ;;
   warm) cmd_warm ;;
   warm-stop) cmd_warm_stop ;;
   warm-status) cmd_warm_status ;;
   *)
-    printf 'Unknown command: %s\nUsage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status | warm | warm-stop | warm-status\n' "$cmd" >&2
+    printf 'Unknown command: %s\nUsage: padcts.sh status | trigger <cts|gemini> | watch | watch-stop | watch-status | practice | practice-stop | warm | warm-stop | warm-status\n' "$cmd" >&2
     exit 2
     ;;
 esac

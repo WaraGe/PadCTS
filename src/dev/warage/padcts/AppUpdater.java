@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.2.8";
+  public static final String USER_AGENT = "PadCTS/1.2.9";
   /** Connect/read timeout for the release check. */
   public static final int TIMEOUT_MS = 8000;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
@@ -67,6 +67,44 @@ public final class AppUpdater {
   public static final String APK_MIME = "application/vnd.android.package-archive";
 
   private static final Pattern SHA256_HEX = Pattern.compile("\\b[0-9a-fA-F]{64}\\b");
+
+  // ---------------------------------------------------------------- v1.2.9 update card helpers
+
+  /** Signer comparison states (same values as UpdateCenter.SIGNER_* and the install summary). */
+  public static final int SIGNER_UNKNOWN = 0, SIGNER_MATCH = 1, SIGNER_MISMATCH = 2;
+
+  /**
+   * Short display form of a verified SHA-256 for the one-line install summary: the first 12 hex
+   * characters plus an ellipsis. Anything shorter (or null) comes back trimmed and unchanged.
+   */
+  public static String shortSha(String sha) {
+    if (sha == null) return "";
+    String s = sha.trim();
+    if (s.length() <= 16) return s;
+    return s.substring(0, 12) + "\u2026";
+  }
+
+  /** Lang key of the signer part of the pending-APK install summary (v1.2.9). */
+  public static String signerSummaryKey(int signerState) {
+    if (signerState == SIGNER_MATCH) return "update_signer_match";
+    if (signerState == SIGNER_MISMATCH) return "update_signer_mismatch";
+    return "update_signer_unknown";
+  }
+
+  /**
+   * v1.2.9: the release page the update card opens. The checked release's {@code html_url} is
+   * used only when it passes the same validation as the update metadata ({@link
+   * GuideLinks#isWebUrl} + {@link #isAllowedCheckUrl}); otherwise the fixed https latest-releases
+   * page of this repository. Never returns a non-https or off-GitHub URL.
+   */
+  public static String releasePageUrl(String checkedHtmlUrl) {
+    if (checkedHtmlUrl != null
+        && GuideLinks.isWebUrl(checkedHtmlUrl)
+        && isAllowedCheckUrl(checkedHtmlUrl)) {
+      return checkedHtmlUrl;
+    }
+    return RELEASES_LATEST;
+  }
 
   // ---------------------------------------------------------------- data
 

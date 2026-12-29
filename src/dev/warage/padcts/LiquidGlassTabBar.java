@@ -55,6 +55,14 @@ public final class LiquidGlassTabBar extends FrameLayout {
   private final Listener listener;
   private final float density;
   private final int count;
+  /** v1.2.9 (PayCal v0.4.4 parity): platform touch slop for the tap-inside-the-bar check. */
+  private final int touchSlop;
+  /**
+   * v1.2.9: set on ACTION_UP/CANCEL when a plain press ended outside the bar or past the touch
+   * slop (or another finger lifted) — the cell's click listener fires right after, and
+   * selectByTap() consumes this flag to ignore it.
+   */
+  private boolean suppressTap;
   private int currentIndex;
 
   // Drag state.
@@ -114,6 +122,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
     this.listener = listener;
     this.count = tabs.length;
     this.density = getResources().getDisplayMetrics().density;
+    this.touchSlop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
     this.currentIndex = Math.max(0, Math.min(count - 1, selectedIndex));
     this.pos = currentIndex;
 
@@ -182,6 +191,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
         lastT = ev.getEventTime();
         velocitySlotsPerMs = 0f;
         dragging = false;
+        suppressTap = false;
         snapping = false;
         lastBoundaryTickMs = -1L;
         removeCallbacks(snapFrame);
@@ -201,7 +211,24 @@ public final class LiquidGlassTabBar extends FrameLayout {
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_CANCEL:
         // A plain tap: the child cell's click listener fires; just release the grab scale.
-        if (!dragging) endGrab();
+        // v1.2.9 (PayCal v0.4.4 isTapWithin parity): a press released outside the bar or moved
+        // past the touch slop without becoming a horizontal drag is not a tap — suppress the
+        // cell click that the child is about to perform for this UP.
+        if (!dragging) {
+          suppressTap =
+              ev.getActionMasked() != MotionEvent.ACTION_UP
+                  || !TabBarMotion.isTapWithin(
+                      downX, downY, ev.getX(), ev.getY(), getWidth(), getHeight(), touchSlop);
+          endGrab();
+        }
+        return false;
+      case MotionEvent.ACTION_POINTER_UP:
+        // v1.2.9 (PayCal v0.4.4 parity): a second finger lifting must not turn the remaining
+        // finger into a tap on a cell.
+        if (!dragging) {
+          suppressTap = true;
+          endGrab();
+        }
         return false;
       default:
         return false;
@@ -229,6 +256,15 @@ public final class LiquidGlassTabBar extends FrameLayout {
           endGrab();
         }
         return true;
+      case MotionEvent.ACTION_POINTER_UP:
+        // v1.2.9 (PayCal v0.4.4 parity): another finger lifting during a drag cancels the drag
+        // and snaps back to the current tab instead of jumping to the remaining pointer's x.
+        if (dragging) {
+          dragging = false;
+          velocitySlotsPerMs = 0f;
+          startSnap(currentIndex);
+        }
+        return true;
       default:
         return super.onTouchEvent(ev);
     }
@@ -237,6 +273,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
   /** Converts a touch x to a continuous slot position and updates the pill + ripple. */
   private void track(MotionEvent ev) {
     float x = ev.getX();
+    if (Float.isNaN(x)) return; // v1.2.9: a NaN touch coordinate never moves the pill
     float innerX = x - Views.dp(getContext(), 8);
     float innerW = Math.max(1f, getWidth() - Views.dp(getContext(), 16));
     float next = TabBarMotion.positionAt(innerX, innerW, count);
@@ -263,6 +300,11 @@ public final class LiquidGlassTabBar extends FrameLayout {
 
   private void selectByTap(int index) {
     endGrab();
+    // v1.2.9: the press ended outside the bar / past the touch slop / with another finger up.
+    if (suppressTap) {
+      suppressTap = false;
+      return;
+    }
     if (index == currentIndex) return;
     performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     if (listener != null) listener.onTabSelected(index);

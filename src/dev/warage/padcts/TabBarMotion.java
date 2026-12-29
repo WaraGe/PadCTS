@@ -77,6 +77,8 @@ public final class TabBarMotion {
    */
   public static float positionAt(float x, float width, int count) {
     if (count <= 1 || width <= 0f) return 0f;
+    // v1.2.9 (PayCal v0.4.4 parity): a NaN touch position must never become a NaN indicator.
+    if (Float.isNaN(x) || Float.isNaN(width)) return 0f;
     float slot = slotWidth(width, count);
     float pos = (x - slot / 2f) / slot;
     return Math.max(0f, Math.min(count - 1, pos));
@@ -85,8 +87,51 @@ public final class TabBarMotion {
   /** Tab index under a touch x (clamped to 0 … count−1). */
   public static int indexAt(float x, float width, int count) {
     if (count <= 0 || width <= 0f) return 0;
+    if (Float.isNaN(x)) return 0;
     int i = (int) Math.floor(x / slotWidth(width, count));
     return Math.max(0, Math.min(count - 1, i));
+  }
+
+  /**
+   * v1.2.9 (PayCal v0.4.4 parity): true only for a tap that ends inside the bar and within the
+   * touch slop of where it started. A press dragged off the bar and released is not a tap and
+   * must not select a tab; NaN coordinates fail closed.
+   */
+  public static boolean isTapWithin(
+      float downX, float downY, float upX, float upY, int widthPx, int heightPx, float touchSlopPx) {
+    if (widthPx <= 0 || heightPx <= 0) return false;
+    if (Float.isNaN(downX) || Float.isNaN(downY) || Float.isNaN(upX) || Float.isNaN(upY)) {
+      return false;
+    }
+    if (upX < 0f || upX > widthPx || upY < 0f || upY > heightPx) return false;
+    float slop = Math.max(0f, touchSlopPx);
+    return Math.abs(upX - downX) <= slop && Math.abs(upY - downY) <= slop;
+  }
+
+  /**
+   * v1.2.9 (PayCal v0.4.4 parity): scales the rect {@code [left, top, right, bottom]} stored in
+   * {@code rect[0..3]} around its centre by {@code scale} and clips it inside {@code [minLeft,
+   * minTop, maxRight, maxBottom]} in place (no allocation). Keeps the 1.07× magnified selection
+   * pill inside the capsule glass on wide screens and at the first/last tab. A NaN scale below 1
+   * is treated as 1; a NaN or negative scale never enlarges the rect.
+   */
+  public static void scaleRectInside(
+      float[] rect, float scale, float minLeft, float minTop, float maxRight, float maxBottom) {
+    if (rect == null || rect.length < 4) return;
+    float s = (Float.isNaN(scale) || scale < 1f) ? 1f : scale;
+    float cx = (rect[0] + rect[2]) / 2f;
+    float cy = (rect[1] + rect[3]) / 2f;
+    float hw = Math.max(0f, rect[2] - rect[0]) * s / 2f;
+    float hh = Math.max(0f, rect[3] - rect[1]) * s / 2f;
+    float l = cx - hw, r = cx + hw, t = cy - hh, b = cy + hh;
+    if (l < minLeft) l = minLeft;
+    if (r > maxRight) r = maxRight;
+    if (t < minTop) t = minTop;
+    if (b > maxBottom) b = maxBottom;
+    rect[0] = l;
+    rect[1] = t;
+    rect[2] = Math.max(l, r);
+    rect[3] = Math.max(t, b);
   }
 
   /** Indicator left/right edges for a continuous position, inside the bar padding. */
@@ -110,6 +155,10 @@ public final class TabBarMotion {
    */
   public static int snapTarget(float pos, float velocitySlotsPerMs, int count) {
     if (count <= 0) return 0;
+    // v1.2.9 (PayCal v0.4.4 parity): NaN position/velocity falls back instead of riding through
+    // Math.round(NaN) == 0 and silently snapping to the first tab.
+    if (Float.isNaN(pos)) pos = 0f;
+    if (Float.isNaN(velocitySlotsPerMs)) velocitySlotsPerMs = 0f;
     float biased = pos;
     if (Math.abs(velocitySlotsPerMs) >= FLING_SLOTS_PER_MS) {
       biased += Math.signum(velocitySlotsPerMs) * 0.5f;
@@ -142,6 +191,8 @@ public final class TabBarMotion {
    * stay at rest.
    */
   public static float rippleScale(float indicatorPos, int index) {
+    // v1.2.9 (PayCal v0.4.4 elasticScale NaN parity): a NaN position means no elastic reaction.
+    if (Float.isNaN(indicatorPos)) return REST_SCALE;
     float d = Math.min(1f, Math.abs(indicatorPos - index));
     return REST_SCALE + (GRAB_SCALE - REST_SCALE) * (1f - d);
   }

@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -1197,5 +1198,23 @@ final class Views {
       if (size > max) widthSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.EXACTLY);
       super.onMeasure(widthSpec, heightSpec);
     }
+  }
+
+  /**
+   * v1.2.9: the EditText inside a platform NumberPicker (its editable number field), or null
+   * when the platform build has none. Used to validate direct keypad entry on the wheel with
+   * the same rule as the number field: an out-of-range text must show an error instead of being
+   * clamped silently.
+   */
+  static EditText numberPickerInput(View root) {
+    if (root instanceof EditText) return (EditText) root;
+    if (root instanceof ViewGroup) {
+      ViewGroup group = (ViewGroup) root;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        EditText found = numberPickerInput(group.getChildAt(i));
+        if (found != null) return found;
+      }
+    }
+    return null;
   }
 }

@@ -433,10 +433,10 @@ if grep -q 'kill "\$pid"' "$SCRIPT" || grep -q 'kill "\$old"' "$SCRIPT"; then
 else
   ok "padcts.sh stops validated watcher / warm pids with SIGKILL (kill_hard)"
 fi
-if grep -q '^kill_hard() {' "$SCRIPT" && grep -c 'kill_hard "\$' "$SCRIPT" | grep -qx '3'; then
-  ok "watch-stop, warm-stop and warm replacement all go through kill_hard"
+if grep -q '^kill_hard() {' "$SCRIPT" && grep -c 'kill_hard "\$' "$SCRIPT" | grep -qx '4'; then
+  ok "watch-stop, practice-stop, warm-stop and warm replacement all go through kill_hard"
 else
-  fail "kill_hard helper or its three call sites missing"
+  fail "kill_hard helper or its four call sites missing"
 fi
 
 echo "[22] google app freeze probe: google_frozen=1/0/unknown (v1.2.5)"
@@ -486,6 +486,51 @@ else
   fail "google_frozen probe outputs missing"
 fi
 rm -rf "$FAKEPROC3" "$FAKECG3"
+
+echo "[23] practice: own pidfile, same filters as the watcher, practice-stop kills it, never the watcher (v1.2.9)"
+rm -f "$D/practice.pid" "$D/watch.pid"
+sh "$SCRIPT" practice > "$TMP/practice.out" 2>&1 &
+PRACTICE_PID=$!
+i=0
+while [ ! -f "$D/practice.pid" ] && [ "$i" -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
+if [ -f "$D/practice.pid" ] && [ "$(cat "$D/practice.pid")" = "$PRACTICE_PID" ]; then ok "practice.pid holds the practice pid"; else fail "practice.pid: $(cat "$D/practice.pid" 2>/dev/null) vs $PRACTICE_PID"; fi
+if [ -f "$D/watch.pid" ]; then fail "practice wrote watch.pid"; else ok "practice never writes watch.pid"; fi
+sleep 0.3
+if grep -q 'LOGCAT: \[-b\] \[system\] \[-T\] \[1\] \[-v\] \[threadtime\] \[-s\] \[ActivityManager:W\] \[KEYLOG_SinglePowerKeyMonitor:V\] \[KEYLOG_PhoneWindowManagerExtImpl:V\] \[UserAwareMgr:I\]' "$TMP/practice.out"; then
+  ok "practice logcat uses the same system buffer + threadtime + tag filters as the watcher"
+else
+  fail "practice logcat args: $(cat "$TMP/practice.out")"
+fi
+if grep -q 'APP_PROCESS' "$TMP/practice.out"; then fail "practice started the trigger helper"; else ok "practice never runs the trigger helper"; fi
+run practice-stop
+if [ "$rc" -eq 0 ] && contains "$out" "practice-stopped pid=$PRACTICE_PID"; then ok "practice-stop reports the pid"; else fail "practice-stop rc=$rc out=$out"; fi
+sleep 0.3
+if kill -0 "$PRACTICE_PID" 2>/dev/null; then fail "practice logcat still alive after practice-stop"; kill -9 "$PRACTICE_PID" 2>/dev/null; else ok "practice logcat terminated by practice-stop"; fi
+if [ -f "$D/practice.pid" ]; then fail "practice.pid left behind"; else ok "practice.pid removed"; fi
+run practice-stop
+if [ "$rc" -eq 0 ] && contains "$out" "practice-stopped pid=none"; then ok "practice-stop idle reports none"; else fail "practice-stop idle rc=$rc out=$out"; fi
+sleep 30 &
+OTHERPID=$!
+echo "$OTHERPID" > "$D/practice.pid"
+run practice-stop
+sleep 0.2
+if kill -0 "$OTHERPID" 2>/dev/null; then ok "practice-stop did not kill an unrelated pid"; else fail "practice-stop killed unrelated $OTHERPID"; fi
+kill -9 "$OTHERPID" 2>/dev/null
+rm -f "$D/practice.pid"
+sh "$SCRIPT" watch > "$TMP/watch2.out" 2>&1 &
+W2=$!
+i=0
+while [ ! -f "$D/watch.pid" ] && [ "$i" -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
+echo "$W2" > "$D/practice.pid"
+run practice-stop
+sleep 0.2
+if kill -0 "$W2" 2>/dev/null; then ok "practice-stop refuses to kill the pid watch.pid owns"; else fail "practice-stop killed the watcher"; fi
+rm -f "$D/practice.pid"
+run watch-stop
+sleep 0.2
+kill -9 "$W2" 2>/dev/null || true
+sh "$SCRIPT" bogus >/dev/null 2>&1
+if [ $? -ne 0 ]; then ok "unknown command still rejected"; else fail "unknown command accepted"; fi
 
 echo ""
 if [ "$fails" -gt 0 ]; then

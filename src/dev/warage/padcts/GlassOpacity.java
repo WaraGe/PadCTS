@@ -214,4 +214,71 @@ public final class GlassOpacity {
   public static String label(int percent) {
     return clamp(percent) + "%";
   }
+
+  // ---------------------------------------------------------------- unified numeric field (v1.2.9)
+
+  /** One ± tap of the stepper buttons moves the value by this many percent. */
+  public static final int STEP = 1;
+
+  /** Validation results of a direct keypad entry for a 0–100 % field (v1.2.9). */
+  public static final int INPUT_OK = 0, INPUT_EMPTY = 1, INPUT_NOT_NUMBER = 2,
+      INPUT_OUT_OF_RANGE = 3;
+
+  /**
+   * One stepper step from {@code current}: stays inside 0–100 (a − tap at 0 keeps 0, a + tap at
+   * 100 keeps 100) instead of wrapping around.
+   */
+  public static int step(int current, int delta) {
+    return clamp(current + delta);
+  }
+
+  /**
+   * Strips surrounding spaces and one trailing percent sign (ASCII {@code %} or full-width
+   * {@code ％}) from a typed value; null becomes "".
+   */
+  public static String digitsOf(String raw) {
+    if (raw == null) return "";
+    String s = raw.trim();
+    if (s.endsWith("%") || s.endsWith("\uff05")) s = s.substring(0, s.length() - 1).trim();
+    return s;
+  }
+
+  /**
+   * Validates a typed value for the 0–100 % field (v1.2.9). Only digits are accepted (a sign, a
+   * decimal point or letters are {@link #INPUT_NOT_NUMBER}); leading zeros are ignored ("050" is
+   * 50); anything outside {@link #MIN}–{@link #MAX} (e.g. 101, 150, 1000) is {@link
+   * #INPUT_OUT_OF_RANGE} — it is never clamped silently, so the caller can show an error instead.
+   */
+  public static int validateInput(String raw) {
+    String s = digitsOf(raw);
+    if (s.isEmpty()) return INPUT_EMPTY;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c < '0' || c > '9') return INPUT_NOT_NUMBER;
+    }
+    int i = 0;
+    while (i < s.length() - 1 && s.charAt(i) == '0') i++;
+    String digits = s.substring(i);
+    // 4+ significant digits can never be inside 0–100 (avoids Integer.parseInt overflow too).
+    if (digits.length() > 3) return INPUT_OUT_OF_RANGE;
+    int v = Integer.parseInt(digits);
+    return v >= MIN && v <= MAX ? INPUT_OK : INPUT_OUT_OF_RANGE;
+  }
+
+  /** The typed value when {@link #validateInput} says {@link #INPUT_OK}, else {@link #INVALID}. */
+  public static int inputValue(String raw) {
+    if (validateInput(raw) != INPUT_OK) return INVALID;
+    String s = digitsOf(raw);
+    int i = 0;
+    while (i < s.length() - 1 && s.charAt(i) == '0') i++;
+    return Integer.parseInt(s.substring(i));
+  }
+
+  /**
+   * Lang key of the message for a rejected entry: out-of-range (or non-numeric) numbers say the
+   * value is invalid and name the allowed range; an empty field asks for a value.
+   */
+  public static String inputErrorKey(int validation) {
+    return validation == INPUT_EMPTY ? "num_err_empty" : "num_invalid_range";
+  }
 }

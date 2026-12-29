@@ -49,9 +49,9 @@ final class UpdateCenter {
   static final String KEY_WAIT_INSTALL = "waiting_install_permission";
 
   /** Result of comparing the installed app's signer with a downloaded APK (v1.1.1). */
-  static final int SIGNER_UNKNOWN = 0;
-  static final int SIGNER_MATCH = 1;
-  static final int SIGNER_MISMATCH = 2;
+  static final int SIGNER_UNKNOWN = AppUpdater.SIGNER_UNKNOWN;
+  static final int SIGNER_MATCH = AppUpdater.SIGNER_MATCH;
+  static final int SIGNER_MISMATCH = AppUpdater.SIGNER_MISMATCH;
 
   private static final ExecutorService NET = Executors.newSingleThreadExecutor();
   /**

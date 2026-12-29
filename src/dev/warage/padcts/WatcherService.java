@@ -248,6 +248,40 @@ public final class WatcherService extends Service {
     c.stopService(new Intent(c, WatcherService.class));
   }
 
+  // ---------------------------------------------------------------- practice pause (v1.2.9)
+
+  /**
+   * v1.2.9 practice: asks the running watcher to stop for a read-only verdict practice session
+   * WITHOUT clearing the user's ON choice ({@code watch_on} stays true and {@code watch_boot}
+   * stays this boot), so {@link #resumeAfterPractice} starts it again right after. Returns true
+   * when a watcher service was alive (starting, running or reconnecting) and was asked to stop.
+   * The caller waits until {@link #running} is false before opening the practice reader so no
+   * real trigger fires during practice.
+   */
+  static boolean pauseForPractice(Context c) {
+    boolean active = running || state != STATE_OFF;
+    if (active) {
+      try {
+        c.stopService(new Intent(c, WatcherService.class));
+      } catch (RuntimeException ignored) {
+      }
+    }
+    return active;
+  }
+
+  /**
+   * v1.2.9 practice: starts the watcher again after a practice session when it was paused for
+   * practice and the user's ON choice is still in force (and the root logcat was not simply
+   * replaced by a newer start in the meantime).
+   */
+  static void resumeAfterPractice(Context c, boolean paused) {
+    if (!paused || running || !isWanted(c)) return;
+    try {
+      start(c);
+    } catch (RuntimeException ignored) {
+    }
+  }
+
   // ---------------------------------------------------------------- honest state for the UI
 
   /** True while the service is alive but the bridge dropped and a reconnect is scheduled/running. */
@@ -659,18 +693,28 @@ public final class WatcherService extends Service {
 
   private void resolveIds() {
     user = android.os.Process.myUid() / 100000;
-    systemUiUid = -1;
     launcherUids.clear();
-    PackageManager pm = getPackageManager();
-    try {
-      systemUiUid = pm.getApplicationInfo("com.android.systemui", 0).uid;
-    } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
-    }
-    addLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER));
-    addLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+    systemUiUid = resolveSystemIds(this, launcherUids);
   }
 
-  private void addLauncherUids(PackageManager pm, Intent intent) {
+  /**
+   * v1.2.9: shared with {@link PracticeSession} — fills {@code launcherUids} (system launcher /
+   * home UIDs above the system UID) and returns the com.android.systemui UID, or -1.
+   */
+  static int resolveSystemIds(Context c, Set<Integer> launcherUids) {
+    int systemUi = -1;
+    PackageManager pm = c.getPackageManager();
+    try {
+      systemUi = pm.getApplicationInfo("com.android.systemui", 0).uid;
+    } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+    }
+    addSystemLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), launcherUids);
+    addSystemLauncherUids(pm, new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), launcherUids);
+    return systemUi;
+  }
+
+  private static void addSystemLauncherUids(
+      PackageManager pm, Intent intent, Set<Integer> launcherUids) {
     try {
       List<ResolveInfo> list = pm.queryIntentActivities(intent, 0);
       for (ResolveInfo ri : list) {

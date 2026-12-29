@@ -280,6 +280,20 @@ public final class Commands {
   }
 
   /**
+   * v1.2.9 practice: a read-only logcat session with the same system-buffer filters as the
+   * watcher but its own {@code practice.pid} — it never touches {@code watch.pid}, never starts
+   * the warm helper and never triggers anything. Stopped with {@link #practiceStopScript()}.
+   */
+  public static String practiceScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " practice";
+  }
+
+  /** Stops the practice logcat named by {@code practice.pid} (validated by cmdline, SIGKILL). */
+  public static String practiceStopScript() {
+    return "sh " + RootRunner.q(SCRIPT) + " practice-stop";
+  }
+
+  /**
    * Root liveness probe for a silent watcher (v1.1.2, hardened in v1.1.3). Prints
    * {@code watch-alive=1} only when the pid recorded in watch.pid is still live, its cmdline is
    * still the watcher (logcat after the script's exec, or the padcts.sh watch shell just before

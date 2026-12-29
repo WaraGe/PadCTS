@@ -19,6 +19,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/BackupEnv.java \
   src/dev/warage/padcts/StatusParser.java \
   src/dev/warage/padcts/LogLineMatcher.java \
+  src/dev/warage/padcts/Practice.java \
   src/dev/warage/padcts/TriggerPlan.java \
   src/dev/warage/padcts/RecentsHide.java \
   src/dev/warage/padcts/WarmClient.java \

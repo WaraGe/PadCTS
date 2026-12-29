@@ -98,6 +98,8 @@ public final class LiquidGlassDrawable extends Drawable {
   private final RectF glass = new RectF();
   private final RectF tmp = new RectF();
   private final RectF indicator = new RectF();
+  /** v1.2.9: scratch [left, top, right, bottom] for the magnified pill clip (no allocation). */
+  private final float[] pillScratch = new float[4];
   private final Path glassPath = new Path();
   private final Path pillPath = new Path();
 
@@ -473,6 +475,9 @@ public final class LiquidGlassDrawable extends Drawable {
   /** Live float indicator position (slot units 0 … count−1) while drag-to-select is moving. */
   public void setIndicatorPosition(float position) {
     if (indicatorCount <= 0) return;
+    // v1.2.9 (PayCal v0.4.4 parity): a NaN position is ignored instead of replacing the pill
+    // position with NaN (which would stop drawing the pill / poison the ripple scales).
+    if (Float.isNaN(position)) return;
     if (indicatorAnim != null) {
       indicatorAnim.cancel();
       indicatorAnim = null;
@@ -485,6 +490,8 @@ public final class LiquidGlassDrawable extends Drawable {
 
   /** Magnify-on-grab scale of the selection pill (1.0 at rest, 1.06–1.08 while grabbed). */
   public void setIndicatorScale(float scale) {
+    // v1.2.9 (PayCal v0.4.4 parity): NaN is ignored (Math.min/max would keep NaN).
+    if (Float.isNaN(scale)) return;
     float s = Math.max(1f, Math.min(TabBarMotion.GRAB_SCALE_MAX, scale));
     if (Math.abs(s - indicatorScale) < 0.0005f) return;
     indicatorScale = s;
@@ -603,11 +610,16 @@ public final class LiquidGlassDrawable extends Drawable {
         if (right > left) {
           indicator.set(left, glass.top + indicatorPad, right, glass.bottom - indicatorPad);
           if (indicatorScale != 1f) {
-            float cx = indicator.centerX();
-            float cy = indicator.centerY();
-            float hw = indicator.width() * indicatorScale / 2f;
-            float hh = indicator.height() * indicatorScale / 2f;
-            indicator.set(cx - hw, cy - hh, cx + hw, cy + hh);
+            // v1.2.9 (PayCal v0.4.4 parity): the 1.07× magnified pill is scaled around its centre
+            // and clipped inside the capsule glass so it never spills past the outer edge at
+            // the first/last tab or on a wide bar.
+            pillScratch[0] = indicator.left;
+            pillScratch[1] = indicator.top;
+            pillScratch[2] = indicator.right;
+            pillScratch[3] = indicator.bottom;
+            TabBarMotion.scaleRectInside(
+                pillScratch, indicatorScale, glass.left, glass.top, glass.right, glass.bottom);
+            indicator.set(pillScratch[0], pillScratch[1], pillScratch[2], pillScratch[3]);
           }
           float ir =
               Math.min(indicator.height() / 2f, dp(INNER_PILL_RADIUS_DP * indicatorScale));

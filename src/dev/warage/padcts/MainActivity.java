@@ -25,8 +25,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,10 +39,14 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -51,7 +60,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * PadCTS v1.2.8 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
+ * PadCTS v1.2.9 — Nothing OS · Apple Settings redesign with three tabs in a floating clear
  * crystal glass capsule navigation bar (blur 0 %, translucent capsule + translucent selection
  * pill). v1.2.7 keeps the accordion (`open.*`) and "?" help (`help.*`) state, restores the
  * reading position with a section anchor (ScrollAnchor, anchorIndex/anchorOffset in the saved
@@ -148,6 +157,19 @@ public final class MainActivity extends Activity {
   private boolean diagRunning;
   private PathDiagnosis.Plan diagPlan;
   private long diagLastMs;
+  // v1.2.9 (issue #1 candidate 1): read-only verdict practice — verdicts only, actual calls
+  // skipped. practicePausedWatch remembers whether the watcher was paused for the session.
+  private final Practice.Log practiceLog = new Practice.Log();
+  private boolean practiceStarting;
+  private boolean practicePausedWatch;
+  private boolean practiceFinished;
+  private boolean practiceTimedOut;
+  private String practiceError;
+  private TextView practiceRemainingView;
+  private long practiceWaitDeadline;
+  private static final long PRACTICE_PAUSE_WAIT_MS = 1500L;
+  private static final long PRACTICE_PAUSE_POLL_MS = 60L;
+  private static final long PRACTICE_TICK_MS = 1000L;
   // v0.2 — last in-screen trigger result: headline shows elapsed ms + route (빠른 호출/기본 호출/폴백).
   private String triggerHeadline;
   private boolean triggerSucceeded;
@@ -307,6 +329,8 @@ public final class MainActivity extends Activity {
     // waiting to reconnect.
     resumed = false;
     main.removeCallbacks(reconnectTick);
+    // v1.2.9: leaving the screen ends a verdict practice session and resumes the paused watcher.
+    if (practiceStarting || PracticeSession.isRunning()) endPractice(false);
     if (!watchStateRegistered) return;
     watchStateRegistered = false;
     try {
@@ -390,7 +414,14 @@ public final class MainActivity extends Activity {
   protected void onDestroy() {
     super.onDestroy();
     reconnectBody = null;
+    practiceRemainingView = null;
     main.removeCallbacks(reconnectTick);
+    main.removeCallbacks(practiceTick);
+    main.removeCallbacks(startPracticeWhenWatcherStopped);
+    if (PracticeSession.isRunning()) {
+      PracticeSession.stop();
+      resumeWatcherAfterPractice();
+    }
     worker.shutdown();
   }
 
@@ -1073,6 +1104,72 @@ public final class MainActivity extends Activity {
     }
 
     Views.callout(card, Views.Tone.INFO, Lang.t("diag_tips_title"), Lang.t("diag_tips_body"));
+
+    // v1.2.9 (issue #1 candidate 1): read-only verdict practice below the diagnosis results.
+    Views.divider(card);
+    buildPracticeBlock(card);
+  }
+
+  /**
+   * Verdict practice block inside the DIAGNOSIS card (v1.2.9): [판정 연습 시작] opens a 30 s
+   * read-only logcat session that shows only LogLineMatcher verdicts (bottom bar / power /
+   * duplicates ignored) — no Circle to Search or Gemini call, no raw log stored. Ending, leaving
+   * the screen or the 30 s timeout resumes the watcher that was paused for the session.
+   */
+  private void buildPracticeBlock(LinearLayout card) {
+    Views.heading(card, Lang.t("practice_title"));
+    Views.body(card, Lang.t("practice_body"));
+    boolean practicing = practiceStarting || PracticeSession.isRunning();
+    if (practicing) {
+      practiceRemainingView =
+          Views.caption(card, Lang.f("practice_remaining", practiceRemainingSeconds()));
+      LinearLayout pr = Views.actions(card);
+      Views.button(pr, Lang.t("practice_stop_btn"), () -> endPractice(true));
+      Views.caption(card, Lang.t("practice_no_call_caption"));
+    } else {
+      practiceRemainingView = null;
+      boolean practiceEnabled =
+          !diagRunning
+              && !statusLoading
+              && !busy
+              && !triggering
+              && !watchBusy
+              && status != null
+              && status.rootOk;
+      LinearLayout sr = Views.actions(card);
+      Button practiceBtn = Views.button(sr, Lang.t("practice_start_btn"), () -> startPractice());
+      practiceBtn.setEnabled(practiceEnabled);
+      practiceBtn.setAlpha(practiceEnabled ? 1f : 0.45f);
+      Views.caption(
+          card,
+          Lang.t(
+              status != null && status.rootOk ? "practice_no_call_caption" : "practice_need_root"));
+    }
+    if (practiceLog.size() > 0) {
+      Views.caption(card, Lang.t("practice_verdicts_title"));
+      for (int i = 0; i < practiceLog.size(); i++) {
+        Views.body(card, Practice.rowText(practiceLog.row(i)));
+      }
+    } else if (practiceFinished && (practiceError == null || practiceError.isEmpty())) {
+      Views.caption(card, Lang.t("practice_empty"));
+    }
+    if (practiceFinished) {
+      if (practiceError != null && !practiceError.isEmpty()) {
+        Views.callout(
+            card,
+            Views.Tone.WARNING,
+            Lang.t("problem_title"),
+            Lang.f("practice_failed", practiceError));
+      } else {
+        Views.caption(
+            card,
+            Lang.f(
+                practiceTimedOut ? "practice_ended_timeout" : "practice_ended",
+                practiceLog.size(),
+                practiceLog.acceptedCount(),
+                practiceLog.ignoredCount()));
+      }
+    }
   }
 
   /** One diagnosis question (tile or bottom bar) with three explicit answers. */
@@ -1162,6 +1259,123 @@ public final class MainActivity extends Activity {
                 render();
               });
         });
+  }
+
+  // ---------------------------------------------------------------- verdict practice (v1.2.9)
+
+  /** Whole seconds left in the running practice session (0 when none). */
+  private long practiceRemainingSeconds() {
+    if (practiceStarting) return (Practice.DURATION_MS + 999L) / 1000L;
+    return Practice.remainingSeconds(
+        PracticeSession.deadlineElapsedMs(), SystemClock.elapsedRealtime());
+  }
+
+  /** One-second countdown tick for the practice caption (only while the screen is visible). */
+  private final Runnable practiceTick =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!alive() || !resumed || !PracticeSession.isRunning()) return;
+          TextView v = practiceRemainingView;
+          if (v != null) v.setText(Lang.f("practice_remaining", practiceRemainingSeconds()));
+          main.postDelayed(this, PRACTICE_TICK_MS);
+        }
+      };
+
+  /** Verdicts and the end of a practice session arrive here on the main thread. */
+  private final PracticeSession.Callback practiceCallback =
+      new PracticeSession.Callback() {
+        @Override
+        public void onVerdict(Practice.Verdict verdict) {
+          if (!alive()) return;
+          practiceLog.add(verdict);
+          render();
+        }
+
+        @Override
+        public void onFinished(boolean timeout, String error) {
+          if (!alive()) return;
+          practiceFinished = true;
+          practiceTimedOut = timeout;
+          practiceError = error;
+          main.removeCallbacks(practiceTick);
+          resumeWatcherAfterPractice();
+          render();
+        }
+      };
+
+  /**
+   * Starts one read-only verdict practice session (v1.2.9): the watcher is paused without losing
+   * the user's ON choice, then PracticeSession reads the log and shows verdicts only — no
+   * Circle to Search / Gemini call, no raw log stored, no new permission.
+   */
+  private void startPractice() {
+    if (practiceStarting || PracticeSession.isRunning()) return;
+    if (status == null || !status.rootOk) return;
+    practiceLog.clear();
+    practiceFinished = false;
+    practiceTimedOut = false;
+    practiceError = null;
+    practiceStarting = true;
+    practicePausedWatch = WatcherService.pauseForPractice(this);
+    practiceWaitDeadline = SystemClock.uptimeMillis() + PRACTICE_PAUSE_WAIT_MS;
+    render();
+    main.postDelayed(startPracticeWhenWatcherStopped, PRACTICE_PAUSE_POLL_MS);
+  }
+
+  /**
+   * Waits (bounded by PRACTICE_PAUSE_WAIT_MS) for the paused watcher to stop, so no real trigger
+   * can fire during practice, then opens the read-only practice reader.
+   */
+  private final Runnable startPracticeWhenWatcherStopped =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!alive() || !practiceStarting) return;
+          if (WatcherService.running && SystemClock.uptimeMillis() < practiceWaitDeadline) {
+            main.postDelayed(this, PRACTICE_PAUSE_POLL_MS);
+            return;
+          }
+          practiceStarting = false;
+          if (!resumed) {
+            resumeWatcherAfterPractice();
+            render();
+            return;
+          }
+          boolean started = PracticeSession.start(MainActivity.this, practiceCallback);
+          if (!started) resumeWatcherAfterPractice();
+          main.removeCallbacks(practiceTick);
+          main.postDelayed(practiceTick, PRACTICE_TICK_MS);
+          render();
+        }
+      };
+
+  /**
+   * Ends the practice session now: the user's [연습 끝내기] (userEnded) or leaving the screen.
+   * PracticeSession reports nothing after stop(), and the watcher paused for practice returns.
+   */
+  private void endPractice(boolean userEnded) {
+    boolean wasActive = practiceStarting || PracticeSession.isRunning();
+    main.removeCallbacks(startPracticeWhenWatcherStopped);
+    main.removeCallbacks(practiceTick);
+    practiceStarting = false;
+    if (PracticeSession.isRunning()) {
+      PracticeSession.stop();
+      if (userEnded) {
+        practiceFinished = true;
+        practiceTimedOut = false;
+        practiceError = null;
+      }
+    }
+    resumeWatcherAfterPractice();
+    if (wasActive) render();
+  }
+
+  /** Starts the watcher again only when it was paused for practice and is still wanted. */
+  private void resumeWatcherAfterPractice() {
+    boolean paused = practicePausedWatch;
+    practicePausedWatch = false;
+    WatcherService.resumeAfterPractice(this, paused);
   }
 
   // ---------------------------------------------------------------- STATUS checklist helpers
@@ -1606,11 +1820,17 @@ public final class MainActivity extends Activity {
         "a11y_glass_card_value",
         false);
     Views.caption(card, Lang.t("glass_caption"));
+    // v1.2.9: one shared caption for the unified numeric controls (stepper · keypad · picker).
+    Views.caption(card, Lang.f("num_field_caption", Lang.t("num_range_percent")));
   }
 
   /**
-   * One transparency slider inside the LIQUID GLASS card: top-left label + top-right live % badge,
-   * full-width glass SeekBar, then the 0 % / 100 % endpoint captions in two equal halves.
+   * One transparency field inside the LIQUID GLASS card (v1.2.9 unified numeric field): the
+   * top-left label and a pill badge whose number is an editable field (tap → numeric keypad), a
+   * full-width glass SeekBar, the 0 % / 100 % endpoint captions, then a stepper row: [−] 1 % down,
+   * [고르기] opens a 0–100 wheel picker, [+] 1 % up. Every control uses the same
+   * GlassOpacity validation — a value outside 0–100 (e.g. 150) shows "잘못된 값입니다 (허용 범위:
+   * 0~100%)." and is never applied or saved until it is corrected.
    */
   private void addGlassSlider(
       LinearLayout card,
@@ -1636,17 +1856,37 @@ public final class MainActivity extends Activity {
     np.setMargins(0, 0, Views.dp(this, 10), 0);
     head.addView(name, np);
 
-    final TextView value = new TextView(this);
-    value.setText(GlassOpacity.label(saved));
+    // v1.2.9: the live % badge is a pill with an editable number field + "%" (tap → keypad).
+    LinearLayout pill = new LinearLayout(this);
+    pill.setOrientation(LinearLayout.HORIZONTAL);
+    pill.setGravity(Gravity.CENTER_VERTICAL);
+    pill.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));
+    pill.setPadding(Views.dp(this, 4), 0, Views.dp(this, 10), 0);
+    final EditText value = new EditText(this);
+    value.setText(String.valueOf(GlassOpacity.clamp(saved)));
+    value.setInputType(InputType.TYPE_CLASS_NUMBER);
+    value.setImeOptions(EditorInfo.IME_ACTION_DONE);
+    value.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4)});
     value.setTextSize(Views.BODY + 1);
     value.setTypeface(Views.medium());
     value.setTextColor(ink(R.color.op_primary));
-    value.setBackground(Views.rounded(this, ink(R.color.op_primary_container), 999));
-    value.setPadding(Views.dp(this, 10), Views.dp(this, 3), Views.dp(this, 10), Views.dp(this, 3));
+    value.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
     value.setSingleLine(true);
-    value.setGravity(Gravity.CENTER);
+    value.setSelectAllOnFocus(true);
+    value.setBackground(null);
+    value.setIncludeFontPadding(false);
+    value.setPadding(Views.dp(this, 8), Views.dp(this, 6), Views.dp(this, 2), Views.dp(this, 6));
+    value.setMinWidth(Views.dp(this, 44));
     value.setContentDescription(Lang.f(a11yValueKey, GlassOpacity.label(saved)));
-    head.addView(value, new LinearLayout.LayoutParams(-2, -2));
+    pill.addView(value, new LinearLayout.LayoutParams(-2, -2));
+    TextView unit = new TextView(this);
+    unit.setText("%");
+    unit.setTextSize(Views.BODY + 1);
+    unit.setTypeface(Views.medium());
+    unit.setTextColor(ink(R.color.op_primary));
+    unit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    pill.addView(unit, new LinearLayout.LayoutParams(-2, -2));
+    head.addView(pill, new LinearLayout.LayoutParams(-2, -2));
     LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
     hp.setMargins(0, Views.dp(this, first ? 10 : 0), 0, Views.dp(this, 2));
     card.addView(head, hp);
@@ -1675,11 +1915,29 @@ public final class MainActivity extends Activity {
     ep.setMargins(0, 0, 0, Views.dp(this, 2));
     card.addView(ends, ep);
 
+    // v1.2.9: the last value applied by any control (slider, stepper, keypad, picker) and a
+    // re-entry guard so writing the field text from a value does not trigger validation again.
+    final int[] applied = {GlassOpacity.clamp(saved)};
+    final boolean[] syncing = {false};
+
+    // Inline range error under the stepper row (polite live region so TalkBack reads it).
+    final TextView error = new TextView(this);
+    error.setTextSize(Views.CAPTION);
+    error.setTextColor(ink(R.color.op_danger));
+    error.setVisibility(View.GONE);
+    error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
     bar.setOnSeekBarChangeListener(
         new SeekBar.OnSeekBarChangeListener() {
           private void apply(int progress, boolean persist) {
             int pct = GlassOpacity.clamp(progress);
-            value.setText(GlassOpacity.label(pct));
+            applied[0] = pct;
+            syncing[0] = true;
+            String text = String.valueOf(pct);
+            if (!value.getText().toString().equals(text)) value.setText(text);
+            syncing[0] = false;
+            error.setVisibility(View.GONE);
+            value.setTextColor(ink(R.color.op_primary));
             value.setContentDescription(Lang.f(a11yValueKey, GlassOpacity.label(pct)));
             bar.setContentDescription(Lang.f(a11ySliderKey, GlassOpacity.label(pct)));
             if (dock) {
@@ -1709,6 +1967,248 @@ public final class MainActivity extends Activity {
             apply(seekBar.getProgress(), true);
           }
         });
+
+    // One place that shows the inline range error ("잘못된 값입니다 (허용 범위: 0~100%).").
+    final java.util.function.Consumer<String> showError =
+        message -> {
+          error.setText(message);
+          error.setVisibility(View.VISIBLE);
+          value.setTextColor(ink(R.color.op_danger));
+          error.announceForAccessibility(message);
+        };
+    final Runnable clearError =
+        () -> {
+          error.setVisibility(View.GONE);
+          value.setTextColor(ink(R.color.op_primary));
+        };
+    final java.util.function.Consumer<Boolean> commitText =
+        announceEmpty -> {
+          String raw = value.getText().toString();
+          int result = GlassOpacity.validateInput(raw);
+          if (result == GlassOpacity.INPUT_OK) {
+            clearError.run();
+            int pct = GlassOpacity.inputValue(raw);
+            if (pct != applied[0]) bar.setProgress(pct);
+          } else if (result == GlassOpacity.INPUT_EMPTY && !announceEmpty) {
+            clearError.run();
+          } else {
+            showError.accept(
+                Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
+          }
+        };
+
+    value.addTextChangedListener(
+        new TextWatcher() {
+          @Override
+          public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+          @Override
+          public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+          @Override
+          public void afterTextChanged(Editable s) {
+            if (syncing[0]) return;
+            String raw = s == null ? "" : s.toString();
+            int result = GlassOpacity.validateInput(raw);
+            if (result == GlassOpacity.INPUT_OK) {
+              clearError.run();
+              int pct = GlassOpacity.inputValue(raw);
+              if (pct != applied[0]) bar.setProgress(pct);
+            } else if (result == GlassOpacity.INPUT_EMPTY) {
+              // Mid-edit: no error while the field is momentarily empty; Done / focus loss checks.
+              clearError.run();
+            } else {
+              // Out of range (e.g. 150) or not a number: show the range error, apply nothing.
+              showError.accept(
+                  Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
+            }
+          }
+        });
+    value.setOnEditorActionListener(
+        (v, actionId, event) -> {
+          if (actionId != EditorInfo.IME_ACTION_DONE) return false;
+          commitText.accept(true);
+          InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+          if (imm != null) imm.hideSoftInputFromWindow(value.getWindowToken(), 0);
+          return true;
+        });
+    value.setOnFocusChangeListener(
+        (v, hasFocus) -> {
+          if (hasFocus) return;
+          String raw = value.getText().toString();
+          int result = GlassOpacity.validateInput(raw);
+          if (result == GlassOpacity.INPUT_OK) {
+            int pct = GlassOpacity.inputValue(raw);
+            if (pct != applied[0]) bar.setProgress(pct);
+            clearError.run();
+          } else if (result == GlassOpacity.INPUT_EMPTY) {
+            // Empty on leave: restore the last applied number instead of keeping a blank field.
+            syncing[0] = true;
+            value.setText(String.valueOf(applied[0]));
+            syncing[0] = false;
+            clearError.run();
+          } else {
+            // Invalid text stays visible with its error (not applied) so it can be corrected.
+            showError.accept(
+                Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent")));
+          }
+        });
+
+    // v1.2.9: [−] / [고르기] / [+] stepper row — one horizontal row even in a narrow window.
+    LinearLayout steps = new LinearLayout(this);
+    steps.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+    stp.setMargins(0, Views.dp(this, 6), 0, 0);
+    card.addView(steps, stp);
+    final java.util.function.IntConsumer stepBy =
+        delta -> {
+          int next = GlassOpacity.step(applied[0], delta);
+          if (next != applied[0]) bar.setProgress(next);
+        };
+    Button dec = Views.button(steps, "\u2212", () -> stepBy.accept(-GlassOpacity.STEP));
+    dec.setContentDescription(Lang.f("a11y_num_dec", labelText));
+    Button pick =
+        Views.button(
+            steps,
+            Lang.t("num_pick_btn"),
+            () ->
+                openPercentPicker(
+                    labelText,
+                    applied[0],
+                    picked -> {
+                      if (picked != applied[0]) bar.setProgress(picked);
+                    }));
+    pick.setContentDescription(Lang.f("a11y_num_pick", labelText));
+    Button inc = Views.button(steps, "+", () -> stepBy.accept(GlassOpacity.STEP));
+    inc.setContentDescription(Lang.f("a11y_num_inc", labelText));
+
+    card.addView(error, new LinearLayout.LayoutParams(-1, -2));
+  }
+
+  /**
+   * v1.2.9 (unified numeric field): 0–100 % wheel picker for one transparency field. The wheel's
+   * number can be tapped and typed on the keypad (NumberPicker's own editable text); both that
+   * field and [확인] use GlassOpacity.validateInput, so an out-of-range entry (e.g. 150) shows
+   * "잘못된 값입니다 (허용 범위: 0~100%)." at once and [확인] never applies it until it is fixed.
+   */
+  private void openPercentPicker(
+      String titleText, int current, java.util.function.IntConsumer onPicked) {
+    if (!alive()) return;
+    final Dialog dialog = new Dialog(this);
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setBackground(LiquidGlassDrawable.dialog(this));
+    int pad = Views.dp(this, 28);
+    box.setPadding(pad, pad, pad, pad);
+
+    TextView title = new TextView(this);
+    title.setText(titleText);
+    title.setTextSize(Views.TITLE);
+    title.setTypeface(Views.medium());
+    title.setTextColor(ink(R.color.op_text));
+    box.addView(title);
+
+    final NumberPicker picker = new NumberPicker(this);
+    picker.setMinValue(GlassOpacity.MIN);
+    picker.setMaxValue(GlassOpacity.MAX);
+    picker.setValue(GlassOpacity.clamp(current));
+    picker.setWrapSelectorWheel(false);
+    picker.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+    picker.setContentDescription(Lang.f("a11y_num_picker", titleText, GlassOpacity.label(current)));
+    LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, Views.dp(this, 168));
+    pp.setMargins(0, Views.dp(this, 10), 0, 0);
+    box.addView(picker, pp);
+
+    Views.caption(box, Lang.f("num_picker_hint", Lang.t("num_range_percent")));
+
+    final TextView error = new TextView(this);
+    error.setTextSize(Views.CAPTION);
+    error.setTextColor(ink(R.color.op_danger));
+    error.setVisibility(View.GONE);
+    error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    box.addView(error, new LinearLayout.LayoutParams(-1, -2));
+
+    // The NumberPicker's own editable number field (platform internal EditText). Typing there is
+    // validated live with the same rule, so "150" shows the range error instead of being clamped.
+    final EditText input = Views.numberPickerInput(picker);
+    if (input != null) {
+      input.addTextChangedListener(
+          new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+              String raw = s == null ? "" : s.toString();
+              int result = GlassOpacity.validateInput(raw);
+              if (result == GlassOpacity.INPUT_EMPTY) {
+                error.setVisibility(View.GONE);
+                input.setTextColor(ink(R.color.op_primary));
+                return;
+              }
+              showPickerValidation(result, error, input, result != GlassOpacity.INPUT_OK);
+            }
+          });
+    }
+
+    LinearLayout row = Views.actions(box);
+    Views.button(row, Lang.t("num_cancel_btn"), dialog::dismiss);
+    Button ok = Views.primaryButton(row, Lang.t("num_confirm_btn"), () -> {});
+    ok.setOnClickListener(
+        v -> {
+          int result;
+          int picked;
+          if (input != null) {
+            String raw = input.getText().toString();
+            result = GlassOpacity.validateInput(raw);
+            picked = GlassOpacity.inputValue(raw);
+          } else {
+            result = GlassOpacity.INPUT_OK;
+            picked = picker.getValue();
+          }
+          if (!showPickerValidation(result, error, input, true)) {
+            Toast.makeText(MainActivity.this, error.getText(), Toast.LENGTH_SHORT).show();
+            return; // never apply an empty / out-of-range value
+          }
+          onPicked.accept(GlassOpacity.clamp(picked));
+          dialog.dismiss();
+        });
+
+    dialog.setContentView(box);
+    Window w = dialog.getWindow();
+    if (w != null) {
+      w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+      int width =
+          Math.min(
+              Views.dp(this, 520),
+              getResources().getDisplayMetrics().widthPixels - Views.dp(this, 32));
+      w.setLayout(Math.max(1, width), WindowManager.LayoutParams.WRAP_CONTENT);
+    }
+    dialog.show();
+  }
+
+  /**
+   * Shows or clears the picker dialog's range error; returns true when {@code result} is valid.
+   * Out-of-range / non-numeric text shows "잘못된 값입니다 (허용 범위: 0~100%)." (inline, danger
+   * tone) and is never applied; an empty field asks for a value.
+   */
+  private boolean showPickerValidation(
+      int result, TextView error, EditText input, boolean announce) {
+    if (result == GlassOpacity.INPUT_OK) {
+      error.setVisibility(View.GONE);
+      if (input != null) input.setTextColor(ink(R.color.op_primary));
+      return true;
+    }
+    String msg = Lang.f(GlassOpacity.inputErrorKey(result), Lang.t("num_range_percent"));
+    error.setText(msg);
+    error.setVisibility(View.VISIBLE);
+    if (input != null) input.setTextColor(ink(R.color.op_danger));
+    if (announce) error.announceForAccessibility(msg);
+    return false;
   }
 
   // ---------------------------------------------------------------- ICON (v0.2.1)
@@ -1885,6 +2385,23 @@ public final class MainActivity extends Activity {
     } catch (RuntimeException e) {
       // ActivityNotFoundException (no browser) or a SecurityException on some ROMs.
       copyToClipboard(link.url);
+      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+    }
+  }
+
+  /**
+   * v1.2.9 (candidate 2): opens the update card's release page in the external browser. Only an
+   * https GitHub URL that passed GuideLinks.isWebUrl + AppUpdater.isAllowedCheckUrl is opened;
+   * if no browser handles it, the address is copied to the clipboard with the guide-link toast.
+   */
+  private void openReleasePage(final String url) {
+    if (!GuideLinks.isWebUrl(url) || !AppUpdater.isAllowedCheckUrl(url)) return;
+    try {
+      Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      startActivity(i);
+    } catch (RuntimeException e) {
+      copyToClipboard(url);
       Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
     }
   }
@@ -2069,10 +2586,17 @@ public final class MainActivity extends Activity {
       installAction = true;
       Views.caption(card, Lang.f("update_ready_caption", pending));
       String sha = UpdateCenter.pendingSha(this);
+      int signer = UpdateCenter.signerState(this, pending);
       if (sha != null && !sha.isEmpty()) {
+        // v1.2.9 (candidate 2): one-line install summary — short SHA-256 + signer comparison.
+        Views.caption(
+            card,
+            Lang.f(
+                "update_install_summary",
+                AppUpdater.shortSha(sha),
+                Lang.t(AppUpdater.signerSummaryKey(signer))));
         Views.caption(card, Lang.f("update_sha_ok_caption", sha));
       }
-      int signer = UpdateCenter.signerState(this, pending);
       if (signer == UpdateCenter.SIGNER_MISMATCH) {
         // v1.1.1: Android cannot overwrite an app signed with another key (e.g. the re-signed
         // v1.0). Say so plainly and point to App info → Uninstall instead of letting the system
@@ -2127,6 +2651,14 @@ public final class MainActivity extends Activity {
     boolean enabled = !updateBusy && !updateChecking;
     checkBtn.setEnabled(enabled);
     checkBtn.setAlpha(enabled ? 1f : 0.45f);
+
+    // v1.2.9 (candidate 2): the verified release page — the checked release's html_url when it
+    // passes the update-metadata validation, else the fixed https latest-releases page.
+    final String releasePage = AppUpdater.releasePageUrl(UpdateCenter.latestUrl(this));
+    if (GuideLinks.isWebUrl(releasePage)) {
+      LinearLayout rr = Views.actions(card);
+      Views.button(rr, Lang.t("update_release_page_btn"), () -> openReleasePage(releasePage));
+    }
     Views.caption(card, Lang.t("update_auto_caption"));
     Views.caption(card, Lang.t("update_perm_caption"));
   }

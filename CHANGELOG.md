@@ -1,6 +1,17 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.8`과 그 이전(`v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.2.9)
+
+- **이슈 #1 판정 연습 모드 (읽기 전용) (`Practice`, `PracticeSession`, `WatcherService`, `Commands`, `padcts.sh`)** — 홈 DIAGNOSIS 카드에 [판정 연습 시작 (30초)]를 추가했습니다. `LogLineMatcher.parse` + `Gate`와 같은 판정(하단 바 → 서클 투 서치, 전원 길게 → 제미나이, Google `:interactor` 종료, 전원 한 번/두 번 → 호출 없음, 중복·세션 전·오래된 줄 무시)만 6줄 목록에 보여 주고 **실제 호출(TriggerRunner)·warm 헬퍼·원본 로그 저장·새 권한은 없습니다**. 연습 중에는 켜져 있던 감시를 `WatcherService.pauseForPractice()`로 `watch_on` 설정을 지우지 않고 멈춘 뒤 시작하고, [연습 끝내기]·화면 이탈(`onPause`)·30초 시간 초과(`Practice.DURATION_MS`)에 `resumeAfterPractice()`로 원래 감시로 돌아갑니다. 연습 리더는 `padcts.sh practice`(전용 `practice.pid`, 감시와 같은 logcat 필터)이며 `practice-stop`이 cmdline 검증 후 SIGKILL로 정리하고 `watch.pid`의 감시 프로세스는 죽이지 않습니다.
+- **업데이트 화면 — 검증된 릴리스 페이지 + 설치 요약 (`AppUpdater`, `UpdateCenter`, `MainActivity`)** — 업데이트 카드에 [릴리스 페이지 열기] 버튼을 추가했습니다. `UpdateCenter.latestUrl()`(v1.2.8의 `isWebUrl` + `isAllowedCheckUrl` 검증)을 `AppUpdater.releasePageUrl()`에 넘겨 검증된 `html_url` 또는 고정 `https://github.com/WaraGe/PadCTS/releases/latest`를 브라우저로 열고(열기 전 재검증, 실패 시 클립보드 복사 안내). 대기 APK는 `설치 요약: SHA-256 일치(앞 12자…) · 서명 일치/불일치/확인 불가` 한 줄(`AppUpdater.shortSha`·`signerSummaryKey`, `UpdateCenter.SIGNER_*` = `AppUpdater.SIGNER_*`)을 표시하며 전체 SHA-256 캡션은 유지합니다.
+- **PayCal v0.4.4 교차 패치 — 크리스탈 탭 바 (`TabBarMotion`, `LiquidGlassTabBar`, `LiquidGlassDrawable`)** — `isTapWithin`으로 바 밖에서 뗀 탭·터치 슬롭 초과 탭 무시(`suppressTap`), `ACTION_POINTER_UP`에서 드래그 취소·현재 탭으로 스냅(다중 터치 시 남은 손가락 x로 튀던 문제), `scaleRectInside`로 1.07배 확대 알약을 캡슐 유리 안에 자름(`pillScratch`, 할당 없음), `rippleScale`/`positionAt`/`indexAt`/`snapTarget`·`setIndicatorPosition`/`setIndicatorScale`의 NaN 방어. `Diagnostics` FORMAT 규칙은 v1.2.7에서 이미 적용됨을 재확인.
+- **날짜·시간·숫자 입력 통일 (`GlassOpacity`, `Views.numberPickerInput`, `MainActivity`)** — PadCTS의 숫자 칸은 투명도 2개(하단 바 %·카드 %)가 전부이며 둘 다 같은 컨트롤로 바꿨습니다: ① % 배지를 `EditText`(숫자 키패드, `TYPE_CLASS_NUMBER`, IME 완료)로 바꿔 **숫자를 누르면 키패드로 직접 편집**, ② 슬라이더 아래 `[−] [고르기] [+]` 행에서 **1%씩 스텝**(`GlassOpacity.step`, 0~100 정지), ③ [고르기]는 0~100 **NumberPicker 휠** 다이얼로그(순환 없음, 휠 숫자 키보드 편집 가능). 범위 밖 숫자(101·150·1000…)나 숫자가 아닌 입력은 조용히 자르지 않고 **"잘못된 값입니다 (허용 범위: 0~100%)."**(`num_invalid_range`, 6개 언어)를 인라인·토스트로 안내하며 **적용·저장하지 않습니다**(`GlassOpacity.validateInput` → `INPUT_OUT_OF_RANGE`/`INPUT_NOT_NUMBER`/`INPUT_EMPTY`). NumberPicker 내부 EditText와 [확인] 버튼 모두 검증합니다(`Views.numberPickerInput` + `showPickerValidation`).
+- **해외 ColorOS 17/CTS 동향** — OPD2515_17.0.2.300(CN01) C.10(2026-12-01 보안 패치)은 Breeno·제스처 변경 없음, ColorOS 17.0.2 Breeno 음성 주문 확장, 글로벌 ColorOS 17.0.1.x에서 `READ_LOGS` 부여 불가 보고(SnapKeyMap 이슈 #78)로 `su logcat` 경로의 유효성 재확인, 글로벌 Pad Mini(OPD2516)는 여전히 ColorOS 16.
+- 버전: `v1.2.9` (`versionName="1.2.9"`, `versionCode="49"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.2.9` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,337,498 bytes · 약 1.34 MB · SHA-256 `7d61d9eb5f2d4fddf2d4302e5eee47e708c298a7649754c563512b7f4f2866d8`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **1,710**(신규 `eighteenthRound`) · `padcts.sh` **117** · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **1,998체크**
+- 릴리스 노트: [docs/releases/v1.2.9.md](docs/releases/v1.2.9.md)
 
 ## 변경점 (v1.2.8)
 
