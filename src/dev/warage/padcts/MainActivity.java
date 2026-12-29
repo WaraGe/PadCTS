@@ -110,6 +110,13 @@ public final class MainActivity extends Activity {
    */
   private ProgressBar updateProgressBar;
   /**
+   * v1.3.15: last TalkBack announcement bucket of the streaming progress row (10% steps with a
+   * known total, 1 MB steps without one). The progress row updates its contentDescription only
+   * when the bucket changes, so the polite live region reads at most ~11 times per download
+   * instead of every 64 KB step.
+   */
+  private int updateAnnounceBucket = -1;
+  /**
    * v1.3.14 audit (PayCal v0.5.8 parity): the user tapped [다운로드 취소] for this download —
    * progress/retry callbacks no longer overwrite the canceling sentence, and if the worker had
    * already produced a verified APK the installer must not open behind their back. Reset on a
@@ -659,6 +666,7 @@ public final class MainActivity extends Activity {
     reconnectBody = null;
     updateBusyView = null;
     updateProgressBar = null;
+    updateAnnounceBucket = -1;
     main.removeCallbacks(reconnectTick);
 
     LinearLayout shell = new LinearLayout(this);
@@ -3275,6 +3283,10 @@ public final class MainActivity extends Activity {
       // 0..100 from UpdateProgress.percent, indeterminate while the total is unknown, hidden
       // while there is no in-flight download or it is being cancelled.
       if (updateBusy && UpdateCenter.isDownloadInFlight()) {
+        // v1.3.15: polite live region on the progress row; the initial contentDescription above
+        // already states the current progress, so the first announcement waits for a new bucket.
+        updateBusyView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        updateAnnounceBucket = UpdateCenter.downloadAnnounceBucket();
         updateProgressBar = addUpdateProgressBar(card);
         applyUpdateProgressBar();
       }
@@ -3290,11 +3302,18 @@ public final class MainActivity extends Activity {
       cancelBtn.setContentDescription(Lang.t("update_download_cancel_btn"));
     }
     if (updateNotice != null && !updateNotice.isEmpty()) {
-      Views.callout(
-          card,
-          updateNoticeError ? Views.Tone.WARNING : Views.Tone.SUCCESS,
-          Lang.t(updateNoticeError ? "problem_title" : "done_title"),
-          updateNotice);
+      LinearLayout noticeBox =
+          Views.callout(
+              card,
+              updateNoticeError ? Views.Tone.WARNING : Views.Tone.SUCCESS,
+              Lang.t(updateNoticeError ? "problem_title" : "done_title"),
+              updateNotice);
+      // v1.3.15: the result callout is a polite live region so TalkBack reads the download
+      // outcome (installed / canceled / failed) when the busy row disappears.
+      TextView noticeBody = Views.calloutBody(noticeBox);
+      if (noticeBody != null) {
+        noticeBody.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      }
     }
 
     String cur = "v" + UpdateCenter.currentVersion(this);
@@ -3613,8 +3632,20 @@ public final class MainActivity extends Activity {
     if (!downloadHistory.isEmpty()) {
       Views.caption(card, Lang.f("update_dl_history_title", downloadHistory.size()));
       for (DownloadHistory.Record dlRec : downloadHistory) {
-        Views.caption(
-            card, "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs)));
+        final String dlLine =
+            "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs));
+        if (DownloadHistory.isFailure(dlRec)) {
+          // v1.3.15: tapping a failed download row (48 dp, TalkBack) opens the detail dialog with
+          // the masked full reason, elapsed ms and the [다시 다운로드] shortcut.
+          final String dlTime = formatHistoryTime(dlRec.atMs);
+          Views.detailRow(
+              card,
+              dlLine,
+              DownloadHistory.detailA11y(dlRec, dlTime),
+              () -> showDownloadHistoryDetail(dlRec, dlTime));
+        } else {
+          Views.caption(card, dlLine);
+        }
       }
       LinearLayout dlRow = Views.actions(card);
       Button clearDownloads =
@@ -3765,6 +3796,38 @@ public final class MainActivity extends Activity {
         null,
         null,
         false);
+  }
+
+  /**
+   * v1.3.15 (SmoothOS v0.5.4 parity): failure-detail dialog for one failed download-history row —
+   * time · elapsed ms, result, the token-masked full reason (up to 200 chars) and the next step.
+   * A retryable failure with a known newer release also offers [다시 다운로드] (stacked column so
+   * the two labels never wrap at 360 dp / 1.15×); otherwise a single [닫기] button.
+   */
+  private void showDownloadHistoryDetail(
+      final DownloadHistory.Record rec, final String timeText) {
+    if (!alive() || rec == null || !DownloadHistory.isFailure(rec)) return;
+    String msg = DownloadHistory.detailMessage(rec, timeText);
+    if (msg.isEmpty()) return;
+    if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
+      showGlassDialog(
+          DownloadHistory.detailTitle(rec),
+          msg,
+          Lang.t("update_dl_retry_btn"),
+          Lang.t("update_detail_close"),
+          this::startRedownload,
+          null,
+          true);
+    } else {
+      showGlassDialog(
+          DownloadHistory.detailTitle(rec),
+          msg,
+          Lang.t("update_detail_close"),
+          null,
+          null,
+          null,
+          false);
+    }
   }
 
   /**
@@ -4009,6 +4072,25 @@ public final class MainActivity extends Activity {
       launchPendingInstall();
       return;
     }
+    checkThenDownload();
+  }
+
+  /**
+   * v1.3.15: [다시 다운로드] from a failed download-history detail dialog. Always re-checks the
+   * latest release (the cached state has no asset URLs) and downloads it again when it is still
+   * newer than the installed app — the same path as the card's [업데이트 설치] without the
+   * pending-APK shortcut, so a failed attempt is retried for real.
+   */
+  private void startRedownload() {
+    if (!alive() || updateBusy || updateChecking) return;
+    checkThenDownload();
+  }
+
+  /**
+   * v1.3.15: one-tap re-check then download (shared by [업데이트 설치] and [다시 다운로드]): shows
+   * the busy/checking row, re-checks the latest release and downloads it when it is newer.
+   */
+  private void checkThenDownload() {
     updateChecking = true;
     updateBusy = true;
     updateBusyText = Lang.t("update_checking");
@@ -4189,7 +4271,9 @@ public final class MainActivity extends Activity {
         // overwrite the canceling sentence (PayCal v0.5.8 parity).
         if (!alive() || updateCancelRequested) return;
         updateBusyText = Lang.f("update_download_retry", retry, totalRetries);
-        applyUpdateBusyText();
+        // v1.3.15: the retry notice is always announced, and the next percentage announces again.
+        updateAnnounceBucket = -1;
+        applyUpdateBusyText(true);
       }
 
       @Override
@@ -4217,9 +4301,28 @@ public final class MainActivity extends Activity {
    * v1.3.14: the horizontal progress bar is updated in the same pass.
    */
   private void applyUpdateBusyText() {
+    applyUpdateBusyText(false);
+  }
+
+  /**
+   * v1.3.15: writes the busy text without a rebuild and updates the contentDescription only at
+   * announcement boundaries ({@link UpdateCenter#downloadAnnounceBucket} — 10% steps with a known
+   * total, 1 MB steps without one) or when {@code force} is true (retry notice, canceling). The
+   * view's polite live region then reads the progress at most ~11 times per download instead of
+   * every 64 KB step, while the visible text still updates on every event.
+   */
+  private void applyUpdateBusyText(boolean force) {
     if (!alive() || updateBusyView == null) return;
     updateBusyView.setText(updateBusyText);
-    updateBusyView.setContentDescription(updateBusyText);
+    boolean announce = force;
+    if (!announce) {
+      int bucket = UpdateCenter.downloadAnnounceBucket();
+      if (bucket != updateAnnounceBucket) {
+        updateAnnounceBucket = bucket;
+        announce = true;
+      }
+    }
+    if (announce) updateBusyView.setContentDescription(updateBusyText);
     applyUpdateProgressBar();
   }
 
@@ -4289,7 +4392,7 @@ public final class MainActivity extends Activity {
       return;
     }
     if (updateBusyView != null) {
-      applyUpdateBusyText();
+      applyUpdateBusyText(true);
     } else {
       render();
     }

@@ -206,6 +206,17 @@ final class UpdateCenter {
     return UpdateProgress.barState(isDownloadInFlight(), downloadCanceling, p.done, p.total);
   }
 
+  /**
+   * v1.3.15: TalkBack announcement bucket of the current progress snapshot — 10% steps with a
+   * known total, 1 MB steps without one ({@link UpdateProgress#announceBucket}). The progress row
+   * updates its contentDescription only when this number changes, so TalkBack does not read out
+   * every 64 KB step while the visible line keeps updating.
+   */
+  static int downloadAnnounceBucket() {
+    DownloadProgress p = downloadProgress;
+    return UpdateProgress.announceBucket(p.done, p.total);
+  }
+
   /** v1.3.14: true while a [다운로드 취소] request is in progress for the in-flight download. */
   static boolean isDownloadCancelling() {
     return downloadCanceling;
@@ -778,6 +789,8 @@ final class UpdateCenter {
             String sha = null;
             String reasonKey = null;
             String detail = null;
+            // v1.3.15: monotonic download duration in ms (System.nanoTime around the retry core).
+            long elapsedMs = 0L;
             try {
               final AppUpdater.Asset apk = AppUpdater.pickApkAsset(release, version);
               if (apk == null || apk.url.isEmpty()) {
@@ -805,6 +818,9 @@ final class UpdateCenter {
                 } else {
                   final String fileName =
                       AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
+                  // v1.3.15: measure the download with the monotonic clock — includes retries and
+                  // their pauses, unaffected by a wall-clock change.
+                  final long dlStartNanos = System.nanoTime();
                   try {
                     // v1.3.12: file-based retry core — up to 3 tries (800/1,600 ms), 3-minute
                     // budget, .part SHA-256 + APK check and an atomic rename. A failed try leaves
@@ -859,6 +875,9 @@ final class UpdateCenter {
                       reasonKey = "update_download_failed";
                       detail = msg;
                     }
+                  } finally {
+                    // v1.3.15: record the monotonic duration on every exit (success, failure, cancel).
+                    elapsedMs = UpdateProgress.elapsedMs(dlStartNanos, System.nanoTime());
                   }
                 }
               }
@@ -881,10 +900,13 @@ final class UpdateCenter {
             // already-decided result into a failure — the write is guarded like the pending one.
             // v1.3.14: the same edit appends the outcome to the structured three-record download
             // history (result · time · file · reason) shown on the card and in the report.
+            // v1.3.15 audit: one finish timestamp for both the single keys and the history record
+            // (two System.currentTimeMillis() calls could differ by a millisecond).
             try {
               SharedPreferences sp = prefs(app);
+              final long finishedAt = System.currentTimeMillis();
               sp.edit()
-                  .putLong(KEY_LAST_DL_AT, System.currentTimeMillis())
+                  .putLong(KEY_LAST_DL_AT, finishedAt)
                   .putString(KEY_LAST_DL_RESULT, ok ? "ok" : downloadResultCode(reasonKey))
                   .putString(KEY_LAST_DL_FILE, outFile == null ? "" : outFile)
                   .putString(
@@ -895,7 +917,8 @@ final class UpdateCenter {
                       DownloadHistory.append(
                           safeStringPref(sp, KEY_DOWNLOAD_HISTORY, ""),
                           ok ? "ok" : downloadResultCode(reasonKey),
-                          System.currentTimeMillis(),
+                          finishedAt,
+                          elapsedMs,
                           outFile == null ? "" : outFile,
                           detail == null ? "" : detail))
                   .apply();
