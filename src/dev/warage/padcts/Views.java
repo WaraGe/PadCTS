@@ -406,6 +406,20 @@ final class Views {
    */
   static LinearLayout detailRow(
       LinearLayout parent, String value, String contentDesc, Runnable action) {
+    return detailRow(parent, value, contentDesc, action, null);
+  }
+
+  /**
+   * v1.3.16 (SmoothOS v0.5.4 parity): the same 48 dp detail row with an optional long-press
+   * action — a failed download row long-pressed copies its masked detail (TalkBack exposes the
+   * long click as a standard action).
+   */
+  static LinearLayout detailRow(
+      LinearLayout parent,
+      String value,
+      String contentDesc,
+      Runnable action,
+      Runnable longPressAction) {
     Context c = parent.getContext();
     LinearLayout row = new LinearLayout(c);
     row.setOrientation(LinearLayout.HORIZONTAL);
@@ -430,6 +444,14 @@ final class Views {
     label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     row.addView(label, new LinearLayout.LayoutParams(-1, -2));
     row.setOnClickListener(v -> action.run());
+    if (longPressAction != null) {
+      row.setLongClickable(true);
+      row.setOnLongClickListener(
+          v -> {
+            longPressAction.run();
+            return true;
+          });
+    }
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.setMargins(0, 0, 0, dp(c, SPACE_TIGHT_DP / 2));
     parent.addView(row, p);

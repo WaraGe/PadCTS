@@ -86,8 +86,25 @@ final class UpdateCenter {
    * longer lost to the destroyed activity's callback.
    */
   private static final SingleFlight<DownloadCallback> DOWNLOAD = new SingleFlight<>();
-  /** v1.3.12: the worker thread running the in-flight update download; [다운로드 취소] interrupts it. */
-  private static volatile Thread DOWNLOAD_THREAD;
+  /**
+   * v1.3.12: the worker thread running the in-flight update download; [다운로드 취소] interrupts it.
+   * v1.3.16 audit (PayCal v0.6.0 · SmoothOS v0.5.4 parity): an old worker clears this reference
+   * only when it is still its own thread ({@code downloadWorker == Thread.currentThread()}).
+   */
+  private static volatile Thread downloadWorker;
+  /**
+   * v1.3.16 audit (PadRemote v0.1.32 parity): serialises [다운로드 취소] against the worker's
+   * completion so a cancel that loses the race to a finished download never leaves
+   * {@code downloadCanceling} stuck true, and a cancel landing right after a new download began
+   * can never be wiped by the new download's flag reset.
+   */
+  private static final Object CANCEL_LOCK = new Object();
+  /**
+   * v1.3.16 audit (PadRemote v0.1.32 · NextStop v0.1.34 parity): guards the download-history pref
+   * read-modify-write (worker append vs. main-thread clear) so a clear can never be undone by a
+   * concurrent append or lose a record.
+   */
+  private static final Object DOWNLOAD_HISTORY_LOCK = new Object();
   /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
   private static volatile boolean downloadCancelRequested;
   /**
@@ -246,10 +263,21 @@ final class UpdateCenter {
    * — there is no worker left to interrupt, and the screen must not pretend it was cancelled.
    */
   static boolean cancelDownload() {
+    // v1.3.16 audit (PadRemote v0.1.32 parity): re-check under the cancel lock — deliver()
+    // clears the flags and completes the flight under the same lock, so a cancel arriving right
+    // as the worker finishes either wins (the result is handled as CANCEL_TOO_LATE) or is
+    // refused without a stale flag.
+    synchronized (CANCEL_LOCK) {
+      return cancelLocked();
+    }
+  }
+
+  /** v1.3.16: the [다운로드 취소] check and flag set happen under {@link #CANCEL_LOCK}. */
+  private static boolean cancelLocked() {
     if (!DOWNLOAD.isBusy() || DOWNLOAD.isDelivering()) return false;
     downloadCancelRequested = true;
     downloadCanceling = true;
-    final Thread t = DOWNLOAD_THREAD;
+    final Thread t = downloadWorker;
     if (t != null) t.interrupt();
     return true;
   }
@@ -759,12 +787,16 @@ final class UpdateCenter {
     // recreated while it runs can adopt the completion callback (see adoptDownload).
     // v1.1.7: one download at a time — a duplicate request hands its callback over instead of
     // queuing a second transfer that would deliver its result to the wrong callback.
-    if (!DOWNLOAD.begin(cb)) {
-      DOWNLOAD.adopt(cb);
-      return;
+    // v1.3.16 audit: begin() and the flag reset share CANCEL_LOCK with cancelDownload(), so a
+    // cancel landing right after begin() can never be wiped by this reset.
+    synchronized (CANCEL_LOCK) {
+      if (!DOWNLOAD.begin(cb)) {
+        DOWNLOAD.adopt(cb);
+        return;
+      }
+      downloadCancelRequested = false;
+      downloadCanceling = false;
     }
-    downloadCancelRequested = false;
-    downloadCanceling = false;
     // v1.3.13: a new download starts from zero bytes (no stale 100% from the previous one).
     resetDownloadProgress();
     try {
@@ -773,11 +805,13 @@ final class UpdateCenter {
           @Override
           public void run() {
             final Thread self = Thread.currentThread();
-            DOWNLOAD_THREAD = self;
-            if (downloadCancelRequested) {
-              // v1.3.12: a cancel that landed before this worker started is honoured here.
-              downloadCancelRequested = false;
-              self.interrupt();
+            synchronized (CANCEL_LOCK) {
+              downloadWorker = self;
+              if (downloadCancelRequested) {
+                // v1.3.12: a cancel that landed before this worker started is honoured here.
+                downloadCancelRequested = false;
+                self.interrupt();
+              }
             }
             // v1.1.6: the whole task is wrapped so EVERY exit path — including an unchecked
             // failure in asset selection, the SHA downloads or the store step — goes through
@@ -888,12 +922,13 @@ final class UpdateCenter {
               reasonKey = "update_download_failed";
               detail = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
             } finally {
-              // v1.3.12: clear the interrupt flag so the pooled worker thread stays reusable, and
-              // forget this thread reference unless a newer download already took it over.
+              // v1.3.12: clear the interrupt flag so the pooled worker thread stays reusable.
+              // v1.3.16 audit (PayCal v0.6.0 · SmoothOS v0.5.4 parity): only this worker clears
+              // its own thread reference; the cancel flags are cleared in deliver() under
+              // CANCEL_LOCK so an old worker can never wipe a newer download's cancel request,
+              // and a screen recreated just before delivery still sees CANCEL_TOO_LATE.
               Thread.interrupted();
-              downloadCancelRequested = false;
-              downloadCanceling = false;
-              if (DOWNLOAD_THREAD == self) DOWNLOAD_THREAD = null;
+              if (downloadWorker == self) downloadWorker = null;
             }
             // v1.3.13: remember the last download outcome for the diagnostics report (time,
             // result code, file, cleaned reason). A damaged prefs file must not turn the
@@ -902,26 +937,30 @@ final class UpdateCenter {
             // history (result · time · file · reason) shown on the card and in the report.
             // v1.3.15 audit: one finish timestamp for both the single keys and the history record
             // (two System.currentTimeMillis() calls could differ by a millisecond).
+            // v1.3.16 audit: the history read-modify-write and clearDownloadHistory() hold
+            // DOWNLOAD_HISTORY_LOCK so a clear can never be undone by a concurrent append.
             try {
-              SharedPreferences sp = prefs(app);
-              final long finishedAt = System.currentTimeMillis();
-              sp.edit()
-                  .putLong(KEY_LAST_DL_AT, finishedAt)
-                  .putString(KEY_LAST_DL_RESULT, ok ? "ok" : downloadResultCode(reasonKey))
-                  .putString(KEY_LAST_DL_FILE, outFile == null ? "" : outFile)
-                  .putString(
-                      KEY_LAST_DL_DETAIL,
-                      detail == null ? "" : Diagnostics.clip(detail, 200))
-                  .putString(
-                      KEY_DOWNLOAD_HISTORY,
-                      DownloadHistory.append(
-                          safeStringPref(sp, KEY_DOWNLOAD_HISTORY, ""),
-                          ok ? "ok" : downloadResultCode(reasonKey),
-                          finishedAt,
-                          elapsedMs,
-                          outFile == null ? "" : outFile,
-                          detail == null ? "" : detail))
-                  .apply();
+              synchronized (DOWNLOAD_HISTORY_LOCK) {
+                SharedPreferences sp = prefs(app);
+                final long finishedAt = System.currentTimeMillis();
+                sp.edit()
+                    .putLong(KEY_LAST_DL_AT, finishedAt)
+                    .putString(KEY_LAST_DL_RESULT, ok ? "ok" : downloadResultCode(reasonKey))
+                    .putString(KEY_LAST_DL_FILE, outFile == null ? "" : outFile)
+                    .putString(
+                        KEY_LAST_DL_DETAIL,
+                        detail == null ? "" : Diagnostics.clip(detail, 200))
+                    .putString(
+                        KEY_DOWNLOAD_HISTORY,
+                        DownloadHistory.append(
+                            safeStringPref(sp, KEY_DOWNLOAD_HISTORY, ""),
+                            ok ? "ok" : downloadResultCode(reasonKey),
+                            finishedAt,
+                            elapsedMs,
+                            outFile == null ? "" : outFile,
+                            detail == null ? "" : detail))
+                    .apply();
+              }
             } catch (RuntimeException ignored) {
             }
             resetDownloadProgress();
@@ -931,7 +970,12 @@ final class UpdateCenter {
     } catch (RuntimeException e) {
       // v1.3.11 audit (PadFont v1.3.8 · PayCal v0.5.5 parity): a rejected download queue must not
       // leave DOWNLOAD busy forever (every later tap ignored) — reset the slot and report it.
-      DOWNLOAD.reset();
+      synchronized (CANCEL_LOCK) {
+        DOWNLOAD.reset();
+        downloadCancelRequested = false;
+        downloadCanceling = false;
+        downloadWorker = null;
+      }
       final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
       deliver(cb, false, null, null, "update_download_failed", msg);
     }
@@ -1043,16 +1087,18 @@ final class UpdateCenter {
    * guarded like every other update pref write.
    */
   static void clearDownloadHistory(Context c) {
-    try {
-      prefs(c)
-          .edit()
-          .remove(KEY_DOWNLOAD_HISTORY)
-          .remove(KEY_LAST_DL_AT)
-          .remove(KEY_LAST_DL_RESULT)
-          .remove(KEY_LAST_DL_FILE)
-          .remove(KEY_LAST_DL_DETAIL)
-          .apply();
-    } catch (RuntimeException ignored) {
+    synchronized (DOWNLOAD_HISTORY_LOCK) {
+      try {
+        prefs(c)
+            .edit()
+            .remove(KEY_DOWNLOAD_HISTORY)
+            .remove(KEY_LAST_DL_AT)
+            .remove(KEY_LAST_DL_RESULT)
+            .remove(KEY_LAST_DL_FILE)
+            .remove(KEY_LAST_DL_DETAIL)
+            .apply();
+      } catch (RuntimeException ignored) {
+      }
     }
   }
 
@@ -1066,7 +1112,15 @@ final class UpdateCenter {
     // v1.1.7: the background work is done but the flight stays busy (DELIVERING) until the
     // main-thread delivery runs, so a screen recreated in that window can still adopt it and
     // the result reaches the current screen instead of the destroyed activity's callback.
-    DOWNLOAD.complete();
+    synchronized (CANCEL_LOCK) {
+      // v1.3.16 audit (PadRemote v0.1.32 parity): complete() and the cancel-flag clear happen
+      // together under the cancel lock, so a [다운로드 취소] racing the completion either wins
+      // (handled as CANCEL_TOO_LATE) or is refused — downloadCanceling can never stay stuck
+      // true after the result is delivered.
+      downloadCancelRequested = false;
+      downloadCanceling = false;
+      DOWNLOAD.complete();
+    }
     try {
       MAIN.post(
           new Runnable() {
@@ -1080,7 +1134,11 @@ final class UpdateCenter {
     } catch (RuntimeException e) {
       // v1.3.11 audit (PayCal v0.5.5 parity): a rejected main-thread post clears the slot so a
       // later download is not refused with "이미 다운로드 중".
-      DOWNLOAD.reset();
+      synchronized (CANCEL_LOCK) {
+        DOWNLOAD.reset();
+        downloadCancelRequested = false;
+        downloadCanceling = false;
+      }
     }
   }
 

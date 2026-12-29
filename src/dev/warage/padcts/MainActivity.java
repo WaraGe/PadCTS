@@ -3631,18 +3631,24 @@ public final class MainActivity extends Activity {
     List<DownloadHistory.Record> downloadHistory = UpdateCenter.downloadHistory(this);
     if (!downloadHistory.isEmpty()) {
       Views.caption(card, Lang.f("update_dl_history_title", downloadHistory.size()));
+      // v1.3.16: one line of recent download statistics right under the history title.
+      String dlStats = DownloadHistory.statsLine(downloadHistory);
+      if (!dlStats.isEmpty()) Views.caption(card, dlStats);
       for (DownloadHistory.Record dlRec : downloadHistory) {
         final String dlLine =
             "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs));
         if (DownloadHistory.isFailure(dlRec)) {
           // v1.3.15: tapping a failed download row (48 dp, TalkBack) opens the detail dialog with
           // the masked full reason, elapsed ms and the [다시 다운로드] shortcut.
+          // v1.3.16 (SmoothOS v0.5.4 parity): long-pressing the same row copies the masked
+          // detail body.
           final String dlTime = formatHistoryTime(dlRec.atMs);
           Views.detailRow(
               card,
               dlLine,
-              DownloadHistory.detailA11y(dlRec, dlTime),
-              () -> showDownloadHistoryDetail(dlRec, dlTime));
+              DownloadHistory.detailRowA11y(dlRec, dlTime),
+              () -> showDownloadHistoryDetail(dlRec, dlTime),
+              () -> copyDownloadDetail(DownloadHistory.detailMessage(dlRec, dlTime)));
         } else {
           Views.caption(card, dlLine);
         }
@@ -3801,14 +3807,16 @@ public final class MainActivity extends Activity {
   /**
    * v1.3.15 (SmoothOS v0.5.4 parity): failure-detail dialog for one failed download-history row —
    * time · elapsed ms, result, the token-masked full reason (up to 200 chars) and the next step.
-   * A retryable failure with a known newer release also offers [다시 다운로드] (stacked column so
-   * the two labels never wrap at 360 dp / 1.15×); otherwise a single [닫기] button.
+   * v1.3.16: every failure dialog also offers [복사] (copies the same masked body with an honest
+   * toast); a retryable failure with a known newer release additionally offers [다시 다운로드]
+   * (stacked column so the labels never wrap at 360 dp / 1.15×).
    */
   private void showDownloadHistoryDetail(
       final DownloadHistory.Record rec, final String timeText) {
     if (!alive() || rec == null || !DownloadHistory.isFailure(rec)) return;
     String msg = DownloadHistory.detailMessage(rec, timeText);
     if (msg.isEmpty()) return;
+    final Runnable copyDetail = () -> copyDownloadDetail(msg);
     if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
       showGlassDialog(
           DownloadHistory.detailTitle(rec),
@@ -3817,17 +3825,38 @@ public final class MainActivity extends Activity {
           Lang.t("update_detail_close"),
           this::startRedownload,
           null,
-          true);
+          true,
+          Lang.t("update_dl_detail_copy_btn"),
+          copyDetail);
     } else {
       showGlassDialog(
           DownloadHistory.detailTitle(rec),
           msg,
+          Lang.t("update_dl_detail_copy_btn"),
           Lang.t("update_detail_close"),
-          null,
-          null,
+          copyDetail,
           null,
           false);
     }
+  }
+
+  /**
+   * v1.3.16 (SmoothOS v0.5.4 parity): copies the masked failure-detail body of a failed download
+   * (from the dialog's [복사] or a long press on the failed row). Empty text says there is nothing
+   * to copy instead of reporting a fake success; a missing or refusing clipboard says the copy
+   * failed.
+   */
+  private void copyDownloadDetail(String text) {
+    if (text == null || text.trim().isEmpty()) {
+      Toast.makeText(this, Lang.t("update_dl_copy_empty"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    boolean copied = copyToClipboard(text);
+    Toast.makeText(
+            this,
+            Lang.t(copied ? "update_dl_detail_copied_toast" : "guide_ps_copy_failed"),
+            Toast.LENGTH_SHORT)
+        .show();
   }
 
   /**
@@ -3893,11 +3922,14 @@ public final class MainActivity extends Activity {
             currentFilter, hist, safeBoolPref(uiPrefs, KEY_UPDATE_HISTORY_OPEN, false));
     // v1.3.14: the single v1.3.13 last-download line becomes the recent structured download
     // records — the same lines the UPDATE card shows — listed under their own heading in the report.
+    List<DownloadHistory.Record> dlHistory = UpdateCenter.downloadHistory(this);
     List<String> downloadLines = new java.util.ArrayList<>();
-    for (DownloadHistory.Record dlRec : UpdateCenter.downloadHistory(this)) {
+    for (DownloadHistory.Record dlRec : dlHistory) {
       if (downloadLines.size() >= DownloadHistory.MAX_RECORDS) break;
       downloadLines.add(DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs)));
     }
+    // v1.3.16: the one-line download statistics go into the report too.
+    String dlStats = DownloadHistory.statsLine(dlHistory);
     List<String> histLines = new java.util.ArrayList<>();
     for (UpdateHistory.Record rec : hist) {
       histLines.add(UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
@@ -3912,7 +3944,8 @@ public final class MainActivity extends Activity {
         histLines,
         filterStats,
         collapseLine,
-        downloadLines);
+        downloadLines,
+        dlStats);
   }
 
   /** v1.3.9: [진단 복사] — honest toast: the copied sentence only when the clipboard took it. */
@@ -4142,7 +4175,8 @@ public final class MainActivity extends Activity {
       String negativeLabel,
       final Runnable onPositive,
       final Runnable onNegative) {
-    showGlassDialog(title, message, positiveLabel, negativeLabel, onPositive, onNegative, false);
+    showGlassDialog(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, false, null, null);
   }
 
   /**
@@ -4160,6 +4194,27 @@ public final class MainActivity extends Activity {
       final Runnable onPositive,
       final Runnable onNegative,
       final boolean alwaysColumn) {
+    showGlassDialog(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn, null,
+        null);
+  }
+
+  /**
+   * v1.3.16 (SmoothOS v0.5.4 parity): the same dialog with one optional neutral action
+   * ({@code extraLabel}) beside the positive and negative ones — the failed-download detail
+   * dialog's [복사]. In a button column it sits on top (neutral · negative · positive), on a wide
+   * row it comes first; a null extraLabel keeps the two-button dialogs unchanged.
+   */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn,
+      final String extraLabel,
+      final Runnable onExtra) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout box = new LinearLayout(this);
@@ -4185,6 +4240,15 @@ public final class MainActivity extends Activity {
     box.addView(m, mp);
 
     LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
+    if (extraLabel != null) {
+      Views.button(
+          row,
+          extraLabel,
+          () -> {
+            dialog.dismiss();
+            if (onExtra != null) onExtra.run();
+          });
+    }
     if (negativeLabel != null) {
       Views.button(
           row,

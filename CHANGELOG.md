@@ -1,6 +1,18 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.16)
+
+- **다운로드 기록 성공률·평균 소요 한 줄 (`DownloadHistory.statsLine`, `UpdateHistory.diagnostics` 11인자, `MainActivity.buildUpdateDiagnostics`)** — 업데이트 카드 `다운로드 기록 (최근 3건)` 제목 바로 아래에 `최근 3건 중 성공 1건 (33%) · 평균 447 ms` 한 줄을 추가했습니다(성공은 `ok`만, 취소·실패는 전체 건수만, 평균은 정상 소요 시간이 있는 기록만, 없으면 `최근 2건 중 성공 1건 (50%)` rate-only). 진단 보고서의 다운로드 기록 블록 뒤에 `다운로드 통계:` 줄로 들어가고, 기존 10인자 `diagnostics`는 그대로 둔 11인자 오버로드를 더했습니다.
+- **실패 상세 `[복사]` · 실패 줄 롱프레스 복사 (`MainActivity.showDownloadHistoryDetail`/`copyDownloadDetail`, `Views.detailRow` 5인자, `DownloadHistory.detailRowA11y`)** — 실패 상세 다이얼로그에 `[복사]`를 더하고(재시도 가능이면 `[다시 다운로드]`/`[복사]`/`[닫기]` 세로 3버튼), 실패 기록 줄을 길게 누르면 같은 마스킹 상세 본문이 복사됩니다. 성공·클립보드 거부·빈 본문 토스트를 반환값에 맞게 보여 주고, TalkBack 설명에 `길게 눌러 상세를 복사합니다` 힌트를 붙였습니다(4인자 `detailRow`·기존 `detailA11y` 유지).
+- **교차 패치 (`PadRemote v0.1.32` · `PayCal v0.6.0` · `SmoothOS v0.5.4`)** — `CANCEL_LOCK` 아래 `cancelLocked()`/`deliver()`(취소 플래그 제거·`DOWNLOAD.complete()` 동시), `downloadAndVerify`의 `begin()`+플래그 초기화·워커 시작도 같은 잠금, 워커 `finally`는 `if (downloadWorker == self) downloadWorker = null;`로 자기 참조만 해제, `DOWNLOAD_HISTORY_LOCK`으로 워커 기록 append와 `clearDownloadHistory()` 직렬화. 원형 `ⓘ`·아코디언 헤더 행 전체 48 dp 터치·순수 `#FFFFFF`/`#000000` 배경 유지, 실제 GitHub 302 `Location` 통과 라이브 검증 유지.
+- **심층 감사 수정** — ① 오래된 워커 `finally`가 새 다운로드의 취소 상태를 지우던 경합 제거, ② 완료 직전 취소가 `downloadCanceling`을 굳히던 경합을 `CANCEL_LOCK`으로 수정, ③ 기록 비우기와 워커 추가 경합을 `DOWNLOAD_HISTORY_LOCK`으로 수정, ④ `space` 실패 상세 제목을 `다운로드 실패 상세 · 저장 공간 부족`으로 분류, ⑤ 복사 빈 본문·클립보드 실패를 정직하게 안내, ⑥ 새 문자열 8개×6개 언어 1.15× 예산(통계 360/520 dp 2줄, `[복사]` 1줄, 롱프레스 힌트 2줄).
+- **동향 (2026-12-29 재확인)** — `choksta/oppo-pad-mini-unlock-skill` `135c5f5`(12-22)·`ByteJuno/OPPO-Pad-Mini-Root-Research` `ab70aca`(12-02)·`JngVedere/Spectrum` `cfe6482`(12-29) 변동 없음, `GuangYiDing/OPPO-Pad-Mini-macOS-Release` `e22b280`(12-29, 서명 동반 키트 5종 재포장·최신 릴리스 `v0.5.4`)까지 진행됐으나 여전히 16.0.8.310 다운그레이드 + 부트로더 언락 + KernelSU 3.3.0 전제(ColorOS 17 `6.12.69` 커널은 `preload.so` 비호환). OPD2515 중국 최신 `OPD2515_17.0.2.300(CN01)` C.10(12월 보안 패치) 그대로, ARB 미확인으로 현 `17.0.1.201(CN01)` 유지 권장·훅 0개.
+- 신규 UI 문자열 8개(`update_dl_stats`, `update_dl_stats_rate`, `update_diag_dl_stats`, `update_dl_detail_copy_btn`, `update_dl_longpress_a11y`, `update_dl_detail_copied_toast`, `update_dl_copy_empty`, `update_dl_reason_space`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.16.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.16` (`versionName="1.3.16"`, `versionCode="66"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.16` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,407,204 bytes · 1,407.20 KB · 약 1.41 MB · SHA-256 `fb8d71f71ef9953502da1a2be53d37423754f9b7411a2aa24f085085b5504e4e`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 2,346(+29, 신규 `thirtyFifthRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,634체크
+- 릴리스 노트: [docs/releases/v1.3.16.md](docs/releases/v1.3.16.md)
 
 ## 변경점 (v1.3.15)
 

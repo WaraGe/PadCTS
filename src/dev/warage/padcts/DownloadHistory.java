@@ -163,6 +163,11 @@ public final class DownloadHistory {
    */
   public static String detailTitle(Record rec) {
     if (!isFailure(rec)) return Lang.t("update_dl_detail_title_plain");
+    // v1.3.16 audit: a space failure is known from its result code even when the raw OS text
+    // ("No space left on device") is not classified by failureReasonKey — name it in the title.
+    if ("space".equals(rec.result)) {
+      return Lang.f("update_dl_detail_title_fail", Lang.t("update_dl_reason_space"));
+    }
     String key = UpdateHistory.failureReasonKey(rec.detail);
     if (key.isEmpty()) return Lang.t("update_dl_detail_title_plain");
     return Lang.f("update_dl_detail_title_fail", UpdateHistory.reasonLabel(rec.detail));
@@ -228,6 +233,50 @@ public final class DownloadHistory {
             ? Lang.t("update_detail_open_a11y")
             : Lang.t("update_detail_open_a11y_next");
     return line + ". " + tail;
+  }
+
+  /**
+   * v1.3.16 (SmoothOS v0.5.4 parity): TalkBack text of a failed download row — the detail hint
+   * above plus the long-press copy hint. Non-failure rows keep their plain line.
+   */
+  public static String detailRowA11y(Record rec, String timeText) {
+    String base = detailA11y(rec, timeText);
+    if (!isFailure(rec)) return base;
+    return base + ". " + Lang.t("update_dl_longpress_a11y");
+  }
+
+  /**
+   * v1.3.16: one line of recent download statistics over the stored records (at most
+   * {@link #MAX_RECORDS}): {@code 최근 3건 중 성공 1건 (33%) · 평균 447 ms} (six languages). A
+   * success is the {@code ok} result; canceled and failed outcomes count in the total but not as
+   * successes. The average covers only records with a sane elapsed time and is omitted when none
+   * has one (the rate-only sentence is shown). An empty or all-null list returns "".
+   */
+  public static String statsLine(List<Record> records) {
+    if (records == null) return "";
+    int total = 0;
+    int ok = 0;
+    int timed = 0;
+    long sum = 0L;
+    for (Record r : records) {
+      if (r == null) continue;
+      if (total >= MAX_RECORDS) break;
+      total++;
+      if (RESULT_OK.equals(r.result)) ok++;
+      long e = cleanElapsed(r.elapsedMs);
+      if (e > 0L) {
+        sum += e;
+        timed++;
+      }
+    }
+    if (total == 0) return "";
+    int pct = (int) Math.round(ok * 100.0 / total);
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    if (timed == 0) return Lang.f("update_dl_stats_rate", total, ok, pct);
+    long avg = Math.round((double) sum / timed);
+    if (avg < 0L) avg = 0L;
+    return Lang.f("update_dl_stats", total, ok, pct, String.format(Locale.ROOT, "%,d", avg));
   }
 
   /**
