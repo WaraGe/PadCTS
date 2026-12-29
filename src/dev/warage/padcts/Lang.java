@@ -806,6 +806,23 @@ public final class Lang {
     // ---- v1.3.10: check elapsed time (ms) ----
     row("update_hist_elapsed", "{1} ms", "{1} ms", "{1} 毫秒", "{1} ミリ秒", "{1} мс", "{1} มิลลิวินาที");
 
+    // ---- v1.3.11: recent success rate, collapsible history, timeout budget, failure detail dialog ----
+    row("update_hist_rate", "최근 {1}건 중 성공 {2}건 ({3}%)", "Recent {1} checks: {2} succeeded ({3}%)", "最近 {1} 次中成功 {2} 次（{3}%）", "直近 {1} 件中 成功 {2} 件（{3}%）", "Последние {1} проверок: успешно {2} ({3}%)", "ล่าสุด {1} ครั้ง: สำเร็จ {2} ({3}%)");
+    row("update_history_more", "자세히 보기", "Show all", "查看全部", "すべて表示", "Показать все", "แสดงทั้งหมด");
+    row("update_history_less", "접기", "Collapse", "收起", "折りたたむ", "Свернуть", "ยุบ");
+    row("update_history_toggle_a11y", "확인 기록 {1}건 {2}", "Check history, {1} record(s): {2}", "检查记录 {1} 条：{2}", "確認履歴 {1} 件 {2}", "История проверок, {1} записей: {2}", "ประวัติการตรวจ {1} รายการ: {2}");
+    row("update_reason_timeout_budget", "시간 초과 ({1}초 예산)", "Timed out ({1} s budget)", "超时（{1} 秒预算）", "タイムアウト（{1}秒予算）", "Тайм-аут (бюджет {1} с)", "หมดเวลา (งบ {1} วินาที)");
+    row("update_detail_title_fail", "확인 실패 상세 · {1}", "Check failed · {1}", "检查失败详情 · {1}", "確認失敗の詳細 · {1}", "Ошибка проверки · {1}", "รายละเอียดการตรวจล้มเหลว · {1}");
+    row("update_detail_title_plain", "확인 실패 상세", "Check failure details", "检查失败详情", "確認失敗の詳細", "Подробности ошибки проверки", "รายละเอียดการตรวจล้มเหลว");
+    row("update_detail_time", "시각", "Time", "时间", "時刻", "Время", "เวลา");
+    row("update_detail_result", "결과", "Result", "结果", "結果", "Результат", "ผลลัพธ์");
+    row("update_detail_reason", "오류 사유", "Error reason", "错误原因", "エラー理由", "Причина ошибки", "สาเหตุข้อผิดพลาด");
+    row("update_detail_no_reason", "기록된 사유가 없습니다", "No reason recorded", "没有记录原因", "記録された理由がありません", "Причина не записана", "ไม่มีสาเหตุที่บันทึกไว้");
+    row("update_detail_unknown_time", "알 수 없음", "Unknown", "未知", "不明", "Неизвестно", "ไม่ทราบ");
+    row("update_detail_open_a11y", "탭하여 오류 사유를 자세히 봅니다", "Tap to see the full error reason", "点按查看完整错误原因", "タップしてエラー理由の詳細を表示", "Нажмите, чтобы посмотреть причину ошибки", "แตะเพื่อดูสาเหตุข้อผิดพลาดทั้งหมด");
+    row("update_detail_open_a11y_next", "탭하여 오류 사유와 다음 행동을 자세히 봅니다", "Tap to see the full error reason and next step", "点按查看完整错误原因和下一步", "タップしてエラー理由と次の行動の詳細を表示", "Нажмите, чтобы посмотреть причину ошибки и что делать дальше", "แตะเพื่อดูสาเหตุข้อผิดพลาดและสิ่งที่ควรทำต่อ");
+    row("update_detail_close", "닫기", "Close", "关闭", "閉じる", "Закрыть", "ปิด");
+
   }
 
   private Lang() {}

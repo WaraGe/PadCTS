@@ -16,7 +16,8 @@ import java.util.Map;
  *
  * <ul>
  *   <li>{@link #KEYS} lists exactly the sections {@code Views.sectionAccordion} renders today
- *       (5 home + 6 settings + 7 guide = 18), and {@link #isKnownPref(String)} accepts only
+ *       (5 home + 6 settings + 7 guide = 18) plus the update-card check-history collapse
+ *       ({@code update_history}, v1.3.11) = 19, and {@link #isKnownPref(String)} accepts only
  *       {@code open.<key>} / {@code help.<key>} for one of them;</li>
  *   <li>{@link #staleKeys(Map)} returns every stored key that starts with {@code open.} or
  *       {@code help.} but is not a known pref, plus any known pref whose stored value is not a
@@ -32,7 +33,7 @@ public final class AccordionPrefs {
   public static final String OPEN_PREFIX = "open.";
   public static final String HELP_PREFIX = "help.";
 
-  /** Every accordion section key rendered by MainActivity today (v1.3.9). */
+  /** Every accordion section key rendered by MainActivity today (v1.3.9) + update_history (v1.3.11). */
   public static final String[] KEYS = {
     "home.status",
     "home.diag",
@@ -51,13 +52,14 @@ public final class AccordionPrefs {
     "guide.steps",
     "guide.faq",
     "guide.ps",
-    "guide.limits"
+    "guide.limits",
+    "update_history"
   };
 
   private static final List<String> KEY_LIST =
       Collections.unmodifiableList(java.util.Arrays.asList(KEYS));
 
-  /** All known section keys (unmodifiable, 18 entries). */
+  /** All known section keys (unmodifiable, 19 entries). */
   public static List<String> keys() {
     return KEY_LIST;
   }

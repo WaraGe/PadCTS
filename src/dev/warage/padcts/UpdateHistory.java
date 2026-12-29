@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// PadCTS v1.3.7 → v1.3.10 — last five update-check results (success/failure, time, classified reason,
-// elapsed ms), per-failure next-step guidance, failure-reason count summary, 전체/성공/실패 filter
-// chips with counts and the diagnostics report copied/shared from the update card, pure Java.
+// PadCTS v1.3.7 → v1.3.11 — last five update-check results (success/failure, time, classified reason,
+// elapsed ms, full token-masked failure detail), per-failure next-step guidance, failure-reason count
+// summary, recent success rate, collapsible history, 전체/성공/실패 filter chips with counts, the
+// 16 s timeout-budget note, the failure-detail dialog and the diagnostics report, pure Java.
 package dev.warage.padcts;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * v1.3.7 (SmoothOS v0.4.6 · PadRemote v0.1.24 · PadFont v1.3.5 · NextStop v0.1.26 cross-patch):
@@ -51,6 +54,15 @@ import java.util.Map;
  *       timed out} → HTTP 403); {@link #failureReasonKey(String)} also treats a host-only DNS error
  *       ({@code api.github.com}) as offline only when a GitHub host is really present (a
  *       separator-only string is not offline).</li>
+ *   <li>v1.3.11: {@link #successRateLine(List)} — the one-line recent success rate
+ *       ({@code 최근 5건 중 성공 3건 (60%)}, six languages); {@link Record#detail} keeps the
+ *       full failure reason (JSON {@code "detail"}, up to {@link #MAX_DETAIL_CHARS} 400 chars,
+ *       tokens masked by {@link #maskTokens(String)}) for the failure-detail dialog
+ *       ({@link #detailTitle(Record)}, {@link #detailMessage(Record, String)}, {@link
+ *       #detailA11y(Record, String)}); {@link #collapsible(List)} / {@link #visibleRecords(List,
+ *       boolean)} / {@link #toggleLabel(boolean)} collapse three or more history rows to the
+ *       newest one; a timeout record's reason carries the 16 s budget note
+ *       ({@code 시간 초과 (16초 예산)}).</li>
  * </ul>
  */
 public final class UpdateHistory {
@@ -70,13 +82,24 @@ public final class UpdateHistory {
   public static final int MAX_REPORT_CHARS = 2000;
   /** Longest failure reason on one line (surrogate-safe clip with an ellipsis). */
   public static final int MAX_ERROR_CHARS = 120;
+  /** v1.3.11: longest failure reason shown in the detail dialog (stored as JSON "detail"). */
+  public static final int MAX_DETAIL_CHARS = 400;
+  /** v1.3.11: the history collapses (newest row only) from this many shown rows up. */
+  public static final int MIN_COLLAPSE_RECORDS = 3;
   /**
    * v1.3.10: sane upper bound for a stored check elapsed time — the check itself is budgeted at
    * {@link UpdateCheck#TOTAL_MS} (16 s), so anything past 60 s is a damaged value and is not shown.
    */
   public static final long MAX_ELAPSED_MS = 60000L;
-  /** Stored history text longer than this is treated as damaged and not read. */
-  public static final int MAX_RAW_CHARS = 4096;
+  /**
+   * Stored history text longer than this is treated as damaged and not read.
+   *
+   * <p>v1.3.11: raised from 4,096 to 8,192 so five worst-case records (120-char error + 400-char
+   * detail, each character JSON-escaped to two) still round-trip; at 4,096 a hostile failure
+   * text could push the stored JSON over the limit and the next check would silently drop the
+   * four older records.
+   */
+  public static final int MAX_RAW_CHARS = 8192;
   /** Longest raw failure text inspected before cleaning (guards against huge exception text). */
   static final int MAX_RAW_ERROR_CHARS = 4096;
   /** Sane upper bound for a stored check time (year 3000) — anything beyond is a damaged value. */
@@ -96,6 +119,12 @@ public final class UpdateHistory {
     public final String error;
     /** v1.3.10: how long the check took in milliseconds (0 = not recorded / damaged). */
     public final long elapsedMs;
+    /**
+     * v1.3.11: the full, token-masked failure reason for the detail dialog (up to {@link
+     * #MAX_DETAIL_CHARS}); equals {@link #error} for old records and direct constructions and ""
+     * for a successful check.
+     */
+    public final String detail;
 
     public Record(boolean ok, long atMs, String error) {
       this(ok, atMs, error, 0L);
@@ -103,10 +132,17 @@ public final class UpdateHistory {
 
     /** v1.3.10: a record with the check's elapsed time in milliseconds. */
     public Record(boolean ok, long atMs, String error, long elapsedMs) {
+      this(ok, atMs, error, elapsedMs, null);
+    }
+
+    /** v1.3.11: a record with the check's elapsed time and the full failure detail. */
+    public Record(boolean ok, long atMs, String error, long elapsedMs, String detail) {
       this.ok = ok;
       this.atMs = atMs;
       this.error = error == null ? "" : error;
       this.elapsedMs = cleanElapsed(elapsedMs);
+      String d = detail == null ? "" : detail;
+      this.detail = ok ? "" : (d.isEmpty() ? this.error : d);
     }
 
     /** True only for a failed check with a reason. */
@@ -137,16 +173,122 @@ public final class UpdateHistory {
    * an ellipsis). Never null.
    */
   public static String sanitizeError(String raw) {
+    return clipClean(sanitizeDetailBase(raw), MAX_ERROR_CHARS);
+  }
+
+  /**
+   * v1.3.11: the full failure reason for the detail dialog — the same cleaning as {@link
+   * #sanitizeError(String)} (ANSI/control/FORMAT removed, whitespace folded, lone surrogates
+   * dropped) and the same token masking ({@link #maskTokens(String)}), capped at {@link
+   * #MAX_DETAIL_CHARS} (400, surrogate safe). Never null.
+   */
+  public static String sanitizeDetail(String raw) {
+    return clipClean(sanitizeDetailBase(raw), MAX_DETAIL_CHARS);
+  }
+
+  /** Cleaned + token-masked text capped at the raw-inspection limit; not yet clipped to a field. */
+  private static String sanitizeDetailBase(String raw) {
     if (raw == null) return "";
     String bounded =
         raw.length() > MAX_RAW_ERROR_CHARS ? raw.substring(0, MAX_RAW_ERROR_CHARS) : raw;
-    String clean = Diagnostics.clean(bounded);
-    if (clean.length() > MAX_ERROR_CHARS) {
-      int end = MAX_ERROR_CHARS - 1;
+    return maskTokens(Diagnostics.clean(bounded));
+  }
+
+  /** Surrogate-safe clip to {@code maxChars} with a trailing ellipsis. */
+  private static String clipClean(String clean, int maxChars) {
+    if (clean == null) return "";
+    if (clean.length() > maxChars) {
+      int end = maxChars - 1;
       if (end > 0 && Character.isHighSurrogate(clean.charAt(end - 1))) end--;
       clean = clean.substring(0, end).trim() + "\u2026";
     }
     return clean;
+  }
+
+  // ---- v1.3.11: token masking for failure details
+
+  /** GitHub tokens (ghp_/gho_/ghu_/ghs_/ghr_/github_pat_) — the whole token after the prefix is masked. */
+  private static final Pattern GITHUB_TOKEN =
+      Pattern.compile("(?i)\\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{8,}");
+  /** "Authorization: Bearer x" / "authorization=token x" / "X-Api-Key: x" header values. */
+  private static final Pattern AUTH_HEADER =
+      Pattern.compile(
+          "(?i)\\b((?:proxy-)?authorization\\s*[:=]\\s*|(?:x-api-key|x-auth-token)\\s*[:=]\\s*)"
+              + "(?:(bearer|token|basic)\\s+)?(?:[A-Za-z0-9._~+/=-]{4,}|\\*{3})");
+  /** A bare "Bearer <token>" anywhere in the text (an already-masked "Bearer ***" is left as is). */
+  private static final Pattern BEARER =
+      Pattern.compile("(?i)\\b(bearer)\\s+(?:[A-Za-z0-9._~+/=-]{8,}|\\*{3})");
+  /** Credentials inside a URL: https://user:pass@host → https://***@host. */
+  private static final Pattern URL_USERINFO =
+      Pattern.compile("(?i)\\b(https?://)[^/\\s:@]+:[^/\\s@]+@");
+  /** Query / form parameter name=value pairs (the value is masked only for a secret-looking name). */
+  private static final Pattern QUERY_PARAM =
+      Pattern.compile("(?i)([?&;,\\s]|^)([A-Za-z0-9_.-]+)=([^&#\\s\"'<>]+)");
+
+  /** v1.3.11: true for parameter names that carry a secret (token, signature, key, credential…). */
+  static boolean sensitiveParamName(String name) {
+    if (name == null) return false;
+    String n = name.toLowerCase(Locale.ROOT);
+    if (n.equals("key") || n.equals("sig") || n.equals("pwd") || n.equals("sas") || n.equals("sid")) {
+      return true;
+    }
+    return n.contains("token")
+        || n.contains("secret")
+        || n.contains("signature")
+        || n.contains("credential")
+        || n.contains("password")
+        || n.contains("passwd")
+        || n.contains("auth")
+        || n.contains("apikey")
+        || n.contains("api_key")
+        || n.endsWith("_key")
+        || n.endsWith("_sig");
+  }
+
+  /**
+   * v1.3.11: masks tokens and signatures in a (already cleaned) failure reason so the detail
+   * dialog never shows a credential: GitHub tokens, Authorization / X-Api-Key header values, a
+   * bare Bearer token, URL user:pass credentials and secret-looking query/form parameter values
+   * (token, access_token, sig, signature, X-Amz-Signature, X-Amz-Credential, key, api_key,
+   * password…). Non-secret parameters (sp, sv, se, sr…) stay readable. Idempotent, never null.
+   */
+  public static String maskTokens(String raw) {
+    if (raw == null || raw.isEmpty()) return "";
+    String s = raw;
+    s = GITHUB_TOKEN.matcher(s).replaceAll("$1***");
+    s = replaceAuthHeader(s);
+    s = BEARER.matcher(s).replaceAll("$1 ***");
+    s = URL_USERINFO.matcher(s).replaceAll("$1***@");
+    s = maskQueryParams(s);
+    return s;
+  }
+
+  private static String replaceAuthHeader(String s) {
+    Matcher m = AUTH_HEADER.matcher(s);
+    StringBuffer sb = new StringBuffer();
+    while (m.find()) {
+      String scheme = m.group(2);
+      String masked = m.group(1) + (scheme == null ? "" : scheme + " ") + "***";
+      m.appendReplacement(sb, Matcher.quoteReplacement(masked));
+    }
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
+  private static String maskQueryParams(String s) {
+    Matcher m = QUERY_PARAM.matcher(s);
+    StringBuffer sb = new StringBuffer();
+    boolean changed = false;
+    while (m.find()) {
+      String name = m.group(2);
+      if (sensitiveParamName(name)) {
+        m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + name + "=***"));
+        changed = true;
+      }
+    }
+    if (!changed) return s;
+    m.appendTail(sb);
+    return sb.toString();
   }
 
   /** One safe value line for the diagnostics report (capped first, cleaned, clipped to 200). */
@@ -205,7 +347,14 @@ public final class UpdateHistory {
       int code = httpCode(sanitizeError(rawError).toLowerCase(Locale.ROOT));
       return Lang.f(key, code);
     }
+    // v1.3.11: a timeout record names the whole-check time budget (16 s) as its cause.
+    if ("update_reason_timeout".equals(key)) return timeoutBudgetLabel();
     return Lang.t(key);
+  }
+
+  /** v1.3.11: localized timeout reason with the check's time budget — 시간 초과 (16초 예산). */
+  public static String timeoutBudgetLabel() {
+    return Lang.f("update_reason_timeout_budget", UpdateCheck.TOTAL_MS / 1000);
   }
 
   /** v1.3.10: GitHub hosts whose bare host name is a desktop-JVM UnknownHostException message. */
@@ -327,6 +476,139 @@ public final class UpdateHistory {
   public static String nextAction(Record rec) {
     if (rec == null || rec.ok) return "";
     return nextAction(rec.error);
+  }
+
+  // ---------------------------------------------------------------- v1.3.11 rate · collapse · detail
+
+  /**
+   * v1.3.11: one localized line with the recent success rate — {@code 최근 5건 중 성공 3건 (60%)}
+   * (6 languages). Counts the non-null records (at most {@link #MAX_RECORDS}) and rounds the
+   * percentage to a whole number ({@code 1/3 → 33%}, {@code 2/3 → 67%}). Empty for no record.
+   */
+  public static String successRateLine(List<Record> history) {
+    if (history == null) return "";
+    int total = 0;
+    int ok = 0;
+    for (Record r : history) {
+      if (r == null) continue;
+      if (total >= MAX_RECORDS) break;
+      total++;
+      if (r.ok) ok++;
+    }
+    if (total == 0) return "";
+    int pct = (int) Math.round(ok * 100.0 / total);
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    return Lang.f("update_hist_rate", total, ok, pct);
+  }
+
+  /**
+   * v1.3.11: true when the shown history has at least {@link #MIN_COLLAPSE_RECORDS} (3) valid
+   * records and can be collapsed to the newest one. Null lists and null records are skipped.
+   */
+  public static boolean collapsible(List<Record> shown) {
+    if (shown == null) return false;
+    int n = 0;
+    for (Record r : shown) {
+      if (r != null && ++n >= MIN_COLLAPSE_RECORDS) return true;
+    }
+    return false;
+  }
+
+  /**
+   * v1.3.11: the rows to draw — collapsed ({@code expanded=false}) keeps only the newest valid
+   * record, expanded returns every valid record (at most {@link #MAX_RECORDS}). Null lists and
+   * null records are skipped.
+   */
+  public static List<Record> visibleRecords(List<Record> shown, boolean expanded) {
+    List<Record> out = new ArrayList<>();
+    if (shown == null) return java.util.Collections.unmodifiableList(out);
+    for (Record r : shown) {
+      if (r == null) continue;
+      out.add(r);
+      if (!expanded || out.size() >= MAX_RECORDS) break;
+    }
+    return java.util.Collections.unmodifiableList(out);
+  }
+
+  /** v1.3.11: the collapse toggle label — 자세히 보기 when collapsed, 접기 when expanded. */
+  public static String toggleLabel(boolean expanded) {
+    return Lang.t(expanded ? "update_history_less" : "update_history_more");
+  }
+
+  /** v1.3.11: TalkBack description of the collapse toggle — 확인 기록 5건 자세히 보기. */
+  public static String toggleA11y(List<Record> shown, boolean expanded) {
+    int n = 0;
+    if (shown != null) {
+      for (Record r : shown) {
+        if (r != null) n++;
+      }
+    }
+    return Lang.f("update_history_toggle_a11y", n, toggleLabel(expanded));
+  }
+
+  /**
+   * v1.3.11: failure-detail dialog title — {@code 확인 실패 상세 · HTTP 403 (한도 초과·접근 거부)}
+   * when the reason is classified, otherwise the plain {@code 확인 실패 상세}. Never null.
+   */
+  public static String detailTitle(Record rec) {
+    if (rec == null || rec.ok) return Lang.t("update_detail_title_plain");
+    String key = failureReasonKey(rec.error);
+    if (key.isEmpty()) return Lang.t("update_detail_title_plain");
+    return Lang.f("update_detail_title_fail", reasonLabel(rec.error));
+  }
+
+  /**
+   * v1.3.11: the failure-detail dialog body — time (+ elapsed ms), result, the token-masked full
+   * failure reason ({@link Record#detail}, fallback {@link Record#error}, up to 400 chars) and the
+   * classified next step (offline · HTTP 403 · timeout only). Never null.
+   */
+  public static String detailMessage(Record rec, String timeText) {
+    if (rec == null) return "";
+    String t = cleanLine(timeText);
+    StringBuilder sb = new StringBuilder();
+    sb.append(Lang.t("update_detail_time"))
+        .append(" \u00b7 ")
+        .append(t.isEmpty() ? Lang.t("update_detail_unknown_time") : t);
+    String elapsed = elapsedText(rec.elapsedMs);
+    if (!elapsed.isEmpty()) sb.append(" \u00b7 ").append(elapsed);
+    sb.append('\n')
+        .append(Lang.t("update_detail_result"))
+        .append(" \u00b7 ")
+        .append(Lang.t(rec.ok ? "update_hist_ok" : "update_hist_fail"));
+    if (!rec.ok) {
+      String reason = sanitizeDetail(rec.detail);
+      if (reason.isEmpty()) reason = sanitizeDetail(rec.error);
+      sb.append("\n\n")
+          .append(Lang.t("update_detail_reason"))
+          .append('\n')
+          .append(reason.isEmpty() ? Lang.t("update_detail_no_reason") : reason);
+      String next = nextAction(rec);
+      if (!next.isEmpty()) {
+        sb.append("\n\n").append(Lang.t("update_next_title")).append('\n').append(next);
+      }
+    }
+    return sb.toString();
+  }
+
+  /**
+   * v1.3.11: TalkBack description of a failed history row — the visible line plus "tap to see the
+   * full error reason (and next step)". Empty for null; successful rows keep their plain line.
+   */
+  public static String detailA11y(Record rec, String timeText) {
+    if (rec == null) return "";
+    String line = line(rec, timeText);
+    if (rec.ok) return line;
+    String tail =
+        nextAction(rec).isEmpty()
+            ? Lang.t("update_detail_open_a11y")
+            : Lang.t("update_detail_open_a11y_next");
+    return line + ". " + tail;
+  }
+
+  /** v1.3.11: the detail dialog's single close button label. */
+  public static String detailCloseLabel() {
+    return Lang.t("update_detail_close");
   }
 
   /**
@@ -519,7 +801,11 @@ public final class UpdateHistory {
       // v1.3.10: the optional elapsed ms — wrong types, non-positive, fractional or over-cap
       // values read as 0 (no elapsed shown); old records without "ms" stay valid.
       long elapsedMs = cleanElapsed(wholeNumber(m.get("ms")));
-      out.add(new Record(ok, at, err, elapsedMs));
+      // v1.3.11: the optional full failure detail (string only, cleaned + token-masked); an old
+      // record without "detail" or with a wrong-typed value falls back to the card error.
+      Object detailVal = m.get("detail");
+      String detail = !ok && detailVal instanceof String ? sanitizeDetail((String) detailVal) : "";
+      out.add(new Record(ok, at, err, elapsedMs, ok ? "" : detail));
     }
     return out;
   }
@@ -556,7 +842,9 @@ public final class UpdateHistory {
     List<Record> prev = parse(raw);
     List<Record> all = new ArrayList<>(MAX_RECORDS);
     if (atMs > 0L && atMs <= MAX_AT_MS) {
-      all.add(new Record(ok, atMs, ok ? "" : sanitizeError(error), elapsedMs));
+      all.add(
+          new Record(
+              ok, atMs, ok ? "" : sanitizeError(error), elapsedMs, ok ? "" : sanitizeDetail(error)));
     }
     for (Record r : prev) {
       if (all.size() >= MAX_RECORDS) break;
@@ -571,6 +859,10 @@ public final class UpdateHistory {
           .append(",\"at\":").append(r.atMs)
           .append(",\"error\":").append(jsonString(r.error));
       if (r.elapsedMs > 0L) b.append(",\"ms\":").append(r.elapsedMs);
+      // v1.3.11: the full detail is stored only when it adds something over the card error.
+      if (!r.detail.isEmpty() && !r.detail.equals(r.error)) {
+        b.append(",\"detail\":").append(jsonString(r.detail));
+      }
       b.append('}');
     }
     return b.append(']').toString();

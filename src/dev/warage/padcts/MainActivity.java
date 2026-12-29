@@ -190,6 +190,11 @@ public final class MainActivity extends Activity {
   private static final String KEY_UPDATE_SHA_APK = "update_sha_apk";
   /** v1.3.9: ui pref holding the selected check-history filter chip (all/success/failure). */
   private static final String KEY_UPDATE_HISTORY_FILTER = "update_history_filter";
+  /**
+   * v1.3.11: ui pref holding the check-history collapse state (accordion space — inside the
+   * AccordionPrefs whitelist as {@code update_history}, so orphan cleanup keeps it).
+   */
+  private static final String KEY_UPDATE_HISTORY_OPEN = "open.update_history";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
@@ -3286,11 +3291,19 @@ public final class MainActivity extends Activity {
       // v1.3.9: no history means no chips — the filter pref is dropped so the next check starts
       // from 전체 (the same reset [기록 비우기] does).
       if (checkHistory.isEmpty()
-          && uiPrefs.contains(KEY_UPDATE_HISTORY_FILTER)) {
-        uiPrefs.edit().remove(KEY_UPDATE_HISTORY_FILTER).apply();
+          && (uiPrefs.contains(KEY_UPDATE_HISTORY_FILTER)
+              || uiPrefs.contains(KEY_UPDATE_HISTORY_OPEN))) {
+        uiPrefs
+            .edit()
+            .remove(KEY_UPDATE_HISTORY_FILTER)
+            .remove(KEY_UPDATE_HISTORY_OPEN)
+            .apply();
       }
       if (!checkHistory.isEmpty()) {
         Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
+        // v1.3.11: one-line recent success rate — 최근 5건 중 성공 3건 (60%).
+        String successRate = UpdateHistory.successRateLine(checkHistory);
+        if (!successRate.isEmpty()) Views.caption(card, successRate);
         String summary = UpdateHistory.summaryLine(checkHistory);
         if (!summary.isEmpty()) Views.caption(card, summary);
         // v1.3.9 (v1.3.8 next candidate 2): 전체/성공/실패 filter chips — shown only when there is
@@ -3321,8 +3334,35 @@ public final class MainActivity extends Activity {
         if (shownHistory.isEmpty()) {
           Views.caption(card, UpdateHistory.emptyFilterText(currentFilter));
         }
-        for (UpdateHistory.Record rec : shownHistory) {
-          Views.caption(card, "\u2022 " + UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
+        // v1.3.11: collapsible history — three or more shown rows collapse to the newest one and
+        // expand on request. The open state lives in ui prefs open.update_history (whitelisted in
+        // AccordionPrefs) and is dropped as soon as the full history can no longer collapse, so
+        // the next history starts collapsed again.
+        if (!UpdateHistory.collapsible(checkHistory) && uiPrefs.contains(KEY_UPDATE_HISTORY_OPEN)) {
+          uiPrefs.edit().remove(KEY_UPDATE_HISTORY_OPEN).apply();
+        }
+        final boolean historyCollapsible = UpdateHistory.collapsible(shownHistory);
+        final boolean historyExpanded =
+            historyCollapsible && safeBoolPref(uiPrefs, KEY_UPDATE_HISTORY_OPEN, false);
+        // v1.3.11 audit: a list shorter than the collapse threshold (e.g. a filter with 2 hits) is
+        // always shown in full — passing the collapsed flag there would hide the second row with
+        // no toggle to bring it back.
+        List<UpdateHistory.Record> visibleHistory =
+            UpdateHistory.visibleRecords(shownHistory, !historyCollapsible || historyExpanded);
+        for (UpdateHistory.Record rec : visibleHistory) {
+          final String recLine =
+              "\u2022 " + UpdateHistory.line(rec, formatHistoryTime(rec.atMs));
+          if (rec != null && !rec.ok) {
+            // v1.3.11: tapping a failed line opens the token-masked failure-detail dialog.
+            final String recTime = formatHistoryTime(rec.atMs);
+            Views.detailRow(
+                card,
+                recLine,
+                UpdateHistory.detailA11y(rec, recTime),
+                () -> showUpdateHistoryDetail(rec, recTime));
+          } else {
+            Views.caption(card, recLine);
+          }
         }
         // v1.3.8: a one-line next step for the newest failure (offline · HTTP 403 · timed out);
         // other reasons and successful checks show nothing extra.
@@ -3335,6 +3375,21 @@ public final class MainActivity extends Activity {
           Views.callout(card, Views.Tone.WARNING, Lang.t("update_next_title"), nextAction);
         }
         LinearLayout historyRow = Views.actions(card);
+        if (historyCollapsible) {
+          Button historyToggle =
+              Views.button(
+                  historyRow,
+                  UpdateHistory.toggleLabel(historyExpanded),
+                  () -> {
+                    uiPrefs
+                        .edit()
+                        .putBoolean(KEY_UPDATE_HISTORY_OPEN, !historyExpanded)
+                        .apply();
+                    render();
+                  });
+          historyToggle.setContentDescription(
+              UpdateHistory.toggleA11y(shownHistory, historyExpanded));
+        }
         Button clearHistory =
             Views.button(
                 historyRow, Lang.t("update_history_clear_btn"), () -> confirmClearCheckHistory());
@@ -3598,14 +3653,34 @@ public final class MainActivity extends Activity {
           UpdateCenter.clearCheckHistory(this);
           // v1.3.9: clearing the history hides the filter chips, so the saved filter resets to
           // 전체 (the next check starts unfiltered).
+          // v1.3.11: the collapse state (open.update_history) is dropped too.
           getSharedPreferences("ui", MODE_PRIVATE)
               .edit()
               .remove(KEY_UPDATE_HISTORY_FILTER)
+              .remove(KEY_UPDATE_HISTORY_OPEN)
               .apply();
           Toast.makeText(this, Lang.t("update_history_cleared_toast"), Toast.LENGTH_SHORT).show();
           render();
         },
         null);
+  }
+
+  /**
+   * v1.3.11: failure-detail dialog for one failed check-history row — the time, elapsed ms,
+   * result, the token-masked full failure reason (up to 400 chars) and the classified next step
+   * (offline · HTTP 403 · timeout). Single [닫기] button; successful rows never open a dialog.
+   */
+  private void showUpdateHistoryDetail(
+      final UpdateHistory.Record rec, final String timeText) {
+    if (!alive() || rec == null || rec.ok) return;
+    showGlassDialog(
+        UpdateHistory.detailTitle(rec),
+        UpdateHistory.detailMessage(rec, timeText),
+        UpdateHistory.detailCloseLabel(),
+        null,
+        null,
+        null,
+        false);
   }
 
   /**
@@ -3907,14 +3982,16 @@ public final class MainActivity extends Activity {
     box.addView(m, mp);
 
     LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
-    Views.button(
-        row,
-        negativeLabel,
-        () -> {
-          dialog.dismiss();
-          if (onNegative != null) onNegative.run();
-          if (alive()) render();
-        });
+    if (negativeLabel != null) {
+      Views.button(
+          row,
+          negativeLabel,
+          () -> {
+            dialog.dismiss();
+            if (onNegative != null) onNegative.run();
+            if (alive()) render();
+          });
+    }
     Views.primaryButton(
         row,
         positiveLabel,

@@ -429,14 +429,20 @@ final class UpdateCenter {
     final Context app = c.getApplicationContext();
     synchronized (CHECK_LOCK) {
       if (!CHECK.begin(cb)) {
-        // A check is already running: the newest caller takes the result over.
-        CHECK.adopt(cb);
-        checkAdoptable = adoptable;
+        // v1.3.11 cross-patch (PadFont v1.3.8 · PayCal v0.5.5): a quiet automatic check
+        // (adoptable=false) arriving while a manual check runs must not steal the manual
+        // callback — the screen would stay "확인 중…" forever. Only an adoptable caller (a manual
+        // check or a recreated screen) takes the running flight over; a quiet check just skips.
+        if (adoptable) {
+          CHECK.adopt(cb);
+          checkAdoptable = true;
+        }
         return;
       }
       checkAdoptable = adoptable;
     }
-    CHECK_NET.execute(
+    try {
+      CHECK_NET.execute(
         new Runnable() {
           @Override
           public void run() {
@@ -543,7 +549,8 @@ final class UpdateCenter {
             final AppUpdater.ReleaseInfo fRelease = release;
             final boolean fNewer = newer;
             final String fError = error;
-            MAIN.post(
+            try {
+              MAIN.post(
                 new Runnable() {
                   @Override
                   public void run() {
@@ -555,8 +562,41 @@ final class UpdateCenter {
                     if (target != null) target.onChecked(fOk, fRelease, fNewer, fError);
                   }
                 });
+            } catch (RuntimeException e) {
+              // v1.3.11 audit (PayCal v0.5.5 parity): if the main looper rejects the delivery,
+              // release the slot instead of leaving it DELIVERING forever (no take() ever runs).
+              synchronized (CHECK_LOCK) {
+                CHECK.reset();
+                checkAdoptable = false;
+              }
+            }
           }
         });
+    } catch (RuntimeException e) {
+      // v1.3.11 audit (PadFont v1.3.8 · PayCal v0.5.5 parity): a rejected execute() (shutdown or
+      // exhausted queue) used to leave CHECK RUNNING and every screen stuck in "확인 중…".
+      // Release the slot and report a failed check on the main thread.
+      synchronized (CHECK_LOCK) {
+        CHECK.reset();
+        checkAdoptable = false;
+      }
+      final String err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+      Runnable fail =
+          new Runnable() {
+            @Override
+            public void run() {
+              try {
+                cb.onChecked(false, null, false, err);
+              } catch (RuntimeException ignored) {
+              }
+            }
+          };
+      try {
+        if (Looper.myLooper() == Looper.getMainLooper()) fail.run();
+        else MAIN.post(fail);
+      } catch (RuntimeException ignored) {
+      }
+    }
   }
 
   // ---------------------------------------------------------------- download + verify
@@ -577,7 +617,8 @@ final class UpdateCenter {
       DOWNLOAD.adopt(cb);
       return;
     }
-    NET.execute(
+    try {
+      NET.execute(
         new Runnable() {
           @Override
           public void run() {
@@ -651,6 +692,13 @@ final class UpdateCenter {
             deliver(cb, ok, outFile, sha, reasonKey, detail);
           }
         });
+    } catch (RuntimeException e) {
+      // v1.3.11 audit (PadFont v1.3.8 · PayCal v0.5.5 parity): a rejected download queue must not
+      // leave DOWNLOAD busy forever (every later tap ignored) — reset the slot and report it.
+      DOWNLOAD.reset();
+      final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+      deliver(cb, false, null, null, "update_download_failed", msg);
+    }
   }
 
   private static void deliver(
@@ -664,15 +712,21 @@ final class UpdateCenter {
     // main-thread delivery runs, so a screen recreated in that window can still adopt it and
     // the result reaches the current screen instead of the destroyed activity's callback.
     DOWNLOAD.complete();
-    MAIN.post(
-        new Runnable() {
-          @Override
-          public void run() {
-            DownloadCallback target = DOWNLOAD.take();
-            if (target == null) target = cb;
-            if (target != null) target.onDownloaded(ok, fileName, sha, reasonKey, detail);
-          }
-        });
+    try {
+      MAIN.post(
+          new Runnable() {
+            @Override
+            public void run() {
+              DownloadCallback target = DOWNLOAD.take();
+              if (target == null) target = cb;
+              if (target != null) target.onDownloaded(ok, fileName, sha, reasonKey, detail);
+            }
+          });
+    } catch (RuntimeException e) {
+      // v1.3.11 audit (PayCal v0.5.5 parity): a rejected main-thread post clears the slot so a
+      // later download is not refused with "이미 다운로드 중".
+      DOWNLOAD.reset();
+    }
   }
 
   // ---------------------------------------------------------------- signer compatibility
