@@ -79,6 +79,10 @@ final class UpdateCenter {
    * longer lost to the destroyed activity's callback.
    */
   private static final SingleFlight<DownloadCallback> DOWNLOAD = new SingleFlight<>();
+  /** v1.3.12: the worker thread running the in-flight update download; [다운로드 취소] interrupts it. */
+  private static volatile Thread DOWNLOAD_THREAD;
+  /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
+  private static volatile boolean downloadCancelRequested;
   /**
    * v1.1.6/v1.1.7: one release check at a time, with the same callback handover as the download. A
    * screen recreated while a manual check ran used to lose the busy state, the guard and the
@@ -99,6 +103,12 @@ final class UpdateCenter {
     /** Called on the main thread; {@code ok} false means failure with a localized reason key. */
     void onDownloaded(
         boolean ok, String fileName, String sha256, String reasonKey, String detail);
+
+    /**
+     * v1.3.12: called on the main thread before a retry pause — retry 1..totalRetries
+     * ("다시 시도 1/2"). Screens that show no retry progress keep the empty default.
+     */
+    default void onDownloadRetry(int retry, int totalRetries) {}
   }
 
   /** True while a download+verify is running in this process (v1.1.5). */
@@ -112,6 +122,19 @@ final class UpdateCenter {
    */
   static boolean adoptDownload(DownloadCallback cb) {
     return DOWNLOAD.adopt(cb);
+  }
+
+  /**
+   * v1.3.12: [다운로드 취소] — interrupts the download worker. The retry pause wakes up with
+   * InterruptedException and the body/redirect loops notice the flag at the next read, so the
+   * download ends as "interrupted" with its .part removed and any earlier verified APK untouched.
+   * A cancel arriving before the worker thread started is remembered and applied at its start.
+   */
+  static void cancelDownload() {
+    if (!DOWNLOAD.isBusy()) return;
+    downloadCancelRequested = true;
+    final Thread t = DOWNLOAD_THREAD;
+    if (t != null) t.interrupt();
   }
 
   /** True while a manual release check is running in this process (v1.1.6). */
@@ -605,6 +628,12 @@ final class UpdateCenter {
    * Downloads the release APK, resolves the expected SHA-256 (API digest or the .sha256 asset),
    * verifies it, and writes the verified bytes to {@code cache/updates/PadCTS-<version>.apk}.
    * Nothing is written before the SHA-256 matches.
+   *
+   * <p>v1.3.12: the APK goes through {@link AppUpdater#downloadVerified} — up to 3 tries
+   * (800/1,600 ms), a 3-minute budget, Content-Length pre-check (64 MB), short-read retry, ENOSPC
+   * immediate stop, SHA-256 + APK structure verification on the {@code .part} and an atomic
+   * rename. Retry progress reaches the screen owning the callback and [다운로드 취소] interrupts
+   * the worker ({@link #cancelDownload}); the worker clears the interrupt flag in its finally.
    */
   static void downloadAndVerify(
       final Context c, final AppUpdater.ReleaseInfo release, final String version, final DownloadCallback cb) {
@@ -617,11 +646,19 @@ final class UpdateCenter {
       DOWNLOAD.adopt(cb);
       return;
     }
+    downloadCancelRequested = false;
     try {
       NET.execute(
         new Runnable() {
           @Override
           public void run() {
+            final Thread self = Thread.currentThread();
+            DOWNLOAD_THREAD = self;
+            if (downloadCancelRequested) {
+              // v1.3.12: a cancel that landed before this worker started is honoured here.
+              downloadCancelRequested = false;
+              self.interrupt();
+            }
             // v1.1.6: the whole task is wrapped so EVERY exit path — including an unchecked
             // failure in asset selection, the SHA downloads or the store step — goes through
             // deliver() once. Before, a Throwable outside the inner try never called back and
@@ -638,47 +675,71 @@ final class UpdateCenter {
                 reasonKey = "update_download_failed";
                 detail = "APK asset not found";
               } else {
-                final byte[] bytes = AppUpdater.downloadBytes(apk.url);
-                if (bytes == null || bytes.length == 0) {
-                  reasonKey = "update_download_failed";
-                  detail = "download failed";
-                } else {
-                  // v1.1.2: use both SHA-256 sources. The API digest and the release's .sha256
-                  // asset are independent; when both exist they must agree before anything is
-                  // installed (parity with PadFont v1.1.1). The fallback path has no API digest,
-                  // so the .sha256 asset is its only source.
-                  String apiDigest = AppUpdater.expectedSha(apk, null);
-                  String shaFileText = null;
-                  AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
-                  if (shaAsset != null && !shaAsset.url.isEmpty()) {
-                    byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
-                    if (shaBytes != null) {
-                      shaFileText =
-                          new String(shaBytes, java.nio.charset.Charset.forName("UTF-8"));
-                    }
+                // v1.3.12: resolve the expected SHA-256 BEFORE downloading the APK — the API
+                // digest and the release's .sha256 asset are independent and, when both exist,
+                // they must agree before a byte of the APK is fetched (the fallback path has no
+                // API digest, so the .sha256 asset is its only source).
+                String apiDigest = AppUpdater.expectedSha(apk, null);
+                String shaFileText = null;
+                AppUpdater.Asset shaAsset = AppUpdater.pickShaAsset(release, apk);
+                if (shaAsset != null && !shaAsset.url.isEmpty()) {
+                  byte[] shaBytes = AppUpdater.downloadBytes(shaAsset.url);
+                  if (shaBytes != null) {
+                    shaFileText =
+                        new String(shaBytes, java.nio.charset.Charset.forName("UTF-8"));
                   }
-                  String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
-                  if (expected == null) {
-                    reasonKey = "update_sha_failed";
-                    detail = "no usable SHA-256 (missing or sources disagree)";
-                  } else if (!AppUpdater.verifySha256(bytes, expected)) {
-                    reasonKey = "update_sha_failed";
-                    detail = "SHA-256 mismatch";
-                  } else {
-                    final String fileName =
-                        AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
-                    // v1.1.4: atomic commit (tmp .part -> rename -> then drop older downloads).
-                    // A failed write keeps the previously verified pending APK that the install
-                    // screen may still be using, and leaves no partial file behind.
-                    AppUpdater.storeVerifiedApk(UpdateProvider.updatesDir(app), fileName, bytes);
-                    prefs(app)
-                        .edit()
-                        .putString(KEY_PENDING_APK, fileName)
-                        .putString(KEY_PENDING_SHA, expected)
-                        .apply();
+                }
+                String expected = AppUpdater.reconcileSha(apiDigest, shaFileText);
+                if (expected == null) {
+                  reasonKey = "update_sha_failed";
+                  detail = "no usable SHA-256 (missing or sources disagree)";
+                } else {
+                  final String fileName =
+                      AppUpdater.apkFileName(version.isEmpty() ? release.version : version);
+                  try {
+                    // v1.3.12: file-based retry core — up to 3 tries (800/1,600 ms), 3-minute
+                    // budget, .part SHA-256 + APK check and an atomic rename. A failed try leaves
+                    // no .part and keeps the previously verified pending APK untouched.
+                    AppUpdater.downloadVerified(
+                        apk.url,
+                        UpdateProvider.updatesDir(app),
+                        fileName,
+                        expected,
+                        apk.size,
+                        new AppUpdater.RetryListener() {
+                          @Override
+                          public void onRetry(int retry, int totalRetries) {
+                            deliverRetry(retry, totalRetries);
+                          }
+                        });
+                    // v1.3.12 audit: a damaged prefs file throwing on edit() must not turn a
+                    // verified download into a failure — the APK is already committed.
+                    try {
+                      prefs(app)
+                          .edit()
+                          .putString(KEY_PENDING_APK, fileName)
+                          .putString(KEY_PENDING_SHA, expected)
+                          .apply();
+                    } catch (RuntimeException ignored) {
+                    }
                     ok = true;
                     outFile = fileName;
                     sha = expected;
+                  } catch (java.io.IOException e) {
+                    final String msg =
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    // v1.3.12: a user cancel is not an error, and a full cache volume gets its
+                    // own storage sentence instead of the raw OS text.
+                    if (AppUpdater.isInterruptError(msg)) {
+                      reasonKey = "update_download_canceled";
+                      detail = msg;
+                    } else if (AppUpdater.isSpaceFailure(msg)) {
+                      reasonKey = "update_download_space";
+                      detail = msg;
+                    } else {
+                      reasonKey = "update_download_failed";
+                      detail = msg;
+                    }
                   }
                 }
               }
@@ -688,6 +749,12 @@ final class UpdateCenter {
               sha = null;
               reasonKey = "update_download_failed";
               detail = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            } finally {
+              // v1.3.12: clear the interrupt flag so the pooled worker thread stays reusable, and
+              // forget this thread reference unless a newer download already took it over.
+              Thread.interrupted();
+              downloadCancelRequested = false;
+              if (DOWNLOAD_THREAD == self) DOWNLOAD_THREAD = null;
             }
             deliver(cb, ok, outFile, sha, reasonKey, detail);
           }
@@ -698,6 +765,24 @@ final class UpdateCenter {
       DOWNLOAD.reset();
       final String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
       deliver(cb, false, null, null, "update_download_failed", msg);
+    }
+  }
+
+  /**
+   * v1.3.12: posts a retry-progress update ("다시 시도 1/2") to whichever screen owns the download
+   * callback right now. A rejected main-thread post is ignored — it must not affect the download.
+   */
+  private static void deliverRetry(final int retry, final int totalRetries) {
+    try {
+      MAIN.post(
+          new Runnable() {
+            @Override
+            public void run() {
+              DownloadCallback target = DOWNLOAD.peek();
+              if (target != null) target.onDownloadRetry(retry, totalRetries);
+            }
+          });
+    } catch (RuntimeException ignored) {
     }
   }
 

@@ -778,6 +778,73 @@ public final class UpdateHistory {
     return raw.substring(0, end) + "\u2026";
   }
 
+  // ---------------------------------------------------------------- v1.3.12 share template
+
+  /**
+   * v1.3.12 (SmoothOS v0.5.1 · PayCal v0.5.6 · PadFont v1.3.9 cross-patch): one report line of
+   * the filter chip currently selected, with its count — {@code 필터 선택: 전체 5} — or "" when
+   * there is no valid record. Every record is still listed in the report whatever chip is chosen;
+   * the line only states which chip is selected.
+   */
+  public static String filterStateLine(String filter, List<Record> records) {
+    if (records == null) return "";
+    int valid = 0;
+    for (Record r : records) {
+      if (r != null) valid++;
+    }
+    if (valid == 0) return "";
+    String f = normalizeFilter(filter);
+    return Lang.f("update_filter_state", chipLabel(f, records));
+  }
+
+  /** v1.3.12: the share subject of the update-card diagnostic report (EXTRA_SUBJECT) — {@code PadCTS v1.3.12 진단}. */
+  public static String diagShareSubject(String version) {
+    String v = safeShareVersion(version);
+    return Lang.f("update_diag_subject", v.isEmpty() ? "?" : v);
+  }
+
+  /**
+   * v1.3.12: the share body of the update-card diagnostic report — a header line (app version ·
+   * 필터 선택: … · summary) above the masked report. "" when the report itself is empty (no
+   * empty share). Never null.
+   */
+  public static String diagShareBody(
+      String version, String report, String filter, List<Record> records) {
+    String rep = report == null ? "" : report.trim();
+    if (rep.isEmpty()) return "";
+    String v = safeShareVersion(version);
+    StringBuilder header =
+        new StringBuilder(cleanLine(Lang.f("update_diag_header", v.isEmpty() ? "?" : v)));
+    if (records != null) {
+      boolean any = false;
+      for (Record r : records) {
+        if (r != null) {
+          any = true;
+          break;
+        }
+      }
+      if (any) {
+        String fs = filterStateLine(filter, records);
+        if (!fs.isEmpty()) header.append(" \u00b7 ").append(cleanLine(fs));
+        String sum = summaryLine(records);
+        if (!sum.isEmpty()) header.append(" \u00b7 ").append(cleanLine(sum));
+      }
+    }
+    return header + "\n\n" + rep;
+  }
+
+  /** A clean, short version string for the share subject/header (never raw stored text). */
+  private static String safeShareVersion(String version) {
+    if (version == null) return "";
+    String v = cleanLine(version.trim());
+    if (v.length() > 24) {
+      int end = 23;
+      if (end > 0 && Character.isHighSurrogate(v.charAt(end - 1))) end--;
+      v = v.substring(0, end).trim();
+    }
+    return v;
+  }
+
   /** Reads the stored history (newest first, at most MAX_RECORDS). A damaged value is an empty list. */
   public static List<Record> parse(String raw) {
     List<Record> out = new ArrayList<>();

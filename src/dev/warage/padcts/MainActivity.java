@@ -316,7 +316,7 @@ public final class MainActivity extends Activity {
     if (UpdateCenter.isDownloadInFlight()) {
       updateBusy = true;
       updateBusyText = Lang.t("update_downloading");
-      UpdateCenter.adoptDownload(this::handleUpdateDownloadResult);
+      UpdateCenter.adoptDownload(downloadCallback());
     } else if (UpdateCenter.isCheckInFlight()) {
       // v1.1.6: a manual/auto release check was running when this screen was recreated. Keep
       // the busy state and the guard, and take the result over so the dialog or error is shown
@@ -3242,6 +3242,16 @@ public final class MainActivity extends Activity {
       addBusyRow(
           card, updateBusyText == null || updateBusyText.isEmpty() ? Lang.t("update_checking") : updateBusyText);
     }
+    // v1.3.12: while a download (or its retry pause) runs, [다운로드 취소] interrupts the worker.
+    // The download stops at once (InterruptedException in the retry pause), removes its .part
+    // and leaves any earlier verified APK untouched.
+    if (updateBusy && UpdateCenter.isDownloadInFlight()) {
+      LinearLayout cancelRow = Views.actions(card);
+      Button cancelBtn =
+          Views.button(
+              cancelRow, Lang.t("update_download_cancel_btn"), this::cancelUpdateDownload);
+      cancelBtn.setContentDescription(Lang.t("update_download_cancel_btn"));
+    }
     if (updateNotice != null && !updateNotice.isEmpty()) {
       Views.callout(
           card,
@@ -3761,17 +3771,29 @@ public final class MainActivity extends Activity {
   private void shareUpdateDiagnostics() {
     String report = buildUpdateDiagnostics();
     if (report == null || report.isEmpty()) return;
+    // v1.3.12 (SmoothOS v0.5.1 · PayCal v0.5.6 · PadFont v1.3.9 cross-patch): the share carries
+    // a subject (EXTRA_SUBJECT: "PadCTS v1.3.12 진단") and a body header (version · 필터 선택: … ·
+    // summary) above the same report; the [진단 복사] clipboard copy stays the plain report.
+    String cur = UpdateCenter.currentVersion(this);
+    String version = cur.isEmpty() ? "?" : cur;
+    List<UpdateHistory.Record> hist = UpdateCenter.checkHistory(this);
+    String currentFilter =
+        UpdateHistory.normalizeFilter(
+            safeStringPref(getSharedPreferences("ui", MODE_PRIVATE), KEY_UPDATE_HISTORY_FILTER));
+    String body = UpdateHistory.diagShareBody(version, report, currentFilter, hist);
+    if (body.isEmpty()) return;
+    String subject = UpdateHistory.diagShareSubject(version);
     try {
       Intent send = new Intent(Intent.ACTION_SEND);
       send.setType("text/plain");
-      send.putExtra(Intent.EXTRA_SUBJECT, Lang.t("update_diag_title"));
-      send.putExtra(Intent.EXTRA_TEXT, report);
+      send.putExtra(Intent.EXTRA_SUBJECT, subject);
+      send.putExtra(Intent.EXTRA_TEXT, body);
       startActivity(Intent.createChooser(send, Lang.t("update_diag_share_chooser")));
     } catch (RuntimeException e) {
-      boolean copied = copyToClipboard(report);
+      boolean copied = copyToClipboard(body);
       Toast.makeText(
               this,
-              Lang.t(copied ? "share_unavailable_copied" : "share_unavailable_failed"),
+              Lang.t(copied ? "share_no_app_copied" : "share_unavailable_failed"),
               Toast.LENGTH_LONG)
           .show();
     }
@@ -4046,7 +4068,41 @@ public final class MainActivity extends Activity {
     updateNotice = null;
     render();
     UpdateCenter.downloadAndVerify(
-        this, release, release.version, this::handleUpdateDownloadResult);
+        this, release, release.version, downloadCallback());
+  }
+
+  /**
+   * v1.3.12: the download callback for this screen — retry progress ("다시 시도 1/2") updates the
+   * busy row and the completion goes to {@link #handleUpdateDownloadResult}. A recreated screen
+   * adopts the same callback through UpdateCenter.adoptDownload.
+   */
+  private UpdateCenter.DownloadCallback downloadCallback() {
+    return new UpdateCenter.DownloadCallback() {
+      @Override
+      public void onDownloadRetry(int retry, int totalRetries) {
+        if (!alive()) return;
+        updateBusyText = Lang.f("update_download_retry", retry, totalRetries);
+        render();
+      }
+
+      @Override
+      public void onDownloaded(
+          boolean ok, String fileName, String sha, String reasonKey, String detail) {
+        handleUpdateDownloadResult(ok, fileName, sha, reasonKey, detail);
+      }
+    };
+  }
+
+  /**
+   * v1.3.12: [다운로드 취소] — interrupts the download worker. The retry pause wakes up with
+   * InterruptedException and the body loop notices the flag at the next read, so the download
+   * ends as cancelled with its .part removed and any earlier verified APK untouched.
+   */
+  private void cancelUpdateDownload() {
+    if (!updateBusy || !UpdateCenter.isDownloadInFlight()) return;
+    updateBusyText = Lang.t("update_download_canceling");
+    render();
+    UpdateCenter.cancelDownload();
   }
 
   /**
@@ -4060,12 +4116,23 @@ public final class MainActivity extends Activity {
     updateBusy = false;
     updateBusyText = "";
     if (!ok) {
-      updateNotice =
-          "update_sha_failed".equals(reasonKey)
-              ? Lang.t("update_sha_failed")
-              : Lang.f(
-                  reasonKey == null ? "update_download_failed" : reasonKey,
-                  UpdateHistory.sanitizeError(detail));
+      if ("update_download_canceled".equals(reasonKey)) {
+        // v1.3.12: a user cancel is not an error — say so plainly instead of a failure sentence.
+        updateNotice = Lang.t("update_download_canceled");
+        updateNoticeError = false;
+        render();
+        return;
+      }
+      if ("update_sha_failed".equals(reasonKey)) {
+        updateNotice = Lang.t("update_sha_failed");
+      } else if ("update_download_space".equals(reasonKey)) {
+        updateNotice = Lang.t("update_download_space");
+      } else {
+        updateNotice =
+            Lang.f(
+                reasonKey == null ? "update_download_failed" : reasonKey,
+                UpdateHistory.sanitizeError(detail));
+      }
       updateNoticeError = true;
       render();
       return;

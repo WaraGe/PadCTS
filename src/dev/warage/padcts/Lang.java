@@ -823,6 +823,17 @@ public final class Lang {
     row("update_detail_open_a11y_next", "탭하여 오류 사유와 다음 행동을 자세히 봅니다", "Tap to see the full error reason and next step", "点按查看完整错误原因和下一步", "タップしてエラー理由と次の行動の詳細を表示", "Нажмите, чтобы посмотреть причину ошибки и что делать дальше", "แตะเพื่อดูสาเหตุข้อผิดพลาดและสิ่งที่ควรทำต่อ");
     row("update_detail_close", "닫기", "Close", "关闭", "閉じる", "Закрыть", "ปิด");
 
+    // ---- v1.3.12: download retry/cancel/space + diagnostics share template ----
+    row("update_download_retry", "다시 시도 {1}/{2} — 연결이 끊겨 다시 내려받는 중…", "Retry {1}/{2} — connection dropped, downloading again…", "第 {1}/{2} 次重试 — 连接中断，正在重新下载…", "再試行 {1}/{2} — 接続が切れたため再ダウンロード中…", "Попытка {1}/{2} — соединение прервалось, загрузка заново…", "ลองใหม่ {1}/{2} — กำลังดาวน์โหลดอีกครั้ง…");
+    row("update_download_cancel_btn", "다운로드 취소", "Cancel download", "取消下载", "ダウンロードをキャンセル", "Отменить загрузку", "ยกเลิกการดาวน์โหลด");
+    row("update_download_canceling", "다운로드를 취소하는 중…", "Canceling the download…", "正在取消下载…", "ダウンロードをキャンセル中…", "Отмена загрузки…", "กำลังยกเลิกการดาวน์โหลด…");
+    row("update_download_canceled", "업데이트 다운로드를 취소했어요.", "Update download canceled.", "已取消更新下载。", "アップデートのダウンロードをキャンセルしました。", "Загрузка обновления отменена.", "ยกเลิกการดาวน์โหลดอัปเดตแล้ว");
+    row("update_download_space", "저장 공간이 부족해 업데이트를 받을 수 없어요. 저장 공간을 비운 뒤 다시 시도해 주세요.", "There is not enough storage space to download the update. Free up some space and try again.", "存储空间不足，无法下载更新。请清理空间后重试。", "保存容量が不足しているため、アップデートをダウンロードできません。容量を空けてからもう一度お試しください。", "Недостаточно свободного места для загрузки обновления. Освободите место и повторите попытку.", "พื้นที่จัดเก็บไม่พอสำหรับดาวน์โหลดอัปเดต กรุณาเพิ่มพื้นที่ว่างแล้วลองใหม่อีกครั้ง");
+    row("update_diag_subject", "PadCTS v{1} 진단", "PadCTS v{1} diagnostics", "PadCTS v{1} 诊断", "PadCTS v{1} 診断", "PadCTS v{1} — диагностика", "PadCTS v{1} การวินิจฉัย");
+    row("update_diag_header", "PadCTS v{1} 업데이트 진단", "PadCTS v{1} update diagnostics", "PadCTS v{1} 更新诊断", "PadCTS v{1} アップデート診断", "PadCTS v{1} — диагностика обновлений", "PadCTS v{1} ข้อมูลวินิจฉัยการอัปเดต");
+    row("update_filter_state", "필터 선택: {1}", "Selected filter: {1}", "已选筛选：{1}", "選択フィルター: {1}", "Выбранный фильтр: {1}", "ตัวกรองที่เลือก: {1}");
+    row("share_no_app_copied", "공유 앱이 없어 복사했습니다", "No app to share with, copied instead", "没有可分享的应用，已复制", "共有できるアプリが無いためコピーしました", "Приложение для отправки не найдено — скопировано", "ไม่มีแอปให้แชร์ จึงคัดลอกแล้ว");
+
   }
 
   private Lang() {}

@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.11";
+  public static final String USER_AGENT = "PadCTS/1.3.12";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -61,8 +61,20 @@ public final class AppUpdater {
   public static final int MAX_REDIRECT_HOPS = 5;
   /** Download timeout for the APK (bytes can be slower than the JSON check). */
   public static final int DOWNLOAD_TIMEOUT_MS = 20000;
-  /** Maximum APK size accepted from the update asset (sanity cap). */
-  public static final int MAX_APK_BYTES = 20 * 1024 * 1024;
+  /**
+   * Maximum APK size accepted from the update asset (sanity cap).
+   * v1.3.12: 20 MB → 64 MB (PadFont v1.3.8 · PayCal v0.5.6 · NextStop v0.1.30 parity) — the
+   * declared Content-Length is refused above this before a single byte is read.
+   */
+  public static final int MAX_APK_BYTES = 64 * 1024 * 1024;
+  /** v1.3.12: total tries of one update-APK download (first try + 2 retries). */
+  public static final int DOWNLOAD_MAX_TRIES = 3;
+  /** v1.3.12: pause after failed try 1 → 800 ms, after failed try 2 → 1,600 ms (×failedAttempt). */
+  public static final long DOWNLOAD_RETRY_BASE_MS = 800L;
+  /** v1.3.12: whole-download wall-clock budget (3 minutes) shared by every try and retry pause. */
+  public static final int DOWNLOAD_TOTAL_MS = 180_000;
+  /** v1.3.12: consecutive zero-byte reads tolerated before a stream is called stalled. */
+  static final int ZERO_READ_LIMIT = 64;
 
   /**
    * v1.3.5: true for a plausible APK asset size — strictly positive and within {@link
@@ -1094,51 +1106,115 @@ public final class AppUpdater {
     if (dir == null || !isSafeApkName(fileName)) throw new IOException("unsafe update file name");
     if (bytes == null || bytes.length == 0) throw new IOException("empty update");
     if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache dir");
+    // v1.3.12 audit: a symlinked cache dir would put the APK somewhere else — refuse it.
+    if (isSymlink(dir)) throw new IOException("cache dir");
     File tmp = new File(dir, fileName + ".part");
     File dest = new File(dir, fileName);
+    // v1.3.12 audit (NextStop v0.1.3/v0.1.6 parity): a planted .part link must not be followed.
+    // Remove whatever sits at .part (the link itself, or a stale regular file left by an aborted
+    // write) without following it; refuse when an undeletable entry (directory/special) remains.
+    try {
+      if (java.nio.file.Files.exists(tmp.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        java.nio.file.Files.delete(tmp.toPath());
+      }
+      if (java.nio.file.Files.exists(tmp.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        throw new IOException("unsafe partial file");
+      }
+    } catch (IOException | RuntimeException deleteFailed) {
+      throw new IOException("unsafe partial file");
+    }
     try {
       try (FileOutputStream out = opener.open(tmp)) {
+        if (isSymlink(tmp) || !isRegularNoFollow(tmp)) throw new IOException("unsafe partial file");
         out.write(bytes);
         out.getFD().sync();
       }
     } catch (IOException e) {
-      //noinspection ResultOfMethodCallIgnored
-      tmp.delete();
+      deletePart(tmp);
       throw e;
     } catch (RuntimeException | Error e) {
       // v1.1.6: an unchecked failure while writing/syncing/closing (e.g. an OOM or a ROM storage
       // wrapper throwing RuntimeException) also leaves no partial file behind.
-      //noinspection ResultOfMethodCallIgnored
-      tmp.delete();
+      deletePart(tmp);
       throw e;
     }
     if (!tmp.renameTo(dest)) {
       // rename(2) replaces dest atomically on Android; fall back only if the rename refused.
       if (dest.exists() && !dest.delete()) {
-        //noinspection ResultOfMethodCallIgnored
-        tmp.delete();
+        deletePart(tmp);
         throw new IOException("old file");
       }
       if (!tmp.renameTo(dest)) {
-        //noinspection ResultOfMethodCallIgnored
-        tmp.delete();
+        deletePart(tmp);
         throw new IOException("rename failed");
       }
     }
+    if (isSymlink(dest) || !isRegularNoFollow(dest)) {
+      try {
+        java.nio.file.Files.deleteIfExists(dest.toPath());
+      } catch (IOException | RuntimeException ignored) {
+      }
+      throw new IOException("rename failed");
+    }
+    cleanupAfterVerified(dir, fileName);
+    return dest;
+  }
+
+  /**
+   * v1.3.12: deletes only a regular, non-symlink {@code .part} (never follows a planted link and
+   * never touches a directory or special file).
+   */
+  private static void deletePart(File part) {
+    if (part != null && !isSymlink(part) && isRegularNoFollow(part)) {
+      //noinspection ResultOfMethodCallIgnored
+      part.delete();
+    }
+  }
+
+  /** True when {@code f} itself is a symbolic link (the link is not followed). */
+  static boolean isSymlink(File f) {
+    try {
+      return f != null && java.nio.file.Files.isSymbolicLink(f.toPath());
+    } catch (RuntimeException e) {
+      return true;
+    }
+  }
+
+  /** True when {@code f} is a regular file without following links. */
+  static boolean isRegularNoFollow(File f) {
+    try {
+      return f != null
+          && java.nio.file.Files.isRegularFile(f.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
+  /**
+   * v1.3.12: removes older PadCTS-* downloads (APK · .apk.part · .apk.idsig) from {@code dir}
+   * after a new verified file is in place, keeping {@code fileName} and its .idsig. Only entries
+   * of this app's naming prefix are touched (before, every "*.part" was deleted), and
+   * directories/special files are skipped — a symbolic link is removed as the link itself.
+   */
+  static void cleanupAfterVerified(File dir, String fileName) {
+    if (dir == null) return;
+    final String keep = fileName == null ? "" : fileName;
     File[] old = dir.listFiles();
-    if (old != null) {
-      for (File f : old) {
-        String n = f.getName();
-        if (n.equals(fileName)) continue;
-        boolean oldApk = n.startsWith(APK_PREFIX) && n.endsWith(APK_SUFFIX);
-        boolean stalePart = n.endsWith(".part");
-        if (oldApk || stalePart) {
-          //noinspection ResultOfMethodCallIgnored
-          f.delete();
-        }
+    if (old == null) return;
+    for (File f : old) {
+      String n = f.getName();
+      if (n.equals(keep) || n.equals(keep + ".idsig")) continue;
+      boolean link = isSymlink(f);
+      if (!link && !isRegularNoFollow(f)) continue;
+      boolean own = n.startsWith(APK_PREFIX);
+      boolean oldApk = own && n.endsWith(APK_SUFFIX);
+      boolean stalePart = own && n.endsWith(APK_SUFFIX + ".part");
+      boolean staleIdsig = own && n.endsWith(APK_SUFFIX + ".idsig");
+      if (oldApk || stalePart || staleIdsig) {
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
       }
     }
-    return dest;
   }
 
   // ---------------------------------------------------------------- update provider projection
@@ -1739,6 +1815,574 @@ public final class AppUpdater {
     String ver = normalizeVersion(tag);
     return asset.equals(APK_PREFIX + ver + APK_SUFFIX)
         || asset.equals(APK_PREFIX + ver + APK_SUFFIX + ".sha256");
+  }
+
+  // ---------------------------------------------------------------- v1.3.12 download retry core
+
+  /** v1.3.12: result of one update-APK download (up to {@link #DOWNLOAD_MAX_TRIES} tries). */
+  public static final class DownloadResult {
+    public final boolean ok;
+    public final long bytes;
+    public final int attempts;
+    public final String error;
+
+    DownloadResult(boolean ok, long bytes, int attempts, String error) {
+      this.ok = ok;
+      this.bytes = bytes;
+      this.attempts = attempts;
+      this.error = error == null ? "" : error;
+    }
+
+    /** True when the failure was a full cache volume (ENOSPC / "No space left on device"). */
+    public boolean isSpace() {
+      return !ok && isSpaceFailure(error);
+    }
+
+    /** v1.3.12: true when the user cancelled the download (thread interrupt) — not a network failure. */
+    public boolean isCancelled() {
+      return !ok && isInterruptError(error);
+    }
+  }
+
+  /** v1.3.12: the pause between download tries (tests record the pauses). */
+  interface Sleeper {
+    void sleep(long ms) throws InterruptedException;
+  }
+
+  /** v1.3.12: opens the .part file exclusively (tests inject an ENOSPC / Error failure). */
+  interface PartOpener {
+    java.nio.channels.FileChannel open(File part) throws IOException;
+  }
+
+  /**
+   * v1.3.12: retry progress — called before each retry pause with the retry number (1..totalRetries)
+   * and the number of retries (DOWNLOAD_MAX_TRIES - 1 = 2), so the card can show "다시 시도 1/2".
+   */
+  interface RetryListener {
+    void onRetry(int retry, int totalRetries);
+  }
+
+  private static final Sleeper THREAD_SLEEPER =
+      new Sleeper() {
+        @Override
+        public void sleep(long ms) throws InterruptedException {
+          Thread.sleep(ms);
+        }
+      };
+
+  /** v1.3.12: the production .part opener — CREATE_NEW (exclusive) so a planted link is not followed. */
+  private static final PartOpener CREATENEW_PART_OPENER =
+      new PartOpener() {
+        @Override
+        public java.nio.channels.FileChannel open(File part) throws IOException {
+          return java.nio.channels.FileChannel.open(
+              part.toPath(),
+              java.nio.file.StandardOpenOption.CREATE_NEW,
+              java.nio.file.StandardOpenOption.WRITE);
+        }
+      };
+
+  /** v1.3.12: pause after failed attempt 1 → 800 ms, after failed attempt 2 → 1,600 ms (clamped at 60 s). */
+  public static long downloadRetryPauseMs(int failedAttempt) {
+    if (failedAttempt < 1) return 0L;
+    long pause = DOWNLOAD_RETRY_BASE_MS * failedAttempt;
+    return pause > 60_000L ? 60_000L : pause;
+  }
+
+  /**
+   * v1.3.12: the monotonic deadline of a download that started at {@code startNanos} —
+   * {@link #DOWNLOAD_TOTAL_MS} (3 minutes) later, clamped at Long.MAX_VALUE so the addition can
+   * never wrap into the past.
+   */
+  public static long downloadDeadline(long startNanos) {
+    final long add = DOWNLOAD_TOTAL_MS * 1_000_000L;
+    return startNanos > Long.MAX_VALUE - add ? Long.MAX_VALUE : startNanos + add;
+  }
+
+  /** v1.3.12: true for a full cache volume (ENOSPC / "No space left on device"). */
+  public static boolean isSpaceFailure(String error) {
+    if (error == null) return false;
+    String lower = error.toLowerCase(Locale.ROOT);
+    return lower.contains("enospc")
+        || lower.contains("no space left")
+        || lower.equals("space")
+        || lower.startsWith("space:");
+  }
+
+  /** v1.3.12: true when a download failure is an interrupted (user-cancelled) download. */
+  public static boolean isInterruptError(String error) {
+    if (error == null) return false;
+    return error.toLowerCase(Locale.ROOT).contains("interrupted");
+  }
+
+  /**
+   * v1.3.12 (PadFont v1.3.8 · PayCal v0.5.6 · NextStop v0.1.30 parity): whether a failed download
+   * try is worth repeating. A full volume (ENOSPC), a refused URL or redirect, an oversized asset,
+   * a size/SHA-256 mismatch, an APK integrity failure, a local cache/rename failure, a user
+   * cancel and a 4xx response other than 408/429 are final; network errors, HTTP 5xx / 408 / 429,
+   * short reads, stalled streams and timeouts are retried after the pause.
+   */
+  public static boolean isRetryableDownloadError(String error) {
+    if (error == null || error.isEmpty()) return false;
+    if (isSpaceFailure(error)) return false;
+    String lower = error.toLowerCase(Locale.ROOT);
+    if (lower.contains("disallowed")
+        || lower.contains("redirect")
+        || lower.contains("too many redirects")
+        || lower.contains("64 mb")
+        || lower.contains("unsafe")
+        || lower.contains("cache dir")
+        || lower.contains("no usable sha")
+        || lower.contains("sha-256 mismatch")
+        || lower.contains("size mismatch")
+        || lower.contains("integrity")
+        || lower.contains("rename failed")
+        || lower.contains("old file")
+        || lower.contains("mkdirs failed")
+        || lower.contains("no url")
+        || lower.contains("interrupted")) {
+      return false;
+    }
+    if (lower.startsWith("http ")) {
+      if (lower.startsWith("http 408") || lower.startsWith("http 429")) return true;
+      return !lower.startsWith("http 4") && !lower.startsWith("http 3");
+    }
+    return lower.contains("timed out")
+        || lower.contains("timeout")
+        || lower.contains("connect")
+        || lower.contains("reset")
+        || lower.contains("broken pipe")
+        || lower.contains("short read")
+        || lower.contains("socket")
+        || lower.contains("stream")
+        || lower.contains("unexpected end")
+        || lower.contains("eof")
+        || lower.contains("network")
+        || lower.contains("unreachable")
+        || lower.contains("unknownhost")
+        || lower.contains("host")
+        || lower.contains("incomplete")
+        || lower.contains("stalled")
+        || lower.contains("refused");
+  }
+
+  /**
+   * v1.3.12: streaming SHA-256 (lower-case 64-hex) of a regular file, opened without following
+   * links; "" when the file is missing, a link or unreadable. Used to verify the finished .part.
+   */
+  public static String sha256Hex(File file) {
+    if (file == null) return "";
+    InputStream in = null;
+    try {
+      in =
+          java.nio.file.Files.newInputStream(
+              file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+      MessageDigest md = MessageDigest.getInstance("SHA-256");
+      byte[] buf = new byte[16 * 1024];
+      int n;
+      while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+      byte[] digest = md.digest();
+      StringBuilder sb = new StringBuilder(digest.length * 2);
+      for (byte b : digest) {
+        sb.append(Character.forDigit((b >> 4) & 0xf, 16));
+        sb.append(Character.forDigit(b & 0xf, 16));
+      }
+      return sb.toString();
+    } catch (Exception e) {
+      return "";
+    } finally {
+      if (in != null) {
+        try {
+          in.close();
+        } catch (IOException ignored) {
+        }
+      }
+    }
+  }
+
+  /**
+   * v1.3.12 (PadFont v1.3.8 · PayCal v0.5.6 · NextStop v0.1.30 parity): lightweight APK structure
+   * check on the finished .part — regular file opened without following links, PK\u0003\u0004 magic,
+   * non-empty AndroidManifest.xml and classes.dex entries. The file is read through one NOFOLLOW
+   * stream so a file swapped for a link between the check and the open cannot pass.
+   */
+  public static boolean isIntactApk(File file) {
+    if (file == null || !isRegularNoFollow(file)) return false;
+    try {
+      java.nio.file.Path path = file.toPath();
+      if (java.nio.file.Files.size(path) < 22L) return false;
+      try (InputStream raw =
+              java.nio.file.Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+          java.io.BufferedInputStream in = new java.io.BufferedInputStream(raw)) {
+        in.mark(4);
+        byte[] magic = new byte[4];
+        int read = 0;
+        while (read < 4) {
+          int k = in.read(magic, read, 4 - read);
+          if (k < 0) return false;
+          read += k;
+        }
+        in.reset();
+        if (magic[0] != 'P' || magic[1] != 'K' || magic[2] != 3 || magic[3] != 4) return false;
+        boolean manifest = false;
+        boolean dex = false;
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(in)) {
+          java.util.zip.ZipEntry e;
+          while ((!manifest || !dex) && (e = zip.getNextEntry()) != null) {
+            String name = e.getName();
+            boolean isManifest = "AndroidManifest.xml".equals(name);
+            boolean isDex = "classes.dex".equals(name);
+            if (!isManifest && !isDex) continue;
+            if ((isManifest && manifest) || (isDex && dex)) continue;
+            if (e.getSize() == 0L) return false;
+            if (zip.read() < 0) return false;
+            if (isManifest) manifest = true;
+            else dex = true;
+          }
+        }
+        return manifest && dex;
+      }
+    } catch (IOException | RuntimeException e) {
+      return false;
+    }
+  }
+
+  /** v1.3.12: parses a Content-Length header — ASCII digits only, else -1 (unknown). */
+  static long parseContentLength(String header) {
+    if (header == null) return -1L;
+    String s = header.trim();
+    if (s.isEmpty() || s.length() > 18) return -1L;
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c < '0' || c > '9') return -1L;
+    }
+    try {
+      return Long.parseLong(s);
+    } catch (NumberFormatException e) {
+      return -1L;
+    }
+  }
+
+  /**
+   * v1.3.12: downloads the release APK to {@code dir/fileName} with up to
+   * {@link #DOWNLOAD_MAX_TRIES} tries (800 ms / 1,600 ms pause), a fresh {@code .part} per try,
+   * an overall {@link #DOWNLOAD_TOTAL_MS} (3 min) budget, Content-Length pre-check (64 MB),
+   * short-read detection, SHA-256 and APK-structure verification and an atomic rename. Never
+   * leaves a {@code .part} behind (even on an unchecked Error) and keeps an older verified APK
+   * untouched until the new file passed every check. Returns the byte count.
+   */
+  public static long downloadVerified(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      RetryListener listener)
+      throws IOException {
+    DownloadResult r =
+        downloadWithRetries(
+            url,
+            dir,
+            fileName,
+            expectedSha256,
+            expectedSize,
+            listener,
+            DOWNLOAD_MAX_TRIES,
+            THREAD_SLEEPER,
+            CREATENEW_PART_OPENER,
+            AppUpdater::isAllowedDownloadUrl,
+            downloadDeadline(System.nanoTime()));
+    if (r.ok) return r.bytes;
+    throw new IOException(r.error);
+  }
+
+  /** v1.3.12: production retry core — GitHub release hosts, the real sleeper and the 3-minute budget. */
+  static DownloadResult downloadWithRetries(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      RetryListener listener,
+      int maxTries,
+      Sleeper sleeper,
+      PartOpener opener) {
+    return downloadWithRetries(
+        url,
+        dir,
+        fileName,
+        expectedSha256,
+        expectedSize,
+        listener,
+        maxTries,
+        sleeper,
+        opener,
+        AppUpdater::isAllowedDownloadUrl,
+        downloadDeadline(System.nanoTime()));
+  }
+
+  /**
+   * v1.3.12: the pure-Java retry core. Each try runs {@link #downloadAttempt} on a fresh
+   * {@code .part}; the loop stops at once on ENOSPC, on a user cancel (thread interrupt, never
+   * retried) or on any non-retryable failure, and no further try starts once the 3-minute budget
+   * is spent. Package-private test seam: the hop policy, sleeper, .part opener and deadline are
+   * injectable (null opener = the production CREATE_NEW opener; null allowed = production policy).
+   */
+  static DownloadResult downloadWithRetries(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      RetryListener listener,
+      int maxTries,
+      Sleeper sleeper,
+      PartOpener opener,
+      java.util.function.Predicate<String> allowed,
+      long deadlineNanos) {
+    final int tries = Math.max(1, maxTries);
+    final int totalRetries = Math.max(0, tries - 1);
+    final java.util.function.Predicate<String> policy =
+        allowed == null ? AppUpdater::isAllowedDownloadUrl : allowed;
+    String lastError = "";
+    for (int attempt = 1; attempt <= tries; attempt++) {
+      if (Thread.currentThread().isInterrupted()) {
+        return new DownloadResult(false, 0L, attempt - 1, "interrupted");
+      }
+      if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+        return new DownloadResult(
+            false, 0L, attempt - 1, lastError.isEmpty() ? "download timeout" : lastError);
+      }
+      try {
+        long bytes =
+            downloadAttempt(
+                url, dir, fileName, expectedSha256, expectedSize, opener, policy, deadlineNanos);
+        return new DownloadResult(true, bytes, attempt, "");
+      } catch (IOException e) {
+        lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+      } catch (RuntimeException e) {
+        lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+      }
+      if (isSpaceFailure(lastError) || !isRetryableDownloadError(lastError) || attempt >= tries) {
+        return new DownloadResult(false, 0L, attempt, lastError);
+      }
+      final long pause = downloadRetryPauseMs(attempt);
+      if (UpdateCheck.remainingMs(deadlineNanos, System.nanoTime()) <= pause) {
+        return new DownloadResult(
+            false, 0L, attempt, lastError.isEmpty() ? "download timeout" : lastError);
+      }
+      // v1.3.12: tell the UI which retry is about to run ("다시 시도 1/2") before the pause.
+      if (listener != null) {
+        try {
+          listener.onRetry(attempt, totalRetries);
+        } catch (RuntimeException ignored) {
+        }
+      }
+      try {
+        if (sleeper != null) sleeper.sleep(pause);
+      } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        return new DownloadResult(false, 0L, attempt, "interrupted");
+      }
+      if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+        return new DownloadResult(
+            false, 0L, attempt, lastError.isEmpty() ? "download timeout" : lastError);
+      }
+    }
+    return new DownloadResult(false, 0L, tries, lastError);
+  }
+
+  /**
+   * v1.3.12: one download try — checks the arguments, deletes any stale/planted .part without
+   * following links, follows at most {@link #MAX_REDIRECT_HOPS} redirects (every hop validated
+   * against {@code allowed}), refuses a declared Content-Length over 64 MB before reading, streams
+   * the body into a fresh .part (CREATE_NEW, budget/interrupt/size checked per read), fails a body
+   * cut short of its declared length with {@code short read N/M}, verifies size, SHA-256 and the
+   * APK structure and renames over the destination only after all pass. On every failure —
+   * including an unchecked Error (OOM) — the .part is removed in {@code finally}.
+   */
+  static long downloadAttempt(
+      String url,
+      File dir,
+      String fileName,
+      String expectedSha256,
+      long expectedSize,
+      PartOpener opener,
+      java.util.function.Predicate<String> allowed,
+      long deadlineNanos)
+      throws IOException {
+    if (url == null || url.trim().isEmpty()) throw new IOException("no url");
+    if (Thread.currentThread().isInterrupted()) throw new IOException("interrupted");
+    if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+      throw new IOException("download timeout");
+    }
+    if (dir == null || !isSafeApkName(fileName)) throw new IOException("unsafe update file name");
+    if (isSymlink(dir)) throw new IOException("cache dir");
+    if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache dir");
+    String expected = expectedSha256 == null ? "" : expectedSha256.trim().toLowerCase(Locale.ROOT);
+    if (!isSha256Hex(expected)) throw new IOException("no usable SHA-256");
+    if (expectedSize > MAX_APK_BYTES) throw new IOException("APK is larger than 64 MB");
+    File part = new File(dir, fileName + ".part");
+    File dest = new File(dir, fileName);
+    // v1.3.12: a planted symlink/hard-link .part must not be followed — remove whatever is there
+    // (the link itself or a stale regular file) and refuse when an undeletable entry remains.
+    try {
+      if (java.nio.file.Files.exists(part.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        java.nio.file.Files.delete(part.toPath());
+      }
+      if (java.nio.file.Files.exists(part.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        throw new IOException("unsafe partial file");
+      }
+    } catch (IOException | RuntimeException deleteFailed) {
+      throw new IOException("unsafe partial file");
+    }
+    HttpURLConnection conn = null;
+    long total = 0L;
+    boolean stored = false;
+    try {
+      conn = openDownloadFollowingRedirects(url, allowed, deadlineNanos);
+      int code = conn.getResponseCode();
+      if (code != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + code);
+      long contentLength = parseContentLength(conn.getHeaderField("Content-Length"));
+      // v1.3.12: a declared Content-Length beyond the 64 MB cap is refused before reading a byte.
+      if (contentLength > MAX_APK_BYTES) throw new IOException("APK is larger than 64 MB");
+      if (expectedSize > 0 && contentLength > 0 && contentLength != expectedSize) {
+        throw new IOException("APK size mismatch");
+      }
+      final int bodyWait =
+          UpdateCheck.hopTimeout(DOWNLOAD_TIMEOUT_MS, deadlineNanos, System.nanoTime());
+      if (bodyWait <= 0) throw new IOException("download timeout");
+      conn.setReadTimeout(bodyWait);
+      try (InputStream in = conn.getInputStream()) {
+        // v1.3.12 audit: .part is opened CREATE_NEW (exclusive) so a link swapped in after the
+        // delete cannot be followed and truncated (FileOutputStream would follow it).
+        java.nio.channels.FileChannel out;
+        try {
+          out = opener == null ? CREATENEW_PART_OPENER.open(part) : opener.open(part);
+        } catch (java.nio.file.FileAlreadyExistsException exists) {
+          throw new IOException("unsafe partial file");
+        }
+        if (isSymlink(part) || !isRegularNoFollow(part)) {
+          try {
+            out.close();
+          } catch (IOException ignored) {
+          }
+          throw new IOException("unsafe partial file");
+        }
+        try {
+          byte[] buf = new byte[16 * 1024];
+          int n;
+          int zeros = 0;
+          while ((n = in.read(buf)) >= 0) {
+            if (Thread.currentThread().isInterrupted()) throw new IOException("interrupted");
+            if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+              throw new IOException("download timeout");
+            }
+            if (n == 0) {
+              if (++zeros > ZERO_READ_LIMIT) throw new IOException("download stalled");
+              continue;
+            }
+            zeros = 0;
+            total += n;
+            if (total > MAX_APK_BYTES) throw new IOException("APK is larger than 64 MB");
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(buf, 0, n);
+            while (bb.hasRemaining()) out.write(bb);
+          }
+          out.force(true);
+        } finally {
+          out.close();
+        }
+      }
+      if (contentLength >= 0 && total != contentLength) {
+        throw new IOException("short read " + total + "/" + contentLength);
+      }
+      if (expectedSize > 0 && total != expectedSize) throw new IOException("APK size mismatch");
+      String got = sha256Hex(part);
+      if (!expected.equals(got)) throw new IOException("SHA-256 mismatch");
+      if (!isIntactApk(part)) throw new IOException("APK integrity check failed");
+      if (!part.renameTo(dest)) {
+        if (dest.exists() && !dest.delete()) throw new IOException("old file");
+        if (!part.renameTo(dest)) throw new IOException("rename failed");
+      }
+      if (isSymlink(dest) || !isRegularNoFollow(dest)) {
+        try {
+          java.nio.file.Files.deleteIfExists(dest.toPath());
+        } catch (IOException | RuntimeException ignored) {
+        }
+        throw new IOException("rename failed");
+      }
+      cleanupAfterVerified(dir, fileName);
+      stored = true;
+      return total;
+    } catch (IOException e) {
+      throw e;
+    } catch (RuntimeException e) {
+      throw new IOException(
+          e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+    } finally {
+      if (conn != null) conn.disconnect();
+      // v1.3.12 audit: also clean a partial file left by an Error (e.g. OOM) — before, only
+      // IOException/RuntimeException removed it.
+      if (!stored) deletePart(part);
+    }
+  }
+
+  /**
+   * v1.3.12: opens the download connection, following at most {@link #MAX_REDIRECT_HOPS}
+   * redirects. Every hop (the first URL included) is validated against {@code allowed} before a
+   * connection to it is opened, each connect/read wait is capped by the 3-minute budget, and the
+   * connection is disconnected on every non-return path (no socket leak per retry).
+   */
+  private static HttpURLConnection openDownloadFollowingRedirects(
+      String url, java.util.function.Predicate<String> allowed, long deadlineNanos)
+      throws IOException {
+    String target = url;
+    for (int hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+      if (allowed == null || target == null || !allowed.test(target)) {
+        throw new IOException("disallowed download url");
+      }
+      if (UpdateCheck.expired(deadlineNanos, System.nanoTime())) {
+        throw new IOException("download timeout");
+      }
+      final int readWait =
+          UpdateCheck.hopTimeout(DOWNLOAD_TIMEOUT_MS, deadlineNanos, System.nanoTime());
+      if (readWait <= 0) throw new IOException("download timeout");
+      URL u = new URL(target);
+      HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+      boolean handedOff = false;
+      try {
+        conn.setConnectTimeout(Math.min(TIMEOUT_MS, readWait));
+        conn.setReadTimeout(readWait);
+        conn.setRequestMethod("GET");
+        conn.setRequestProperty("User-Agent", USER_AGENT);
+        conn.setRequestProperty("Cache-Control", "no-cache");
+        conn.setUseCaches(false);
+        conn.setInstanceFollowRedirects(false);
+        int code = conn.getResponseCode();
+        if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+          String loc = conn.getHeaderField("Location");
+          if (loc == null) loc = conn.getHeaderField("location");
+          if (loc == null || loc.isEmpty()) throw new IOException("redirect without location");
+          String rawLoc = loc.trim();
+          if (!hasUrlSafeChars(rawLoc)) throw new IOException("blocked redirect");
+          String next;
+          try {
+            next = new URL(u, rawLoc).toString();
+          } catch (Exception e) {
+            throw new IOException("bad redirect location");
+          }
+          if (allowed == null || !allowed.test(next)) throw new IOException("blocked redirect");
+          target = next;
+          continue;
+        }
+        if (code != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + code);
+        handedOff = true;
+        return conn;
+      } finally {
+        if (!handedOff) conn.disconnect();
+      }
+    }
+    throw new IOException("too many redirects");
   }
 
   /**
