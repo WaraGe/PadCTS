@@ -173,15 +173,23 @@ public final class MainActivity extends Activity {
   // v1.3.0 (issue #1 step 3): practice verdict → real call comparison. One shot per practice;
   // the latest summary is saved as a compact numeric record (no raw log text).
   private static final String KEY_PRACTICE_COMPARE = "practice_compare";
+  /** v1.3.5: compact history of the last few comparisons (structural Compare records only). */
+  private static final String KEY_PRACTICE_COMPARE_HISTORY = "practice_compare_history";
   private static final long PRACTICE_COMPARE_PROBE_DELAY_MS = 700L;
   private static final int UPDATE_NOTES_MAX_CHARS = AppUpdater.NOTES_SUMMARY_CHARS;
   /** v1.3.2: ui pref holding whether the long release notes on the update card are expanded. */
   private static final String KEY_UPDATE_NOTES_OPEN = "update_notes_open";
   /** v1.3.4: ui pref holding whether the pending APK's full SHA-256 is shown on the update card. */
   private static final String KEY_UPDATE_SHA_OPEN = "update_sha_open";
+  /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
+  private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
+  /** v1.3.5: recent comparisons, newest first (bounded by Practice.HISTORY_MAX). */
+  private List<Practice.Compare> practiceCompareHistory = new java.util.ArrayList<>();
   private boolean practiceCompareUsed;
   private boolean practiceCompareRunning;
+  /** v1.3.5: panel tag to scroll to right after the next layout (one-shot, null when unused). */
+  private String scrollToPanelTagNext;
   // v1.3.0 numeric audit: uncommitted text typed into the two transparency fields (dock / card).
   // null = show the saved value; a draft (blank or rejected) is restored on rebuild so onPause,
   // recreation and a language switch keep the text and its inline range error without applying it.
@@ -265,6 +273,9 @@ public final class MainActivity extends Activity {
     diagLastMs = diagPrefs.getLong(KEY_DIAG_LAST_MS, 0L);
     // v1.3.0: the latest practice → real call comparison summary (one only, numeric record).
     practiceCompare = Practice.Compare.decode(diagPrefs.getString(KEY_PRACTICE_COMPARE, null));
+    // v1.3.5: the compact history of recent comparisons (structural records only).
+    practiceCompareHistory =
+        Practice.decodeHistory(diagPrefs.getString(KEY_PRACTICE_COMPARE_HISTORY, null));
     // v1.1.5: a download that was running when this screen was recreated (system recreation,
     // "don't keep activities" while the user waited in another app, low memory) is still running
     // in this process. Take its completion callback over so the finished pending APK appears on
@@ -352,6 +363,10 @@ public final class MainActivity extends Activity {
       if (saved != null
           && (practiceCompare == null || !saved.encode().equals(practiceCompare.encode()))) {
         practiceCompare = saved;
+        practiceCompareHistory =
+            Practice.decodeHistory(
+                getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+                    .getString(KEY_PRACTICE_COMPARE_HISTORY, null));
         render();
       }
     }
@@ -617,7 +632,39 @@ public final class MainActivity extends Activity {
 
     final ScrollView target = scroll;
     final ScrollAnchor.Anchor anchor = oldAnchor;
-    if (anchor != null || oldY > 0) {
+    final String jumpTag = scrollToPanelTagNext;
+    scrollToPanelTagNext = null;
+    if (jumpTag != null) {
+      // v1.3.5: a compare shortcut asked to land on a panel (SETUP call settings). Scroll to its
+      // top right after the rebuilt ScrollView's first layout, where the child tops are known.
+      target.addOnLayoutChangeListener(
+          new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(
+                View v,
+                int left,
+                int top,
+                int right,
+                int bottom,
+                int oldLeft,
+                int oldTop,
+                int oldRight,
+                int oldBottom) {
+              target.removeOnLayoutChangeListener(this);
+              if (target != scroll) return;
+              View pageView = target.getChildAt(0);
+              if (!(pageView instanceof ViewGroup)) return;
+              ViewGroup pageGroup = (ViewGroup) pageView;
+              for (int i = 0; i < pageGroup.getChildCount(); i++) {
+                View child = pageGroup.getChildAt(i);
+                if (child != null && jumpTag.equals(child.getTag())) {
+                  target.scrollTo(0, Math.max(0, child.getTop()));
+                  return;
+                }
+              }
+            }
+          });
+    } else if (anchor != null || oldY > 0) {
       // ScrollView.scrollTo() clamps to the laid-out height of the view and its child. When this
       // render() runs on an already attached screen (status refresh, quiet refresh, language/icon
       // switch), View.post() executes before the next traversal's measure/layout pass: the
@@ -857,6 +904,11 @@ public final class MainActivity extends Activity {
     LinearLayout setupPanel =
         Views.sectionAccordion(
             page, "home.setup", Lang.t("setup_title"), Lang.t("setup_summary"), false);
+    // v1.3.5: tag the accordion block (the page child that holds header + panel) so the compare
+    // shortcut can scroll straight to the SETUP call settings after expanding it.
+    if (setupPanel.getParent() instanceof View) {
+      ((View) setupPanel.getParent()).setTag(PANEL_TAG_SETUP);
+    }
     buildSetupCard(setupPanel);
     footer(page);
   }
@@ -1262,6 +1314,77 @@ public final class MainActivity extends Activity {
             Views.caption(card, Lang.f("cmp_probe_tries", practiceCompare.probeNoFocus));
         tries.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
       }
+      // v1.3.5: one-tap shortcut for the failure reason — not_open/call/google → SETUP call
+      // settings, permission/probe → re-check status, cooldown/lock/screen_off → compare again.
+      String shortcut = Practice.shortcutId(practiceCompare);
+      String shortcutLabel = Practice.shortcutLabelKey(practiceCompare);
+      if (!shortcut.isEmpty() && !shortcutLabel.isEmpty() && !practiceCompareRunning) {
+        LinearLayout shortcutRow = Views.actions(card);
+        Button shortcutBtn =
+            Views.button(shortcutRow, Lang.t(shortcutLabel), () -> onCompareShortcut(shortcut));
+        boolean shortcutEnabled = compareShortcutEnabled(shortcut, practiceCompare);
+        shortcutBtn.setEnabled(shortcutEnabled);
+        shortcutBtn.setAlpha(shortcutEnabled ? 1f : 0.45f);
+        if (Practice.SHORTCUT_RETRY.equals(shortcut) && !shortcutEnabled) {
+          long rem = triggerCooldownRemainingMs();
+          if (rem > 0L) postUiDelayed(this::render, rem + 60L);
+        }
+      }
+    }
+    // v1.3.5: compact history of the recent comparisons (structural records only — no raw log
+    // or screen text is stored or shown). Newest first, bounded by Practice.HISTORY_MAX.
+    if (!practiceCompareHistory.isEmpty()) {
+      Views.caption(card, Lang.t("cmp_history_title"));
+      int shown = Math.min(Practice.HISTORY_MAX, practiceCompareHistory.size());
+      for (int i = 0; i < shown; i++) {
+        Views.caption(card, Practice.historyLine(practiceCompareHistory.get(i)));
+      }
+    }
+  }
+
+  /** v1.3.5: whether a failed-comparison shortcut button can run right now. */
+  private boolean compareShortcutEnabled(String shortcut, Practice.Compare cmp) {
+    if (practiceCompareRunning) return false;
+    if (Practice.SHORTCUT_RETRY.equals(shortcut)) {
+      return Practice.canRetryCompare(cmp) && triggerCooldownRemainingMs() == 0L;
+    }
+    if (Practice.SHORTCUT_STATUS.equals(shortcut)) {
+      return !busy && !statusLoading && checkingItem == null && !triggering && !watchBusy;
+    }
+    if (Practice.SHORTCUT_SETUP.equals(shortcut)) {
+      return !busy;
+    }
+    return false;
+  }
+
+  /** v1.3.5: remaining 2.5 s trigger spacing from the last accepted call (0 when none). */
+  private long triggerCooldownRemainingMs() {
+    try {
+      long lastMs =
+          getSharedPreferences(TriggerRunner.PREFS, MODE_PRIVATE)
+              .getLong(TriggerRunner.KEY_LAST_TRIGGER_MS, 0L);
+      return TriggerPlan.cooldownRemainingMs(lastMs, System.currentTimeMillis());
+    } catch (RuntimeException e) {
+      return 0L;
+    }
+  }
+
+  /** v1.3.5: one-tap shortcut from a failed comparison result (setup / status / retry). */
+  private void onCompareShortcut(String shortcut) {
+    if (practiceCompareRunning) return;
+    if (Practice.SHORTCUT_RETRY.equals(shortcut)) {
+      if (!Practice.canRetryCompare(practiceCompare)) return;
+      runPracticeCompare();
+    } else if (Practice.SHORTCUT_SETUP.equals(shortcut)) {
+      // Open the SETUP accordion (call settings: default assistant, screen reading, Google app)
+      // and scroll straight to it on the HOME tab.
+      if (busy) return;
+      tab = TAB_HOME;
+      getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("open.home.setup", true).apply();
+      scrollToPanelTagNext = PANEL_TAG_SETUP;
+      render();
+    } else if (Practice.SHORTCUT_STATUS.equals(shortcut)) {
+      onRefreshClick();
     }
   }
 
@@ -1409,12 +1532,21 @@ public final class MainActivity extends Activity {
                         failCode,
                         probeNoFocus);
                 // Saved on the app context off the main thread so the one summary survives a
-                // screen that closes while the probe is still running.
+                // screen that closes while the probe is still running. v1.3.5: the compact
+                // history (newest first, structural records only) is updated in the same write;
+                // it is rebuilt from the stored string instead of the UI list to avoid sharing
+                // the list across threads.
+                final SharedPreferences diagSp =
+                    getApplicationContext().getSharedPreferences(DIAG_PREFS, MODE_PRIVATE);
+                final List<Practice.Compare> nextHistory =
+                    Practice.pushHistory(
+                        Practice.decodeHistory(diagSp.getString(KEY_PRACTICE_COMPARE_HISTORY, null)),
+                        cmp);
                 try {
-                  getApplicationContext()
-                      .getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+                  diagSp
                       .edit()
                       .putString(KEY_PRACTICE_COMPARE, cmp.encode())
+                      .putString(KEY_PRACTICE_COMPARE_HISTORY, Practice.encodeHistory(nextHistory))
                       .apply();
                 } catch (RuntimeException ignored) {
                 }
@@ -1423,6 +1555,7 @@ public final class MainActivity extends Activity {
                       practiceCompareRunning = false;
                       practiceCompareUsed = true;
                       practiceCompare = cmp;
+                      practiceCompareHistory = nextHistory;
                       render();
                     });
               });
@@ -2718,8 +2851,12 @@ public final class MainActivity extends Activity {
       startActivity(i);
     } catch (RuntimeException e) {
       // ActivityNotFoundException (no browser) or a SecurityException on some ROMs.
-      copyToClipboard(link.url);
-      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+      boolean copied = copyToClipboard(link.url);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "guide_link_unavailable_toast" : "guide_ps_copy_failed"),
+              Toast.LENGTH_LONG)
+          .show();
     }
   }
 
@@ -2735,8 +2872,12 @@ public final class MainActivity extends Activity {
       i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
       startActivity(i);
     } catch (RuntimeException e) {
-      copyToClipboard(url);
-      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+      boolean copied = copyToClipboard(url);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "guide_link_unavailable_toast" : "guide_ps_copy_failed"),
+              Toast.LENGTH_LONG)
+          .show();
     }
   }
 
@@ -2753,17 +2894,31 @@ public final class MainActivity extends Activity {
       send.putExtra(Intent.EXTRA_TEXT, url);
       startActivity(Intent.createChooser(send, Lang.t("update_share_chooser")));
     } catch (RuntimeException e) {
-      copyToClipboard(url);
-      Toast.makeText(this, Lang.t("guide_link_unavailable_toast"), Toast.LENGTH_LONG).show();
+      boolean copied = copyToClipboard(url);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "guide_link_unavailable_toast" : "guide_ps_copy_failed"),
+              Toast.LENGTH_LONG)
+          .show();
     }
   }
 
-  /** Copies plain text (a guide URL or the PowerShell command) to the system clipboard. */
+  /**
+   * Copies plain text (a guide URL or the PowerShell command) to the system clipboard.
+   *
+   * <p>v1.3.5 audit: a null or empty text is refused before touching the clipboard (the old
+   * code still returned true after setting an empty clip, so the caller showed a "copied"
+   * toast even though nothing usable was copied). A missing ClipboardManager, a null ClipData
+   * or any RuntimeException (e.g. SecurityException on a restricted ROM) returns false.
+   */
   private boolean copyToClipboard(String text) {
+    if (text == null || text.isEmpty()) return false;
     try {
       ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
       if (cm == null) return false;
-      cm.setPrimaryClip(ClipData.newPlainText("PadCTS", text));
+      ClipData clip = ClipData.newPlainText("PadCTS", text);
+      if (clip == null) return false;
+      cm.setPrimaryClip(clip);
       return true;
     } catch (RuntimeException e) {
       return false;
@@ -2919,6 +3074,15 @@ public final class MainActivity extends Activity {
     long last = UpdateCenter.lastCheckedMs(this);
     String latest = UpdateCenter.latestVersion(this);
     String err = UpdateCenter.lastError(this);
+    // v1.3.5 audit: pref hygiene — the remembered release-notes toggle only means something
+    // while a newer release is known. Once that release is installed (no newer version), the
+    // stale open state is dropped so the next release starts collapsed again.
+    final SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+    final SharedPreferences shaPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+    if (!(UpdateCenter.available(this) && !latest.isEmpty())
+        && uiPrefs.getBoolean(KEY_UPDATE_NOTES_OPEN, false)) {
+      uiPrefs.edit().remove(KEY_UPDATE_NOTES_OPEN).apply();
+    }
     if (last <= 0L) {
       Views.body(card, Lang.t("update_never_checked"));
     } else {
@@ -2940,7 +3104,6 @@ public final class MainActivity extends Activity {
       if (!notes.isEmpty()) {
         // v1.3.2: long release notes collapse to the one-line summary and expand on request;
         // the open state is kept in the ui prefs so a re-render or language switch keeps it.
-        final SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
         final boolean collapsible = AppUpdater.notesCollapsible(body);
         final boolean expanded = collapsible && uiPrefs.getBoolean(KEY_UPDATE_NOTES_OPEN, false);
         Views.body(
@@ -2968,6 +3131,12 @@ public final class MainActivity extends Activity {
     }
 
     String pending = UpdateCenter.pendingApk(this);
+    // v1.3.5 audit: pref hygiene — with no verified pending APK (or no 64-hex digest) there is
+    // no SHA-256 toggle on the card, so a stale open state is removed.
+    if ((pending.isEmpty() || UpdateCenter.pendingSha(this).isEmpty())
+        && shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false)) {
+      shaPrefs.edit().remove(KEY_UPDATE_SHA_OPEN).apply();
+    }
     boolean installAction = false;
     if (!pending.isEmpty()) {
       installAction = true;
@@ -2985,7 +3154,6 @@ public final class MainActivity extends Activity {
         // v1.3.4 (PayCal v0.4.8 parity): the 64-hex SHA-256 is long, so the caption shows the
         // short form by default and the full digest sits behind [SHA-256 전문 보기]; the open
         // state lives in the ui prefs so a re-render or language switch keeps it.
-        final SharedPreferences shaPrefs = getSharedPreferences("ui", MODE_PRIVATE);
         final boolean shaOpen = shaPrefs.getBoolean(KEY_UPDATE_SHA_OPEN, false);
         Views.caption(
             card, Lang.f("update_sha_ok_caption", shaOpen ? sha : AppUpdater.shortSha(sha)));

@@ -45,7 +45,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.4";
+  public static final String USER_AGENT = "PadCTS/1.3.5";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -64,6 +64,20 @@ public final class AppUpdater {
   public static final int DOWNLOAD_TIMEOUT_MS = 20000;
   /** Maximum APK size accepted from the update asset (sanity cap). */
   public static final int MAX_APK_BYTES = 20 * 1024 * 1024;
+
+  /**
+   * v1.3.5: true for a plausible APK asset size — strictly positive and within {@link
+   * #MAX_APK_BYTES}. 0 (unknown / API-less fallback), negative values and huge or overflowing
+   * numbers from remote release JSON are all rejected.
+   */
+  public static boolean isValidAssetSize(long size) {
+    return size > 0L && size <= MAX_APK_BYTES;
+  }
+
+  /** v1.3.5: returns {@code size} when {@link #isValidAssetSize(long)} accepts it, else 0 (unknown). */
+  public static long cleanAssetSize(long size) {
+    return isValidAssetSize(size) ? size : 0L;
+  }
   /** Automatic check interval: once a day after a successful check. */
   public static final long CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L;
   /** After a failed check (offline / 403), try again quietly this much sooner than a full day. */
@@ -119,6 +133,11 @@ public final class AppUpdater {
    * used only when it passes the same validation as the update metadata ({@link
    * GuideLinks#isWebUrl} + {@link #isAllowedCheckUrl}); otherwise the fixed https latest-releases
    * page of this repository. Never returns a non-https or off-GitHub URL.
+   *
+   * <p>v1.3.5 cross-patch confirmation: {@link #isAllowedReleasePageUrl(String)} delegates to
+   * {@link #isAllowedCheckUrl(String)} → {@link #hasSafePath(String)}, so a {@code .} / {@code
+   * ..} dot segment (e.g. {@code .../releases/tag/../tag/v9}) is refused and the fixed latest
+   * page is returned instead.
    */
   public static String releasePageUrl(String checkedHtmlUrl) {
     if (checkedHtmlUrl != null
@@ -156,7 +175,10 @@ public final class AppUpdater {
     public Asset(String name, String url, long size, String digest) {
       this.name = name == null ? "" : name;
       this.url = url == null ? "" : url;
-      this.size = size;
+      // v1.3.5 (SmoothOS v0.4.4 cross-patch): remote release JSON is untrusted. A 0, negative
+      // or overflowing/over-cap size (for example 1e30 parses to Long.MAX_VALUE) is refused and
+      // stored as 0 (unknown), so the update card can never print a bogus "TB" size.
+      this.size = cleanAssetSize(size);
       this.digest = digest;
     }
   }

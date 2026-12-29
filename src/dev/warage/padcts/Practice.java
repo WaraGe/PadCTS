@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package dev.warage.padcts;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -299,13 +301,37 @@ public final class Practice {
       int i = line.indexOf(pkg, from);
       if (i < 0) return false;
       int end = i + pkg.length();
-      if (end >= line.length()) return true;
-      char next = line.charAt(end);
-      if (next == '/' || next == ':' || next == '}' || next == ' ' || next == '\t' || next == ',') {
-        return true;
+      // v1.3.5 audit: the match must also start at a package boundary. The v1.3.2 check
+      // looked only at the character after the package, so a window of a different app whose
+      // package merely ENDS with the Google package name (a valid package name such as
+      // "evilcom.google.android.googlequicksearchbox/.Main") was accepted as Google OPENED.
+      boolean leftOk = i == 0 || packageSeparator(line.charAt(i - 1));
+      if (leftOk) {
+        if (end >= line.length()) return true;
+        char next = line.charAt(end);
+        if (next == '/' || next == ':' || next == '}' || next == ' ' || next == '\t' || next == ',') {
+          return true;
+        }
       }
       from = i + 1;
     }
+  }
+
+  /** A character that may precede a package name in dumpsys / ps output (not [a-z0-9._]). */
+  private static boolean packageSeparator(char c) {
+    return c == ' '
+        || c == '\t'
+        || c == '{'
+        || c == '/'
+        || c == ':'
+        || c == '='
+        || c == '('
+        || c == '"'
+        || c == '\''
+        || c == ','
+        || c == '}'
+        || c == ';'
+        || c == '[';
   }
 
   /** Window visibility markers printed by dumpsys window windows. */
@@ -581,6 +607,138 @@ public final class Practice {
         return null;
       }
     }
+  }
+
+  // ---------------------------------------------------------------- v1.3.5: compare guidance + history
+
+  /** One-tap shortcut ids offered under a failed comparison result. */
+  public static final String SHORTCUT_NONE = "",
+      SHORTCUT_SETUP = "setup",
+      SHORTCUT_STATUS = "status",
+      SHORTCUT_RETRY = "retry";
+
+  /**
+   * v1.3.5: one-tap shortcut for a comparison failure reason code. A real call that did not
+   * open the Google UI ({@code not_open}) or a failed call / Google step points at the SETUP
+   * card's call settings; a screen-focus probe or su permission problem re-checks the read-only
+   * status; a temporary pre-check refusal (cooldown, lock, screen off — the call never ran)
+   * offers to compare again.
+   */
+  public static String shortcutId(String failCode) {
+    if (FAIL_COOLDOWN.equals(failCode)
+        || FAIL_LOCK.equals(failCode)
+        || FAIL_SCREEN_OFF.equals(failCode)) {
+      return SHORTCUT_RETRY;
+    }
+    if (FAIL_PERMISSION.equals(failCode) || FAIL_PROBE.equals(failCode)) return SHORTCUT_STATUS;
+    if (FAIL_GOOGLE.equals(failCode)
+        || FAIL_CALL.equals(failCode)
+        || FAIL_NOT_OPEN.equals(failCode)) {
+      return SHORTCUT_SETUP;
+    }
+    return SHORTCUT_NONE;
+  }
+
+  /** Shortcut id for a saved comparison (empty when the screen opened and nothing failed). */
+  public static String shortcutId(Compare cmp) {
+    if (cmp == null) return SHORTCUT_NONE;
+    if (cmp.callSuccess && cmp.screen == SCREEN_OPENED) return SHORTCUT_NONE;
+    String id = shortcutId(cmp.failCode);
+    if (!id.isEmpty()) return id;
+    // v1.3.0–v1.3.1 records have no failure code: a failed call points at the call settings, a
+    // call that ran but an unconfirmed screen points at the status re-check.
+    return cmp.callSuccess ? SHORTCUT_STATUS : SHORTCUT_SETUP;
+  }
+
+  /** Lang key of the shortcut button label for a comparison, or "" when there is none. */
+  public static String shortcutLabelKey(Compare cmp) {
+    if (cmp == null) return "";
+    if (FAIL_COOLDOWN.equals(cmp.failCode)) return "cmp_shortcut_retry";
+    if (FAIL_LOCK.equals(cmp.failCode) || FAIL_SCREEN_OFF.equals(cmp.failCode)) {
+      return "cmp_retry_btn";
+    }
+    String id = shortcutId(cmp);
+    if (SHORTCUT_SETUP.equals(id)) return "cmp_shortcut_setup";
+    if (SHORTCUT_STATUS.equals(id)) return "cmp_shortcut_status";
+    if (SHORTCUT_RETRY.equals(id)) return "cmp_shortcut_retry";
+    return "";
+  }
+
+  /** Maximum number of recent comparisons kept in the compact history (newest first). */
+  public static final int HISTORY_MAX = 5;
+
+  /**
+   * v1.3.5: adds a comparison to a bounded newest-first history (at most {@link #HISTORY_MAX}).
+   * Only structural {@link Compare} records go in — a raw log line or screen text never can.
+   * Returns a new list; the input list is left untouched.
+   */
+  public static List<Compare> pushHistory(List<Compare> history, Compare cmp) {
+    List<Compare> out = new ArrayList<>();
+    if (cmp != null) out.add(cmp);
+    if (history != null) {
+      for (Compare c : history) {
+        if (c == null) continue;
+        if (cmp != null && c.encode().equals(cmp.encode())) continue;
+        if (out.size() >= HISTORY_MAX) break;
+        out.add(c);
+      }
+    }
+    return out;
+  }
+
+  /** Encodes a history list into one preference string (one Compare record per line). */
+  public static String encodeHistory(List<Compare> history) {
+    if (history == null) return "";
+    StringBuilder sb = new StringBuilder();
+    int n = 0;
+    for (Compare c : history) {
+      if (c == null) continue;
+      if (n >= HISTORY_MAX) break;
+      if (n > 0) sb.append('\n');
+      sb.append(c.encode());
+      n++;
+    }
+    return sb.toString();
+  }
+
+  /**
+   * Decodes a stored history: blank lines and malformed or out-of-range records are skipped,
+   * and at most {@link #HISTORY_MAX} records are returned (never null).
+   */
+  public static List<Compare> decodeHistory(String encoded) {
+    List<Compare> out = new ArrayList<>();
+    if (encoded == null) return out;
+    for (String line : encoded.split("\n")) {
+      String s = line.trim();
+      if (s.isEmpty()) continue;
+      Compare c = Compare.decode(s);
+      if (c != null) {
+        out.add(c);
+        if (out.size() >= HISTORY_MAX) break;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * v1.3.5: one compact history row built only from structural fields and Lang keys —
+   * "17:04:22 · 하단 바 → 서클 투 서치로 판정 · 호출 성공 → 확인됨".
+   */
+  public static String historyLine(Compare cmp) {
+    if (cmp == null) return "";
+    String call = Lang.t(cmp.callSuccess ? "cmp_hist_call_ok" : "cmp_hist_call_fail");
+    String screen =
+        cmp.screen == SCREEN_OPENED
+            ? Lang.t("cmp_screen_open")
+            : cmp.screen == SCREEN_NOT_OPENED
+                ? Lang.t("cmp_screen_not_open")
+                : Lang.t("cmp_screen_unknown");
+    return Lang.f(
+        "cmp_hist_line",
+        clock(cmp.comparedAtMs),
+        Lang.t(verdictKey(cmp.kind, cmp.gate)),
+        call,
+        screen);
   }
 
   private static String two(int n) {

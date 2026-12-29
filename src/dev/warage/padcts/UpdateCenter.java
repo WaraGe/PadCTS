@@ -153,8 +153,10 @@ final class UpdateCenter {
 
   /** v1.3.0: APK asset size recorded by the last successful check, or 0 when unknown. */
   static long latestApkSize(Context c) {
-    long v = prefs(c).getLong(KEY_LATEST_SIZE, 0L);
-    return v < 0L ? 0L : v;
+    // v1.3.5 audit: a value stored by an older build (or a damaged pref) is held to the same
+    // bounds as the parsed asset — 0, negative, overflowing and over-cap sizes read as 0 so the
+    // update card never shows a bogus size.
+    return AppUpdater.cleanAssetSize(prefs(c).getLong(KEY_LATEST_SIZE, 0L));
   }
 
   /** v1.3.0: metadata read from the verified pending APK on disk (no network, no install). */
