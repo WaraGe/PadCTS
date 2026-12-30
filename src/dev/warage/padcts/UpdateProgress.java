@@ -75,6 +75,59 @@ public final class UpdateProgress {
     return percent(done, total) + "% \u00b7 " + size(shown) + " / " + size(total);
   }
 
+  // ---- v1.3.18: remaining time from the average speed (PayCal v0.6.2 parity)
+
+  /** v1.3.18: the average-speed estimate needs at least this long before it is shown. */
+  public static final long ETA_MIN_ELAPSED_MS = 1_000L;
+  /** v1.3.18: an estimate above one hour is omitted rather than shown as a huge number. */
+  public static final long ETA_MAX_SECONDS = 3_600L;
+
+  /**
+   * v1.3.18 (PayCal v0.6.2 parity): seconds left at the average speed so far, rounded up. Returns -1
+   * (omit) when the total is unknown, nothing has been received yet, the download is finished, the
+   * elapsed time is shorter than {@link #ETA_MIN_ELAPSED_MS} (1 s), or the estimate would exceed
+   * {@link #ETA_MAX_SECONDS} (1 hour). Uses a double ratio so huge byte counts cannot overflow and
+   * rejects NaN / infinite results.
+   */
+  public static long etaSeconds(long done, long total, long elapsedMs) {
+    if (total <= 0L || done <= 0L || done >= total) return -1L;
+    if (elapsedMs < ETA_MIN_ELAPSED_MS) return -1L;
+    double remain = (double) (total - done);
+    double bytesPerMs = (double) done / (double) elapsedMs;
+    if (!(bytesPerMs > 0.0) || Double.isNaN(bytesPerMs) || Double.isInfinite(bytesPerMs)) return -1L;
+    double remainMs = remain / bytesPerMs;
+    if (Double.isNaN(remainMs) || Double.isInfinite(remainMs) || remainMs <= 0.0) return -1L;
+    double secs = Math.ceil(remainMs / 1000.0);
+    if (secs > (double) ETA_MAX_SECONDS) return -1L;
+    long out = (long) secs;
+    return out <= 0L ? 1L : out;
+  }
+
+  /**
+   * v1.3.18: localized remaining-time sentence — {@code 남은 시간 약 2초} — or "" when the estimate
+   * is omitted ({@link #etaSeconds(long, long, long)} returns -1).
+   */
+  public static String etaText(long done, long total, long elapsedMs) {
+    long secs = etaSeconds(done, total, elapsedMs);
+    if (secs <= 0L) return "";
+    return Lang.f("update_download_eta", String.valueOf(secs));
+  }
+
+  /**
+   * v1.3.18: the {@code update_download_progress} body: {@code 45% · 621 KB / 1.41 MB} with an
+   * optional {@code  · 남은 시간 약 2초} when the total is known, the elapsed time is provided
+   * (a retry pause is not counted — the caller passes 0 while a retry runs) and the estimate is
+   * within bounds. Without a total the body is the received decimal size only ({@link #size}).
+   */
+  public static String progressBody(long done, long total, long elapsedMs) {
+    if (isDeterminate(total)) {
+      String body = format(done, total);
+      String eta = etaText(done, total, elapsedMs);
+      return eta.isEmpty() ? body : body + " \u00b7 " + eta;
+    }
+    return size(Math.max(0L, done));
+  }
+
   // ---- v1.3.14: horizontal progress bar state + cancel outcome
 
   /** v1.3.14: bar state while the total is unknown — the bar flows indeterminately (no fake %). */

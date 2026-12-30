@@ -220,6 +220,12 @@ public final class MainActivity extends Activity {
    * AccordionPrefs whitelist as {@code update_history}, so orphan cleanup keeps it).
    */
   private static final String KEY_UPDATE_HISTORY_OPEN = "open.update_history";
+  /**
+   * v1.3.18 (PadGuard v0.3.9 parity): ui pref holding whether the compressed record area (check +
+   * download history, both 3+ records) is expanded. Plain key (not open.*) like the notes/SHA
+   * toggles, so the accordion orphan cleanup never touches it.
+   */
+  private static final String KEY_UPDATE_RECORDS_OPEN = "update_records_open";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
@@ -3323,6 +3329,20 @@ public final class MainActivity extends Activity {
     final SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
     final SharedPreferences shaPrefs = getSharedPreferences("ui", MODE_PRIVATE);
     final boolean hasNewVersion = UpdateCenter.available(this) && !latest.isEmpty();
+    // v1.3.18 (PadGuard v0.3.9 parity): record-area compression — when BOTH the check history and
+    // the download history hold 3+ records the two blocks fold into one summary line and a
+    // [기록 펼치기] toggle so the update card stays short on 360 dp / 600 dp. The open state lives
+    // in the "ui" prefs (update_records_open) and is dropped once a side falls below 3 records.
+    final List<UpdateHistory.Record> checkHistoryAll = UpdateCenter.checkHistory(this);
+    final List<DownloadHistory.Record> downloadHistoryAll = UpdateCenter.downloadHistory(this);
+    final boolean recordsCompressible =
+        UpdateHistory.recordsCompressible(checkHistoryAll, downloadHistoryAll);
+    if (!recordsCompressible && uiPrefs.contains(KEY_UPDATE_RECORDS_OPEN)) {
+      uiPrefs.edit().remove(KEY_UPDATE_RECORDS_OPEN).apply();
+    }
+    final boolean recordsExpanded =
+        recordsCompressible && safeBoolPref(uiPrefs, KEY_UPDATE_RECORDS_OPEN, false);
+    final boolean recordsCompressed = recordsCompressible && !recordsExpanded;
     // v1.3.5 audit + v1.3.6 (PayCal v0.5.0 cross-patch): pref hygiene — the remembered
     // release-notes toggle and its version marker only mean something while a newer release is
     // known. Once that release is installed (no newer version), both are dropped so the next
@@ -3353,12 +3373,28 @@ public final class MainActivity extends Activity {
       // (HTTP 403 · offline · timed out …), with a count-checked [기록 비우기] button.
       // v1.3.8: one summary line with the success/failure counts and each failure reason count
       // (next action for the newest failure beside it), plus the [기록 비우기] button.
-      List<UpdateHistory.Record> checkHistory = UpdateCenter.checkHistory(this);
+      List<UpdateHistory.Record> checkHistory = checkHistoryAll;
       // v1.3.13 audit (PadFont v1.3.10 · SmoothOS v0.5.2 cross-patch): an empty-history render no
       // longer deletes the remembered filter chip — the saved selection must survive until the
       // next check fills the history. Only the explicit [기록 비우기] clears the filter pref.
       // No chips are drawn while the history is empty (the block below is skipped).
-      if (!checkHistory.isEmpty()) {
+      // v1.3.18: while the record area is compressed (both histories 3+), the summary + toggle
+      // replace both blocks.
+      if (recordsCompressed) {
+        String recordsSummary = UpdateHistory.recordsSummary(checkHistoryAll, downloadHistoryAll);
+        if (!recordsSummary.isEmpty()) Views.caption(card, recordsSummary);
+        Button recordsToggle =
+            Views.button(
+                Views.actions(card),
+                UpdateHistory.recordsToggleLabel(false),
+                () -> {
+                  uiPrefs.edit().putBoolean(KEY_UPDATE_RECORDS_OPEN, true).apply();
+                  render();
+                });
+        recordsToggle.setContentDescription(
+            UpdateHistory.recordsToggleA11y(checkHistoryAll, downloadHistoryAll, false));
+      }
+      if (!recordsCompressed && !checkHistory.isEmpty()) {
         Views.caption(card, Lang.f("update_history_title", checkHistory.size()));
         // v1.3.11: one-line recent success rate — 최근 5건 중 성공 3건 (60%).
         String successRate = UpdateHistory.successRateLine(checkHistory);
@@ -3458,8 +3494,12 @@ public final class MainActivity extends Activity {
                 historyRow, Lang.t("update_history_clear_btn"), () -> confirmClearCheckHistory());
         clearHistory.setContentDescription(
             Lang.f("update_history_clear_a11y", checkHistory.size()));
-        // v1.3.9: [진단 복사] / [진단 공유] — one full-width column so the long Russian/Thai
-        // labels never wrap inside a half-width cell at 360 dp and 600 dp (PadFont v1.3.6 rule).
+      }
+      // v1.3.9: [진단 복사] / [진단 공유] — one full-width column so the long Russian/Thai
+      // labels never wrap inside a half-width cell at 360 dp and 600 dp (PadFont v1.3.6 rule).
+      // v1.3.18: drawn outside the record-area compression gate so diagnostics stay reachable
+      // while the two record blocks are folded into the summary line.
+      if (!checkHistory.isEmpty()) {
         LinearLayout diagColumn = Views.buttonColumn(card);
         Button diagCopy =
             Views.button(diagColumn, Lang.t("update_diag_copy_btn"), this::copyUpdateDiagnostics);
@@ -3611,10 +3651,10 @@ public final class MainActivity extends Activity {
       }
       // v1.3.17 (PayCal v0.6.1 parity): remove the waiting update file right from the card —
       // refuses while a download is in flight, deletes only the link for a symbolic entry and
-      // clears the pending prefs.
+      // clears the pending prefs. v1.3.18: asks first with the file's name·size·SHA-256 prefix.
       LinearLayout delRow = Views.actions(card);
       Button deletePendingBtn =
-          Views.button(delRow, Lang.t("update_dl_delete_btn"), this::deletePendingApkNow);
+          Views.button(delRow, Lang.t("update_dl_delete_btn"), this::confirmDeletePendingApk);
       deletePendingBtn.setContentDescription(Lang.t("update_dl_delete_a11y"));
     } else if (UpdateCenter.available(this) && !latest.isEmpty()) {
       // v1.1.3 (PadFont v1.1.1+ parity): a newer release is already known but no APK waits on
@@ -3635,8 +3675,8 @@ public final class MainActivity extends Activity {
     // v1.3.14: the recent three download outcomes (result · time · file · reason) with their own
     // [기록 비우기] — independent of the check history, so they stay visible when the last check
     // failed or the check history was cleared. The same lines go into the diagnostics report.
-    List<DownloadHistory.Record> downloadHistory = UpdateCenter.downloadHistory(this);
-    if (!downloadHistory.isEmpty()) {
+    List<DownloadHistory.Record> downloadHistory = downloadHistoryAll;
+    if (!recordsCompressed && !downloadHistory.isEmpty()) {
       // v1.3.17 (PayCal v0.6.1 parity): the waiting APK's name, decimal size and SHA-256 prefix
       // are shown in the download detail dialog, and a success row becomes tappable while its
       // verified file is still waiting on disk.
@@ -3648,6 +3688,9 @@ public final class MainActivity extends Activity {
       // v1.3.16: one line of recent download statistics right under the history title.
       String dlStats = DownloadHistory.statsLine(downloadHistory);
       if (!dlStats.isEmpty()) Views.caption(card, dlStats);
+      // v1.3.18: per-outcome counts — 성공 1 · 취소 1 · 실패 1 · 체크섬 불일치 ×1.
+      String dlCounts = DownloadHistory.countsLine(downloadHistory);
+      if (!dlCounts.isEmpty()) Views.caption(card, dlCounts);
       for (DownloadHistory.Record dlRec : downloadHistory) {
         final String dlTime = formatHistoryTime(dlRec.atMs);
         final String dlLine =
@@ -3678,6 +3721,19 @@ public final class MainActivity extends Activity {
               dlRow, Lang.t("update_history_clear_btn"), () -> confirmClearDownloadHistory());
       clearDownloads.setContentDescription(
           Lang.f("update_dl_history_clear_a11y", downloadHistory.size()));
+    }
+    if (recordsCompressible && recordsExpanded) {
+      // v1.3.18: the expanded record area folds back into the one-line summary.
+      Button recordsCollapse =
+          Views.button(
+              Views.actions(card),
+              UpdateHistory.recordsToggleLabel(true),
+              () -> {
+                uiPrefs.edit().putBoolean(KEY_UPDATE_RECORDS_OPEN, false).apply();
+                render();
+              });
+      recordsCollapse.setContentDescription(
+          UpdateHistory.recordsToggleA11y(checkHistoryAll, downloadHistoryAll, true));
     }
 
     LinearLayout row = Views.actions(card);
@@ -3845,8 +3901,12 @@ public final class MainActivity extends Activity {
             pending.isEmpty() ? "" : UpdateCenter.pendingSha(this));
     if (msg.isEmpty()) return;
     final Runnable copyDetail = () -> copyDownloadDetail(msg);
+    final String deleteLabel = pending.isEmpty() ? null : Lang.t("update_dl_delete_btn");
+    final Runnable deleteAction = pending.isEmpty() ? null : this::confirmDeletePendingApk;
     if (DownloadHistory.isFailure(rec)) {
       if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
+        // v1.3.18: four actions stay in one stacked column — [다시 다운로드] · [닫기] · [복사] ·
+        // [파일 지우기] (only when a waiting file exists), never a cramped row.
         showGlassDialog(
             DownloadHistory.detailTitle(rec),
             msg,
@@ -3856,7 +3916,25 @@ public final class MainActivity extends Activity {
             null,
             true,
             Lang.t("update_dl_detail_copy_btn"),
-            copyDetail);
+            copyDetail,
+            deleteLabel,
+            deleteAction,
+            true);
+      } else if (!pending.isEmpty()) {
+        // v1.3.18: non-retryable failure + waiting file — [복사] · [닫기] · [파일 지우기].
+        showGlassDialog(
+            DownloadHistory.detailTitle(rec),
+            msg,
+            Lang.t("update_dl_detail_copy_btn"),
+            Lang.t("update_detail_close"),
+            copyDetail,
+            null,
+            false,
+            Lang.t("update_dl_delete_btn"),
+            this::confirmDeletePendingApk,
+            null,
+            null,
+            true);
       } else {
         showGlassDialog(
             DownloadHistory.detailTitle(rec),
@@ -3865,7 +3943,12 @@ public final class MainActivity extends Activity {
             Lang.t("update_detail_close"),
             copyDetail,
             null,
-            false);
+            false,
+            null,
+            null,
+            null,
+            null,
+            true);
       }
     } else if (!pending.isEmpty()) {
       // v1.3.17: success + waiting APK — [복사] · [닫기] · [파일 지우기] stacked in one column.
@@ -3874,11 +3957,14 @@ public final class MainActivity extends Activity {
           msg,
           Lang.t("update_dl_delete_btn"),
           Lang.t("update_detail_close"),
-          this::deletePendingApkNow,
+          this::confirmDeletePendingApk,
           null,
           true,
           Lang.t("update_dl_detail_copy_btn"),
-          copyDetail);
+          copyDetail,
+          null,
+          null,
+          true);
     } else {
       showGlassDialog(
           DownloadHistory.detailTitle(rec),
@@ -3886,14 +3972,51 @@ public final class MainActivity extends Activity {
           Lang.t("update_detail_close"),
           null,
           null,
-          null);
+          null,
+          false,
+          null,
+          null,
+          null,
+          null,
+          true);
     }
   }
 
   /**
-   * v1.3.17 (PayCal v0.6.1 parity): [파일 지우기] from the waiting-APK card section or a success
-   * detail dialog — refuses while a download runs, then deletes the verified file (a symbolic link
-   * as the link only) and clears the pending prefs, with an honest toast and a re-render.
+   * v1.3.18: [파일 지우기] asks first — the confirmation repeats the waiting file's name, decimal
+   * size and SHA-256 prefix (the same pending summary as the card) so a wrong tap can never
+   * delete the verified update file. A running download is refused before any dialog.
+   */
+  private void confirmDeletePendingApk() {
+    if (!alive()) return;
+    if (UpdateCenter.isDownloadInFlight()) {
+      Toast.makeText(this, Lang.t("update_dl_delete_busy_toast"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    String pending = UpdateCenter.pendingApk(this);
+    if (pending.isEmpty()) {
+      deletePendingApkNow();
+      return;
+    }
+    String summary =
+        DownloadHistory.pendingSummary(
+            pending,
+            UpdateCenter.pendingSizeBytes(this, pending),
+            UpdateCenter.pendingSha(this));
+    showGlassDialog(
+        Lang.t("update_dl_delete_title"),
+        Lang.f("update_dl_delete_body", summary),
+        Lang.t("update_dl_delete_btn"),
+        Lang.t("update_history_clear_negative"),
+        this::deletePendingApkNow,
+        null,
+        true);
+  }
+
+  /**
+   * v1.3.17 (PayCal v0.6.1 parity): [파일 지우기] after the v1.3.18 confirmation — refuses while a
+   * download runs, then deletes the verified file (a symbolic link as the link only) and clears
+   * the pending prefs, with an honest toast and a re-render.
    */
   private void deletePendingApkNow() {
     if (!alive()) return;
@@ -4000,6 +4123,8 @@ public final class MainActivity extends Activity {
     }
     // v1.3.16: the one-line download statistics go into the report too.
     String dlStats = DownloadHistory.statsLine(dlHistory);
+    // v1.3.18: per-outcome counts and failure reason counts go into the report too.
+    String dlCounts = DownloadHistory.countsLine(dlHistory);
     List<String> histLines = new java.util.ArrayList<>();
     for (UpdateHistory.Record rec : hist) {
       histLines.add(UpdateHistory.line(rec, formatHistoryTime(rec.atMs)));
@@ -4015,7 +4140,8 @@ public final class MainActivity extends Activity {
         filterStats,
         collapseLine,
         downloadLines,
-        dlStats);
+        dlStats,
+        dlCounts);
   }
 
   /** v1.3.9: [진단 복사] — honest toast: the copied sentence only when the clipboard took it. */
@@ -4285,6 +4411,48 @@ public final class MainActivity extends Activity {
       final boolean alwaysColumn,
       final String extraLabel,
       final Runnable onExtra) {
+    showGlassDialogImpl(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
+        extraLabel, onExtra, null, null, false);
+  }
+
+  /**
+   * v1.3.18: the same dialog with a second optional neutral action and an optional selectable body
+   * — the failed-download detail with a waiting APK needs [다시 다운로드] · [닫기] · [복사] ·
+   * [파일 지우기] (four actions in one stacked column, never a cramped row), and its body can be
+   * partially selected and copied. A null second label keeps the three-button dialogs unchanged.
+   */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn,
+      final String extraLabel,
+      final Runnable onExtra,
+      final String extraLabel2,
+      final Runnable onExtra2,
+      final boolean selectableBody) {
+    showGlassDialogImpl(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
+        extraLabel, onExtra, extraLabel2, onExtra2, selectableBody);
+  }
+
+  private void showGlassDialogImpl(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn,
+      final String extraLabel,
+      final Runnable onExtra,
+      final String extraLabel2,
+      final Runnable onExtra2,
+      final boolean selectableBody) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout box = new LinearLayout(this);
@@ -4305,11 +4473,22 @@ public final class MainActivity extends Activity {
     m.setTextSize(Views.BODY);
     m.setTextColor(ink(R.color.op_text_secondary));
     m.setLineSpacing(0f, 1.18f);
+    // v1.3.18: a download detail body can be partially selected and copied from the text.
+    if (selectableBody) m.setTextIsSelectable(true);
     LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
     mp.setMargins(0, Views.dp(this, 10), 0, 0);
     box.addView(m, mp);
 
     LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
+    if (extraLabel2 != null) {
+      Views.button(
+          row,
+          extraLabel2,
+          () -> {
+            dialog.dismiss();
+            if (onExtra2 != null) onExtra2.run();
+          });
+    }
     if (extraLabel != null) {
       Views.button(
           row,
@@ -4570,6 +4749,9 @@ public final class MainActivity extends Activity {
       } else if ("update_digest_failed".equals(reasonKey)) {
         // v1.3.17: the API digest and the published .sha256 asset disagree (no file was fetched).
         updateNotice = Lang.t("update_digest_failed");
+      } else if ("update_sha_asset_failed".equals(reasonKey)) {
+        // v1.3.18: the published .sha256 asset itself is damaged (len65 · name · two · empty · format).
+        updateNotice = Lang.t("update_sha_asset_failed");
       } else if ("update_download_space".equals(reasonKey)) {
         updateNotice = Lang.t("update_download_space");
       } else {

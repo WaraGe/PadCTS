@@ -359,6 +359,11 @@ public final class UpdateHistory {
     // v1.3.17 (SmoothOS v0.5.6 parity): a downloaded file whose actual SHA-256 did not match
     // (checksum mismatch) and the API digest disagreeing with the published .sha256 asset are
     // two different failures with their own labels.
+    // v1.3.18 (SmoothOS v0.5.7 parity): a fetched .sha256 asset whose own content is damaged
+    // (sha-asset:len65 · name · two · empty · format) is its own failure — checksum file damaged.
+    if (lower.contains("sha-asset:") || lower.contains("checksum file damaged")) {
+      return "update_reason_sha_asset";
+    }
     if (containsAny(lower, "sha-256 mismatch", "sha256 mismatch", "checksum mismatch")) {
       return "update_reason_checksum_mismatch";
     }
@@ -830,6 +835,104 @@ public final class UpdateHistory {
     return Lang.f("update_last_dl_failed", time, why);
   }
 
+  // ------------------------------------------------- v1.3.18 record-area compression
+
+  /**
+   * v1.3.18 (PadGuard v0.3.9 parity): the update card's two record blocks (check history and
+   * download history) compress into one summary line + [기록 펼치기]/[기록 접기] toggle once BOTH
+   * hold at least this many valid records. Below the threshold either side keeps its normal block
+   * (the check history still has its own row collapse).
+   */
+  public static final int MIN_COMPRESS_RECORDS = 3;
+
+  /** Number of non-null check-history records counted (bounded by {@link #MAX_RECORDS}). */
+  public static int validCount(List<Record> shown) {
+    int n = 0;
+    if (shown != null) {
+      for (Record r : shown) {
+        if (r == null) continue;
+        if (++n >= MAX_RECORDS) break;
+      }
+    }
+    return n;
+  }
+
+  /**
+   * v1.3.18: true when the check history and the download history BOTH have at least
+   * {@link #MIN_COMPRESS_RECORDS} valid records, so the record area can collapse to one line.
+   * Null lists / null entries are skipped.
+   */
+  public static boolean recordsCompressible(
+      List<Record> checks, List<DownloadHistory.Record> downloads) {
+    return validCount(checks) >= MIN_COMPRESS_RECORDS
+        && DownloadHistory.validCount(downloads) >= MIN_COMPRESS_RECORDS;
+  }
+
+  /**
+   * v1.3.18: the one-line summary of the compressed record area —
+   * {@code 확인 5건(성공률 60%) · 다운로드 3건(성공률 33%)} (six languages). Success means an ok
+   * check / an {@code ok} download result; canceled and failed downloads count in the total only.
+   * Both sides are counted over the newest stored records only and null entries are skipped; an
+   * empty result is "" so the card draws nothing.
+   */
+  public static String recordsSummary(
+      List<Record> checks, List<DownloadHistory.Record> downloads) {
+    int checkTotal = 0;
+    int checkOk = 0;
+    if (checks != null) {
+      for (Record r : checks) {
+        if (r == null) continue;
+        if (checkTotal >= MAX_RECORDS) break;
+        checkTotal++;
+        if (r.ok) checkOk++;
+      }
+    }
+    int dlTotal = 0;
+    int dlOk = 0;
+    if (downloads != null) {
+      for (DownloadHistory.Record r : downloads) {
+        if (r == null) continue;
+        if (dlTotal >= DownloadHistory.MAX_RECORDS) break;
+        dlTotal++;
+        if (DownloadHistory.RESULT_OK.equals(r.result)) dlOk++;
+      }
+    }
+    if (checkTotal == 0 && dlTotal == 0) return "";
+    return Lang.f(
+        "update_records_summary",
+        checkTotal,
+        percentOf(checkOk, checkTotal),
+        dlTotal,
+        percentOf(dlOk, dlTotal));
+  }
+
+  /** Rounded 0..100 percentage; 0 for an empty side. */
+  private static int percentOf(int part, int total) {
+    if (total <= 0) return 0;
+    int pct = (int) Math.round(part * 100.0 / total);
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    return pct;
+  }
+
+  /** v1.3.18: the compressed record area's toggle label — 기록 펼치기 when collapsed, 기록 접기 when open. */
+  public static String recordsToggleLabel(boolean expanded) {
+    return Lang.t(expanded ? "update_records_less" : "update_records_more");
+  }
+
+  /**
+   * v1.3.18: TalkBack description of the record-area toggle —
+   * {@code 기록 요약, 확인 5건 · 다운로드 3건, 기록 펼치기} (six languages), carrying both counts.
+   */
+  public static String recordsToggleA11y(
+      List<Record> checks, List<DownloadHistory.Record> downloads, boolean expanded) {
+    return Lang.f(
+        "update_records_toggle_a11y",
+        validCount(checks),
+        DownloadHistory.validCount(downloads),
+        recordsToggleLabel(expanded));
+  }
+
   // ---------------------------------------------------------------- v1.3.9 diagnostics report
 
   /**
@@ -891,6 +994,7 @@ public final class UpdateHistory {
         collapseLine,
         lastDownloadLine,
         null,
+        "",
         "");
   }
 
@@ -945,6 +1049,40 @@ public final class UpdateHistory {
       String collapseLine,
       List<String> downloadLines,
       String downloadStatsLine) {
+    return diagnostics(
+        appVersion,
+        lastLine,
+        latestLine,
+        apkSizeLine,
+        pendingLine,
+        installedFp,
+        historyLines,
+        filterStatsLine,
+        collapseLine,
+        downloadLines,
+        downloadStatsLine,
+        "");
+  }
+
+  /**
+   * v1.3.18: the same report with the per-outcome download counts line ({@code 성공 1 · 취소 1 ·
+   * 실패 1 · 체크섬 불일치 ×1}, {@link DownloadHistory#countsLine(List)}) added as its own labelled
+   * line right after the download statistics. An empty value adds nothing (identical to the
+   * 11-argument overload).
+   */
+  public static String diagnostics(
+      String appVersion,
+      String lastLine,
+      String latestLine,
+      String apkSizeLine,
+      String pendingLine,
+      String installedFp,
+      List<String> historyLines,
+      String filterStatsLine,
+      String collapseLine,
+      List<String> downloadLines,
+      String downloadStatsLine,
+      String downloadCountsLine) {
     return buildDiagnostics(
         appVersion,
         lastLine,
@@ -957,7 +1095,8 @@ public final class UpdateHistory {
         collapseLine,
         "",
         downloadLines,
-        downloadStatsLine);
+        downloadStatsLine,
+        downloadCountsLine);
   }
 
   private static String buildDiagnostics(
@@ -972,7 +1111,8 @@ public final class UpdateHistory {
       String collapseLine,
       String lastDownloadLine,
       List<String> downloadLines,
-      String downloadStatsLine) {
+      String downloadStatsLine,
+      String downloadCountsLine) {
     StringBuilder sb = new StringBuilder();
     sb.append(Lang.t("update_diag_title"));
     appendReportLine(sb, "update_diag_app", appVersion);
@@ -983,6 +1123,7 @@ public final class UpdateHistory {
     appendReportLine(sb, "update_diag_last_download", lastDownloadLine);
     appendDownloadLines(sb, downloadLines);
     appendReportLine(sb, "update_diag_dl_stats", downloadStatsLine);
+    appendReportLine(sb, "update_diag_dl_counts", downloadCountsLine);
     appendReportLine(sb, "update_diag_signer", installedFp);
     appendReportLine(sb, "update_diag_filter_stats", filterStatsLine);
     appendReportLine(sb, "update_diag_collapse", collapseLine);

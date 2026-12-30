@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.17";
+  public static final String USER_AGENT = "PadCTS/1.3.18";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -882,7 +882,52 @@ public final class AppUpdater {
    * crafted line could select a different digest than the one the file is about.
    */
   public static String parseSha256Text(String text) {
-    if (text == null || text.isEmpty()) return null;
+    return parseSha256Asset(text).digest;
+  }
+
+  /**
+   * v1.3.18 (SmoothOS v0.5.7 parity): failure token of a published .sha256 asset whose own content
+   * is damaged — distinct from a downloaded file that does not match (SHA-256 mismatch) and from
+   * the API digest disagreeing with the checksum asset (digest-disagree).
+   */
+  public static final String SHA_ASSET = "sha-asset";
+  /** v1.3.18: the cause codes of a damaged .sha256 asset. */
+  public static final String ASSET_LEN65 = "len65";
+  public static final String ASSET_NAME = "name";
+  public static final String ASSET_TWO = "two";
+  public static final String ASSET_EMPTY = "empty";
+  public static final String ASSET_FORMAT = "format";
+
+  /**
+   * v1.3.18 (SmoothOS v0.5.7 parity): what {@link #parseSha256Asset(String)} found — the strict
+   * lower-case 64-hex digest when the file is valid (otherwise null) and an empty cause on success
+   * or one of {@link #ASSET_LEN65}·{@link #ASSET_NAME}·{@link #ASSET_TWO}·{@link #ASSET_EMPTY}·
+   * {@link #ASSET_FORMAT} when it is not.
+   */
+  public static final class ShaAsset {
+    public final String digest;
+    public final String cause;
+
+    ShaAsset(String digest, String cause) {
+      this.digest = digest == null || digest.isEmpty() ? null : digest;
+      this.cause = cause == null ? "" : cause;
+    }
+
+    public boolean ok() {
+      return digest != null && cause.isEmpty();
+    }
+  }
+
+  /**
+   * v1.3.18: the same strict line parser as v1.3.9 ({@link #parseSha256Text(String)}) and the
+   * reason a damaged asset was refused: every non-empty line must start with a 64-hex digest
+   * followed by the end of the line or one of space, tab, '*'. The cause is chosen in a fixed
+   * order — a 65+-hex run (len65), a digest inside a file name or elsewhere in a line (name), two
+   * different valid digests on separate lines (two), an empty/blank file (empty), otherwise
+   * another bad line (format). A valid file ignores plain lines without any digest, as before.
+   */
+  public static ShaAsset parseSha256Asset(String text) {
+    if (text == null || text.isEmpty()) return new ShaAsset(null, ASSET_EMPTY);
     String body = text.replace("\uFEFF", "");
     String normalized =
         body.replace("\r\n", "\n")
@@ -890,10 +935,16 @@ public final class AppUpdater {
             .replace('\u2028', '\n')
             .replace('\u2029', '\n');
     String found = null;
+    boolean any = false;
     boolean bad = false;
-    for (String raw : normalized.split("\n")) {
+    boolean len65 = false;
+    boolean name = false;
+    boolean two = false;
+    boolean format = false;
+    for (String raw : normalized.split("\n", -1)) {
       String line = raw.trim();
       if (line.isEmpty()) continue;
+      any = true;
       boolean startsHex64 = line.length() >= 64 && isSha256Hex(line.substring(0, 64));
       boolean validLine =
           startsHex64
@@ -902,31 +953,59 @@ public final class AppUpdater {
                   || line.charAt(64) == '\t'
                   || line.charAt(64) == '*');
       if (!validLine) {
-        if (startsHex64 || containsSha256HexRun(line)) bad = true;
+        if (startsHex64) {
+          bad = true;
+          if (isHexDigit(line.charAt(64))) len65 = true;
+          else format = true;
+        } else if (containsSha256HexRun(line)) {
+          bad = true;
+          if (containsHexRun(line, 65)) len65 = true;
+          else name = true;
+        }
         continue;
       }
       String rest = line.length() > 64 ? line.substring(65) : "";
       if (containsSha256HexRun(rest)) {
         bad = true;
+        if (containsHexRun(rest, 65)) len65 = true;
+        else name = true;
         continue;
       }
       String hex = line.substring(0, 64).toLowerCase(Locale.ROOT);
-      if (found != null && !found.equals(hex)) return null;
-      found = hex;
+      if (found != null && !found.equals(hex)) {
+        two = true;
+        bad = true;
+      } else if (found == null) {
+        found = hex;
+      }
     }
-    return bad ? null : found;
+    if (!any) return new ShaAsset(null, ASSET_EMPTY);
+    if (!bad && found != null) return new ShaAsset(found, "");
+    String cause =
+        len65 ? ASSET_LEN65
+            : name ? ASSET_NAME
+                : two ? ASSET_TWO
+                    : format ? ASSET_FORMAT : ASSET_FORMAT;
+    return new ShaAsset(null, cause);
+  }
+
+  /** v1.3.18: true for one hexadecimal character (0-9, a-f, A-F). */
+  private static boolean isHexDigit(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
   }
 
   /** True when a run of 64 consecutive hex characters appears anywhere in {@code s}. */
   private static boolean containsSha256HexRun(String s) {
-    if (s == null || s.length() < 64) return false;
+    return containsHexRun(s, 64);
+  }
+
+  /** v1.3.18: true when a run of at least {@code min} consecutive hex characters appears in {@code s}. */
+  private static boolean containsHexRun(String s, int min) {
+    if (s == null || s.length() < min) return false;
     int run = 0;
     for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      boolean hex =
-          (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-      run = hex ? run + 1 : 0;
-      if (run >= 64) return true;
+      run = isHexDigit(s.charAt(i)) ? run + 1 : 0;
+      if (run >= min) return true;
     }
     return false;
   }

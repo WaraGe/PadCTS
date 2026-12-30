@@ -1,6 +1,20 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.18)
+
+- **평균 속도 기반 남은 시간 (`PayCal v0.6.2` 패리티)** — `UpdateProgress.etaSeconds`/`etaText`/`progressBody`가 아는 크기의 다운로드에서 1초 뒤부터 `45% · 626 KB / 1.39 MB · 남은 시간 약 3초`처럼 남은 시간을 붙입니다(1시간 초과·완료·1초 미만·chunked는 생략). `UpdateCenter.downloadStartedNanos`가 재시도마다 다시 시작하고 재시도 중에는 남은 시간을 숨깁니다.
+- **`.sha256` 자산 자체 손상 원인 세분화 (`SmoothOS v0.5.7` 패리티)** — `AppUpdater.parseSha256Asset`/`ShaAsset`이 `len65`·`name`·`two`·`empty`·`format` 원인을 돌려주고, `update_sha_asset_failed` + `sha-asset:<원인>` 기록·`체크섬 파일 손상` 라벨(`update_reason_sha_asset`)·상세 원인 줄(`체크섬 파일 손상 · 원인: 65자 해시`, `shaAssetCause`/`shaAssetSummaryLine`)·다음 행동(`update_dl_next_sha_asset`)을 둡니다 — `체크섬 불일치`·`API 다이제스트 불일치`와 분리.
+- **다운로드 기록 결과별 건수 요약 (v1.3.18 후보 2)** — `DownloadHistory.countsLine`이 `성공 1 · 취소 1 · 실패 1 · 체크섬 파일 손상 ×1`처럼 성공·취소·실패 건수와 실패 사유별 횟수를 한 줄로 보여 주고, `UpdateHistory.diagnostics` 12인자 오버로드가 진단 보고서에 `다운로드 건수:` 줄을 추가합니다.
+- **기록 영역 3건 이상 압축 (`PadGuard v0.3.9` 패리티)** — `UpdateHistory.recordsCompressible`/`recordsSummary`/`recordsToggleLabel`/`recordsToggleA11y`로 확인·다운로드 기록이 둘 다 3건 이상이면 `확인 5건(성공률 60%) · 다운로드 3건(성공률 33%)` 한 줄 + `[기록 펼치기]`/`[기록 접기]`(`update_records_open`)로 접습니다. `[진단 복사]`/`[진단 공유]`는 압축 밖에 유지.
+- **`[파일 지우기]` 확인 창 + 실패 상세 대기 파일 정리 + 본문 선택 복사 (v1.3.18 후보 3)** — `MainActivity.confirmDeletePendingApk`가 파일명·십진 크기·SHA-256 앞 12자 요약과 안내를 보여 준 뒤 지웁니다. 대기 파일이 있는 실패 상세에는 `[파일 지우기]`가 붙고 재시도 가능 실패는 4버튼을 세로 한 열(`showGlassDialog` `extraLabel2`), 다운로드 상세 본문은 선택 복사(`setTextIsSelectable`)됩니다.
+- **심층 감사 수정** — ① 빈 시각에서 `detailA11y`/`detailRowA11y`/`rowA11y`가 `". 탭하여 …"`로 시작하던 TalkBack 문구를 힌트 문장만 읽게 수정, ② 대기 APK `pendingApk`·`pendingMeta`·`signerState`·`pendingSignerFingerprint`·`launchInstall`이 심볼릭 링크를 따르지 않도록 NOFOLLOW 가드, ③ `wholeElapsed` 정수 리터럴·빈 시각 줄·`sha256Hex(File)` NOFOLLOW·`.part` `CREATE_NEW` 유지, ④ 새 문자열 18개×6개 언어 1.15× 예산(남은 시간 줄 360 dp 3줄·600 dp 2줄, 삭제 확인 제목 2줄, 건수 3줄, 기록 요약 2줄).
+- **동향 (2026-12-30 확인)** — `choksta/oppo-pad-mini-unlock-skill` `135c5f5`·`ByteJuno/OPPO-Pad-Mini-Root-Research` `ab70aca`·`JngVedere/Spectrum` `cfe6482` 변동 없음, `GuangYiDing/OPPO-Pad-Mini-macOS-Release` `d6cf354`(12-29)까지 진행됐으나 여전히 `16.0.8.310` 다운그레이드 + 부트로더 언락 + KernelSU 3.3.0 전제(ColorOS 17 `6.12.69` 커널은 `preload.so` 비호환). OPD2515 중국 최신 `OPD2515_17.0.2.300(CN01)` C.10(2026-12-16, 2026-12-01 보안 패치) 그대로 — ARB 미확인으로 현 `17.0.1.201(CN01)` 유지 권장·훅 0개.
+- 신규 UI 문자열 18개(`update_download_eta`, `update_reason_sha_asset`, `update_sha_asset_failed`, `update_dl_detail_sha_asset`, `update_dl_sha_asset_len65`, `update_dl_sha_asset_two`, `update_dl_sha_asset_name`, `update_dl_sha_asset_format`, `update_dl_sha_asset_empty`, `update_dl_next_sha_asset`, `update_dl_counts`, `update_diag_dl_counts`, `update_records_summary`, `update_records_more`, `update_records_less`, `update_records_toggle_a11y`, `update_dl_delete_title`, `update_dl_delete_body`) × 6개 언어(한국어·English·中文·日本語·Русский·ไทย), `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.18.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.18` (`versionName="1.3.18"`, `versionCode="68"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.18` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,415,396 bytes · 1,415.40 KB · 약 1.42 MB · SHA-256 `51f8f8fdc4c25b499110e9da6a97a8d57d7d59ea7b5813dd17e3b74734d7bd05`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 2,417(+32, 신규 `thirtySeventhRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 2,705체크
+- 릴리스 노트: [docs/releases/v1.3.18.md](docs/releases/v1.3.18.md)
 
 ## 변경점 (v1.3.17)
 

@@ -134,6 +134,12 @@ final class UpdateCenter {
   private static volatile DownloadProgress downloadProgress =
       new DownloadProgress(0L, -1L, 0, 0);
   /**
+   * v1.3.18 (PayCal v0.6.2 parity): monotonic start of the current transfer for the remaining-time
+   * estimate. Reset when a download starts and whenever progress restarts from 0 (retry), so the
+   * retry pause is never counted as transfer time.
+   */
+  private static volatile long downloadStartedNanos = 0L;
+  /**
    * v1.1.6/v1.1.7: one release check at a time, with the same callback handover as the download. A
    * screen recreated while a manual check ran used to lose the busy state, the guard and the
    * result (dialog / error) because the result was posted to the destroyed activity's callback.
@@ -171,6 +177,7 @@ final class UpdateCenter {
   /** v1.3.13: clears the progress snapshot (a new download starts from 0 of unknown size). */
   static void resetDownloadProgress() {
     downloadProgress = new DownloadProgress(0L, -1L, 0, 0);
+    downloadStartedNanos = System.nanoTime();
   }
 
   /** v1.3.13: records the bytes received so far; keeps the current retry counters. */
@@ -178,6 +185,8 @@ final class UpdateCenter {
     DownloadProgress p = downloadProgress;
     long d = Math.max(0L, done);
     long t = total > 0L ? total : -1L;
+    // v1.3.18: a progress restart (first bytes of a try, retry reset) restarts the ETA clock.
+    if (d <= 0L) downloadStartedNanos = System.nanoTime();
     downloadProgress = new DownloadProgress(d, t, p.retry, p.retryMax);
   }
 
@@ -190,20 +199,21 @@ final class UpdateCenter {
    * v1.3.13: the UPDATE card's progress line: {@code 내려받는 중 45% · 621 KB / 1.39 MB} when the
    * Content-Length was declared, {@code 내려받는 중 621 KB} (bytes only) without one, and the
    * retry sentence while a retry is about to start (with the progress after its first bytes).
+   * v1.3.18: with a known total, a retry-free transfer past one second appends the average-speed
+   * remaining time — {@code 내려받는 중 45% · 621 KB / 1.39 MB · 남은 시간 약 2초}.
    */
   static String downloadProgressText() {
     // v1.3.13 audit: once the user asked to cancel, the row says so instead of the last %
     // (a re-render after [다운로드 취소] must not bring the percentage back).
     if (downloadCanceling) return Lang.t("update_download_canceling");
     DownloadProgress p = downloadProgress;
-    String body;
-    if (UpdateProgress.isDeterminate(p.total)) {
-      body = Lang.f("update_download_progress", UpdateProgress.format(p.done, p.total));
-    } else {
-      // v1.3.17 (SmoothOS v0.5.6 parity): a chunked response (no Content-Length) never shows an
-      // invented 0% — the line always names the decimal size received so far (0 B at the start).
-      body = Lang.f("update_download_progress", UpdateProgress.size(Math.max(0L, p.done)));
+    // v1.3.18: the ETA clock only runs for the current try — a retry drops the estimate.
+    long elapsedMs = 0L;
+    if (p.retry == 0 && UpdateProgress.isDeterminate(p.total)) {
+      long start = downloadStartedNanos;
+      if (start != 0L) elapsedMs = UpdateProgress.elapsedMs(start, System.nanoTime());
     }
+    String body = Lang.f("update_download_progress", UpdateProgress.progressBody(p.done, p.total, elapsedMs));
     if (p.retry > 0) {
       body = Lang.f("update_download_retry_prefix", p.retry, p.retryMax, body);
     }
@@ -390,7 +400,7 @@ final class UpdateCenter {
   static PendingMeta pendingMeta(Context c, String fileName) {
     if (!UpdateProvider.isSafeName(fileName)) return null;
     File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (!f.isFile()) return null;
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return null;
     long size = f.length();
     int minSdk = 0;
     long code = 0L;
@@ -546,7 +556,13 @@ final class UpdateCenter {
   static String pendingApk(Context c) {
     String name = safeStringPref(prefs(c), KEY_PENDING_APK, "");
     boolean safe = UpdateProvider.isSafeName(name);
-    boolean exists = safe && new File(UpdateProvider.updatesDir(c), name).isFile();
+    // v1.3.18 audit (SmoothOS v0.5.7 parity): only a regular file counts — a planted symbolic link
+    // named like the waiting APK is never followed by the meta / signer / installer reads.
+    File pendingFile = safe ? new File(UpdateProvider.updatesDir(c), name) : null;
+    boolean exists =
+        pendingFile != null
+            && !AppUpdater.isSymlink(pendingFile)
+            && AppUpdater.isRegularNoFollow(pendingFile);
     // v1.1.6: a recorded name whose file is gone (cache cleared, file deleted) or that is not a
     // safe name is forgotten together with its SHA key — not only the stale installed version.
     int state = AppUpdater.pendingState(name, safe, exists, currentVersion(c));
@@ -905,12 +921,22 @@ final class UpdateCenter {
                   // disagreeing is its own failure (digest-disagree) with both published prefixes,
                   // separate from a downloaded file whose actual SHA-256 did not match.
                   String fromApi = AppUpdater.sha256Digest(apk.digest);
-                  String fromFile = AppUpdater.parseSha256Text(shaFileText);
+                  // v1.3.18 (SmoothOS v0.5.7 parity): a fetched .sha256 asset whose own content is
+                  // damaged keeps its cause (len65 · name · two · empty · format) in the token
+                  // "sha-asset:<cause>" — the checksum file is damaged, not the downloaded APK.
+                  AppUpdater.ShaAsset parsedSha = AppUpdater.parseSha256Asset(shaFileText);
+                  String fromFile = parsedSha.digest;
                   if (fromApi != null && fromFile != null && !fromApi.equals(fromFile)) {
                     reasonKey = "update_digest_failed";
                     detail = "digest-disagree";
                     shaExpected = fromApi;
                     shaActual = fromFile;
+                  } else if (fromApi == null
+                      && shaFileText != null
+                      && !parsedSha.ok()
+                      && !parsedSha.cause.isEmpty()) {
+                    reasonKey = "update_sha_asset_failed";
+                    detail = AppUpdater.SHA_ASSET + ":" + parsedSha.cause;
                   } else {
                     reasonKey = "update_sha_failed";
                     detail = "no usable SHA-256";
@@ -1106,7 +1132,9 @@ final class UpdateCenter {
   private static String downloadResultCode(String reasonKey) {
     if ("update_download_canceled".equals(reasonKey)) return "canceled";
     if ("update_download_space".equals(reasonKey)) return "space";
-    if ("update_sha_failed".equals(reasonKey) || "update_digest_failed".equals(reasonKey)) {
+    if ("update_sha_failed".equals(reasonKey)
+        || "update_digest_failed".equals(reasonKey)
+        || "update_sha_asset_failed".equals(reasonKey)) {
       return "sha";
     }
     return "failed";
@@ -1241,7 +1269,7 @@ final class UpdateCenter {
   static int signerState(Context c, String fileName) {
     if (!UpdateProvider.isSafeName(fileName)) return SIGNER_UNKNOWN;
     File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (!f.isFile()) return SIGNER_UNKNOWN;
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return SIGNER_UNKNOWN;
     String[] installed = installedSignerDigests(c);
     String[] apk = archiveSignerDigests(c, f);
     if (installed == null || apk == null) return SIGNER_UNKNOWN;
@@ -1340,7 +1368,7 @@ final class UpdateCenter {
   static String pendingSignerFingerprint(Context c, String fileName) {
     if (!UpdateProvider.isSafeName(fileName)) return "";
     File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (!f.isFile()) return "";
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return "";
     try {
       PackageManager pm = c.getPackageManager();
       PackageInfo info =
@@ -1408,7 +1436,7 @@ final class UpdateCenter {
   static boolean launchInstall(Context c, String fileName) {
     if (!UpdateProvider.isSafeName(fileName)) return false;
     File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (!f.isFile()) return false;
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return false;
     try {
       Uri uri = UpdateProvider.uriFor(fileName);
       Intent i = new Intent(Intent.ACTION_VIEW);
