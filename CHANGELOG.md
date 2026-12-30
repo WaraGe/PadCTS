@@ -12,7 +12,7 @@ PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.m
 - **동향 (2026-12-30 17:2x KST 확인)** — `choksta/oppo-pad-mini-unlock-skill` `135c5f5`(12-22)·`ByteJuno/OPPO-Pad-Mini-Root-Research` `ab70aca`(12-02)·`JngVedere/Spectrum` `cfe6482`(12-29)·`GuangYiDing/OPPO-Pad-Mini-macOS-Release` `9d66367`(12-30) 변동 없음. OPD2515 중국 최신 `OPD2515_17.0.2.300(CN01)` C.10(2026-12-16, 2026-12-01 보안 패치) 그대로 — ARB 미확인으로 현 `17.0.1.201(CN01)` 유지 권장, PadCTS는 계속 훅 0개입니다.
 - 버전: `v1.3.25` (`versionName="1.3.25"`, `versionCode="75"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.25` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,439,972 bytes · 1,439.97 KB · 약 1.44 MB · SHA-256 `75cf218c445ac167d598836aa1302b848fa116f2bdfd88f04389ad48ff6f141d`.
 - 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **2,606**(+24, 신규 `fortyFourthRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **2,894체크**
-- 라이브 검증: 릴리스 게시 후 결과 기록.
+- 라이브 검증 (2026-12-30 17:26 KST) — 실제 GitHub `fetchLatest()` tag `v1.3.25`·302 `Location` 949자 → `downloadVerified` 1,439,972 B / 285 ms / 재시도 0 / `intact=true` / `.part` 없음 / SHA 일치(`75cf218c…141d`), 23 이벤트→11 버킷, 공개 URL 200 1,439,972 B 0.20 s 동일; TLS 칩·건수 줄(`TLS 2`)·`failureClassOf(tls)`, `toggleSelection` 해제, `update_next_other`, `pendingCompatNotice`·`pendingBlock`, 바로가기 a11y `필터 적용: 확인 · TLS 1`, `ua=PadCTS/1.3.25`.
 - 릴리스 노트: [docs/releases/v1.3.25.md](docs/releases/v1.3.25.md)
 
 ## 변경점 (v1.3.24)
