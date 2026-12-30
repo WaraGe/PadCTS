@@ -73,6 +73,208 @@ public final class DownloadHistory {
   /** Raw failure text inspected before cleaning (guards against huge exception text). */
   static final int MAX_RAW_DETAIL_CHARS = 2048;
 
+  // ---------------------------------------------------------------- v1.3.19 filters
+
+  /** v1.3.19: every stored record (newest first, at most {@link #MAX_RECORDS}). */
+  public static final String FILTER_ALL = "all";
+  /** v1.3.19: only verified downloads ({@code ok}). */
+  public static final String FILTER_OK = "ok";
+  /** v1.3.19: only failures classified as HTTP 403. */
+  public static final String FILTER_HTTP_403 = "http403";
+  /** v1.3.19: only failures classified as a timeout. */
+  public static final String FILTER_TIMEOUT = "timeout";
+  /** v1.3.19: only checksum / digest verification mismatches. */
+  public static final String FILTER_CHECKSUM = "checksum";
+  /** v1.3.19: only damaged published checksum files ({@code sha-asset:*}). */
+  public static final String FILTER_SHA_ASSET = "shaasset";
+  /** v1.3.19: only storage-space failures. */
+  public static final String FILTER_SPACE = "space";
+  private static final String[] FILTER_KEYS = {
+    FILTER_ALL, FILTER_OK, FILTER_HTTP_403, FILTER_TIMEOUT, FILTER_CHECKSUM, FILTER_SHA_ASSET,
+    FILTER_SPACE
+  };
+
+  /**
+   * v1.3.19: the failure class of one failed record — {@link #FILTER_HTTP_403} ·
+   * {@link #FILTER_TIMEOUT} · {@link #FILTER_CHECKSUM} · {@link #FILTER_SHA_ASSET} ·
+   * {@link #FILTER_SPACE}, or "" for success, cancel or an unclassified failure.
+   */
+  public static String failureClassOf(Record rec) {
+    if (rec == null) return "";
+    String res = normalizeResult(rec.result);
+    if (res.isEmpty() || RESULT_OK.equals(res) || "canceled".equals(res)) return "";
+    if ("space".equals(res) || AppUpdater.isSpaceFailure(rec.detail)) return FILTER_SPACE;
+    String key = UpdateHistory.failureReasonKey(rec.detail);
+    if ("update_reason_sha_asset".equals(key)) return FILTER_SHA_ASSET;
+    if ("update_reason_checksum_mismatch".equals(key)
+        || "update_reason_digest_mismatch".equals(key)) {
+      return FILTER_CHECKSUM;
+    }
+    if ("sha".equals(res)) return FILTER_CHECKSUM;
+    if ("update_reason_http_403".equals(key)) return FILTER_HTTP_403;
+    if ("update_reason_http".equals(key) && UpdateHistory.httpStatus(rec.detail) == 403) {
+      return FILTER_HTTP_403;
+    }
+    if ("update_reason_timeout".equals(key)) return FILTER_TIMEOUT;
+    return "";
+  }
+
+  /** v1.3.19: number of filter chip keys (전체·성공·HTTP 403·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족). */
+  public static int filterCount() {
+    return FILTER_KEYS.length;
+  }
+
+  /** v1.3.19: the filter key at {@code index}, or "" out of range. */
+  public static String filterKeyAt(int index) {
+    return index < 0 || index >= FILTER_KEYS.length ? "" : FILTER_KEYS[index];
+  }
+
+  /** v1.3.19: an unknown filter value (null included) is treated as 전체. */
+  public static String normalizeFilter(String raw) {
+    if (raw == null) return FILTER_ALL;
+    String v = raw.trim();
+    for (String k : FILTER_KEYS) {
+      if (k.equals(v)) return k;
+    }
+    return FILTER_ALL;
+  }
+
+  /** v1.3.19: localized filter chip label — 전체 · 성공 · HTTP 403 · 시간 초과 · 체크섬 불일치 · 체크섬 파일 손상 · 저장 공간 부족. */
+  public static String filterLabel(String filter) {
+    String f = normalizeFilter(filter);
+    if (FILTER_OK.equals(f)) return Lang.t("update_hist_ok");
+    if (FILTER_HTTP_403.equals(f)) return Lang.t("update_dl_class_http_403");
+    if (FILTER_TIMEOUT.equals(f)) return Lang.t("update_dl_class_timeout");
+    if (FILTER_CHECKSUM.equals(f)) return Lang.t("update_dl_class_checksum");
+    if (FILTER_SHA_ASSET.equals(f)) return Lang.t("update_dl_class_sha_asset");
+    if (FILTER_SPACE.equals(f)) return Lang.t("update_dl_class_space");
+    return Lang.t("update_filter_all");
+  }
+
+  /**
+   * v1.3.19: the records matching the selected filter in their newest-first order (at most
+   * {@link #MAX_RECORDS}); null entries, unknown results and records past the cap are skipped.
+   */
+  public static List<Record> filter(List<Record> records, String filter) {
+    List<Record> out = new ArrayList<>();
+    if (records == null) return out;
+    String f = normalizeFilter(filter);
+    int n = 0;
+    for (Record r : records) {
+      if (r == null) continue;
+      String res = normalizeResult(r.result);
+      if (res.isEmpty()) continue;
+      if (n >= MAX_RECORDS) break;
+      n++;
+      if (FILTER_OK.equals(f)) {
+        if (!RESULT_OK.equals(res)) continue;
+      } else if (!FILTER_ALL.equals(f)) {
+        if (!f.equals(failureClassOf(r))) continue;
+      }
+      out.add(r);
+    }
+    return out;
+  }
+
+  /** v1.3.19: how many of the stored records match the filter (chip badge). */
+  public static int countFilter(List<Record> records, String filter) {
+    return filter(records, filter).size();
+  }
+
+  /** v1.3.19: filter chip text with its count — {@code 전체 3} · {@code 성공 1} · {@code HTTP 403 1}. */
+  public static String chipLabel(String filter, List<Record> records) {
+    String f = normalizeFilter(filter);
+    return filterLabel(f) + " " + countFilter(records, f);
+  }
+
+  /**
+   * v1.3.19: the chips the card draws — 전체 and 성공 always, then each failure class that has at
+   * least one matching record (a zero-count class badge never clutters the card). The currently
+   * selected filter stays in the list even when its count drops to 0 so the selected chip is
+   * always visible and the user can switch away.
+   */
+  public static List<String> visibleFilters(List<Record> records, String selected) {
+    List<String> out = new ArrayList<>();
+    String current = normalizeFilter(selected);
+    out.add(FILTER_ALL);
+    out.add(FILTER_OK);
+    for (int i = 2; i < FILTER_KEYS.length; i++) {
+      String k = FILTER_KEYS[i];
+      if (k.equals(current) || countFilter(records, k) > 0) out.add(k);
+    }
+    return out;
+  }
+
+  /**
+   * v1.3.19 audit: the filter that is actually shown — a remembered class filter whose records
+   * have all rotated out falls back to 전체 so new records are never hidden behind a filter chip
+   * the user did not deliberately pick for the new list.
+   */
+  public static String effectiveFilter(String saved, List<Record> records) {
+    String f = normalizeFilter(saved);
+    if (FILTER_ALL.equals(f) || countFilter(records, f) > 0) return f;
+    return FILTER_ALL;
+  }
+
+  /**
+   * v1.3.19: the short label of the newest failure (not success or cancel) in the stored records,
+   * or "" when every record succeeded / was canceled / the list is empty.
+   */
+  public static String newestFailureLabel(List<Record> records) {
+    Record fail = newestFailure(records);
+    if (fail == null) return "";
+    return failureReasonLabel(fail);
+  }
+
+  /** v1.3.19: the newest failed record (first failure in newest-first order), or null. */
+  public static Record newestFailure(List<Record> records) {
+    if (records == null) return null;
+    int n = 0;
+    for (Record r : records) {
+      if (r == null) continue;
+      if (normalizeResult(r.result).isEmpty()) continue;
+      if (n >= MAX_RECORDS) break;
+      n++;
+      if (isFailure(r)) return r;
+    }
+    return null;
+  }
+
+  /**
+   * v1.3.19: true when {@code rec} is the newest failed record among the stored download records
+   * — only that one is offered the [다시 다운로드] shortcut, older failures stay read-only.
+   */
+  public static boolean isNewestFailure(Record rec, List<Record> records) {
+    if (rec == null) return false;
+    Record newest = newestFailure(records);
+    return newest != null
+        && newest.result.equals(rec.result)
+        && newest.atMs == rec.atMs
+        && newest.elapsedMs == rec.elapsedMs
+        && newest.file.equals(rec.file)
+        && newest.detail.equals(rec.detail);
+  }
+
+  /** v1.3.19: empty-filter caption — {@code • HTTP 403 기록이 없어요.}; "" for 전체. */
+  public static String emptyFilterText(String filter) {
+    String f = normalizeFilter(filter);
+    if (FILTER_ALL.equals(f)) return "";
+    return "\u2022 " + Lang.f("update_dl_filter_empty", filterLabel(f));
+  }
+
+  /**
+   * v1.3.19: filtered download-history caption — {@code 다운로드 기록 · HTTP 403 1건 / 전체 3건}.
+   */
+  public static String filteredTitle(String filter, List<Record> records) {
+    String f = normalizeFilter(filter);
+    if (FILTER_ALL.equals(f)) return Lang.f("update_dl_history_title", validCount(records));
+    return Lang.f(
+        "update_dl_history_filtered",
+        filterLabel(f),
+        countFilter(records, f),
+        validCount(records));
+  }
+
   /** One download outcome. */
   public static final class Record {
     public final String result;
@@ -435,6 +637,45 @@ public final class DownloadHistory {
       sb.append("\n\n").append(Lang.t("update_next_title")).append('\n').append(next);
     }
     return sb.toString();
+  }
+
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): {@code 대기 APK 서명 키 · baebebd3…66fdff · 서명 일치} — the
+   * waiting APK's signing key fingerprint and whether it matches the installed app, shown in the
+   * success detail before installing. "" when the fingerprint is not the 8…6 hex shape.
+   */
+  public static String signerLine(String fingerprint, int signerState) {
+    if (fingerprint == null) return "";
+    String fp = fingerprint.trim().toLowerCase(Locale.ROOT);
+    if (fp.length() != 15 || fp.charAt(8) != '\u2026') return "";
+    for (int i = 0; i < fp.length(); i++) {
+      if (i == 8) continue;
+      char c = fp.charAt(i);
+      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return "";
+    }
+    return Lang.f(
+        "update_dl_signer_line", fp, Lang.t(AppUpdater.signerSummaryKey(signerState)));
+  }
+
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): the detail body with the waiting APK summary and the signing
+   * key line appended. Missing fingerprint keeps the 5-argument body unchanged.
+   */
+  public static String detailMessage(
+      Record rec,
+      String timeText,
+      String pendingName,
+      long pendingSizeBytes,
+      String pendingSha256,
+      String pendingFingerprint,
+      int signerState) {
+    String base =
+        detailMessage(rec, timeText, pendingName, pendingSizeBytes, pendingSha256);
+    if (base.isEmpty()) return "";
+    String pending = pendingSummary(pendingName, pendingSizeBytes, pendingSha256);
+    if (pending.isEmpty()) return base;
+    String signer = signerLine(pendingFingerprint, signerState);
+    return signer.isEmpty() ? base : base + "\n" + signer;
   }
 
   /**

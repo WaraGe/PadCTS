@@ -144,6 +144,7 @@ public final class PadCtsTest {
     thirtyFifthRound();
     thirtySixthRound();
     thirtySeventhRound();
+    thirtyEighthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2060,8 +2061,8 @@ public final class PadCtsTest {
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2395,8 +2396,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.18\""));
-    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"68\""));
+    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.19\""));
+    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"69\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3029,7 +3030,7 @@ public final class PadCtsTest {
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
     ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.7",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.3.18\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.3.19\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4625,8 +4626,8 @@ public final class PadCtsTest {
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("manifest is v1.3.2 / versionCode 52",
-        manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+        manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6062,13 +6063,13 @@ public final class PadCtsTest {
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
     ok("v1.3.1: manifest versionName 1.3.2 / versionCode 51 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\"")
+        manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     ok("v1.3.0: AppUpdater UA is PadCTS/1.3.0 and compares 1.3.0 newer than 1.2.9",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.3.18")
+        AppUpdater.USER_AGENT.equals("PadCTS/1.3.19")
             && AppUpdater.isNewer("1.2.9", "1.3.0")
             && !AppUpdater.isNewer("1.3.0", "1.2.9")
             && !AppUpdater.isNewer("1.3.0", "1.3.0"));
@@ -6410,7 +6411,7 @@ public final class PadCtsTest {
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.18\"") && manifest.contains("android:versionCode=\"68\"")
+        manifest.contains("android:versionName=\"1.3.19\"") && manifest.contains("android:versionCode=\"69\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6667,11 +6668,11 @@ public final class PadCtsTest {
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.18\"") && manifest.contains("android:versionCode=\"68\"")
+        manifest.contains("android:versionName=\"1.3.19\"") && manifest.contains("android:versionCode=\"69\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.18", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.19", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6865,11 +6866,11 @@ public final class PadCtsTest {
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.18\"") && manifest.contains("android:versionCode=\"68\"")
+        manifest.contains("android:versionName=\"1.3.19\"") && manifest.contains("android:versionCode=\"69\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.18", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.19", AppUpdater.USER_AGENT);
     ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
@@ -7119,7 +7120,7 @@ public final class PadCtsTest {
                 .contains("copyToClipboard(url)"));
     ok("v1.2.9 update: pending APK shows the one-line install summary (short SHA-256 + signer state)",
         mainSrc.contains("Lang.f(\n                \"update_install_summary\",\n                AppUpdater.shortSha(sha),\n                Lang.t(AppUpdater.signerSummaryKey(signer)))")
-            && mainSrc.contains("int signer = UpdateCenter.signerState(this, pending);")
+            && mainSrc.contains("int signer = pendingSignerState;")
             && mainSrc.contains(
                 "Lang.f(\"update_sha_ok_caption\", shaOpen ? sha : AppUpdater.shortSha(sha))"));
 
@@ -7301,8 +7302,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
   }
 
   // ---------------------------------------------------------------- 26. 19th round (v1.3.0)
@@ -7612,8 +7613,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.0: CHANGELOG has v1.3.0 above v1.2.9 and release notes record APK, tests and v1.3.1 candidates",
         fileContains("CHANGELOG.md", "## 변경점 (v1.3.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
@@ -7819,10 +7820,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.1 is newer than 1.3.0",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.0", "1.3.1")
             && !AppUpdater.isNewer("1.3.1", "1.3.0")
             && !AppUpdater.isNewer("1.3.1", "1.3.1"));
@@ -7836,7 +7837,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.1.md", "v1.3.2"));
     ok("v1.3.1: GUIDE keeps the 1.3.1 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8090,7 +8091,7 @@ public final class PadCtsTest {
             && centerSrc.contains("AppUpdater.shortFingerprint(")
             && mainSrc.contains("String signerFp = UpdateCenter.installedSignerFingerprint(this);")
             && mainSrc.contains("Lang.f(\"update_signer_fingerprint\", signerFp)")
-            && mainSrc.contains("String pendingFp = UpdateCenter.pendingSignerFingerprint(this, pending);")
+            && mainSrc.contains("String pendingFp = pendingSignerFp;")
             && mainSrc.contains("Lang.f(\"update_pending_signer_fingerprint\", pendingFp)"));
     String[] newKeys = {
       "update_notes_more", "update_notes_less", "update_signer_fingerprint",
@@ -8265,10 +8266,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.2 is newer than 1.3.1",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.1", "1.3.2")
             && !AppUpdater.isNewer("1.3.2", "1.3.1")
             && !AppUpdater.isNewer("1.3.2", "1.3.2"));
@@ -8282,7 +8283,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.2.md", "v1.3.3"));
     ok("v1.3.2: GUIDE keeps the 1.3.2 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8580,10 +8581,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.3: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.3 is newer than 1.3.2",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.2", "1.3.3")
             && !AppUpdater.isNewer("1.3.3", "1.3.2")
             && !AppUpdater.isNewer("1.3.3", "1.3.3"));
@@ -8597,7 +8598,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.3.md", "v1.3.4"));
     ok("v1.3.3: GUIDE keeps the 1.3.3 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.3)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8861,10 +8862,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.4: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.4 is newer than 1.3.3",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -8878,7 +8879,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.4.md", "v1.3.5"));
     ok("v1.3.4: GUIDE keeps the 1.3.4 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.4)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9260,7 +9261,7 @@ public final class PadCtsTest {
     ok("v1.3.5 clipboard: every fallback toast checks whether the copy succeeded before claiming it was copied",
         countOf(mainSrc, "Lang.t(copied ? \"guide_link_unavailable_toast\" : \"guide_ps_copy_failed\")") == 2
             && countOf(mainSrc, "Lang.t(copied ? \"share_unavailable_copied\" : \"share_unavailable_failed\")") == 2
-            && countOf(mainSrc, "Lang.t(copied ? \"share_no_app_copied\" : \"share_unavailable_failed\")") == 1);
+            && countOf(mainSrc, "Lang.t(copied ? \"share_no_app_copied\" : \"share_unavailable_failed\")") == 2);
     String updCard31 =
         mainSrc.substring(
             mainSrc.indexOf("private void buildUpdateCard("),
@@ -9385,7 +9386,7 @@ public final class PadCtsTest {
             && practiceSrc.contains("boolean leftOk = i == 0 || packageSeparator(line.charAt(i - 1));")
             && practiceSrc.contains("private static boolean packageSeparator(char c) {"));
     ok("v1.3.5 audit: the clipboard fallback never claims a copy succeeded when copyToClipboard returned false",
-        countOf(mainSrc, "boolean copied = copyToClipboard(") == 7
+        countOf(mainSrc, "boolean copied = copyToClipboard(") == 9
             && !mainSrc.contains(
                 "copyToClipboard(link.url);\n      Toast.makeText(this, Lang.t(\"guide_link_unavailable_toast\")"));
     // ---- 31f. version / manifest / docs ----
@@ -9393,10 +9394,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.18\"")
-            && manifest.contains("android:versionCode=\"68\""));
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && manifest.contains("android:versionCode=\"69\""));
     ok("v1.3.5: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.5 is newer than 1.3.4",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -9410,7 +9411,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.5.md", "v1.3.6"));
     ok("v1.3.5: GUIDE keeps the 1.3.5 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.5)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes31 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9739,14 +9740,14 @@ public final class PadCtsTest {
 
     // ---- 32f. docs and version ----
     ok("v1.3.6 docs: manifest is 1.3.7 / 57 and the release notes, CHANGELOG and GUIDE record it",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS-1.3.7.apk")
             && fileContains("docs/releases/v1.3.7.md", "versionCode `57`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes32 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10150,8 +10151,8 @@ public final class PadCtsTest {
             && "{1},{2},{3},".equals(placeholders(Lang.t("ru", "cmp_status_recheck_frozen")))
             && "{1},{2},{3},".equals(placeholders(Lang.t("th", "cmp_status_recheck_frozen"))));
     ok("v1.3.7 docs: manifest is 1.3.7 / 57, release notes, CHANGELOG and GUIDE record v1.3.7 and v1.3.8 candidates",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
@@ -10160,9 +10161,9 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.7.md", "v1.3.8")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     ok("v1.3.7 version: UA is PadCTS/1.3.7 and 1.3.7 is newer than 1.3.6",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10478,8 +10479,8 @@ public final class PadCtsTest {
             && "".equals(placeholders(Lang.t("ko", "update_next_offline")))
             && "".equals(placeholders(Lang.t("th", "update_next_http_403"))));
     ok("v1.3.8 docs: manifest is 1.3.8 / 58, release notes, CHANGELOG and GUIDE record v1.3.8 and v1.3.9 candidates",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.8.md", "PadCTS v1.3.8")
@@ -10488,7 +10489,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.8.md", "v1.3.9")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.8)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.8)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes38 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10508,7 +10509,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.8 docs: CHANGELOG, GUIDE and v1.3.8 notes use KB/MB/GB only", 0, mib38);
     ok("v1.3.8 version: UA is PadCTS/1.3.8 and 1.3.8 is newer than 1.3.7",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10934,8 +10935,8 @@ public final class PadCtsTest {
     ok("v1.3.9 audit: New Diagnostics/Lang keys are declared in the v1.3.9 block and no duplicate key rows exist",
         historySrc.contains("FILTER_SUCCESS") && langSrc.contains("// ---- v1.3.9: check-history filter chips + diagnostics copy/share ----"));
     ok("v1.3.9 docs: manifest is 1.3.9 / 59, release notes, CHANGELOG and GUIDE record v1.3.9",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.9.md", "PadCTS v1.3.9")
@@ -10943,7 +10944,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.9.md", "versionCode `59`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.9)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.9)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes39 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10963,7 +10964,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.9 docs: CHANGELOG, GUIDE and v1.3.9 notes use KB/MB/GB only", 0, mib39);
     ok("v1.3.9 version: UA is PadCTS/1.3.14 and 1.3.9 is newer than 1.3.8",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.8", "1.3.9")
             && !AppUpdater.isNewer("1.3.9", "1.3.8")
             && !AppUpdater.isNewer("1.3.9", "1.3.9"));
@@ -11330,8 +11331,8 @@ public final class PadCtsTest {
             && Lang.t("th", "update_hist_elapsed").contains("มิลลิวินาที")
             && langSrc.contains("// ---- v1.3.10: check elapsed time (ms) ----"));
     ok("v1.3.10 docs: manifest is 1.3.10 / 60, release notes, CHANGELOG and GUIDE record v1.3.10",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.10.md", "PadCTS v1.3.10")
@@ -11339,7 +11340,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.10.md", "versionCode `60`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.10)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.10)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes310 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11359,7 +11360,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.10 docs: CHANGELOG, GUIDE and v1.3.10 notes use KB/MB/GB only", 0, mib310);
     ok("v1.3.10 version: UA is PadCTS/1.3.14 and 1.3.10 is newer than 1.3.9",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.9", "1.3.10")
             && !AppUpdater.isNewer("1.3.10", "1.3.9")
             && !AppUpdater.isNewer("1.3.10", "1.3.10"));
@@ -11799,8 +11800,8 @@ public final class PadCtsTest {
 
     // ---- 37g. docs and version ----
     ok("v1.3.11 docs: manifest is 1.3.11 / 61, release notes, CHANGELOG and GUIDE record v1.3.11",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.11.md", "PadCTS v1.3.11")
@@ -11808,7 +11809,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.11.md", "versionCode `61`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.11)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.11)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes311 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11828,7 +11829,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.11 docs: CHANGELOG, GUIDE and v1.3.11 notes use KB/MB/GB only", 0, mib311);
     ok("v1.3.11 version: UA is PadCTS/1.3.14 and 1.3.11 is newer than 1.3.10",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.10", "1.3.11")
             && !AppUpdater.isNewer("1.3.11", "1.3.10")
             && !AppUpdater.isNewer("1.3.11", "1.3.11")
@@ -12453,8 +12454,8 @@ public final class PadCtsTest {
 
     // ---- 38g. docs and version ----
     ok("v1.3.13 docs: manifest is 1.3.13 / 63, release notes, CHANGELOG and GUIDE record v1.3.13",
-        manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.13.md", "PadCTS v1.3.13")
@@ -12462,7 +12463,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.13.md", "versionCode `63`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.13)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.13)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes312 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -12482,7 +12483,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.13 docs: CHANGELOG, GUIDE and v1.3.13 notes use KB/MB/GB only", 0, mib312);
     ok("v1.3.13 version: UA is PadCTS/1.3.14 and 1.3.13 is newer than 1.3.11",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.11", "1.3.13")
             && !AppUpdater.isNewer("1.3.13", "1.3.11")
             && !AppUpdater.isNewer("1.3.13", "1.3.13")
@@ -13014,9 +13015,9 @@ public final class PadCtsTest {
         maxProgRetry <= 3 * (NarrowLayout.cardContentWidthDp(360) - 34f)
             && maxProgRetry <= 2 * NarrowLayout.cardContentWidthDp(600));
     ok("v1.3.13 version: UA is PadCTS/1.3.14, manifest is 1.3.13 / 63 with 5 permissions and Lang has the v1.3.13 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13348,7 +13349,7 @@ public final class PadCtsTest {
     ok("v1.3.14 card: the recent download records are listed with their own [기록 비우기] button before the check button row",
         card14.contains("final List<DownloadHistory.Record> downloadHistoryAll = UpdateCenter.downloadHistory(this);")
             && card14.contains("List<DownloadHistory.Record> downloadHistory = downloadHistoryAll;")
-            && card14.contains("Lang.f(\"update_dl_history_title\", downloadHistory.size())")
+            && card14.contains("DownloadHistory.filteredTitle(dlFilter, downloadHistory)")
             && card14.contains("\"\\u2022 \" + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs))")
             && card14.contains("Lang.t(\"update_history_clear_btn\"), () -> confirmClearDownloadHistory()")
             && card14.contains("Lang.f(\"update_dl_history_clear_a11y\", downloadHistory.size())")
@@ -13486,9 +13487,9 @@ public final class PadCtsTest {
 
     // ---- 40i. version + docs ----
     ok("v1.3.14 version: UA is PadCTS/1.3.14, manifest is 1.3.14 / 64 with 5 permissions and Lang has the v1.3.14 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13503,7 +13504,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.14.md", "versionName `1.3.14`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.14)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.14)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes314 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -13807,7 +13808,7 @@ public final class PadCtsTest {
             && detail15.contains("DownloadHistory.detailTitle(rec)")
             && detail15.contains("DownloadHistory.detailMessage(\n            rec,")
             && detail15.contains("if (DownloadHistory.isFailure(rec)) {")
-            && detail15.contains("if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {")
+            && detail15.contains("if (DownloadHistory.retryable(rec)\n          && DownloadHistory.isNewestFailure(rec, UpdateCenter.downloadHistory(this))\n          && UpdateCenter.available(this)) {")
             && detail15.contains("Lang.t(\"update_dl_retry_btn\")")
             && detail15.contains("Lang.t(\"update_detail_close\")")
             && detail15.contains("this::startRedownload")
@@ -13889,10 +13890,10 @@ public final class PadCtsTest {
         maxNext315 <= 4 * 272f && maxNext315 <= 3 * 464f);
 
     // ---- 41g. version + docs ----
-    ok("v1.3.15 version: UA is PadCTS/1.3.18, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+    ok("v1.3.15 version: UA is PadCTS/1.3.19, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13907,7 +13908,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.15.md", "versionName `1.3.15`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.15)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.15)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes315 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14049,15 +14050,15 @@ public final class PadCtsTest {
             mainSrc.indexOf("private void buildUpdateCard("),
             mainSrc.indexOf("private static java.util.Map<String, ?> snapshotPrefs("));
     ok("v1.3.16 card: the download stats line sits under the history title and failed rows copy their detail on long press",
-        buildCard16.contains("String dlStats = DownloadHistory.statsLine(downloadHistory);")
+        buildCard16.contains("String dlStats = DownloadHistory.statsLine(shownDownloads);")
             && buildCard16.contains("if (!dlStats.isEmpty()) Views.caption(card, dlStats);")
-            && buildCard16.indexOf("Views.caption(card, Lang.f(\"update_dl_history_title\", downloadHistory.size()));")
-                < buildCard16.indexOf("String dlStats = DownloadHistory.statsLine(downloadHistory);")
-            && buildCard16.indexOf("String dlStats = DownloadHistory.statsLine(downloadHistory);")
-                < buildCard16.indexOf("for (DownloadHistory.Record dlRec : downloadHistory)")
+            && buildCard16.indexOf("Views.caption(card, DownloadHistory.filteredTitle(dlFilter, downloadHistory));")
+                < buildCard16.indexOf("String dlStats = DownloadHistory.statsLine(shownDownloads);")
+            && buildCard16.indexOf("String dlStats = DownloadHistory.statsLine(shownDownloads);")
+                < buildCard16.indexOf("for (DownloadHistory.Record dlRec : shownDownloads)")
             && buildCard16.contains("DownloadHistory.rowA11y(dlRec, dlTime, dlHasPending)")
             && buildCard16.contains(
-                "copyDownloadDetail(\n                      DownloadHistory.detailMessage(\n                          dlRec, dlTime, dlPending, dlPendingSize, dlPendingSha)));"));
+                "copyDownloadDetail(\n                      DownloadHistory.detailMessage(\n                          dlRec,\n                          dlTime,\n                          dlPending,\n                          dlPendingSize,\n                          dlPendingSha,\n                          dlPendingFp,\n                          dlSignerState)));"));
     String detail16 =
         mainSrc.substring(
             mainSrc.indexOf("private void showDownloadHistoryDetail("),
@@ -14214,10 +14215,10 @@ public final class PadCtsTest {
         maxHint16 <= 2 * 272f && maxCopy16 <= 272f && maxCopy16 <= 464f);
 
     // ---- 42g. version + docs ----
-    ok("v1.3.16 version: UA is PadCTS/1.3.18, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+    ok("v1.3.16 version: UA is PadCTS/1.3.19, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -14232,7 +14233,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.16.md", "versionName `1.3.16`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.16)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.16)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes316 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14340,7 +14341,7 @@ public final class PadCtsTest {
     ok("v1.3.17 center: pendingSizeBytes rejects unsafe names and symbolic links and clamps to >= 0",
         centerSrc.contains("static long pendingSizeBytes(Context c, String fileName) {")
             && centerSrc.contains("if (c == null || !UpdateProvider.isSafeName(fileName)) return 0L;")
-            && centerSrc.contains("if (AppUpdater.isSymlink(f) || !f.isFile()) return 0L;")
+            && centerSrc.contains("if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return 0L;")
             && centerSrc.contains("return Math.max(0L, f.length());"));
     ok("v1.3.17 center: deletePendingApk refuses while downloading, deletes a link only as the link, keeps a directory and clears the pending prefs",
         centerSrc.contains("static boolean deletePendingApk(Context c) {")
@@ -14616,7 +14617,7 @@ public final class PadCtsTest {
             && card17.contains("DownloadHistory.detailOpenable(dlRec, dlHasPending)")
             && card17.contains("DownloadHistory.rowA11y(dlRec, dlTime, dlHasPending)")
             && card17.contains("() -> showDownloadHistoryDetail(dlRec, dlTime, dlPending)")
-            && card17.contains("DownloadHistory.detailMessage(\n                          dlRec, dlTime, dlPending, dlPendingSize, dlPendingSha)"));
+            && card17.contains("DownloadHistory.detailMessage(\n                          dlRec,\n                          dlTime,\n                          dlPending,\n                          dlPendingSize,\n                          dlPendingSha,\n                          dlPendingFp,\n                          dlSignerState)"));
     String detail17 =
         mainSrc.substring(
             mainSrc.indexOf("private void showDownloadHistoryDetail("),
@@ -14689,17 +14690,17 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 43j. version + docs ----
-    ok("v1.3.17 version: UA is PadCTS/1.3.18, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+    ok("v1.3.17 version: UA is PadCTS/1.3.19, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.17: pending APK file cleanup + SHA/digest labels + chunked bytes ----")
             && AppUpdater.isNewer("1.3.16", "1.3.17")
             && !AppUpdater.isNewer("1.3.17", "1.3.16") 
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.18\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.19\""));
     ok("v1.3.17 docs: release notes, CHANGELOG and GUIDE record v1.3.17",
         fileSize("docs/releases/v1.3.17.md") > 500
             && fileContains("docs/releases/v1.3.17.md", "PadCTS v1.3.17")
@@ -14708,7 +14709,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.17.md", "versionName `1.3.17`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.17)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.17)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes317 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14731,7 +14732,7 @@ public final class PadCtsTest {
 
   private static void thirtySeventhRound() throws Exception {
     System.out.println(
-        "[44] v1.3.18: ETA + damaged .sha256 causes + download counts + record compression + delete confirm + audit");
+        "[44] v1.3.19: ETA + damaged .sha256 causes + download counts + record compression + delete confirm + audit");
     Lang.setLanguage("ko");
     String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
     String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
@@ -14747,7 +14748,7 @@ public final class PadCtsTest {
     String shaB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
     // ---- 44a. ETA from the average speed (PayCal v0.6.2 parity) ----
-    ok("v1.3.18 eta: etaSeconds rounds up from the average speed and omits unknown/finished/too-short/too-long estimates",
+    ok("v1.3.19 eta: etaSeconds rounds up from the average speed and omits unknown/finished/too-short/too-long estimates",
         UpdateProgress.etaSeconds(500_000L, 1_000_000L, 1_000L) == 1L
             && UpdateProgress.etaSeconds(250_000L, 1_000_000L, 1_000L) == 3L
             && UpdateProgress.etaSeconds(250_000L, 1_000_000L, 1_500L) == 5L
@@ -14762,7 +14763,7 @@ public final class PadCtsTest {
             && UpdateProgress.etaSeconds(Long.MAX_VALUE - 1L, Long.MAX_VALUE, 1_000L) == 1L
             && UpdateProgress.ETA_MIN_ELAPSED_MS == 1_000L
             && UpdateProgress.ETA_MAX_SECONDS == 3_600L);
-    ok("v1.3.18 eta: etaText and progressBody append the localized remaining time only when known and after one second",
+    ok("v1.3.19 eta: etaText and progressBody append the localized remaining time only when known and after one second",
         "남은 시간 약 3초".equals(UpdateProgress.etaText(250_000L, 1_000_000L, 1_000L))
             && "".equals(UpdateProgress.etaText(250_000L, 1_000_000L, 500L))
             && "".equals(UpdateProgress.etaText(250_000L, -1L, 5_000L))
@@ -14774,7 +14775,7 @@ public final class PadCtsTest {
             && "621 KB".equals(UpdateProgress.progressBody(621_000L, -1L, 5_000L))
             && "0 B".equals(UpdateProgress.progressBody(0L, -1L, 5_000L))
             && !UpdateProgress.progressBody(625_840L, 1_390_746L, 2_000L).contains("KiB"));
-    ok("v1.3.18 eta: the progress clock restarts per try and a retry drops the estimate (source contract)",
+    ok("v1.3.19 eta: the progress clock restarts per try and a retry drops the estimate (source contract)",
         progSrc.contains("public static long etaSeconds(long done, long total, long elapsedMs) {")
             && progSrc.contains("public static String etaText(long done, long total, long elapsedMs) {")
             && progSrc.contains("public static String progressBody(long done, long total, long elapsedMs) {")
@@ -14786,15 +14787,15 @@ public final class PadCtsTest {
                 "String body = Lang.f(\"update_download_progress\", UpdateProgress.progressBody(p.done, p.total, elapsedMs));"));
 
     // ---- 44b. damaged .sha256 asset causes (SmoothOS v0.5.7 parity) ----
-    AppUpdater.ShaAsset okAsset = AppUpdater.parseSha256Asset(shaA + "  PadCTS-1.3.18.apk\n");
-    ok("v1.3.18 sha asset: a valid checksum file keeps its 64-hex digest (bare, filename, binary-star and repeated forms)",
+    AppUpdater.ShaAsset okAsset = AppUpdater.parseSha256Asset(shaA + "  PadCTS-1.3.19.apk\n");
+    ok("v1.3.19 sha asset: a valid checksum file keeps its 64-hex digest (bare, filename, binary-star and repeated forms)",
         okAsset.ok()
             && shaA.equals(okAsset.digest)
             && "".equals(okAsset.cause)
             && shaA.equals(AppUpdater.parseSha256Asset(shaA).digest)
             && shaA.equals(AppUpdater.parseSha256Asset(shaA.toUpperCase(Locale.ROOT)).digest)
-            && shaA.equals(AppUpdater.parseSha256Asset(shaA + " *PadCTS-1.3.18.apk").digest)
-            && shaA.equals(AppUpdater.parseSha256Asset(shaA + "\n" + shaA + "  PadCTS-1.3.18.apk").digest)
+            && shaA.equals(AppUpdater.parseSha256Asset(shaA + " *PadCTS-1.3.19.apk").digest)
+            && shaA.equals(AppUpdater.parseSha256Asset(shaA + "\n" + shaA + "  PadCTS-1.3.19.apk").digest)
             && shaA.equals(AppUpdater.parseSha256Text(shaA))
             && shaA.equals(AppUpdater.parseSha256Text("\uFEFF" + shaA + "\r\n")));
     AppUpdater.ShaAsset len65 = AppUpdater.parseSha256Asset(shaA + "a");
@@ -14805,7 +14806,7 @@ public final class PadCtsTest {
     AppUpdater.ShaAsset blank = AppUpdater.parseSha256Asset("  \n\t\n");
     AppUpdater.ShaAsset format = AppUpdater.parseSha256Asset("not a checksum line");
     AppUpdater.ShaAsset format2 = AppUpdater.parseSha256Asset(shaA + "X");
-    ok("v1.3.18 sha asset: damage causes are classified len65 · name · two · empty · format with no digest",
+    ok("v1.3.19 sha asset: damage causes are classified len65 · name · two · empty · format with no digest",
         !len65.ok() && AppUpdater.ASSET_LEN65.equals(len65.cause) && len65.digest == null
             && !name.ok() && AppUpdater.ASSET_NAME.equals(name.cause)
             && AppUpdater.ASSET_NAME.equals(name2.cause)
@@ -14821,7 +14822,7 @@ public final class PadCtsTest {
             && AppUpdater.reconcileSha(null, shaA + "a") == null
             && shaA.equals(AppUpdater.reconcileSha(shaA, shaA + "a"))
             && "sha-asset".equals(AppUpdater.SHA_ASSET));
-    ok("v1.3.18 sha asset: sha-asset:<cause> is its own reason label (체크섬 파일 손상), separate from checksum and digest mismatch",
+    ok("v1.3.19 sha asset: sha-asset:<cause> is its own reason label (체크섬 파일 손상), separate from checksum and digest mismatch",
         "update_reason_sha_asset".equals(UpdateHistory.failureReasonKey("sha-asset:len65"))
             && "update_reason_sha_asset".equals(UpdateHistory.failureReasonKey("sha-asset:empty"))
             && "체크섬 파일 손상".equals(UpdateHistory.reasonLabel("sha-asset:len65"))
@@ -14832,7 +14833,7 @@ public final class PadCtsTest {
     DownloadHistory.Record assetRec =
         new DownloadHistory.Record("sha", t0, 100L, "", "sha-asset:len65");
     String assetMsg = DownloadHistory.detailMessage(assetRec, "12-29 23:10");
-    ok("v1.3.18 sha asset: the failure detail names the cause line, sentence, title and next step without the raw token",
+    ok("v1.3.19 sha asset: the failure detail names the cause line, sentence, title and next step without the raw token",
         "다운로드 실패 상세 · 체크섬 파일 손상".equals(DownloadHistory.detailTitle(assetRec))
             && "실패 · 12-29 23:10 · 100 ms · 체크섬 파일 손상".equals(
                 DownloadHistory.line(assetRec, "12-29 23:10"))
@@ -14852,7 +14853,7 @@ public final class PadCtsTest {
                 DownloadHistory.shaAssetSummaryLine("sha-asset:two"))
             && "".equals(DownloadHistory.shaAssetSummaryLine("SHA-256 mismatch"))
             && noLoneSurrogate(assetMsg));
-    ok("v1.3.18 sha asset: UpdateCenter stores update_sha_asset_failed with sha-asset:<cause> as the sha result code",
+    ok("v1.3.19 sha asset: UpdateCenter stores update_sha_asset_failed with sha-asset:<cause> as the sha result code",
         centerSrc.contains("reasonKey = \"update_sha_asset_failed\";")
             && centerSrc.contains("detail = AppUpdater.SHA_ASSET + \":\" + parsedSha.cause;")
             && centerSrc.contains("AppUpdater.ShaAsset parsedSha = AppUpdater.parseSha256Asset(shaFileText);")
@@ -14864,10 +14865,10 @@ public final class PadCtsTest {
     // ---- 44c. per-outcome download counts + 12-arg diagnostics ----
     List<DownloadHistory.Record> mix =
         Arrays.asList(
-            new DownloadHistory.Record("ok", t0 + 3000L, 250L, "PadCTS-1.3.18.apk", ""),
+            new DownloadHistory.Record("ok", t0 + 3000L, 250L, "PadCTS-1.3.19.apk", ""),
             new DownloadHistory.Record("canceled", t0 + 2000L, 62L, "", "interrupted"),
             new DownloadHistory.Record("sha", t0 + 1000L, 100L, "", "sha-asset:len65"));
-    ok("v1.3.18 counts: countsLine counts success, cancel and failure plus each failure reason",
+    ok("v1.3.19 counts: countsLine counts success, cancel and failure plus each failure reason",
         "성공 1 · 취소 1 · 실패 1 · 체크섬 파일 손상 ×1".equals(DownloadHistory.countsLine(mix))
             && "성공 0 · 취소 0 · 실패 1 · 저장 공간 부족 ×1".equals(
                 DownloadHistory.countsLine(
@@ -14885,7 +14886,7 @@ public final class PadCtsTest {
             new UpdateHistory.Record(true, t0 + 2, "", 800L));
     List<DownloadHistory.Record> dls3 =
         Arrays.asList(
-            new DownloadHistory.Record("ok", t0 + 3, 250L, "PadCTS-1.3.18.apk", ""),
+            new DownloadHistory.Record("ok", t0 + 3, 250L, "PadCTS-1.3.19.apk", ""),
             new DownloadHistory.Record("canceled", t0 + 2, 60L, "", "interrupted"),
             new DownloadHistory.Record("failed", t0 + 1, 90L, "", "HTTP 503"));
     List<String> dlLines = new java.util.ArrayList<>();
@@ -14894,22 +14895,22 @@ public final class PadCtsTest {
     for (UpdateHistory.Record r : checks3) checkLines.add(UpdateHistory.line(r, "12-29 23:10"));
     String diag11 =
         UpdateHistory.diagnostics(
-            "v1.3.18", "12-29 23:10 · 성공 · 1,200 ms", "v1.3.18 · 최신", "1.41 MB", "PadCTS-1.3.18.apk",
+            "v1.3.19", "12-29 23:10 · 성공 · 1,200 ms", "v1.3.19 · 최신", "1.41 MB", "PadCTS-1.3.19.apk",
             "baebebd3…66fdff", checkLines, "성공률 67% · 평균 1,000 ms", "전체 표시 · 3건", dlLines,
             DownloadHistory.statsLine(dls3));
     String diag12 =
         UpdateHistory.diagnostics(
-            "v1.3.18", "12-29 23:10 · 성공 · 1,200 ms", "v1.3.18 · 최신", "1.41 MB", "PadCTS-1.3.18.apk",
+            "v1.3.19", "12-29 23:10 · 성공 · 1,200 ms", "v1.3.19 · 최신", "1.41 MB", "PadCTS-1.3.19.apk",
             "baebebd3…66fdff", checkLines, "성공률 67% · 평균 1,000 ms", "전체 표시 · 3건", dlLines,
             DownloadHistory.statsLine(dls3), DownloadHistory.countsLine(dls3));
-    ok("v1.3.18 counts: the 12-argument diagnostics adds a download counts line and the 11-argument report stays unchanged",
+    ok("v1.3.19 counts: the 12-argument diagnostics adds a download counts line and the 11-argument report stays unchanged",
         diag12.contains("다운로드 건수: 성공 1 · 취소 1 · 실패 1 · HTTP 503 ×1")
             && diag12.indexOf("다운로드 건수:") > diag12.indexOf("다운로드 통계:")
             && !diag11.contains("다운로드 건수")
             && diag12.length() <= UpdateHistory.MAX_REPORT_CHARS
             && mainSrc.contains("String dlCounts = DownloadHistory.countsLine(dlHistory);")
             && mainSrc.contains("dlStats,\n        dlCounts);")
-            && mainSrc.contains("String dlCounts = DownloadHistory.countsLine(downloadHistory);"));
+            && mainSrc.contains("String dlCounts = DownloadHistory.countsLine(shownDownloads);"));
 
     // ---- 44d. record-area compression (PadGuard v0.3.9 parity) ----
     List<UpdateHistory.Record> checks5 =
@@ -14919,7 +14920,7 @@ public final class PadCtsTest {
             new UpdateHistory.Record(true, t0 + 2, "", 800L),
             new UpdateHistory.Record(false, t0 + 3, "connect timed out", 16_000L),
             new UpdateHistory.Record(false, t0 + 4, "Unable to resolve host", 700L));
-    ok("v1.3.18 records: recordsCompressible needs 3+ valid records on BOTH sides and tolerates nulls",
+    ok("v1.3.19 records: recordsCompressible needs 3+ valid records on BOTH sides and tolerates nulls",
         UpdateHistory.recordsCompressible(checks5, dls3)
             && !UpdateHistory.recordsCompressible(checks3, Arrays.asList(dls3.get(0), dls3.get(1)))
             && !UpdateHistory.recordsCompressible(
@@ -14929,7 +14930,7 @@ public final class PadCtsTest {
             && UpdateHistory.MIN_COMPRESS_RECORDS == 3
             && UpdateHistory.validCount(checks5) == 5
             && DownloadHistory.validCount(dls3) == 3);
-    ok("v1.3.18 records: recordsSummary and the toggle labels/a11y read exactly as specified",
+    ok("v1.3.19 records: recordsSummary and the toggle labels/a11y read exactly as specified",
         "확인 5건(성공률 60%) · 다운로드 3건(성공률 33%)".equals(
             UpdateHistory.recordsSummary(checks5, dls3))
             && "".equals(UpdateHistory.recordsSummary(null, null))
@@ -14943,7 +14944,7 @@ public final class PadCtsTest {
         mainSrc.substring(
             mainSrc.indexOf("private void buildUpdateCard("),
             mainSrc.indexOf("private static java.util.Map<String, ?> snapshotPrefs("));
-    ok("v1.3.18 records: the card folds both record blocks into a summary + [기록 펼치기]/[기록 접기] toggle",
+    ok("v1.3.19 records: the card folds both record blocks into a summary + [기록 펼치기]/[기록 접기] toggle",
         mainSrc.contains("private static final String KEY_UPDATE_RECORDS_OPEN = \"update_records_open\";")
             && card18.contains("UpdateHistory.recordsCompressible(checkHistoryAll, downloadHistoryAll)")
             && card18.contains("if (!recordsCompressible && uiPrefs.contains(KEY_UPDATE_RECORDS_OPEN)) {")
@@ -14957,13 +14958,14 @@ public final class PadCtsTest {
             && card18.contains("uiPrefs.edit().putBoolean(KEY_UPDATE_RECORDS_OPEN, true).apply();")
             && card18.contains("uiPrefs.edit().putBoolean(KEY_UPDATE_RECORDS_OPEN, false).apply();")
             && card18.contains(
-                "if (!checkHistory.isEmpty()) {\n        LinearLayout diagColumn = Views.buttonColumn(card);"));
+                "if (!checkHistory.isEmpty() || !downloadHistoryAll.isEmpty()) {\n        LinearLayout diagColumn = Views.buttonColumn(card);")
+            && card18.contains("this::showUpdateSummaryDialog"));
 
     // ---- 44e. [파일 지우기] confirmation + failure detail with waiting file + selectable body ----
     String pendingLine =
-        DownloadHistory.pendingSummary("PadCTS-1.3.18.apk", 1_410_232L, shaA);
+        DownloadHistory.pendingSummary("PadCTS-1.3.19.apk", 1_410_232L, shaA);
     String deleteBody = Lang.f("update_dl_delete_body", pendingLine);
-    ok("v1.3.18 delete: the confirmation body repeats the file name, decimal size and SHA-256 prefix before deleting",
+    ok("v1.3.19 delete: the confirmation body repeats the file name, decimal size and SHA-256 prefix before deleting",
         deleteBody.startsWith(pendingLine)
             && deleteBody.contains("지우면 [업데이트 설치]가 사라지고 다시 내려받아야 합니다.")
             && deleteBody.contains("1.41 MB")
@@ -14974,7 +14976,7 @@ public final class PadCtsTest {
         mainSrc.substring(
             mainSrc.indexOf("private void confirmDeletePendingApk() {"),
             mainSrc.indexOf("private void deletePendingApkNow() {"));
-    ok("v1.3.18 delete: confirmDeletePendingApk refuses while busy, shows the pending summary and confirms before deleting",
+    ok("v1.3.19 delete: confirmDeletePendingApk refuses while busy, shows the pending summary and confirms before deleting",
         confirm18.contains("if (UpdateCenter.isDownloadInFlight()) {")
             && confirm18.contains("Lang.t(\"update_dl_delete_busy_toast\")")
             && confirm18.contains("String pending = UpdateCenter.pendingApk(this);")
@@ -14990,7 +14992,7 @@ public final class PadCtsTest {
         mainSrc.substring(
             mainSrc.indexOf("private void showDownloadHistoryDetail("),
             mainSrc.indexOf("private void confirmDeletePendingApk() {"));
-    ok("v1.3.18 detail: a failed record with a waiting file offers [파일 지우기] as a 4th stacked action and a selectable body",
+    ok("v1.3.19 detail: a failed record with a waiting file offers [파일 지우기] as a 4th stacked action and a selectable body",
         detail18.contains("final String deleteLabel = pending.isEmpty() ? null : Lang.t(\"update_dl_delete_btn\");")
             && detail18.contains("final Runnable deleteAction = pending.isEmpty() ? null : this::confirmDeletePendingApk;")
             && detail18.contains("deleteLabel,\n            deleteAction,\n            true);")
@@ -15000,7 +15002,7 @@ public final class PadCtsTest {
         mainSrc.substring(
             mainSrc.indexOf("private void showGlassDialog("),
             mainSrc.indexOf("private void handleAdoptedCheckResult("));
-    ok("v1.3.18 dialog: showGlassDialog adds a second neutral action and a selectable body without changing the 2/3-button overloads",
+    ok("v1.3.19 dialog: showGlassDialog adds a second neutral action and a selectable body without changing the 2/3-button overloads",
         dialog18.contains("final String extraLabel2,")
             && dialog18.contains("final Runnable onExtra2,")
             && dialog18.contains("final boolean selectableBody) {")
@@ -15012,8 +15014,8 @@ public final class PadCtsTest {
     DownloadHistory.Record failNoTime =
         new DownloadHistory.Record("failed", t0, 100L, "", "HTTP 503");
     DownloadHistory.Record okRec18 =
-        new DownloadHistory.Record("ok", t0, 250L, "PadCTS-1.3.18.apk", "");
-    ok("v1.3.18 audit: an empty time never leaves a TalkBack text that starts with '. ' or its separator",
+        new DownloadHistory.Record("ok", t0, 250L, "PadCTS-1.3.19.apk", "");
+    ok("v1.3.19 audit: an empty time never leaves a TalkBack text that starts with '. ' or its separator",
         !DownloadHistory.detailA11y(failNoTime, "").startsWith(".")
             && DownloadHistory.detailA11y(failNoTime, "").equals(
                 Lang.t("update_detail_open_a11y_next"))
@@ -15026,14 +15028,14 @@ public final class PadCtsTest {
             && !DownloadHistory.rowA11y(okRec18, "", true).startsWith(". ")
             && DownloadHistory.rowA11y(failNoTime, "", false)
                 .equals(DownloadHistory.detailRowA11y(failNoTime, "")));
-    ok("v1.3.18 audit: pending file meta, signer, fingerprint and install refuse symbolic links (NOFOLLOW)",
+    ok("v1.3.19 audit: pending file meta, signer, fingerprint and install refuse symbolic links (NOFOLLOW)",
         centerSrc.contains("&& !AppUpdater.isSymlink(pendingFile)\n            && AppUpdater.isRegularNoFollow(pendingFile);")
             && countOf(centerSrc, "AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)") >= 4
             && centerSrc.contains("static PendingMeta pendingMeta(Context c, String fileName) {")
             && centerSrc.contains("static int signerState(Context c, String fileName) {")
             && centerSrc.contains("static String pendingSignerFingerprint(Context c, String fileName) {")
             && centerSrc.contains("static boolean launchInstall(Context c, String fileName) {"));
-    ok("v1.3.18 audit: wholeElapsed strict integer and empty-time line guards stay in place",
+    ok("v1.3.19 audit: wholeElapsed strict integer and empty-time line guards stay in place",
         dlSrc.contains("public static long wholeElapsed(Object v) {")
             && dlSrc.contains("if (v instanceof Long || v instanceof Integer || v instanceof Short || v instanceof Byte) {")
             && dlSrc.contains("if (time.isEmpty()) return \"\";")
@@ -15058,8 +15060,8 @@ public final class PadCtsTest {
         if (!"ko".equals(code) && v.equals(ko)) copied318++;
       }
     }
-    eq("v1.3.18 strings: all 18 new keys exist in all 6 languages", 0, missing318);
-    ok("v1.3.18 strings: the new labels are translated and their placeholders match",
+    eq("v1.3.19 strings: all 18 new keys exist in all 6 languages", 0, missing318);
+    ok("v1.3.19 strings: the new labels are translated and their placeholders match",
         copied318 == 0
             && "{1},".equals(placeholders(Lang.t("ko", "update_download_eta")))
             && "{1},".equals(placeholders(Lang.t("ko", "update_dl_detail_sha_asset")))
@@ -15116,7 +15118,7 @@ public final class PadCtsTest {
       String perLangDeleteBody =
           Lang.f(
               "update_dl_delete_body",
-              DownloadHistory.pendingSummary("PadCTS-1.3.18.apk", 1_410_232L, shaA));
+              DownloadHistory.pendingSummary("PadCTS-1.3.19.apk", 1_410_232L, shaA));
       String[] parts = perLangDeleteBody.split("\n\n");
       maxDelSummary318 =
           Math.max(maxDelSummary318, estWidthDp(parts[0], 15f) * 1.15);
@@ -15128,53 +15130,53 @@ public final class PadCtsTest {
           Math.max(maxToggle318, estWidthDp(UpdateHistory.recordsToggleLabel(false), 15f) * 1.15);
     }
     Lang.setLanguage("ko");
-    ok("v1.3.18 budget: the ETA progress line fits 3 lines at 360 dp and 2 at 600 dp ("
+    ok("v1.3.19 budget: the ETA progress line fits 3 lines at 360 dp and 2 at 600 dp ("
             + Math.round(maxEta318) + " dp)",
         maxEta318 <= 3 * el360 && maxEta318 <= 2 * el600);
-    ok("v1.3.18 budget: counts and record summary fit 3 / 2 lines at 360 dp and 2 / 1 at 600 dp ("
+    ok("v1.3.19 budget: counts and record summary fit 3 / 2 lines at 360 dp and 2 / 1 at 600 dp ("
             + Math.round(maxCounts318) + " / " + Math.round(maxRecSum318) + " dp)",
         maxCounts318 <= 3 * card360
             && maxCounts318 <= 2 * el600
             && maxRecSum318 <= 2 * card360
             && maxRecSum318 <= el600);
-    ok("v1.3.18 budget: the delete confirm title fits 2 lines and the summary/sentence fit 4 lines at 360 dp ("
+    ok("v1.3.19 budget: the delete confirm title fits 2 lines and the summary/sentence fit 4 lines at 360 dp ("
             + Math.round(maxDelTitle318) + " / " + Math.round(maxDelSummary318) + " / "
             + Math.round(maxDelSentence318) + " dp)",
         maxDelTitle318 <= 2 * dialog360
             && maxDelSummary318 <= 4 * dialog360
             && maxDelSummary318 <= 2 * (520f - 56f)
             && maxDelSentence318 <= 4 * dialog360);
-    ok("v1.3.18 budget: the records toggle fits one button line at 360 dp and 600 dp ("
+    ok("v1.3.19 budget: the records toggle fits one button line at 360 dp and 600 dp ("
             + Math.round(maxToggle318) + " dp)",
         maxToggle318 <= NarrowLayout.cardButtonTextWidthDp(360)
             && maxToggle318 <= NarrowLayout.cardButtonTextWidthDp(600));
-    ok("v1.3.18 UI kept: round ⓘ / × icons and the whole 48 dp accordion header row stay",
+    ok("v1.3.19 UI kept: round ⓘ / × icons and the whole 48 dp accordion header row stay",
         read("res/drawable/op_ic_info.xml").contains("android:strokeWidth=\"2\"")
             && read("res/drawable/op_ic_close.xml").contains("android:viewportWidth=\"24\"")
             && read("src/dev/warage/padcts/Views.java")
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 44h. version + docs ----
-    ok("v1.3.18 version: UA is PadCTS/1.3.18, manifest is 1.3.18 / 68 with 5 permissions and Lang has the v1.3.18 marker",
-        "PadCTS/1.3.18".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"68\"")
-            && manifest.contains("android:versionName=\"1.3.18\"")
+    ok("v1.3.19 version: UA is PadCTS/1.3.19, manifest is 1.3.19 / 68 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
-                "// ---- v1.3.18: ETA + damaged checksum asset causes + download counts + record compression + delete confirm ----")
-            && AppUpdater.isNewer("1.3.17", "1.3.18")
-            && !AppUpdater.isNewer("1.3.18", "1.3.17")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.18\""));
-    ok("v1.3.18 docs: release notes, CHANGELOG and GUIDE record v1.3.18",
-        fileSize("docs/releases/v1.3.18.md") > 500
-            && fileContains("docs/releases/v1.3.18.md", "PadCTS v1.3.18")
-            && fileContains("docs/releases/v1.3.18.md", "PadCTS-1.3.18.apk")
-            && fileContains("docs/releases/v1.3.18.md", "versionCode `68`")
-            && fileContains("docs/releases/v1.3.18.md", "versionName `1.3.18`")
-            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.18)")
-            && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.18)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.18**"));
+                "// ---- v1.3.19: failure-class filters + records summary + signer line ----")
+            && AppUpdater.isNewer("1.3.17", "1.3.19")
+            && !AppUpdater.isNewer("1.3.19", "1.3.17")
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.19\""));
+    ok("v1.3.19 docs: release notes, CHANGELOG and GUIDE record v1.3.19",
+        fileSize("docs/releases/v1.3.19.md") > 500
+            && fileContains("docs/releases/v1.3.19.md", "PadCTS v1.3.19")
+            && fileContains("docs/releases/v1.3.19.md", "PadCTS-1.3.19.apk")
+            && fileContains("docs/releases/v1.3.19.md", "versionCode `69`")
+            && fileContains("docs/releases/v1.3.19.md", "versionName `1.3.19`")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
+            && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**"));
     String[] readmes318 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -15182,17 +15184,466 @@ public final class PadCtsTest {
     int stale318 = 0, binary318 = 0, switch318 = 0, mib318 = 0;
     for (String r : readmes318) {
       String text = read(r);
-      if (!text.contains("1.3.18")) stale318++;
+      if (!text.contains("1.3.19")) stale318++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary318++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch318++;
     }
-    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.18.md"}) {
+    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.19.md"}) {
       if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib318++;
     }
-    eq("v1.3.18 docs: all 6 READMEs mention v1.3.18", 0, stale318);
-    eq("v1.3.18 docs: READMEs use KB/MB/GB only and keep the language switch links", 0, binary318 + switch318);
-    eq("v1.3.18 docs: CHANGELOG, GUIDE and v1.3.18 notes use KB/MB/GB only", 0, mib318);
+    eq("v1.3.19 docs: all 6 READMEs mention v1.3.19", 0, stale318);
+    eq("v1.3.19 docs: READMEs use KB/MB/GB only and keep the language switch links", 0, binary318 + switch318);
+    eq("v1.3.19 docs: CHANGELOG, GUIDE and v1.3.19 notes use KB/MB/GB only", 0, mib318);
     Lang.setLanguage("ko");
+  }
+
+  private static void thirtyEighthRound() throws Exception {
+    System.out.println(
+        "[45] v1.3.19: failure-class filter chips + records summary dialog + ShaMatchCache + signer line + audit");
+    Lang.setLanguage("ko");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String dlSrc = read("src/dev/warage/padcts/DownloadHistory.java");
+    String histSrc = read("src/dev/warage/padcts/UpdateHistory.java");
+    String langSrc = read("src/dev/warage/padcts/Lang.java");
+    String appSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String providerSrc = read("src/dev/warage/padcts/UpdateProvider.java");
+    String manifest = read("AndroidManifest.xml");
+    String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    long t0 = 1_790_020_000_000L;
+    String shaA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    String shaB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    // ---- 45a. failure-class filters ----
+    DownloadHistory.Record okRec =
+        new DownloadHistory.Record("ok", t0 + 6000L, 250L, "PadCTS-1.3.19.apk", "");
+    DownloadHistory.Record cancelRec =
+        new DownloadHistory.Record("canceled", t0 + 5000L, 62L, "", "interrupted");
+    DownloadHistory.Record http403Rec =
+        new DownloadHistory.Record("failed", t0 + 4000L, 120L, "", "HTTP 403 Forbidden");
+    DownloadHistory.Record timeoutRec =
+        new DownloadHistory.Record("failed", t0 + 3000L, 16_000L, "", "connect timed out");
+    DownloadHistory.Record checksumRec =
+        new DownloadHistory.Record("sha", t0 + 2000L, 300L, "", "SHA-256 mismatch", shaA, shaB);
+    DownloadHistory.Record digestRec =
+        new DownloadHistory.Record("sha", t0 + 1500L, 300L, "", "digest-disagree", shaA, shaB);
+    DownloadHistory.Record assetRec =
+        new DownloadHistory.Record("sha", t0 + 1000L, 100L, "", "sha-asset:len65");
+    DownloadHistory.Record spaceRec =
+        new DownloadHistory.Record("space", t0 + 500L, 40L, "", "No space left on device");
+    DownloadHistory.Record plainRec =
+        new DownloadHistory.Record("failed", t0 + 100L, 40L, "", "something odd");
+    DownloadHistory.Record shaNoToken =
+        new DownloadHistory.Record("sha", t0 + 50L, 40L, "", "verify failed");
+    ok("v1.3.19 filter: failureClassOf maps 403/timeout/checksum/sha-asset/space and leaves ok/cancel/unclassified empty",
+        DownloadHistory.FILTER_HTTP_403.equals(DownloadHistory.failureClassOf(http403Rec))
+            && DownloadHistory.FILTER_TIMEOUT.equals(DownloadHistory.failureClassOf(timeoutRec))
+            && DownloadHistory.FILTER_CHECKSUM.equals(DownloadHistory.failureClassOf(checksumRec))
+            && DownloadHistory.FILTER_CHECKSUM.equals(DownloadHistory.failureClassOf(digestRec))
+            && DownloadHistory.FILTER_CHECKSUM.equals(DownloadHistory.failureClassOf(shaNoToken))
+            && DownloadHistory.FILTER_SHA_ASSET.equals(DownloadHistory.failureClassOf(assetRec))
+            && DownloadHistory.FILTER_SPACE.equals(DownloadHistory.failureClassOf(spaceRec))
+            && "".equals(DownloadHistory.failureClassOf(okRec))
+            && "".equals(DownloadHistory.failureClassOf(cancelRec))
+            && "".equals(DownloadHistory.failureClassOf(plainRec))
+            && "".equals(DownloadHistory.failureClassOf(null))
+            && DownloadHistory.filterCount() == 7
+            && DownloadHistory.FILTER_ALL.equals(DownloadHistory.filterKeyAt(0))
+            && DownloadHistory.FILTER_SPACE.equals(DownloadHistory.filterKeyAt(6))
+            && "".equals(DownloadHistory.filterKeyAt(7))
+            && "".equals(DownloadHistory.filterKeyAt(-1)));
+    java.util.List<DownloadHistory.Record> mix3 =
+        Arrays.asList(okRec, http403Rec, timeoutRec);
+    ok("v1.3.19 filter: filter/countFilter/chipLabel show counts for 전체·성공·HTTP 403·시간 초과 and filter rows newest first",
+        DownloadHistory.filter(mix3, DownloadHistory.FILTER_ALL).size() == 3
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_OK).size() == 1
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_HTTP_403).size() == 1
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_TIMEOUT).size() == 1
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_CHECKSUM).isEmpty()
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_SPACE).isEmpty()
+            && DownloadHistory.filter(mix3, DownloadHistory.FILTER_HTTP_403).get(0) == http403Rec
+            && DownloadHistory.countFilter(mix3, DownloadHistory.FILTER_HTTP_403) == 1
+            && "전체 3".equals(DownloadHistory.chipLabel(DownloadHistory.FILTER_ALL, mix3))
+            && "성공 1".equals(DownloadHistory.chipLabel(DownloadHistory.FILTER_OK, mix3))
+            && "HTTP 403 1".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_HTTP_403, mix3))
+            && "시간 초과 1".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_TIMEOUT, mix3))
+            && "체크섬 불일치 0".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_CHECKSUM, mix3))
+            && "체크섬 파일 손상 0".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_SHA_ASSET, mix3))
+            && "저장 공간 부족 0".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_SPACE, mix3))
+            && DownloadHistory.FILTER_ALL.equals(DownloadHistory.normalizeFilter("bogus"))
+            && DownloadHistory.FILTER_ALL.equals(DownloadHistory.normalizeFilter(null))
+            && DownloadHistory.filter(null, DownloadHistory.FILTER_ALL).isEmpty());
+    java.util.List<DownloadHistory.Record> mixSpace =
+        Arrays.asList(assetRec, spaceRec, checksumRec);
+    ok("v1.3.19 filter: checksum / sha-asset / space classes separate their records and canceled counts under 전체 only",
+        DownloadHistory.FILTER_SHA_ASSET.equals(
+            DownloadHistory.failureClassOf(
+                DownloadHistory.filter(mixSpace, DownloadHistory.FILTER_SHA_ASSET).get(0)))
+            && "체크섬 파일 손상 1".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_SHA_ASSET, mixSpace))
+            && "체크섬 불일치 1".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_CHECKSUM, mixSpace))
+            && "저장 공간 부족 1".equals(
+                DownloadHistory.chipLabel(DownloadHistory.FILTER_SPACE, mixSpace))
+            && DownloadHistory.FILTER_SPACE.equals(
+                DownloadHistory.failureClassOf(
+                    new DownloadHistory.Record("failed", t0, 10L, "", "No space left on device")))
+            && "".equals(DownloadHistory.failureClassOf(cancelRec))
+            && "".equals(DownloadHistory.failureClassOf(okRec)));
+    ok("v1.3.19 filter: visibleFilters hides zero-count classes but keeps the selected chip, and effectiveFilter falls back to 전체",
+        Arrays.asList(
+                DownloadHistory.FILTER_ALL,
+                DownloadHistory.FILTER_OK,
+                DownloadHistory.FILTER_HTTP_403,
+                DownloadHistory.FILTER_TIMEOUT)
+            .equals(DownloadHistory.visibleFilters(mix3, DownloadHistory.FILTER_ALL))
+            && DownloadHistory.visibleFilters(mix3, DownloadHistory.FILTER_SPACE)
+                .contains(DownloadHistory.FILTER_SPACE)
+            && !DownloadHistory.visibleFilters(mix3, DownloadHistory.FILTER_ALL)
+                .contains(DownloadHistory.FILTER_SPACE)
+            && DownloadHistory.effectiveFilter(DownloadHistory.FILTER_HTTP_403, mix3)
+                .equals(DownloadHistory.FILTER_HTTP_403)
+            && DownloadHistory.effectiveFilter(DownloadHistory.FILTER_SPACE, mix3)
+                .equals(DownloadHistory.FILTER_ALL)
+            && DownloadHistory.effectiveFilter("whatever", mix3)
+                .equals(DownloadHistory.FILTER_ALL)
+            && DownloadHistory.effectiveFilter(DownloadHistory.FILTER_OK, mix3)
+                .equals(DownloadHistory.FILTER_OK));
+    ok("v1.3.19 filter: filteredTitle and emptyFilterText read as specified",
+        "다운로드 기록 · HTTP 403 1건 / 전체 3건".equals(
+            DownloadHistory.filteredTitle(DownloadHistory.FILTER_HTTP_403, mix3))
+            && "다운로드 기록 (최근 3건)".equals(
+                DownloadHistory.filteredTitle(DownloadHistory.FILTER_ALL, mix3))
+            && "• HTTP 403 기록이 없어요.".equals(
+                DownloadHistory.emptyFilterText(DownloadHistory.FILTER_HTTP_403))
+            && "".equals(DownloadHistory.emptyFilterText(DownloadHistory.FILTER_ALL)));
+    ok("v1.3.19 filter: newest failure label and isNewestFailure single out only the latest failed record",
+        timeoutRec == DownloadHistory.newestFailure(Arrays.asList(okRec, cancelRec, timeoutRec))
+            && "시간 초과 (16초 예산)".equals(
+                DownloadHistory.newestFailureLabel(Arrays.asList(okRec, cancelRec, timeoutRec)))
+            && DownloadHistory.isNewestFailure(
+                timeoutRec, Arrays.asList(okRec, cancelRec, timeoutRec))
+            && !DownloadHistory.isNewestFailure(
+                http403Rec, Arrays.asList(okRec, cancelRec, timeoutRec))
+            && !DownloadHistory.isNewestFailure(okRec, Arrays.asList(okRec, cancelRec, timeoutRec))
+            && "".equals(
+                DownloadHistory.newestFailureLabel(Arrays.asList(okRec, cancelRec)))
+            && DownloadHistory.newestFailure(null) == null
+            && !DownloadHistory.isNewestFailure(null, mix3)
+            && "체크섬 파일 손상".equals(
+                DownloadHistory.newestFailureLabel(Arrays.asList(assetRec, okRec))));
+
+    // ---- 45b. success-detail signer line (PayCal v0.6.3 parity) ----
+    ok("v1.3.19 signer: signerLine accepts only the 8…6 hex fingerprint shape and labels the match state",
+        "대기 APK 서명 키 · baebebd3…66fdff · 일치".equals(
+            DownloadHistory.signerLine("baebebd3…66fdff", AppUpdater.SIGNER_MATCH))
+            && "대기 APK 서명 키 · baebebd3…66fdff · 불일치".equals(
+                DownloadHistory.signerLine("baebebd3…66fdff", AppUpdater.SIGNER_MISMATCH))
+            && "대기 APK 서명 키 · baebebd3…66fdff · 확인 불가".equals(
+                DownloadHistory.signerLine("BAEBEBD3…66FDFF", AppUpdater.SIGNER_UNKNOWN))
+            && "".equals(DownloadHistory.signerLine("", AppUpdater.SIGNER_MATCH))
+            && "".equals(DownloadHistory.signerLine(null, AppUpdater.SIGNER_MATCH))
+            && "".equals(DownloadHistory.signerLine("baebebd3-66fdff", AppUpdater.SIGNER_MATCH))
+            && "".equals(DownloadHistory.signerLine("zzzzzzzz…zzzzzz", AppUpdater.SIGNER_MATCH))
+            && "".equals(DownloadHistory.signerLine("baebebd3…66fdf", AppUpdater.SIGNER_MATCH)));
+    String body5 =
+        DownloadHistory.detailMessage(
+            okRec, "12-30 10:45", "PadCTS-1.3.19.apk", 1_410_232L, shaA);
+    String body7 =
+        DownloadHistory.detailMessage(
+            okRec,
+            "12-30 10:45",
+            "PadCTS-1.3.19.apk",
+            1_410_232L,
+            shaA,
+            "baebebd3…66fdff",
+            AppUpdater.SIGNER_MATCH);
+    ok("v1.3.19 signer: the 7-argument detailMessage appends the signer line after the pending block; the 5-argument body stays",
+        body5.contains(
+            DownloadHistory.pendingSummary("PadCTS-1.3.19.apk", 1_410_232L, shaA))
+            && !body5.contains("대기 APK 서명 키")
+            && body7.equals(
+                body5 + "\n대기 APK 서명 키 · baebebd3…66fdff · 일치")
+            && body7.indexOf("대기 APK 서명 키")
+                > body7.indexOf("받아 둔 업데이트 파일")
+            && body5.equals(
+                DownloadHistory.detailMessage(
+                    okRec, "12-30 10:45", "PadCTS-1.3.19.apk", 1_410_232L, shaA, "", AppUpdater.SIGNER_MATCH))
+            && noLoneSurrogate(body7));
+
+    // ---- 45c. unified records summary dialog (PayCal v0.6.3 parity) ----
+    List<UpdateHistory.Record> checks3 =
+        Arrays.asList(
+            new UpdateHistory.Record(true, t0 + 3, "", 1200L),
+            new UpdateHistory.Record(false, t0 + 2, "connect timed out", 16_000L),
+            new UpdateHistory.Record(true, t0 + 1, "", 800L));
+    List<DownloadHistory.Record> dls3 = Arrays.asList(okRec, cancelRec, http403Rec);
+    String checkStats = UpdateHistory.checkStatsLine(checks3);
+    String dlStats = DownloadHistory.statsLine(dls3);
+    String body =
+        UpdateHistory.summaryDialogBody(checks3, dls3);
+    ok("v1.3.19 summary: checkStatsLine and newestFailureLabel describe the check history",
+        "최근 3건 중 성공 2건 (67%) · 평균 6,000 ms".equals(checkStats)
+            && "시간 초과 (16초 예산)".equals(UpdateHistory.newestFailureLabel(checks3))
+            && "".equals(UpdateHistory.newestFailureLabel(Arrays.asList(new UpdateHistory.Record(true, t0, "", 100L))))
+            && "".equals(UpdateHistory.checkStatsLine(null))
+            && "최근 1건 중 성공 1건 (100%)".equals(
+                UpdateHistory.checkStatsLine(Arrays.asList(new UpdateHistory.Record(true, t0, ""))))
+            && "알 수 없는 오류".equals(
+                UpdateHistory.newestFailureLabel(
+                    Arrays.asList(new UpdateHistory.Record(false, t0, "", 10L, "")))));
+    ok("v1.3.19 summary: the dialog body shows success rate · avg ms · counts · newest failure for both histories",
+        body.startsWith("확인 기록 · " + checkStats)
+            && body.contains("\n건수 · " + UpdateHistory.summaryLine(checks3))
+            && body.contains("\n최신 확인 실패 · 시간 초과 (16초 예산)")
+            && body.contains("\n\n다운로드 기록 · " + dlStats)
+            && body.contains("\n건수 · " + DownloadHistory.countsLine(dls3))
+            && body.contains("\n최신 다운로드 실패 · " + UpdateHistory.reasonLabel("HTTP 403 Forbidden"))
+            && noLoneSurrogate(body)
+            && "확인 기록 · 없음\n\n다운로드 기록 · 없음".equals(
+                UpdateHistory.summaryDialogBody(null, null)));
+    String dlOnly = UpdateHistory.summaryDialogBody(null, dls3);
+    ok("v1.3.19 summary: a side with no record reads 없음 and drops its count / newest-failure lines",
+        dlOnly.startsWith("확인 기록 · 없음\n\n다운로드 기록 · ")
+            && !dlOnly.contains("최신 확인 실패")
+            && !dlOnly.contains("확인 기록 · 없음\n건수"));
+    ok("v1.3.19 summary: [기록 요약] opens the dialog with [복사] · [공유] · [닫기] and shares via shareSummaryText",
+        mainSrc.contains("private void showUpdateSummaryDialog() {")
+            && mainSrc.contains("UpdateHistory.summaryDialogBody(")
+            && mainSrc.contains("Lang.f(\"update_summary_share_subject\", version)")
+            && mainSrc.contains("Lang.t(\"update_summary_title\")")
+            && mainSrc.contains("Lang.t(\"update_share_btn\")")
+            && mainSrc.contains("Lang.t(\"update_summary_copy_btn\")")
+            && mainSrc.contains("Lang.t(\"update_detail_close\")")
+            && mainSrc.contains("private void shareSummaryText(String subject, String body) {")
+            && mainSrc.contains("Intent.ACTION_SEND")
+            && mainSrc.contains("Lang.t(copied ? \"update_summary_copied_toast\" : \"guide_ps_copy_failed\")")
+            && mainSrc.contains("Lang.t(copied ? \"share_no_app_copied\" : \"share_unavailable_failed\")"));
+
+    // ---- 45d. pending APK SHA-256 cache + NOFOLLOW guards (PayCal v0.6.3 parity) ----
+    File base = new File(System.getProperty("java.io.tmpdir"), "padcts_v1319_" + System.nanoTime());
+    //noinspection ResultOfMethodCallIgnored
+    base.mkdirs();
+    try {
+      File apk = writeTestApk(base, "PadCTS-1.3.19.apk", true, true);
+      String apkSha = AppUpdater.sha256Hex(apk);
+      AppUpdater.ShaMatchCache cache = new AppUpdater.ShaMatchCache();
+      boolean first = cache.matches(apk, apkSha);
+      boolean second = cache.matches(apk, apkSha);
+      int hitsAfterTwo = cache.hits;
+      int missesAfterTwo = cache.misses;
+      boolean wrong = cache.matches(apk, shaA);
+      //noinspection ResultOfMethodCallIgnored
+      apk.setLastModified(apk.lastModified() - 5000L);
+      boolean afterTouch = cache.matches(apk, apkSha);
+      cache.clear();
+      boolean afterClear = cache.matches(apk, apkSha);
+      ok("v1.3.19 sha cache: ShaMatchCache hashes once then reuses the result until the file changes or clears",
+          first && second && hitsAfterTwo == 1 && missesAfterTwo == 1
+              && !wrong
+              && afterTouch
+              && cache.misses >= 3
+              && afterClear
+              && AppUpdater.isSha256Hex(apkSha)
+              && AppUpdater.fileMatchesSha256(apk, apkSha)
+              && !AppUpdater.fileMatchesSha256(apk, shaB)
+              && !AppUpdater.fileMatchesSha256(apk, "not-a-digest")
+              && !AppUpdater.fileMatchesSha256(null, apkSha));
+      File link = new File(base, "link.apk");
+      boolean linked = false;
+      try {
+        java.nio.file.Files.createSymbolicLink(link.toPath(), apk.toPath());
+        linked = true;
+      } catch (Exception ignored) {
+      }
+      ok("v1.3.19 sha cache: links are refused by sha256Hex / fileMatchesSha256 / ShaMatchCache",
+          linked
+              && "".equals(AppUpdater.sha256Hex(link))
+              && !AppUpdater.fileMatchesSha256(link, apkSha)
+              && !cache.matches(link, apkSha));
+      assertCenterCacheContracts(centerSrc);
+    } finally {
+      deleteTree(base);
+    }
+    ok("v1.3.19 sha cache: UpdateCenter uses pendingShaCache in pendingApk, clears it, and pendingSizeBytes / resolveApk stay NOFOLLOW",
+        centerSrc.contains(
+            "private static final AppUpdater.ShaMatchCache pendingShaCache = new AppUpdater.ShaMatchCache();")
+            && centerSrc.contains("!pendingShaCache.matches(pending, sha)")
+            && countOf(centerSrc, "pendingShaCache.clear();") >= 4
+            && centerSrc.contains("if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return 0L;")
+            && appSrc.contains("public static boolean fileMatchesSha256(File file, String expectedHex) {")
+            && appSrc.contains("public static final class ShaMatchCache {")
+            && countOf(appSrc, "if (file == null || isSymlink(file) || !isRegularNoFollow(file)) return \"\";") == 1
+            && providerSrc.contains("if (AppUpdater.isSymlink(raw) || !AppUpdater.isRegularNoFollow(raw)) return null;"));
+    String card19 =
+        mainSrc.substring(
+            mainSrc.indexOf("private void buildUpdateCard("),
+            mainSrc.indexOf("private static java.util.Map<String, ?> snapshotPrefs("));
+    ok("v1.3.19 card: download filter chips, effective filter reset, newest-failure-only retry and clear-resets-to-전체 (source)",
+        mainSrc.contains("private static final String KEY_DOWNLOAD_HISTORY_FILTER = \"download_history_filter\";")
+            && card19.contains("DownloadHistory.effectiveFilter(savedDlFilter, downloadHistory)")
+            && card19.contains("DownloadHistory.visibleFilters(downloadHistory, dlFilter)")
+            && card19.contains("DownloadHistory.filter(downloadHistory, dlFilter)")
+            && card19.contains("DownloadHistory.filteredTitle(dlFilter, downloadHistory)")
+            && card19.contains("Views.filterChip(")
+            && mainSrc.contains("putString(KEY_DOWNLOAD_HISTORY_FILTER, DownloadHistory.FILTER_ALL)")
+            && mainSrc.contains("DownloadHistory.isNewestFailure(rec, UpdateCenter.downloadHistory(this))")
+            && card19.contains("final int pendingSignerState =")
+            && card19.contains("final String pendingSignerFp =")
+            && countOf(card19, "UpdateCenter.signerState(this, pending)") == 1
+            && countOf(card19, "UpdateCenter.pendingSignerFingerprint(this, pending)") == 1
+            && card19.contains("this::showUpdateSummaryDialog"));
+    String clearDl19 =
+        mainSrc.substring(
+            mainSrc.indexOf("private void confirmClearDownloadHistory() {"),
+            mainSrc.indexOf("private void showUpdateHistoryDetail("));
+    ok("v1.3.19 audit: clearing the download history resets the filter pref to FILTER_ALL so new records are never hidden",
+        clearDl19.contains("UpdateCenter.clearDownloadHistory(this);")
+            && clearDl19.contains("KEY_DOWNLOAD_HISTORY_FILTER")
+            && clearDl19.contains("DownloadHistory.FILTER_ALL"));
+
+    // ---- 45e. new strings across 6 languages + width budgets ----
+    String[] newKeys319 = {
+      "update_dl_class_http_403", "update_dl_class_timeout", "update_dl_class_checksum",
+      "update_dl_class_space", "update_dl_class_sha_asset", "update_dl_filter_empty",
+      "update_dl_history_filtered", "update_dl_signer_line",
+      "update_summary_btn", "update_summary_copy_btn", "update_summary_btn_a11y",
+      "update_summary_title", "update_summary_none", "update_summary_check_head",
+      "update_summary_dl_head", "update_summary_counts", "update_summary_newest_check_fail",
+      "update_summary_newest_dl_fail", "update_summary_check_stats",
+      "update_summary_copied_toast", "update_summary_share_subject",
+      "update_summary_share_chooser"
+    };
+    int missing319 = 0;
+    for (String k : newKeys319) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missing319++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missing319++;
+        if (!placeholders(v).equals(placeholders(ko))) missing319++;
+      }
+    }
+    eq("v1.3.19 strings: all 22 new keys exist in all 6 languages with matching placeholders", 0, missing319);
+    ok("v1.3.19 strings: placeholders and key labels read as specified",
+        "{1},".equals(placeholders(Lang.t("ko", "update_dl_filter_empty")))
+            && "{1},{2},{3},".equals(placeholders(Lang.t("ko", "update_dl_history_filtered")))
+            && "{1},{2},".equals(placeholders(Lang.t("ko", "update_dl_signer_line")))
+            && "{1},".equals(placeholders(Lang.t("ko", "update_summary_check_head")))
+            && "{1},".equals(placeholders(Lang.t("ko", "update_summary_counts")))
+            && "{1},{2},{3},{4},".equals(placeholders(Lang.t("ko", "update_summary_check_stats")))
+            && "기록 요약".equals(Lang.t("update_summary_btn"))
+            && "복사".equals(Lang.t("update_summary_copy_btn"))
+            && "없음".equals(Lang.t("update_summary_none"))
+            && "전체".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_ALL))
+            && "성공".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_OK))
+            && "시간 초과".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_TIMEOUT))
+            && "체크섬 불일치".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_CHECKSUM))
+            && "체크섬 파일 손상".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_SHA_ASSET))
+            && "저장 공간 부족".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_SPACE)));
+    double card360 = NarrowLayout.cardContentWidthDp(360);
+    double dialog360 = 360f - 32f - 56f;
+    double maxChip319 = 0, maxSummaryLine319 = 0;
+    for (String code : codes) {
+      Lang.setLanguage(code);
+      for (int i = 0; i < DownloadHistory.filterCount(); i++) {
+        String k = DownloadHistory.filterKeyAt(i);
+        maxChip319 =
+            Math.max(
+                maxChip319,
+                estWidthDp(DownloadHistory.filterLabel(k) + " 3", 13f) * 1.15);
+      }
+      String summary =
+          UpdateHistory.summaryDialogBody(
+              checks3,
+              Arrays.asList(
+                  new DownloadHistory.Record("ok", t0, 1_234L, "PadCTS-1.3.19.apk", ""),
+                  new DownloadHistory.Record("canceled", t0, 62L, "", "interrupted"),
+                  new DownloadHistory.Record("sha", t0, 100L, "", "sha-asset:len65")));
+      for (String ln : summary.split("\n")) {
+        maxSummaryLine319 =
+            Math.max(maxSummaryLine319, estWidthDp(ln, 15f) * 1.15);
+      }
+      maxSummaryLine319 =
+          Math.max(
+              maxSummaryLine319,
+              estWidthDp(
+                      DownloadHistory.detailMessage(
+                          okRec, "12-30 10:45", "PadCTS-1.3.19.apk", 1_410_232L, shaA,
+                          "baebebd3…66fdff", AppUpdater.SIGNER_MATCH)
+                          .substring(
+                              DownloadHistory.detailMessage(
+                                      okRec, "12-30 10:45", "PadCTS-1.3.19.apk", 1_410_232L, shaA,
+                                      "baebebd3…66fdff", AppUpdater.SIGNER_MATCH)
+                                  .lastIndexOf('\n') + 1),
+                      15f)
+                  * 1.15);
+    }
+    Lang.setLanguage("ko");
+    ok("v1.3.19 budget: every filter chip fits one card line and every summary/signer line fits 3 dialog lines at 360 dp ("
+            + Math.round(maxChip319) + " / " + Math.round(maxSummaryLine319) + " dp)",
+        maxChip319 <= card360
+            && maxSummaryLine319 <= 3 * dialog360
+            && maxSummaryLine319 <= 2 * (520f - 56f));
+    ok("v1.3.19 UI kept: round ⓘ / × icons and the whole 48 dp accordion header row stay",
+        read("res/drawable/op_ic_info.xml").contains("android:strokeWidth=\"2\"")
+            && read("res/drawable/op_ic_close.xml").contains("android:viewportWidth=\"24\"")
+            && read("src/dev/warage/padcts/Views.java")
+                .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
+
+    // ---- 45f. version + docs ----
+    ok("v1.3.19 version: UA is PadCTS/1.3.19, manifest is 1.3.19 / 69 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/1.3.19".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"69\"")
+            && manifest.contains("android:versionName=\"1.3.19\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android:permission.READ_LOGS")
+            && langSrc.contains(
+                "// ---- v1.3.19: failure-class filters + records summary + signer line ----"));
+    String[] readmes319 = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int stale319 = 0, binary319 = 0, switch319 = 0, mib319 = 0;
+    for (String r : readmes319) {
+      String text = read(r);
+      if (!text.contains("1.3.19")) stale319++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary319++;
+      if (!text.contains("README.en.md") && !text.contains("README.md")) switch319++;
+    }
+    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.19.md"}) {
+      if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib319++;
+    }
+    eq("v1.3.19 docs: all 6 READMEs mention v1.3.19", 0, stale319);
+    eq("v1.3.19 docs: READMEs use KB/MB/GB only and keep the language switch links", 0, binary319 + switch319);
+    eq("v1.3.19 docs: CHANGELOG, GUIDE and v1.3.19 notes use KB/MB/GB only", 0, mib319);
+    ok("v1.3.19 docs: release notes, CHANGELOG and GUIDE record v1.3.19 and the v1.3.20 candidates",
+        fileSize("docs/releases/v1.3.19.md") > 500
+            && fileContains("docs/releases/v1.3.19.md", "PadCTS v1.3.19")
+            && fileContains("docs/releases/v1.3.19.md", "PadCTS-1.3.19.apk")
+            && fileContains("docs/releases/v1.3.19.md", "versionCode `69`")
+            && fileContains("docs/releases/v1.3.19.md", "versionName `1.3.19`")
+            && fileContains("docs/releases/v1.3.19.md", "v1.3.20")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.18)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.19**")
+            && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)"));
+    Lang.setLanguage("ko");
+  }
+
+  /** v1.3.19: UpdateCenter's pending APK SHA-256 cache contracts (cleared on every pending change). */
+  private static void assertCenterCacheContracts(String centerSrc) {
+    ok("v1.3.19 sha cache: the cache clears on PENDING_CLEAR, delete, download success and a failed match",
+        countOf(centerSrc, "pendingShaCache.clear();") >= 4
+            && centerSrc.contains("pendingShaCache.clear();\n      return \"\";")
+            && centerSrc.contains("pendingShaCache.clear();\n      try {\n        AppUpdater.cleanupAfterVerified")
+            && centerSrc.contains("pendingShaCache.clear();\n                  } catch (java.io.IOException e) {")
+            && centerSrc.contains("if (!AppUpdater.isSha256Hex(sha) || !pendingShaCache.matches(pending, sha)) {"));
   }
 
   private static void writeHttp(OutputStream out, int code, String location, String body)

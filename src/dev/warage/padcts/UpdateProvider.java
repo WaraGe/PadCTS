@@ -57,6 +57,11 @@ public final class UpdateProvider extends ContentProvider {
       File dir = updatesDir(c).getCanonicalFile();
       File f = new File(dir, path).getCanonicalFile();
       if (!dir.equals(f.getParentFile())) return null;
+      // v1.3.19 (PayCal v0.6.3 parity): never serve a symbolic link or special file planted in
+      // cache/updates under an update APK name (getCanonicalFile already resolves a link's target,
+      // so re-check the un-resolved entry itself with NOFOLLOW).
+      File raw = new File(dir, path);
+      if (AppUpdater.isSymlink(raw) || !AppUpdater.isRegularNoFollow(raw)) return null;
       if (!f.isFile()) return null;
       return f;
     } catch (Exception e) {

@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.18";
+  public static final String USER_AGENT = "PadCTS/1.3.19";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -2123,14 +2123,18 @@ public final class AppUpdater {
   /**
    * v1.3.12: streaming SHA-256 (lower-case 64-hex) of a regular file, opened without following
    * links; "" when the file is missing, a link or unreadable. Used to verify the finished .part.
+   * v1.3.19 (PayCal v0.6.3 parity): a symbolic link or special file is refused before and after
+   * the NOFOLLOW open (same guard as {@link #isIntactApk}), so a link planted at the path can
+   * never be hashed as its target.
    */
   public static String sha256Hex(File file) {
-    if (file == null) return "";
+    if (file == null || isSymlink(file) || !isRegularNoFollow(file)) return "";
     InputStream in = null;
     try {
       in =
           java.nio.file.Files.newInputStream(
               file.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+      if (!isRegularNoFollow(file)) return "";
       MessageDigest md = MessageDigest.getInstance("SHA-256");
       byte[] buf = new byte[16 * 1024];
       int n;
@@ -2150,6 +2154,80 @@ public final class AppUpdater {
           in.close();
         } catch (IOException ignored) {
         }
+      }
+    }
+  }
+
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): checks a cached pending APK on disk against the SHA-256
+   * recorded when it was verified. A missing file, a link, a special file, an empty file, a file
+   * above {@link #MAX_APK_BYTES} or one whose bytes no longer match returns false so
+   * {@code UpdateCenter.pendingApk} can drop the corrupt file instead of offering an install.
+   */
+  public static boolean fileMatchesSha256(File file, String expectedHex) {
+    if (file == null || isSymlink(file) || !isRegularNoFollow(file) || !isSha256Hex(expectedHex)) {
+      return false;
+    }
+    long len = file.length();
+    if (len <= 0L || len > MAX_APK_BYTES) return false;
+    String actual = sha256Hex(file);
+    return !actual.isEmpty() && actual.equalsIgnoreCase(expectedHex);
+  }
+
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): remembers the pending APK's SHA-256 verification result keyed
+   * by path · size · modified time · expected digest, so redrawing the UPDATE card does not hash
+   * the 1.4 MB APK again on every render. A link, a special file or a bad digest is never cached
+   * and returns false. {@link #hits}/{@link #misses} count reused results and real hashes.
+   */
+  public static final class ShaMatchCache {
+    private String key = "";
+    private boolean matched;
+    /** Times a stored result was reused without hashing the file again. */
+    public int hits;
+    /** Times the file was actually hashed (or refused before hashing). */
+    public int misses;
+
+    public synchronized boolean matches(File file, String expectedHex) {
+      String k = cacheKey(file, expectedHex);
+      if (k.isEmpty()) {
+        key = "";
+        matched = false;
+        if (file == null || !isSha256Hex(expectedHex) || isSymlink(file) || !isRegularNoFollow(file)) {
+          return false;
+        }
+        misses++;
+        return fileMatchesSha256(file, expectedHex);
+      }
+      if (k.equals(key)) {
+        hits++;
+        return matched;
+      }
+      boolean ok = fileMatchesSha256(file, expectedHex);
+      key = k;
+      matched = ok;
+      misses++;
+      return ok;
+    }
+
+    /** Drops the remembered result (after a download completes or the pending file is deleted). */
+    public synchronized void clear() {
+      key = "";
+      matched = false;
+    }
+
+    /** Cache key — path · size · modified time · expected digest; "" for links / bad files. */
+    static String cacheKey(File file, String expectedHex) {
+      if (file == null || !isSha256Hex(expectedHex)) return "";
+      try {
+        if (isSymlink(file) || !isRegularNoFollow(file)) return "";
+        long len = file.length();
+        long mtime = file.lastModified();
+        if (len <= 0L || len > MAX_APK_BYTES || mtime <= 0L) return "";
+        return file.getAbsolutePath()
+            + "|" + len + "|" + mtime + "|" + expectedHex.toLowerCase(Locale.ROOT);
+      } catch (RuntimeException e) {
+        return "";
       }
     }
   }

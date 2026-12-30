@@ -216,6 +216,11 @@ public final class MainActivity extends Activity {
   /** v1.3.9: ui pref holding the selected check-history filter chip (all/success/failure). */
   private static final String KEY_UPDATE_HISTORY_FILTER = "update_history_filter";
   /**
+   * v1.3.19: ui pref holding the selected download-history filter chip (all/ok/http403/timeout/
+   * checksum/shaasset/space). Reset to 전체 when the download history is cleared.
+   */
+  private static final String KEY_DOWNLOAD_HISTORY_FILTER = "download_history_filter";
+  /**
    * v1.3.11: ui pref holding the check-history collapse state (accordion space — inside the
    * AccordionPrefs whitelist as {@code update_history}, so orphan cleanup keeps it).
    */
@@ -3499,14 +3504,22 @@ public final class MainActivity extends Activity {
       // labels never wrap inside a half-width cell at 360 dp and 600 dp (PadFont v1.3.6 rule).
       // v1.3.18: drawn outside the record-area compression gate so diagnostics stay reachable
       // while the two record blocks are folded into the summary line.
-      if (!checkHistory.isEmpty()) {
+      // v1.3.19: [기록 요약] (PayCal v0.6.3 parity) opens one dialog with both record blocks' success
+      // rate · average ms · counts · newest failure class and [복사]/[공유]; shown whenever either
+      // history holds a record (even with no check history yet).
+      if (!checkHistory.isEmpty() || !downloadHistoryAll.isEmpty()) {
         LinearLayout diagColumn = Views.buttonColumn(card);
-        Button diagCopy =
-            Views.button(diagColumn, Lang.t("update_diag_copy_btn"), this::copyUpdateDiagnostics);
-        diagCopy.setContentDescription(Lang.t("update_diag_copy_a11y"));
-        Button diagShare =
-            Views.button(diagColumn, Lang.t("update_diag_share_btn"), this::shareUpdateDiagnostics);
-        diagShare.setContentDescription(Lang.t("update_diag_share_a11y"));
+        Button summaryBtn =
+            Views.button(diagColumn, Lang.t("update_summary_btn"), this::showUpdateSummaryDialog);
+        summaryBtn.setContentDescription(Lang.t("update_summary_btn_a11y"));
+        if (!checkHistory.isEmpty()) {
+          Button diagCopy =
+              Views.button(diagColumn, Lang.t("update_diag_copy_btn"), this::copyUpdateDiagnostics);
+          diagCopy.setContentDescription(Lang.t("update_diag_copy_a11y"));
+          Button diagShare =
+              Views.button(diagColumn, Lang.t("update_diag_share_btn"), this::shareUpdateDiagnostics);
+          diagShare.setContentDescription(Lang.t("update_diag_share_a11y"));
+        }
       }
     }
 
@@ -3566,12 +3579,19 @@ public final class MainActivity extends Activity {
         && (shaPrefs.contains(KEY_UPDATE_SHA_OPEN) || shaPrefs.contains(KEY_UPDATE_SHA_APK))) {
       shaPrefs.edit().remove(KEY_UPDATE_SHA_OPEN).remove(KEY_UPDATE_SHA_APK).apply();
     }
+    // v1.3.19 audit: the pending APK's signer state and short fingerprint each cost one
+    // PackageManager archive read — compute them once for both the waiting-file block and the
+    // download-history detail/copy instead of reading the archive twice per render.
+    final int pendingSignerState =
+        pending.isEmpty() ? UpdateCenter.SIGNER_UNKNOWN : UpdateCenter.signerState(this, pending);
+    final String pendingSignerFp =
+        pending.isEmpty() ? "" : UpdateCenter.pendingSignerFingerprint(this, pending);
     boolean installAction = false;
     if (!pending.isEmpty()) {
       installAction = true;
       Views.caption(card, Lang.f("update_ready_caption", pending));
       String sha = pendingDigest;
-      int signer = UpdateCenter.signerState(this, pending);
+      int signer = pendingSignerState;
       if (sha != null && !sha.isEmpty()) {
         // v1.2.9 (candidate 2): one-line install summary — short SHA-256 + signer comparison.
         Views.caption(
@@ -3619,7 +3639,7 @@ public final class MainActivity extends Activity {
                 AppUpdater.formatBytes(meta.sizeBytes)));
       }
       // v1.3.2: short signer fingerprint of the verified pending APK (when it can be read).
-      String pendingFp = UpdateCenter.pendingSignerFingerprint(this, pending);
+      String pendingFp = pendingSignerFp;
       if (!pendingFp.isEmpty()) {
         Views.caption(card, Lang.f("update_pending_signer_fingerprint", pendingFp));
       }
@@ -3684,14 +3704,50 @@ public final class MainActivity extends Activity {
       final long dlPendingSize = dlPending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, dlPending);
       final String dlPendingSha = dlPending.isEmpty() ? "" : pendingDigest;
       final boolean dlHasPending = !dlPending.isEmpty();
-      Views.caption(card, Lang.f("update_dl_history_title", downloadHistory.size()));
-      // v1.3.16: one line of recent download statistics right under the history title.
-      String dlStats = DownloadHistory.statsLine(downloadHistory);
+      // v1.3.19 (PayCal v0.6.3 parity): the success detail also names the waiting APK's signing
+      // key fingerprint and whether it matches the installed app.
+      final String dlPendingFp = pendingSignerFp;
+      final int dlSignerState = pendingSignerState;
+      // v1.3.19: failure-class filter chips with count badges (전체 · 성공 · HTTP 403 · 시간 초과 ·
+      // 체크섬 불일치 · 체크섬 파일 손상 · 저장 공간 부족). A remembered class filter whose records
+      // have all rotated out falls back to 전체 so new records are never hidden (audit).
+      final String savedDlFilter = safeStringPref(uiPrefs, KEY_DOWNLOAD_HISTORY_FILTER);
+      final String dlFilter = DownloadHistory.effectiveFilter(savedDlFilter, downloadHistory);
+      if (!dlFilter.equals(DownloadHistory.normalizeFilter(savedDlFilter))) {
+        uiPrefs.edit().putString(KEY_DOWNLOAD_HISTORY_FILTER, DownloadHistory.FILTER_ALL).apply();
+      }
+      Views.caption(card, DownloadHistory.filteredTitle(dlFilter, downloadHistory));
+      ViewGroup dlFilterRow = Views.chipFlow(this);
+      for (String f : DownloadHistory.visibleFilters(downloadHistory, dlFilter)) {
+        dlFilterRow.addView(
+            Views.filterChip(
+                this,
+                DownloadHistory.chipLabel(f, downloadHistory),
+                f.equals(dlFilter),
+                () -> {
+                  if (f.equals(
+                      DownloadHistory.normalizeFilter(
+                          safeStringPref(uiPrefs, KEY_DOWNLOAD_HISTORY_FILTER)))) return;
+                  uiPrefs.edit().putString(KEY_DOWNLOAD_HISTORY_FILTER, f).apply();
+                  render();
+                }));
+      }
+      LinearLayout.LayoutParams dlFilterParams = new LinearLayout.LayoutParams(-1, -2);
+      dlFilterParams.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
+      card.addView(dlFilterRow, dlFilterParams);
+      List<DownloadHistory.Record> shownDownloads = DownloadHistory.filter(downloadHistory, dlFilter);
+      if (shownDownloads.isEmpty()) {
+        String emptyDl = DownloadHistory.emptyFilterText(dlFilter);
+        if (!emptyDl.isEmpty()) Views.caption(card, emptyDl);
+      }
+      // v1.3.16: one line of recent download statistics right under the history title — recalculated
+      // for the selected filter (v1.3.19).
+      String dlStats = DownloadHistory.statsLine(shownDownloads);
       if (!dlStats.isEmpty()) Views.caption(card, dlStats);
       // v1.3.18: per-outcome counts — 성공 1 · 취소 1 · 실패 1 · 체크섬 불일치 ×1.
-      String dlCounts = DownloadHistory.countsLine(downloadHistory);
+      String dlCounts = DownloadHistory.countsLine(shownDownloads);
       if (!dlCounts.isEmpty()) Views.caption(card, dlCounts);
-      for (DownloadHistory.Record dlRec : downloadHistory) {
+      for (DownloadHistory.Record dlRec : shownDownloads) {
         final String dlTime = formatHistoryTime(dlRec.atMs);
         final String dlLine =
             "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs));
@@ -3702,6 +3758,7 @@ public final class MainActivity extends Activity {
           // detail body.
           // v1.3.17 (PayCal v0.6.1 parity): a success row with a waiting APK opens the pending
           // file info (name · decimal size · SHA-256 prefix) with [파일 지우기].
+          // v1.3.19: both carry the waiting APK signing-key line (7-argument detailMessage).
           Views.detailRow(
               card,
               dlLine,
@@ -3710,7 +3767,13 @@ public final class MainActivity extends Activity {
               () ->
                   copyDownloadDetail(
                       DownloadHistory.detailMessage(
-                          dlRec, dlTime, dlPending, dlPendingSize, dlPendingSha)));
+                          dlRec,
+                          dlTime,
+                          dlPending,
+                          dlPendingSize,
+                          dlPendingSha,
+                          dlPendingFp,
+                          dlSignerState)));
         } else {
           Views.caption(card, dlLine);
         }
@@ -3854,6 +3917,12 @@ public final class MainActivity extends Activity {
         Lang.t("update_history_clear_negative"),
         () -> {
           UpdateCenter.clearDownloadHistory(this);
+          // v1.3.19 audit (PayCal v0.6.3 parity): clearing while a failure-class filter (or 성공)
+          // is selected resets the chip to 전체, so the next download record is never hidden.
+          getSharedPreferences("ui", MODE_PRIVATE)
+              .edit()
+              .putString(KEY_DOWNLOAD_HISTORY_FILTER, DownloadHistory.FILTER_ALL)
+              .apply();
           Toast.makeText(this, Lang.t("update_dl_history_cleared_toast"), Toast.LENGTH_SHORT)
               .show();
           render();
@@ -3892,19 +3961,27 @@ public final class MainActivity extends Activity {
     if (!alive() || rec == null || !DownloadHistory.detailOpenable(rec, !pending.isEmpty())) return;
     // v1.3.17 (PayCal v0.6.1 parity): the body carries the waiting APK info (name · decimal size
     // · SHA-256 first 12 hex) as its own block — for a failed record and for a success record.
+    // v1.3.19 (PayCal v0.6.3 parity): the waiting APK's signing key fingerprint and match state
+    // follow in the same block (7-argument detailMessage).
     String msg =
         DownloadHistory.detailMessage(
             rec,
             timeText,
             pending,
             pending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, pending),
-            pending.isEmpty() ? "" : UpdateCenter.pendingSha(this));
+            pending.isEmpty() ? "" : UpdateCenter.pendingSha(this),
+            pending.isEmpty() ? "" : UpdateCenter.pendingSignerFingerprint(this, pending),
+            pending.isEmpty() ? UpdateCenter.SIGNER_UNKNOWN : UpdateCenter.signerState(this, pending));
     if (msg.isEmpty()) return;
     final Runnable copyDetail = () -> copyDownloadDetail(msg);
     final String deleteLabel = pending.isEmpty() ? null : Lang.t("update_dl_delete_btn");
     final Runnable deleteAction = pending.isEmpty() ? null : this::confirmDeletePendingApk;
     if (DownloadHistory.isFailure(rec)) {
-      if (DownloadHistory.retryable(rec) && UpdateCenter.available(this)) {
+      // v1.3.19: [다시 다운로드] is offered only on the newest failed record (older failures stay
+      // read-only) and only when trying the same release again can succeed.
+      if (DownloadHistory.retryable(rec)
+          && DownloadHistory.isNewestFailure(rec, UpdateCenter.downloadHistory(this))
+          && UpdateCenter.available(this)) {
         // v1.3.18: four actions stay in one stacked column — [다시 다운로드] · [닫기] · [복사] ·
         // [파일 지우기] (only when a waiting file exists), never a cramped row.
         showGlassDialog(
@@ -3979,6 +4056,63 @@ public final class MainActivity extends Activity {
           null,
           null,
           true);
+    }
+  }
+
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): [기록 요약] — the check history and the download history in one
+   * dialog: recent success rate · average ms · outcome counts · newest failure class for both,
+   * with [복사] · [공유] · [닫기] in one stacked column (body selectable, same as download detail).
+   */
+  private void showUpdateSummaryDialog() {
+    if (!alive()) return;
+    final String body =
+        UpdateHistory.summaryDialogBody(
+            UpdateCenter.checkHistory(this), UpdateCenter.downloadHistory(this));
+    String cur = UpdateCenter.currentVersion(this);
+    final String version = cur.isEmpty() ? "?" : cur;
+    final String subject = Lang.f("update_summary_share_subject", version);
+    showGlassDialog(
+        Lang.t("update_summary_title"),
+        body,
+        Lang.t("update_detail_close"),
+        null,
+        null,
+        null,
+        true,
+        Lang.t("update_share_btn"),
+        () -> shareSummaryText(subject, body),
+        Lang.t("update_summary_copy_btn"),
+        () -> {
+          boolean copied = copyToClipboard(body);
+          Toast.makeText(
+                  this,
+                  Lang.t(copied ? "update_summary_copied_toast" : "guide_ps_copy_failed"),
+                  Toast.LENGTH_SHORT)
+              .show();
+        },
+        true);
+  }
+
+  /**
+   * v1.3.19: [공유] of the records summary — ACTION_SEND text/plain (no new permission); when no
+   * share sheet opens, the same body is copied to the clipboard with an honest toast.
+   */
+  private void shareSummaryText(String subject, String body) {
+    if (body == null || body.isEmpty()) return;
+    try {
+      Intent send = new Intent(Intent.ACTION_SEND);
+      send.setType("text/plain");
+      send.putExtra(Intent.EXTRA_SUBJECT, subject);
+      send.putExtra(Intent.EXTRA_TEXT, body);
+      startActivity(Intent.createChooser(send, Lang.t("update_summary_share_chooser")));
+    } catch (RuntimeException e) {
+      boolean copied = copyToClipboard(body);
+      Toast.makeText(
+              this,
+              Lang.t(copied ? "share_no_app_copied" : "share_unavailable_failed"),
+              Toast.LENGTH_LONG)
+          .show();
     }
   }
 

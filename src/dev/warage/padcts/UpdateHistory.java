@@ -919,7 +919,6 @@ public final class UpdateHistory {
   public static String recordsToggleLabel(boolean expanded) {
     return Lang.t(expanded ? "update_records_less" : "update_records_more");
   }
-
   /**
    * v1.3.18: TalkBack description of the record-area toggle —
    * {@code 기록 요약, 확인 5건 · 다운로드 3건, 기록 펼치기} (six languages), carrying both counts.
@@ -931,6 +930,95 @@ public final class UpdateHistory {
         validCount(checks),
         DownloadHistory.validCount(downloads),
         recordsToggleLabel(expanded));
+  }
+
+  // ---------------------------------------------------------------- v1.3.19 unified summary dialog
+
+  /**
+   * v1.3.19: one line of check statistics for the summary dialog —
+   * {@code 최근 5건 중 성공 3건 (60%) · 평균 1,200 ms}, or the rate only when no record carries a
+   * sane elapsed time. "" for no record.
+   */
+  public static String checkStatsLine(List<Record> records) {
+    if (records == null) return "";
+    int total = 0;
+    int ok = 0;
+    long sum = 0L;
+    int timed = 0;
+    for (Record r : records) {
+      if (r == null) continue;
+      if (total >= MAX_RECORDS) break;
+      total++;
+      if (r.ok) ok++;
+      long e = cleanElapsed(r.elapsedMs);
+      if (e > 0L) {
+        sum += e;
+        timed++;
+      }
+    }
+    if (total == 0) return "";
+    int pct = percentOf(ok, total);
+    if (timed == 0) return Lang.f("update_hist_rate", total, ok, pct);
+    long avg = Math.round((double) sum / timed);
+    if (avg < 0L) avg = 0L;
+    return Lang.f(
+        "update_summary_check_stats", total, ok, pct, String.format(Locale.ROOT, "%,d", avg));
+  }
+
+  /**
+   * v1.3.19: the short label of the newest failed check (first failed record in newest-first
+   * order) — its classified reason, or "" when every stored check succeeded / the list is empty.
+   */
+  public static String newestFailureLabel(List<Record> records) {
+    if (records == null) return "";
+    int n = 0;
+    for (Record r : records) {
+      if (r == null) continue;
+      if (n >= MAX_RECORDS) break;
+      n++;
+      if (r.ok) continue;
+      String raw = sanitizeDetail(r.detail);
+      if (raw.isEmpty()) raw = sanitizeDetail(r.error);
+      String why = reasonLabel(raw);
+      return why.isEmpty() ? Lang.t("update_error_unknown") : why;
+    }
+    return "";
+  }
+
+  /**
+   * v1.3.19 ([기록 요약] dialog): both record blocks in one screen — recent success rate · average
+   * ms, outcome counts and the newest failure class of the check history and of the download
+   * history, each side shown as 없음 when it has no record. Pure Java; every value is cleaned to
+   * one line. Always returns a non-empty body.
+   */
+  public static String summaryDialogBody(
+      List<Record> checks, List<DownloadHistory.Record> downloads) {
+    String none = Lang.t("update_summary_none");
+    StringBuilder sb = new StringBuilder();
+    String checkStats = checkStatsLine(checks);
+    sb.append(Lang.f("update_summary_check_head", checkStats.isEmpty() ? none : checkStats));
+    if (!checkStats.isEmpty()) {
+      String counts = cleanLine(summaryLine(checks));
+      if (!counts.isEmpty()) {
+        sb.append('\n').append(Lang.f("update_summary_counts", counts));
+      }
+      String fail = cleanLine(newestFailureLabel(checks));
+      sb.append('\n')
+          .append(Lang.f("update_summary_newest_check_fail", fail.isEmpty() ? none : fail));
+    }
+    sb.append("\n\n");
+    String dlStats = DownloadHistory.statsLine(downloads);
+    sb.append(Lang.f("update_summary_dl_head", dlStats.isEmpty() ? none : dlStats));
+    if (!dlStats.isEmpty()) {
+      String counts = cleanLine(DownloadHistory.countsLine(downloads));
+      if (!counts.isEmpty()) {
+        sb.append('\n').append(Lang.f("update_summary_counts", counts));
+      }
+      String fail = cleanLine(DownloadHistory.newestFailureLabel(downloads));
+      sb.append('\n')
+          .append(Lang.f("update_summary_newest_dl_fail", fail.isEmpty() ? none : fail));
+    }
+    return sb.toString();
   }
 
   // ---------------------------------------------------------------- v1.3.9 diagnostics report

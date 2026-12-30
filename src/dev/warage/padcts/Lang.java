@@ -916,6 +916,30 @@ public final class Lang {
     row("update_dl_delete_title", "받아 둔 업데이트 파일을 지울까요?", "Delete the downloaded update file?", "要删除已下载的更新文件吗？", "アップデートファイルを削除しますか？", "Удалить загруженный файл обновления?", "ลบไฟล์อัปเดตที่โหลดไว้ไหม");
     row("update_dl_delete_body", "{1}\n\n지우면 [업데이트 설치]가 사라지고 다시 내려받아야 합니다.", "{1}\n\nOnce deleted, [Install update] disappears and you will need to download it again.", "{1}\n\n删除后 [安装更新] 会消失，需要重新下载。", "{1}\n\n削除すると [アップデートをインストール] が消え、もう一度ダウンロードが必要です。", "{1}\n\nПосле удаления [Установить обновление] исчезнет, и обновление придётся скачать заново.", "{1}\n\nเมื่อลบแล้ว [ติดตั้งอัปเดต] จะหายไปและต้องดาวน์โหลดใหม่อีกครั้ง");
 
+    // ---- v1.3.19: failure-class filters + records summary + signer line ----
+    row("update_dl_class_http_403", "HTTP 403", "HTTP 403", "HTTP 403", "HTTP 403", "HTTP 403", "HTTP 403");
+    row("update_dl_class_timeout", "시간 초과", "Timeout", "超时", "タイムアウト", "Тайм-аут", "หมดเวลา");
+    row("update_dl_class_checksum", "체크섬 불일치", "Checksum mismatch", "校验不匹配", "チェックサム不一致", "Несовпадение суммы", "เช็กซัมไม่ตรง");
+    row("update_dl_class_sha_asset", "체크섬 파일 손상", "Checksum file damaged", "校验文件损坏", "チェックサムファイル破損", "Файл суммы повреждён", "ไฟล์เช็กซัมเสียหาย");
+    row("update_dl_class_space", "저장 공간 부족", "Not enough storage", "存储空间不足", "保存容量不足", "Мало места", "พื้นที่ไม่พอ");
+    row("update_dl_filter_empty", "{1} 기록이 없어요.", "No {1} records.", "没有{1}记录。", "{1}の記録はありません。", "Записей «{1}» нет.", "ไม่มีประวัติ {1}");
+    row("update_dl_history_filtered", "다운로드 기록 · {1} {2}건 / 전체 {3}건", "Download history · {1} {2} of {3}", "下载记录 · {1} {2} 条 / 全部 {3} 条", "ダウンロード履歴 · {1} {2}件 / 全体 {3}件", "История загрузок · {1}: {2} из {3}", "ประวัติการดาวน์โหลด · {1} {2} รายการ / ทั้งหมด {3} รายการ");
+    row("update_dl_signer_line", "대기 APK 서명 키 · {1} · {2}", "Pending APK signing key · {1} · {2}", "待安装 APK 签名密钥 · {1} · {2}", "待機中 APK の署名キー · {1} · {2}", "Ключ подписи ожидающего APK · {1} · {2}", "คีย์ลงนาม APK ที่รอติดตั้ง · {1} · {2}");
+    row("update_summary_btn", "기록 요약", "Records summary", "记录摘要", "記録の概要", "Сводка записей", "สรุปประวัติ");
+    row("update_summary_copy_btn", "복사", "Copy", "复制", "コピー", "Копировать", "คัดลอก");
+    row("update_summary_btn_a11y", "확인·다운로드 기록 요약을 보고 복사하거나 공유", "See the check and download records summary, copy or share it", "查看检查与下载记录摘要，可复制或分享", "確認・ダウンロード記録の概要を見て、コピーや共有をする", "Посмотреть сводку проверок и загрузок, скопировать или отправить", "ดูสรุปประวัติการตรวจและดาวน์โหลด คัดลอกหรือแชร์");
+    row("update_summary_title", "기록 요약", "Records summary", "记录摘要", "記録の概要", "Сводка записей", "สรุปประวัติ");
+    row("update_summary_none", "없음", "None", "无", "なし", "Нет", "ไม่มี");
+    row("update_summary_check_head", "확인 기록 · {1}", "Check records · {1}", "检查记录 · {1}", "確認記録 · {1}", "История проверок · {1}", "ประวัติการตรวจ · {1}");
+    row("update_summary_dl_head", "다운로드 기록 · {1}", "Download records · {1}", "下载记录 · {1}", "ダウンロード履歴 · {1}", "История загрузок · {1}", "ประวัติการดาวน์โหลด · {1}");
+    row("update_summary_counts", "건수 · {1}", "Counts · {1}", "数量 · {1}", "件数 · {1}", "Счёт · {1}", "จำนวน · {1}");
+    row("update_summary_newest_check_fail", "최신 확인 실패 · {1}", "Latest check failure · {1}", "最新检查失败 · {1}", "最新の確認失敗 · {1}", "Последняя ошибка проверки · {1}", "การตรวจล้มเหลวล่าสุด · {1}");
+    row("update_summary_newest_dl_fail", "최신 다운로드 실패 · {1}", "Latest download failure · {1}", "最新下载失败 · {1}", "最新のダウンロード失敗 · {1}", "Последняя ошибка загрузки · {1}", "การดาวน์โหลดล้มเหลวล่าสุด · {1}");
+    row("update_summary_check_stats", "최근 {1}건 중 성공 {2}건 ({3}%) · 평균 {4} ms", "Recent {1} checks: {2} succeeded ({3}%) · avg {4} ms", "最近 {1} 次中成功 {2} 次（{3}%）· 平均 {4} ms", "直近 {1} 件中 成功 {2} 件（{3}%）· 平均 {4} ms", "Последние {1} проверок: успешно {2} ({3}%) · среднее {4} мс", "ล่าสุด {1} ครั้ง: สำเร็จ {2} ({3}%) · เฉลี่ย {4} ms");
+    row("update_summary_copied_toast", "기록 요약을 복사했어요.", "Records summary copied.", "已复制记录摘要。", "記録の概要をコピーしました。", "Сводка записей скопирована.", "คัดลอกสรุปประวัติแล้ว");
+    row("update_summary_share_subject", "PadCTS {1} 기록 요약", "PadCTS {1} records summary", "PadCTS {1} 记录摘要", "PadCTS {1} 記録の概要", "PadCTS {1} — сводка записей", "PadCTS {1} สรุปประวัติ");
+    row("update_summary_share_chooser", "기록 요약 공유", "Share records summary", "分享记录摘要", "記録の概要を共有", "Поделиться сводкой записей", "แชร์สรุปประวัติ");
+
   }
 
   private Lang() {}

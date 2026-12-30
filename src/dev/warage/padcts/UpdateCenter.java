@@ -105,6 +105,12 @@ final class UpdateCenter {
    * concurrent append or lose a record.
    */
   private static final Object DOWNLOAD_HISTORY_LOCK = new Object();
+  /**
+   * v1.3.19 (PayCal v0.6.3 parity): remembers the pending APK's SHA-256 verification result keyed
+   * by path · size · modified time · expected digest — redrawing the UPDATE card does not hash
+   * the 1.4 MB APK again while the file is unchanged.
+   */
+  private static final AppUpdater.ShaMatchCache pendingShaCache = new AppUpdater.ShaMatchCache();
   /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
   private static volatile boolean downloadCancelRequested;
   /**
@@ -571,7 +577,29 @@ final class UpdateCenter {
         prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
       } catch (RuntimeException ignored) {
       }
+      // v1.3.19: a forgotten pending record also invalidates the SHA cache.
+      pendingShaCache.clear();
       return "";
+    }
+    if (state == AppUpdater.PENDING_USE) {
+      // v1.3.19 (PayCal v0.6.3 parity): the cache file may have been corrupted or swapped after it
+      // was verified. Check its SHA-256 against the digest recorded at download time (cached by
+      // path · size · mtime · digest so the 1.4 MB file is hashed only when it changes) and drop a
+      // corrupt APK instead of offering an install that would fail in the system installer.
+      String sha = safeStringPref(prefs(c), KEY_PENDING_SHA, "");
+      File pending = new File(UpdateProvider.updatesDir(c), name);
+      if (!AppUpdater.isSha256Hex(sha) || !pendingShaCache.matches(pending, sha)) {
+        if (!AppUpdater.isSymlink(pending) && AppUpdater.isRegularNoFollow(pending)) {
+          //noinspection ResultOfMethodCallIgnored
+          pending.delete();
+        }
+        pendingShaCache.clear();
+        try {
+          prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
+        } catch (RuntimeException ignored) {
+        }
+        return "";
+      }
     }
     return state == AppUpdater.PENDING_USE ? name : "";
   }
@@ -593,7 +621,7 @@ final class UpdateCenter {
     if (c == null || !UpdateProvider.isSafeName(fileName)) return 0L;
     try {
       File f = new File(UpdateProvider.updatesDir(c), fileName);
-      if (AppUpdater.isSymlink(f) || !f.isFile()) return 0L;
+      if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return 0L;
       return Math.max(0L, f.length());
     } catch (RuntimeException e) {
       return 0L;
@@ -626,6 +654,8 @@ final class UpdateCenter {
         prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
       } catch (RuntimeException ignored) {
       }
+      // v1.3.19: the waiting file is gone — drop the remembered SHA-256 result as well.
+      pendingShaCache.clear();
       try {
         AppUpdater.cleanupAfterVerified(UpdateProvider.updatesDir(c), "");
       } catch (RuntimeException ignored) {
@@ -986,6 +1016,8 @@ final class UpdateCenter {
                     ok = true;
                     outFile = fileName;
                     sha = expected;
+                    // v1.3.19: a freshly verified pending APK invalidates the old SHA cache entry.
+                    pendingShaCache.clear();
                   } catch (java.io.IOException e) {
                     final String msg =
                         e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
