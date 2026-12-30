@@ -252,4 +252,16 @@ public final class NarrowLayout {
     if (contentPx <= 0 || maxHeightPx <= 0) return 0;
     return Math.min(contentPx, maxHeightPx);
   }
+
+  /**
+   * v1.3.23 (PadFont v1.3.20 · PadRemote v0.1.39 ScreenFit.dialogBoxCapPx parity): the box height
+   * cap — the 85 % budget, except when the fixed chrome plus the minimum scroll floor is taller
+   * (a short split-screen window with a long vertical button column): then only as tall as
+   * chrome + scroll so the bottom buttons are never pushed off screen and the body still scrolls.
+   */
+  public static int dialogBoxCapPx(int measureCapPx, int chromePx, int scrollMaxPx) {
+    int cap = Math.max(0, measureCapPx);
+    int needed = Math.max(0, chromePx) + Math.max(0, scrollMaxPx);
+    return Math.max(cap, needed);
+  }
 }

@@ -96,6 +96,18 @@ public final class UpdateHistory {
   };
   /** v1.3.22: longest saved filter key accepted by {@link #normalizeFilter(String)}. */
   public static final int MAX_FILTER_CHARS = 16;
+  /**
+   * v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 parity): ui pref key holding the selected check
+   * filter — a valid key survives restarts ({@link #sanitizeStoredFilter(String)}) and a damaged /
+   * unknown / over-long value is removed once at start-up.
+   */
+  public static final String PREF_FILTER = "update_history_filter";
+  /**
+   * v1.3.23 (PadFont v1.3.20 · PadGuard v0.3.13 parity): longest failure text inspected when
+   * classifying a reason — the stored detail cap (400 chars) instead of the 120-char card label,
+   * so an HTTP status or timeout wording past 120 characters still lands in the right class.
+   */
+  static final int MAX_CLASSIFY_CHARS = 400;
   /** Longest single line of the diagnostics report (surrogate-safe clip with an ellipsis). */
   public static final int MAX_LINE_CHARS = 200;
   /** Longest whole diagnostics report shared or copied (surrogate-safe clip with an ellipsis). */
@@ -342,7 +354,10 @@ public final class UpdateHistory {
    * #reasonLabel(String)}).
    */
   public static String failureReasonKey(String rawError) {
-    String error = sanitizeError(rawError);
+    // v1.3.23 (PadFont v1.3.20 · PadGuard v0.3.13 audit parity): classification inspects the full
+    // 400-char classify text (the detail cap) instead of the 120-char card label, so a status cue
+    // or timeout wording past 120 characters is still classified and counted in the right chip.
+    String error = classifyText(rawError);
     if (error.isEmpty()) return "";
     String lower = error.toLowerCase(Locale.ROOT);
     // v1.3.10 cross-patch (NextStop v0.1.29 · PadRemote v0.1.26 · PadFont v1.3.7): the HTTP status
@@ -395,7 +410,7 @@ public final class UpdateHistory {
     String key = failureReasonKey(rawError);
     if (key.isEmpty()) return sanitizeError(rawError);
     if ("update_reason_http".equals(key)) {
-      int code = httpCode(sanitizeError(rawError).toLowerCase(Locale.ROOT));
+      int code = httpCode(classifyText(rawError).toLowerCase(Locale.ROOT));
       return Lang.f(key, code);
     }
     // v1.3.11: a timeout record names the whole-check time budget (16 s) as its cause.
@@ -452,7 +467,16 @@ public final class UpdateHistory {
    * 500} or {@code http_403} (inside a longer word) is not an HTTP status.
    */
   public static int httpStatus(String rawError) {
-    return httpCode(sanitizeError(rawError).toLowerCase(Locale.ROOT));
+    return httpCode(classifyText(rawError).toLowerCase(Locale.ROOT));
+  }
+
+  /**
+   * v1.3.23 (PadFont v1.3.20 · PadGuard v0.3.13 parity): cleaned + token-masked failure text up to
+   * {@link #MAX_CLASSIFY_CHARS} (400) used only for classification — the card label
+   * ({@link #sanitizeError(String)}) stays 120 chars. Never null.
+   */
+  static String classifyText(String raw) {
+    return clipClean(sanitizeDetailBase(raw), MAX_CLASSIFY_CHARS);
   }
 
   /** First "HTTP <3 digits>" status code (400–599, at a word start) in the lower-cased text, or 0. */
@@ -514,6 +538,10 @@ public final class UpdateHistory {
     if ("update_reason_offline".equals(key)) return "update_next_offline";
     if ("update_reason_http_403".equals(key)) return "update_next_http_403";
     if ("update_reason_timeout".equals(key)) return "update_next_timeout";
+    // v1.3.23 (PayCal v0.6.7 · PadGuard v0.3.13 · PadFont v1.3.20 parity): an HTTP 5xx server error
+    // and a TLS failure get their own next steps instead of none.
+    if (isHttp5xx(rawError)) return "update_next_5xx";
+    if ("update_reason_tls".equals(key)) return "update_next_tls";
     return "";
   }
 
@@ -523,10 +551,24 @@ public final class UpdateHistory {
     return key.isEmpty() ? "" : Lang.t(key);
   }
 
-  /** v1.3.8: next step for a failed record only (null / successful records give ""). */
+  /**
+   * v1.3.8: next step for a failed record only (null / successful records give "").
+   * v1.3.23: a record classifies from its stored detail (up to 400 chars) first, so a status or
+   * TLS cue past the 120-char card error still gets the right next step.
+   */
   public static String nextAction(Record rec) {
     if (rec == null || rec.ok) return "";
-    return nextAction(rec.error);
+    return nextAction(classifySource(rec));
+  }
+
+  /**
+   * v1.3.23: the failure text a record is classified by — the stored detail (up to 400 chars)
+   * when present, otherwise the card error. "" for null / successful records.
+   */
+  private static String classifySource(Record rec) {
+    if (rec == null || rec.ok) return "";
+    String detail = rec.detail == null ? "" : rec.detail.trim();
+    return detail.isEmpty() ? rec.error : detail;
   }
 
   // ---------------------------------------------------------------- v1.3.11 rate · collapse · detail
@@ -605,9 +647,15 @@ public final class UpdateHistory {
    */
   public static String detailTitle(Record rec) {
     if (rec == null || rec.ok) return Lang.t("update_detail_title_plain");
-    String key = failureReasonKey(rec.error);
+    // v1.3.23 (PadGuard v0.3.13 · PadFont v1.3.20 parity): classify from the stored detail first
+    // and name an HTTP 5xx failure with its class label (HTTP 5xx) instead of one status code.
+    String raw = classifySource(rec);
+    if (isHttp5xx(raw)) {
+      return Lang.f("update_detail_title_fail", Lang.t("update_dl_class_http_5xx"));
+    }
+    String key = failureReasonKey(raw);
     if (key.isEmpty()) return Lang.t("update_detail_title_plain");
-    return Lang.f("update_detail_title_fail", reasonLabel(rec.error));
+    return Lang.f("update_detail_title_fail", reasonLabel(raw));
   }
 
   /**
@@ -685,8 +733,12 @@ public final class UpdateHistory {
         continue;
       }
       fail++;
-      if (!r.hasError()) continue;
-      String why = reasonLabel(r.error);
+      // v1.3.23 audit: count the reason from the stored detail first (400 chars) so the counted
+      // label matches the failure-class chips and filter, and a record that kept a detail but no
+      // card error still gets its reason counted.
+      String raw = classifySource(r);
+      if (raw.isEmpty()) continue;
+      String why = reasonLabel(raw);
       if (why.isEmpty()) continue;
       Integer prev = reasons.get(why);
       reasons.put(why, prev == null ? 1 : prev + 1);
@@ -719,6 +771,39 @@ public final class UpdateHistory {
     for (String k : FILTERS) if (k.equals(v)) return k;
     for (String k : CATEGORY_FILTER_KEYS) if (k.equals(v)) return k;
     return FILTER_ALL;
+  }
+
+  /**
+   * v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 parity): true when {@code raw} is exactly one of
+   * the check-filter keys (전체 · 성공 · 실패 · the five failure classes) within the length cap.
+   */
+  public static boolean isValidFilter(String raw) {
+    if (raw == null || raw.isEmpty() || raw.length() > MAX_FILTER_CHARS) return false;
+    for (String k : FILTERS) if (k.equals(raw)) return true;
+    for (String k : CATEGORY_FILTER_KEYS) if (k.equals(raw)) return true;
+    return false;
+  }
+
+  /**
+   * v1.3.23: a filter value read back from prefs — the key itself when valid, or "" for a damaged /
+   * unknown / over-long value so the caller removes it instead of keeping garbage.
+   */
+  public static String sanitizeStoredFilter(String raw) {
+    return isValidFilter(raw) ? raw : "";
+  }
+
+  /**
+   * v1.3.23: start-up hygiene decision for one stored filter value from SharedPreferences — the
+   * exact valid key stays as it is, a padded value whose trimmed text is a valid key (" 5xx ") is
+   * migrated to the trimmed key once, and anything else (non-String, unknown, over-long) returns
+   * "" so the caller removes the pref instead of keeping garbage.
+   */
+  public static String migrateStoredFilter(Object raw) {
+    if (!(raw instanceof String)) return "";
+    String text = (String) raw;
+    if (isValidFilter(text)) return text;
+    String trimmed = text.trim();
+    return isValidFilter(trimmed) ? trimmed : "";
   }
 
   /** v1.3.9: localized filter chip label — 전체 · 성공 · 실패 (v1.3.22: 실패 분류 다섯 이름). */
@@ -786,7 +871,10 @@ public final class UpdateHistory {
   /** v1.3.22: the failure class of one record — "" for a success or null, else {@link #failureCategory(String)}. */
   public static String failureCategory(Record rec) {
     if (rec == null || rec.ok) return "";
-    return failureCategory(rec.error);
+    // v1.3.23 audit (PadGuard v0.3.13 parity): the stored 400-char detail is inspected first (the
+    // card error is clipped to 120), so a failure whose classifying status sits past the clip is
+    // still placed in the right class.
+    return failureCategory(classifySource(rec));
   }
 
   /** v1.3.22: failed records inside the newest {@link #MAX_RECORDS} window (null entries skipped). */

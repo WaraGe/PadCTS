@@ -100,6 +100,14 @@ public final class DownloadHistory {
     FILTER_ALL, FILTER_OK, FILTER_HTTP_403, FILTER_HTTP_5XX, FILTER_TIMEOUT, FILTER_CHECKSUM,
     FILTER_SHA_ASSET, FILTER_SPACE, FILTER_OTHER
   };
+  /**
+   * v1.3.23 (PadGuard v0.3.12 parity): ui pref key holding the selected download filter — a valid
+   * key survives restarts ({@link #sanitizeStoredFilter(String)}) and a damaged / unknown /
+   * over-long value is removed once at start-up.
+   */
+  public static final String PREF_FILTER = "download_history_filter";
+  /** v1.3.23: longest stored filter value accepted (the longest real key is "checksum" = 8). */
+  public static final int MAX_FILTER_CHARS = 16;
 
   /**
    * v1.3.19 · v1.3.20: the failure class of one failed record — {@link #FILTER_HTTP_403} ·
@@ -152,6 +160,39 @@ public final class DownloadHistory {
       if (k.equals(v)) return k;
     }
     return FILTER_ALL;
+  }
+
+  /**
+   * v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 parity): true when {@code raw} is exactly one of
+   * the nine download-filter keys within the length cap.
+   */
+  public static boolean isValidFilter(String raw) {
+    if (raw == null || raw.isEmpty() || raw.length() > MAX_FILTER_CHARS) return false;
+    for (String k : FILTER_KEYS) {
+      if (k.equals(raw)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * v1.3.23: a filter value read back from prefs — the key itself when valid, or "" for a damaged /
+   * unknown / over-long value so the caller removes it instead of keeping garbage.
+   */
+  public static String sanitizeStoredFilter(String raw) {
+    return isValidFilter(raw) ? raw : "";
+  }
+
+  /**
+   * v1.3.23: start-up hygiene decision for one stored download-filter value from SharedPreferences
+   * — the exact valid key stays, a padded value whose trimmed text is a valid key (" http5xx ")
+   * is migrated to the trimmed key once, and anything else returns "" so the caller removes it.
+   */
+  public static String migrateStoredFilter(Object raw) {
+    if (!(raw instanceof String)) return "";
+    String text = (String) raw;
+    if (isValidFilter(text)) return text;
+    String trimmed = text.trim();
+    return isValidFilter(trimmed) ? trimmed : "";
   }
 
   /** v1.3.19: localized filter chip label — 전체 · 성공 · HTTP 403 · 시간 초과 · 체크섬 불일치 · 체크섬 파일 손상 · 저장 공간 부족. */
@@ -682,6 +723,11 @@ public final class DownloadHistory {
     if ("space".equals(rec.result)) {
       return Lang.f("update_dl_detail_title_fail", Lang.t("update_dl_reason_space"));
     }
+    // v1.3.23 (PayCal v0.6.7 · PadGuard v0.3.13 · PadFont v1.3.20 parity): an HTTP 5xx failure is
+    // titled with its class name (HTTP 5xx) instead of the single status code.
+    if (FILTER_HTTP_5XX.equals(failureClassOf(rec))) {
+      return Lang.f("update_dl_detail_title_fail", filterLabel(FILTER_HTTP_5XX));
+    }
     String key = UpdateHistory.failureReasonKey(rec.detail);
     if (key.isEmpty()) return Lang.t("update_dl_detail_title_plain");
     return Lang.f("update_dl_detail_title_fail", UpdateHistory.reasonLabel(rec.detail));
@@ -703,6 +749,10 @@ public final class DownloadHistory {
     String key = UpdateHistory.failureReasonKey(rec.detail);
     if ("update_reason_offline".equals(key)) return Lang.t("update_dl_next_offline");
     if ("update_reason_timeout".equals(key)) return Lang.t("update_dl_next_timeout");
+    // v1.3.23 (PayCal v0.6.7 · PadGuard v0.3.13 · PadFont v1.3.20 parity): HTTP 5xx and TLS
+    // failures get their own next steps.
+    if (UpdateHistory.isHttp5xx(rec.detail)) return Lang.t("update_dl_next_5xx");
+    if ("update_reason_tls".equals(key)) return Lang.t("update_dl_next_tls");
     if ("update_reason_http_403".equals(key) || "update_reason_http".equals(key)) {
       return Lang.t("update_dl_next_http");
     }

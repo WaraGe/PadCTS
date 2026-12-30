@@ -290,6 +290,9 @@ public final class MainActivity extends Activity {
     // v1.3.9: drop accordion state left over from removed sections (open.*/help.* whitelist) and
     // wrong-typed values under a real key — lang, theme, update and other prefs are untouched.
     cleanOrphanAccordionPrefs();
+    // v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 parity): a damaged / unknown / over-long stored
+    // filter value (update_history_filter · download_history_filter) is removed once at start-up.
+    cleanUpdateFilterPrefs();
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     frame = new FrameLayout(this);
     // v1.2.1: soft ambient gradient + orbs behind the clear glass (light: sky/lavender/silver).
@@ -4389,7 +4392,7 @@ public final class MainActivity extends Activity {
     // of the shown history and the last download result are added to the report.
     SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
     String currentFilter =
-        UpdateHistory.normalizeFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
+        UpdateHistory.effectiveFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER), hist);
     String filterStats = UpdateHistory.filterStatsLine(currentFilter, hist);
     String collapseLine =
         UpdateHistory.collapseStateLine(
@@ -4449,9 +4452,12 @@ public final class MainActivity extends Activity {
     String cur = UpdateCenter.currentVersion(this);
     String version = cur.isEmpty() ? "?" : cur;
     List<UpdateHistory.Record> hist = UpdateCenter.checkHistory(this);
+    // v1.3.23 audit (PayCal v0.6.7 · NextStop v0.1.39 parity): the header states the filter the
+    // card actually shows (effectiveFilter) — the stored filter could name a vanished class the
+    // card already returned to 전체, so the share used to send a ghost selection like HTTP 403 0.
     String currentFilter =
-        UpdateHistory.normalizeFilter(
-            safeStringPref(getSharedPreferences("ui", MODE_PRIVATE), KEY_UPDATE_HISTORY_FILTER));
+        UpdateHistory.effectiveFilter(
+            safeStringPref(getSharedPreferences("ui", MODE_PRIVATE), KEY_UPDATE_HISTORY_FILTER), hist);
     // v1.3.21 (PayCal v0.6.5 parity): the header also carries the download failure-class counts
     // and the success-rate trend of the stored download records (diagShareBody 5인자).
     List<DownloadHistory.Record> dlHistory = UpdateCenter.downloadHistory(this);
@@ -4487,6 +4493,47 @@ public final class MainActivity extends Activity {
       SharedPreferences.Editor ed = p.edit();
       for (String k : stale) ed.remove(k);
       ed.apply();
+    } catch (RuntimeException ignored) {
+    }
+  }
+
+  /**
+   * v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 · PadRemote v0.1.39 parity): start-up hygiene for
+   * the remembered check and download filters ({@code update_history_filter} /
+   * {@code download_history_filter}). A value that is not a String, is not one of the filter keys
+   * or is longer than the cap is removed so a damaged / unknown value is never kept; a padded
+   * value whose trimmed text is a valid key ({@code " 5xx "}) is migrated to the exact key once.
+   * A valid choice survives restarts (정리 only, the selection itself stays).
+   */
+  private void cleanUpdateFilterPrefs() {
+    try {
+      SharedPreferences p = getSharedPreferences("ui", MODE_PRIVATE);
+      java.util.Map<String, ?> all = snapshotPrefs(p);
+      SharedPreferences.Editor ed = p.edit();
+      boolean write = false;
+      if (all.containsKey(KEY_UPDATE_HISTORY_FILTER)) {
+        Object raw = all.get(KEY_UPDATE_HISTORY_FILTER);
+        String valid = UpdateHistory.migrateStoredFilter(raw);
+        if (valid.isEmpty()) {
+          ed.remove(KEY_UPDATE_HISTORY_FILTER);
+          write = true;
+        } else if (!valid.equals(raw)) {
+          ed.putString(KEY_UPDATE_HISTORY_FILTER, valid);
+          write = true;
+        }
+      }
+      if (all.containsKey(KEY_DOWNLOAD_HISTORY_FILTER)) {
+        Object raw = all.get(KEY_DOWNLOAD_HISTORY_FILTER);
+        String valid = DownloadHistory.migrateStoredFilter(raw);
+        if (valid.isEmpty()) {
+          ed.remove(KEY_DOWNLOAD_HISTORY_FILTER);
+          write = true;
+        } else if (!valid.equals(raw)) {
+          ed.putString(KEY_DOWNLOAD_HISTORY_FILTER, valid);
+          write = true;
+        }
+      }
+      if (write) ed.apply();
     } catch (RuntimeException ignored) {
     }
   }
@@ -4934,7 +4981,13 @@ public final class MainActivity extends Activity {
         chrome += child.getMeasuredHeight() + mt + mb;
       }
       if (scroll != null) {
-        scroll.setMaxHeight(NarrowLayout.dialogScrollMaxPx(cap, chrome, minScrollPx));
+        int scrollMax = NarrowLayout.dialogScrollMaxPx(cap, chrome, minScrollPx);
+        scroll.setMaxHeight(scrollMax);
+        // v1.3.23 (PadFont v1.3.20 · PadRemote v0.1.39 ScreenFit.dialogBoxCapPx parity): if the
+        // fixed chrome plus the 72 dp scroll floor is taller than the 85 % budget (a short
+        // window with a vertical button column), grow the box to chrome + scroll so the bottom
+        // buttons stay on screen and only the body scrolls.
+        cap = NarrowLayout.dialogBoxCapPx(cap, chrome, scrollMax);
       }
       super.onMeasure(
           widthMeasureSpec, MeasureSpec.makeMeasureSpec(Math.max(0, cap), MeasureSpec.AT_MOST));
