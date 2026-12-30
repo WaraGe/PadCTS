@@ -1734,15 +1734,26 @@ final class UpdateCenter {
     return fps;
   }
 
-  /** v1.3.22: the installed app's versionCode (0 when unreadable) for the downgrade check. */
+  /**
+   * v1.3.22: the installed app's versionCode (0 when unreadable) for the downgrade check.
+   * v1.3.25 audit (PadRemote v0.1.41 parity): remembered for the process lifetime — the value can
+   * change only after an update is installed (which ends the process), and the waiting-APK
+   * compatibility notice now reads it on every card render.
+   */
+  private static volatile long installedVersionCodeCache = 0L;
+
   static long installedVersionCode(Context c) {
+    long cached = installedVersionCodeCache;
+    if (cached > 0L) return cached;
     try {
       PackageManager pm = c.getPackageManager();
       PackageInfo info =
           Build.VERSION.SDK_INT >= 33
               ? pm.getPackageInfo(c.getPackageName(), PackageManager.PackageInfoFlags.of(0))
               : pm.getPackageInfo(c.getPackageName(), 0);
-      return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+      long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+      if (code > 0L) installedVersionCodeCache = code;
+      return code;
     } catch (PackageManager.NameNotFoundException | RuntimeException e) {
       return 0L;
     }

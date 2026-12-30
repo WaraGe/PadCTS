@@ -20,6 +20,16 @@ public final class InstallCheck {
   public static final String DOWNGRADE = "downgrade";
   /** Downloaded APK is a different package. */
   public static final String PACKAGE_MISMATCH = "package_mismatch";
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 parity): the downloaded APK's minSdk is higher than this device's
+   * Android API level, so the platform installer cannot install it.
+   */
+  public static final String MIN_SDK = "minsdk";
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): the downloaded APK's versionCode equals
+   * the installed app's — installing it changes nothing.
+   */
+  public static final String SAME_VERSION = "same";
 
   private InstallCheck() {}
 
@@ -134,5 +144,38 @@ public final class InstallCheck {
     if (DOWNGRADE.equals(reason)) return "update_downgrade_status";
     if (PACKAGE_MISMATCH.equals(reason)) return "update_package_mismatch_status";
     return "";
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): one decision for whether the waiting
+   * APK can be installed at all. An install-check block ({@link #SIGNER_MISMATCH} ·
+   * {@link #DOWNGRADE} · {@link #PACKAGE_MISMATCH}) comes first, then a minSdk newer than the
+   * device SDK ({@link #MIN_SDK}) and finally a versionCode equal to the installed app's
+   * ({@link #SAME_VERSION}); unknown values (0) never raise a false block and minSdk is checked
+   * before the same versionCode. Returns {@link #OK} when the install may proceed.
+   */
+  public static String pendingBlock(
+      String blockReason,
+      int minSdk,
+      long archiveVersionCode,
+      int deviceSdk,
+      long installedVersionCode) {
+    if (blockReason != null
+        && !blockReason.trim().isEmpty()
+        && !OK.equals(blockReason.trim())) {
+      return blockReason.trim();
+    }
+    if (minSdk > 0 && deviceSdk > 0 && minSdk > deviceSdk) return MIN_SDK;
+    if (archiveVersionCode > 0L
+        && installedVersionCode > 0L
+        && archiveVersionCode == installedVersionCode) {
+      return SAME_VERSION;
+    }
+    return OK;
+  }
+
+  /** v1.3.25: true when {@code block} is any blocking reason (not null, not blank, not OK). */
+  public static boolean isBlocked(String block) {
+    return block != null && !block.trim().isEmpty() && !OK.equals(block.trim());
   }
 }

@@ -150,6 +150,7 @@ public final class PadCtsTest {
     fortyFirstRound();
     fortySecondRound();
     fortyThirdRound();
+    fortyFourthRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2066,8 +2067,8 @@ public final class PadCtsTest {
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2401,8 +2402,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.24\""));
-    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"74\""));
+    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"1.3.25\""));
+    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"75\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3035,7 +3036,7 @@ public final class PadCtsTest {
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
     ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.7",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/1.3.24\"")
+            && src.contains("USER_AGENT = \"PadCTS/1.3.25\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4631,8 +4632,8 @@ public final class PadCtsTest {
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("manifest is v1.3.2 / versionCode 52",
-        manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+        manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6068,13 +6069,13 @@ public final class PadCtsTest {
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
     ok("v1.3.1: manifest versionName 1.3.2 / versionCode 51 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\"")
+        manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     ok("v1.3.0: AppUpdater UA is PadCTS/1.3.0 and compares 1.3.0 newer than 1.2.9",
-        AppUpdater.USER_AGENT.equals("PadCTS/1.3.24")
+        AppUpdater.USER_AGENT.equals("PadCTS/1.3.25")
             && AppUpdater.isNewer("1.2.9", "1.3.0")
             && !AppUpdater.isNewer("1.3.0", "1.2.9")
             && !AppUpdater.isNewer("1.3.0", "1.3.0"));
@@ -6416,7 +6417,7 @@ public final class PadCtsTest {
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.24\"") && manifest.contains("android:versionCode=\"74\"")
+        manifest.contains("android:versionName=\"1.3.25\"") && manifest.contains("android:versionCode=\"75\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6673,11 +6674,11 @@ public final class PadCtsTest {
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.24\"") && manifest.contains("android:versionCode=\"74\"")
+        manifest.contains("android:versionName=\"1.3.25\"") && manifest.contains("android:versionCode=\"75\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.24", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.25", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6871,11 +6872,11 @@ public final class PadCtsTest {
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"1.3.24\"") && manifest.contains("android:versionCode=\"74\"")
+        manifest.contains("android:versionName=\"1.3.25\"") && manifest.contains("android:versionCode=\"75\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.24", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/1.3.25", AppUpdater.USER_AGENT);
     ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
@@ -7307,8 +7308,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
   }
 
   // ---------------------------------------------------------------- 26. 19th round (v1.3.0)
@@ -7618,8 +7619,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.0: CHANGELOG has v1.3.0 above v1.2.9 and release notes record APK, tests and v1.3.1 candidates",
         fileContains("CHANGELOG.md", "## 변경점 (v1.3.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
@@ -7825,10 +7826,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.1 is newer than 1.3.0",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.0", "1.3.1")
             && !AppUpdater.isNewer("1.3.1", "1.3.0")
             && !AppUpdater.isNewer("1.3.1", "1.3.1"));
@@ -7842,7 +7843,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.1.md", "v1.3.2"));
     ok("v1.3.1: GUIDE keeps the 1.3.1 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8271,10 +8272,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.2 is newer than 1.3.1",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.1", "1.3.2")
             && !AppUpdater.isNewer("1.3.2", "1.3.1")
             && !AppUpdater.isNewer("1.3.2", "1.3.2"));
@@ -8288,7 +8289,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.2.md", "v1.3.3"));
     ok("v1.3.2: GUIDE keeps the 1.3.2 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8586,10 +8587,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.3: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.3 is newer than 1.3.2",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.2", "1.3.3")
             && !AppUpdater.isNewer("1.3.3", "1.3.2")
             && !AppUpdater.isNewer("1.3.3", "1.3.3"));
@@ -8603,7 +8604,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.3.md", "v1.3.4"));
     ok("v1.3.3: GUIDE keeps the 1.3.3 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.3)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8867,10 +8868,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.4: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.4 is newer than 1.3.3",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -8884,7 +8885,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.4.md", "v1.3.5"));
     ok("v1.3.4: GUIDE keeps the 1.3.4 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.4)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9399,10 +9400,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"1.3.24\"")
-            && manifest.contains("android:versionCode=\"74\""));
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && manifest.contains("android:versionCode=\"75\""));
     ok("v1.3.5: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.5 is newer than 1.3.4",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -9416,7 +9417,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.5.md", "v1.3.6"));
     ok("v1.3.5: GUIDE keeps the 1.3.5 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.5)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes31 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9745,14 +9746,14 @@ public final class PadCtsTest {
 
     // ---- 32f. docs and version ----
     ok("v1.3.6 docs: manifest is 1.3.7 / 57 and the release notes, CHANGELOG and GUIDE record it",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS-1.3.7.apk")
             && fileContains("docs/releases/v1.3.7.md", "versionCode `57`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes32 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10158,8 +10159,8 @@ public final class PadCtsTest {
             && "{1},{2},{3},".equals(placeholders(Lang.t("ru", "cmp_status_recheck_frozen")))
             && "{1},{2},{3},".equals(placeholders(Lang.t("th", "cmp_status_recheck_frozen"))));
     ok("v1.3.7 docs: manifest is 1.3.7 / 57, release notes, CHANGELOG and GUIDE record v1.3.7 and v1.3.8 candidates",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
@@ -10168,9 +10169,9 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.7.md", "v1.3.8")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     ok("v1.3.7 version: UA is PadCTS/1.3.7 and 1.3.7 is newer than 1.3.6",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10268,7 +10269,7 @@ public final class PadCtsTest {
             && "update_next_timeout".equals(UpdateHistory.nextActionKey("connect timed out"))
             && "update_next_timeout".equals(UpdateHistory.nextActionKey("Read timed out"))
             && "update_next_5xx".equals(UpdateHistory.nextActionKey("HTTP 503"))
-            && "".equals(UpdateHistory.nextActionKey("blocked redirect"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("blocked redirect"))
             && "".equals(UpdateHistory.nextActionKey(""))
             && "".equals(UpdateHistory.nextActionKey(null))
             && "".equals(UpdateHistory.nextAction((String) null))
@@ -10488,8 +10489,8 @@ public final class PadCtsTest {
             && "".equals(placeholders(Lang.t("ko", "update_next_offline")))
             && "".equals(placeholders(Lang.t("th", "update_next_http_403"))));
     ok("v1.3.8 docs: manifest is 1.3.8 / 58, release notes, CHANGELOG and GUIDE record v1.3.8 and v1.3.9 candidates",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.8.md", "PadCTS v1.3.8")
@@ -10498,7 +10499,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.8.md", "v1.3.9")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.8)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.8)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes38 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10518,7 +10519,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.8 docs: CHANGELOG, GUIDE and v1.3.8 notes use KB/MB/GB only", 0, mib38);
     ok("v1.3.8 version: UA is PadCTS/1.3.8 and 1.3.8 is newer than 1.3.7",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10946,8 +10947,8 @@ public final class PadCtsTest {
     ok("v1.3.9 audit: New Diagnostics/Lang keys are declared in the v1.3.9 block and no duplicate key rows exist",
         historySrc.contains("FILTER_SUCCESS") && langSrc.contains("// ---- v1.3.9: check-history filter chips + diagnostics copy/share ----"));
     ok("v1.3.9 docs: manifest is 1.3.9 / 59, release notes, CHANGELOG and GUIDE record v1.3.9",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.9.md", "PadCTS v1.3.9")
@@ -10955,7 +10956,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.9.md", "versionCode `59`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.9)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.9)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes39 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10975,7 +10976,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.9 docs: CHANGELOG, GUIDE and v1.3.9 notes use KB/MB/GB only", 0, mib39);
     ok("v1.3.9 version: UA is PadCTS/1.3.14 and 1.3.9 is newer than 1.3.8",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.8", "1.3.9")
             && !AppUpdater.isNewer("1.3.9", "1.3.8")
             && !AppUpdater.isNewer("1.3.9", "1.3.9"));
@@ -11344,8 +11345,8 @@ public final class PadCtsTest {
             && Lang.t("th", "update_hist_elapsed").contains("มิลลิวินาที")
             && langSrc.contains("// ---- v1.3.10: check elapsed time (ms) ----"));
     ok("v1.3.10 docs: manifest is 1.3.10 / 60, release notes, CHANGELOG and GUIDE record v1.3.10",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.10.md", "PadCTS v1.3.10")
@@ -11353,7 +11354,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.10.md", "versionCode `60`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.10)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.10)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes310 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11373,7 +11374,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.10 docs: CHANGELOG, GUIDE and v1.3.10 notes use KB/MB/GB only", 0, mib310);
     ok("v1.3.10 version: UA is PadCTS/1.3.14 and 1.3.10 is newer than 1.3.9",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.9", "1.3.10")
             && !AppUpdater.isNewer("1.3.10", "1.3.9")
             && !AppUpdater.isNewer("1.3.10", "1.3.10"));
@@ -11700,16 +11701,18 @@ public final class PadCtsTest {
         UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, ""), "12-29 20:18")
                 .contains(Lang.t("update_detail_no_reason") + " ") == false
             && UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, ""), "12-29 20:18")
-                .endsWith(Lang.t("update_detail_no_reason"))
-            && !UpdateHistory.detailMessage(rWeird, "12-29 20:18")
+                .contains(Lang.t("update_detail_no_reason"))
+            && UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, ""), "12-29 20:18")
                 .contains(Lang.t("update_next_title"))
+            && UpdateHistory.detailMessage(rWeird, "12-29 20:18")
+                .contains(Lang.t("update_next_other"))
             && UpdateHistory.detailMessage(r403, "").contains(Lang.t("update_detail_unknown_time"))
             && "".equals(UpdateHistory.detailMessage(null, "t")));
     ok("v1.3.11 dialog a11y: failed rows add the tap hint (with next step when one exists), success rows stay plain",
         UpdateHistory.detailA11y(r403, "12-29 20:18")
                 .equals(UpdateHistory.line(r403, "12-29 20:18") + ". " + Lang.t("update_detail_open_a11y_next"))
             && UpdateHistory.detailA11y(rWeird, "12-29 20:18")
-                .equals(UpdateHistory.line(rWeird, "12-29 20:18") + ". " + Lang.t("update_detail_open_a11y"))
+                .equals(UpdateHistory.line(rWeird, "12-29 20:18") + ". " + Lang.t("update_detail_open_a11y_next"))
             && UpdateHistory.detailA11y(rOk, "12-29 20:18")
                 .equals(UpdateHistory.line(rOk, "12-29 20:18"))
             && "".equals(UpdateHistory.detailA11y(null, "x"))
@@ -11826,8 +11829,8 @@ public final class PadCtsTest {
 
     // ---- 37g. docs and version ----
     ok("v1.3.11 docs: manifest is 1.3.11 / 61, release notes, CHANGELOG and GUIDE record v1.3.11",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.11.md", "PadCTS v1.3.11")
@@ -11835,7 +11838,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.11.md", "versionCode `61`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.11)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.11)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes311 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11855,7 +11858,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.11 docs: CHANGELOG, GUIDE and v1.3.11 notes use KB/MB/GB only", 0, mib311);
     ok("v1.3.11 version: UA is PadCTS/1.3.14 and 1.3.11 is newer than 1.3.10",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.10", "1.3.11")
             && !AppUpdater.isNewer("1.3.11", "1.3.10")
             && !AppUpdater.isNewer("1.3.11", "1.3.11")
@@ -12480,8 +12483,8 @@ public final class PadCtsTest {
 
     // ---- 38g. docs and version ----
     ok("v1.3.13 docs: manifest is 1.3.13 / 63, release notes, CHANGELOG and GUIDE record v1.3.13",
-        manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.13.md", "PadCTS v1.3.13")
@@ -12489,7 +12492,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.13.md", "versionCode `63`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.13)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.13)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes312 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -12509,7 +12512,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.13 docs: CHANGELOG, GUIDE and v1.3.13 notes use KB/MB/GB only", 0, mib312);
     ok("v1.3.13 version: UA is PadCTS/1.3.14 and 1.3.13 is newer than 1.3.11",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.11", "1.3.13")
             && !AppUpdater.isNewer("1.3.13", "1.3.11")
             && !AppUpdater.isNewer("1.3.13", "1.3.13")
@@ -13047,9 +13050,9 @@ public final class PadCtsTest {
         maxProgRetry <= 3 * (NarrowLayout.cardContentWidthDp(360) - 34f)
             && maxProgRetry <= 2 * NarrowLayout.cardContentWidthDp(600));
     ok("v1.3.13 version: UA is PadCTS/1.3.14, manifest is 1.3.13 / 63 with 5 permissions and Lang has the v1.3.13 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13540,9 +13543,9 @@ public final class PadCtsTest {
 
     // ---- 40i. version + docs ----
     ok("v1.3.14 version: UA is PadCTS/1.3.14, manifest is 1.3.14 / 64 with 5 permissions and Lang has the v1.3.14 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13557,7 +13560,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.14.md", "versionName `1.3.14`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.14)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.14)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes314 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -13943,10 +13946,10 @@ public final class PadCtsTest {
         maxNext315 <= 4 * 272f && maxNext315 <= 3 * 464f);
 
     // ---- 41g. version + docs ----
-    ok("v1.3.15 version: UA is PadCTS/1.3.24, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.15 version: UA is PadCTS/1.3.25, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13961,7 +13964,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.15.md", "versionName `1.3.15`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.15)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.15)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes315 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14137,7 +14140,7 @@ public final class PadCtsTest {
             && dialogSrc16.contains("final Runnable onExtra) {")
             && dialogSrc16.contains("final String[] extraLabels,")
             && dialogSrc16.contains("final Runnable[] extraActions,")
-            && dialogSrc16.contains("Views.button(\n            row,\n            label,")
+            && dialogSrc16.contains("Views.button(\n                row,\n                label,")
             && dialogSrc16.contains("if (action != null) action.run();")
             && dialogSrc16.contains("Views.primaryButton(")
             && !dialogSrc16.contains("Views.buttonColumn(box);\n    if (extraLabel"));
@@ -14269,10 +14272,10 @@ public final class PadCtsTest {
         maxHint16 <= 2 * 272f && maxCopy16 <= 272f && maxCopy16 <= 464f);
 
     // ---- 42g. version + docs ----
-    ok("v1.3.16 version: UA is PadCTS/1.3.24, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.16 version: UA is PadCTS/1.3.25, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -14287,7 +14290,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.16.md", "versionName `1.3.16`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.16)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.16)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes316 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14744,17 +14747,17 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 43j. version + docs ----
-    ok("v1.3.17 version: UA is PadCTS/1.3.24, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.17 version: UA is PadCTS/1.3.25, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.17: pending APK file cleanup + SHA/digest labels + chunked bytes ----")
             && AppUpdater.isNewer("1.3.16", "1.3.17")
             && !AppUpdater.isNewer("1.3.17", "1.3.16") 
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     ok("v1.3.17 docs: release notes, CHANGELOG and GUIDE record v1.3.17",
         fileSize("docs/releases/v1.3.17.md") > 500
             && fileContains("docs/releases/v1.3.17.md", "PadCTS v1.3.17")
@@ -14763,7 +14766,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.17.md", "versionName `1.3.17`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.17)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.17)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes317 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -15213,17 +15216,17 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 44h. version + docs ----
-    ok("v1.3.19 version: UA is PadCTS/1.3.24, manifest is 1.3.19 / 68 with 5 permissions and Lang has the v1.3.19 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.19 version: UA is PadCTS/1.3.25, manifest is 1.3.19 / 68 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.19: failure-class filters + records summary + signer line ----")
             && AppUpdater.isNewer("1.3.17", "1.3.19")
             && !AppUpdater.isNewer("1.3.19", "1.3.17")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     ok("v1.3.19 docs: release notes, CHANGELOG and GUIDE record v1.3.19",
         fileSize("docs/releases/v1.3.19.md") > 500
             && fileContains("docs/releases/v1.3.19.md", "PadCTS v1.3.19")
@@ -15232,7 +15235,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.19.md", "versionName `1.3.19`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**"));
     String[] readmes318 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -15303,13 +15306,14 @@ public final class PadCtsTest {
             && "".equals(DownloadHistory.failureClassOf(cancelRec))
             && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.failureClassOf(plainRec))
             && "".equals(DownloadHistory.failureClassOf(null))
-            && DownloadHistory.filterCount() == 9
+            && DownloadHistory.filterCount() == 10
             && DownloadHistory.FILTER_ALL.equals(DownloadHistory.filterKeyAt(0))
             && DownloadHistory.FILTER_HTTP_5XX.equals(DownloadHistory.filterKeyAt(3))
             && DownloadHistory.FILTER_SHA_ASSET.equals(DownloadHistory.filterKeyAt(6))
             && DownloadHistory.FILTER_SPACE.equals(DownloadHistory.filterKeyAt(7))
-            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.filterKeyAt(8))
-            && "".equals(DownloadHistory.filterKeyAt(9))
+            && DownloadHistory.FILTER_TLS.equals(DownloadHistory.filterKeyAt(8))
+            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.filterKeyAt(9))
+            && "".equals(DownloadHistory.filterKeyAt(10))
             && "".equals(DownloadHistory.filterKeyAt(-1)));
     java.util.List<DownloadHistory.Record> mix3 =
         Arrays.asList(okRec, http403Rec, timeoutRec);
@@ -15657,10 +15661,10 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 45f. version + docs ----
-    ok("v1.3.19 version: UA is PadCTS/1.3.24, manifest is 1.3.19 / 69 with 5 permissions and Lang has the v1.3.19 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.19 version: UA is PadCTS/1.3.25, manifest is 1.3.19 / 69 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
@@ -15691,7 +15695,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.19.md", "v1.3.20")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.18)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)"));
     Lang.setLanguage("ko");
   }
@@ -15756,10 +15760,11 @@ public final class PadCtsTest {
             && "".equals(DownloadHistory.failureClassOf(okRec))
             && "".equals(DownloadHistory.failureClassOf(cancelRec))
             && "".equals(DownloadHistory.failureClassOf(null))
-            && DownloadHistory.filterCount() == 9
+            && DownloadHistory.filterCount() == 10
             && DownloadHistory.FILTER_HTTP_5XX.equals(DownloadHistory.filterKeyAt(3))
-            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.filterKeyAt(8))
-            && "".equals(DownloadHistory.filterKeyAt(9))
+            && DownloadHistory.FILTER_TLS.equals(DownloadHistory.filterKeyAt(8))
+            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.filterKeyAt(9))
+            && "".equals(DownloadHistory.filterKeyAt(10))
             && "HTTP 5xx".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_HTTP_5XX))
             && "그 밖의 실패".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_OTHER))
             && DownloadHistory.FILTER_HTTP_5XX.equals(DownloadHistory.normalizeFilter("http5xx"))
@@ -15934,7 +15939,7 @@ public final class PadCtsTest {
             && mainSrc.contains("Runnable[] actions = new Runnable[] {onExtra2, onExtra};")
             && countOf(mainSrc, "new Dialog(") == 2
             && countOf(mainSrc, "box.setBackground(LiquidGlassDrawable.dialog(this));") == 2
-            && countOf(mainSrc, "showGlassDialogImpl(") == 4);
+            && countOf(mainSrc, "showGlassDialogImpl(") == 5);
     ok("v1.3.20 summary: the clear shortcuts open the existing count-confirmation dialogs (no silent wipe)",
         summaryDlg.contains("extraActions.add(this::confirmClearCheckHistory);")
             && summaryDlg.contains("extraActions.add(this::confirmClearDownloadHistory);")
@@ -16145,17 +16150,17 @@ public final class PadCtsTest {
             && mainSrc.contains("DownloadHistory.filter(downloadHistory, dlFilter)"));
 
     // ---- 46g. version + docs ----
-    ok("v1.3.20 version: UA is PadCTS/1.3.24, manifest is 1.3.20 / 70 with 5 permissions and Lang has the v1.3.20 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.20 version: UA is PadCTS/1.3.25, manifest is 1.3.20 / 70 with 5 permissions and Lang has the v1.3.20 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.20: 5xx/other filters + trend line + summary clear shortcuts ----")
             && AppUpdater.isNewer("1.3.19", "1.3.20")
             && !AppUpdater.isNewer("1.3.20", "1.3.19")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     String[] readmes320 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -16183,7 +16188,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.20.md", "v1.3.21")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.20)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.20)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)"));
     Lang.setLanguage("ko");
@@ -16498,7 +16503,7 @@ public final class PadCtsTest {
     List<DownloadHistory.Record> dlMix = Arrays.asList(dlOkR, dl503R, dl403R, dlCancelR);
     String classes = DownloadHistory.categoryCountsLine(dlMix);
     ok("v1.3.21 diag share: categoryCountsLine lists every failure class count in chip order (six classes)",
-        "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 0 · 체크섬 불일치 0 · 체크섬 파일 손상 0 · 저장 공간 부족 0 · 그 밖의 실패 0"
+        "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 0 · 체크섬 불일치 0 · 체크섬 파일 손상 0 · 저장 공간 부족 0 · TLS 0 · 그 밖의 실패 0"
                 .equals(classes)
             && "실패 없음".equals(DownloadHistory.categoryCountsLine(Arrays.asList(dlOkR, dlCancelR)))
             && "".equals(DownloadHistory.categoryCountsLine(null))
@@ -16565,15 +16570,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.21 version: UA is PadCTS/1.3.24, manifest is 1.3.21 / 71 with 5 permissions and Lang has the v1.3.21 marker",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.21 version: UA is PadCTS/1.3.25, manifest is 1.3.21 / 71 with 5 permissions and Lang has the v1.3.21 marker",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.20", "1.3.21")
             && !AppUpdater.isNewer("1.3.21", "1.3.20")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     String[] readmes321 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -16600,7 +16605,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.21.md", "v1.3.22")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.21)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.20)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.21)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.20)"));
     Lang.setLanguage("ko");
@@ -16622,13 +16627,14 @@ public final class PadCtsTest {
 
     // ---- 48a. check failure-class filter keys & classification ----
     ok("v1.3.22 check chips: five failure-class filters join the three basic chips and normalize accepts all eight keys",
-        UpdateHistory.categoryFilterCount() == 5
+        UpdateHistory.categoryFilterCount() == 6
             && "403".equals(UpdateHistory.categoryFilterKeyAt(0))
             && "5xx".equals(UpdateHistory.categoryFilterKeyAt(1))
             && "timeout".equals(UpdateHistory.categoryFilterKeyAt(2))
             && "offline".equals(UpdateHistory.categoryFilterKeyAt(3))
-            && "other".equals(UpdateHistory.categoryFilterKeyAt(4))
-            && "".equals(UpdateHistory.categoryFilterKeyAt(5))
+            && "tls".equals(UpdateHistory.categoryFilterKeyAt(4))
+            && "other".equals(UpdateHistory.categoryFilterKeyAt(5))
+            && "".equals(UpdateHistory.categoryFilterKeyAt(6))
             && "".equals(UpdateHistory.categoryFilterKeyAt(-1))
             && UpdateHistory.isCategoryFilter("403")
             && UpdateHistory.isCategoryFilter(" 5xx ")
@@ -16645,6 +16651,7 @@ public final class PadCtsTest {
             && "HTTP 5xx".equals(UpdateHistory.filterLabel("5xx"))
             && "시간 초과".equals(UpdateHistory.filterLabel("timeout"))
             && "오프라인".equals(UpdateHistory.filterLabel("offline"))
+            && "TLS".equals(UpdateHistory.filterLabel("tls"))
             && "그 밖의 실패".equals(UpdateHistory.filterLabel("other"))
             && "".equals(UpdateHistory.categoryLabel(""))
             && "".equals(UpdateHistory.categoryLabel("nope"))
@@ -16662,7 +16669,7 @@ public final class PadCtsTest {
             && "5xx".equals(UpdateHistory.failureCategory("HTTP 503 Service Unavailable"))
             && "timeout".equals(UpdateHistory.failureCategory("connect timed out"))
             && "offline".equals(UpdateHistory.failureCategory("Unable to resolve host api.github.com"))
-            && "other".equals(UpdateHistory.failureCategory("SSL handshake failed"))
+            && "tls".equals(UpdateHistory.failureCategory("SSL handshake failed"))
             && "other".equals(UpdateHistory.failureCategory("digest-disagree"))
             && "other".equals(UpdateHistory.failureCategory("HTTP 429 Too Many Requests"))
             && "other".equals(UpdateHistory.failureCategory("myhttp 500"))
@@ -16686,6 +16693,7 @@ public final class PadCtsTest {
             + UpdateHistory.count(ckMix, "5xx")
             + UpdateHistory.count(ckMix, "timeout")
             + UpdateHistory.count(ckMix, "offline")
+            + UpdateHistory.count(ckMix, "tls")
             + UpdateHistory.count(ckMix, "other");
     ok("v1.3.22 check chips: category filters pick only their failure class, every failure lands in exactly one class",
         UpdateHistory.filter(ckMix, "403").size() == 1
@@ -16694,7 +16702,9 @@ public final class PadCtsTest {
             && UpdateHistory.filter(ckMix, "5xx").get(0) == ckMix.get(1)
             && UpdateHistory.filter(ckMix, "timeout").size() == 1
             && UpdateHistory.filter(ckMix, "offline").size() == 1
-            && UpdateHistory.filter(ckMix, "other").size() == 1
+            && UpdateHistory.filter(ckMix, "tls").size() == 1
+            && UpdateHistory.filter(ckMix, "tls").get(0) == ckMix.get(5)
+            && UpdateHistory.filter(ckMix, "other").isEmpty()
             && UpdateHistory.filter(ckMix, "success").size() == 1
             && UpdateHistory.filter(ckMix, "failure").size() == 5
             && UpdateHistory.filter(ckMix, "all").size() == 6
@@ -16710,7 +16720,7 @@ public final class PadCtsTest {
             && UpdateHistory.filterStatsLine("5xx", ckMix).contains("900")
             && "".equals(UpdateHistory.filterStatsLine("403", Arrays.asList(new UpdateHistory.Record(true, t0, "", 100L)))));
     ok("v1.3.22 check chips: visibleCategoryFilters shows only classes with records and effectiveFilter returns a vanished class to 전체",
-        Arrays.asList("403", "5xx", "timeout", "offline", "other")
+        Arrays.asList("403", "5xx", "timeout", "offline", "tls")
                 .equals(UpdateHistory.visibleCategoryFilters(ckMix, "all"))
             && UpdateHistory.visibleCategoryFilters(
                     Arrays.asList(new UpdateHistory.Record(true, t0, "", 100L)), "all")
@@ -16737,9 +16747,9 @@ public final class PadCtsTest {
     List<UpdateHistory.Record> ckOnlyTimeout =
         Arrays.asList(new UpdateHistory.Record(false, t0 + 1, "connect timed out"));
     ok("v1.3.22 check classes: categoryCountsLine keeps chip order with zeros, summaryCategoryLine lists only non-zero classes",
-        "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · 그 밖의 실패 1"
+        "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · TLS 1 · 그 밖의 실패 0"
                 .equals(UpdateHistory.categoryCountsLine(ckMix))
-            && "HTTP 403 1 · HTTP 5xx 0 · 시간 초과 0 · 오프라인 0 · 그 밖의 실패 0"
+            && "HTTP 403 1 · HTTP 5xx 0 · 시간 초과 0 · 오프라인 0 · TLS 0 · 그 밖의 실패 0"
                 .equals(UpdateHistory.categoryCountsLine(ckOnly403))
             && "실패 없음"
                 .equals(
@@ -16751,12 +16761,12 @@ public final class PadCtsTest {
                 UpdateHistory.categoryCountsLine(
                     Arrays.asList((UpdateHistory.Record) null)))
             && "시간 초과 1".equals(UpdateHistory.summaryCategoryLine(ckOnlyTimeout))
-            && "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · 그 밖의 실패 1"
+            && "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · TLS 1"
                 .equals(UpdateHistory.summaryCategoryLine(ckMix))
             && "".equals(
                 UpdateHistory.summaryCategoryLine(
                     Arrays.asList(new UpdateHistory.Record(true, t0, "", 100L))))
-            && "확인 실패 분류: HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · 그 밖의 실패 1"
+            && "확인 실패 분류: HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · TLS 1 · 그 밖의 실패 0"
                 .equals(UpdateHistory.diagShareCheckLine(ckMix))
             && "확인 실패 분류: 실패 없음"
                 .equals(
@@ -16775,7 +16785,7 @@ public final class PadCtsTest {
             && UpdateHistory.filter(many22, "403").size() == 5
             && UpdateHistory.visibleCategoryFilters(many22, "all").equals(Arrays.asList("403"))
             && UpdateHistory.categoryCountsLine(many22)
-                .equals("HTTP 403 5 · HTTP 5xx 0 · 시간 초과 0 · 오프라인 0 · 그 밖의 실패 0"));
+                .equals("HTTP 403 5 · HTTP 5xx 0 · 시간 초과 0 · 오프라인 0 · TLS 0 · 그 밖의 실패 0"));
 
     // ---- 48c. diag share 3-line header + summary dialog filters & classes ----
     DownloadHistory.Record dlOk22 =
@@ -16817,7 +16827,7 @@ public final class PadCtsTest {
     ok("v1.3.22 summary: the 4-arg dialog body adds each side's selected filter line and failure-class line (2-arg keeps the old lines)",
         sum4.startsWith("확인 기록 · " + UpdateHistory.checkStatsLine(ckMix))
             && countOf(sum4, "\n필터 선택: HTTP 5xx 1") == 2
-            && sum4.contains("\n확인 실패 분류 · HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · 그 밖의 실패 1")
+            && sum4.contains("\n확인 실패 분류 · HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · TLS 1")
             && sum4.contains("\n다운로드 실패 분류 · HTTP 403 1 · HTTP 5xx 1")
             && sum4.contains("\n\n다운로드 기록 · " + DownloadHistory.statsLine(dlMix22))
             && sum4.indexOf("확인 성공률 추세") < sum4.indexOf("\n필터 선택: HTTP 5xx 1")
@@ -17105,13 +17115,13 @@ public final class PadCtsTest {
     ok("v1.3.22 install archive card: launchPendingInstall runs installCompatibility (cache shared, blocked dialog for downgrade · package)",
         mainSrc.contains("private String installCompatibility(String fileName) {")
             && mainSrc.contains("AppUpdater.InstallArchive install = UpdateCenter.pendingInstallArchive(this, fileName);")
-            && mainSrc.contains("return InstallCheck.check(\n        getPackageName(),")
+            && mainSrc.contains("InstallCheck.check(\n            getPackageName(),")
             && mainSrc.contains("final String blocked = installCompatibility(pending);")
             && mainSrc.contains("if (!InstallCheck.OK.equals(blocked)) {")
             && mainSrc.contains("updateNotice = Lang.t(InstallCheck.statusKey(blocked));")
             && mainSrc.contains("showInstallBlockedDialog(blocked);")
             && mainSrc.contains("private void showInstallBlockedDialog(final String reason) {")
-            && mainSrc.contains("Lang.t(InstallCheck.messageKey(reason)),")
+            && mainSrc.contains("String body = Lang.t(InstallCheck.messageKey(reason));")
             && mainSrc.contains("Lang.t(\"update_blocked_title\"),")
             && mainSrc.contains(
                 "if (UpdateCenter.signerState(this, pending) == UpdateCenter.SIGNER_MISMATCH) {"));
@@ -17206,15 +17216,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.22 version: UA is PadCTS/1.3.24, manifest is 1.3.22 / 72 with 5 permissions",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.22 version: UA is PadCTS/1.3.25, manifest is 1.3.22 / 72 with 5 permissions",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.21", "1.3.22")
             && !AppUpdater.isNewer("1.3.22", "1.3.21")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     String[] readmes322 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17240,7 +17250,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.22.md", "versionName `1.3.22`")
             && fileContains("docs/releases/v1.3.22.md", "v1.3.23")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.22)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.22)"));
     Lang.setLanguage("ko");
   }
@@ -17340,8 +17350,8 @@ public final class PadCtsTest {
             && "update_next_timeout".equals(UpdateHistory.nextActionKey("connect timed out"))
             && "update_next_offline"
                 .equals(UpdateHistory.nextActionKey("UnknownHostException: api.github.com"))
-            && "".equals(UpdateHistory.nextActionKey("HTTP 404 Not Found"))
-            && "".equals(UpdateHistory.nextActionKey("myhttp 500"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("HTTP 404 Not Found"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("myhttp 500"))
             && "".equals(UpdateHistory.nextActionKey("")));
     ok("v1.3.23 5xx next: download nextAction separates HTTP 5xx and TLS while 403 keeps the general HTTP hint",
         Lang.t("update_dl_next_5xx")
@@ -17443,7 +17453,7 @@ public final class PadCtsTest {
             && DownloadHistory.retryable(longDl)
             && "HTTP 5xx 1".equals(DownloadHistory.chipLabel(DownloadHistory.FILTER_HTTP_5XX, Arrays.asList(longDl)))
             && DownloadHistory.filter(Arrays.asList(longDl), DownloadHistory.FILTER_HTTP_5XX).size() == 1
-            && "other".equals(DownloadHistory.failureClassOf(tlsDl))
+            && "tls".equals(DownloadHistory.failureClassOf(tlsDl))
             && Lang.t("update_dl_next_tls").equals(DownloadHistory.nextAction(tlsDl)));
     ok("v1.3.23 audit: summaryLine counts a record that kept only a detail (no card error) and classifies it by that detail",
         UpdateHistory.summaryLine(Arrays.asList(new UpdateHistory.Record(false, t0, "", 100L, "HTTP 503 Service Unavailable")))
@@ -17549,15 +17559,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.23 version: UA is PadCTS/1.3.24, manifest is 1.3.23 / 73 with 5 permissions",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.23 version: UA is PadCTS/1.3.25, manifest is 1.3.23 / 73 with 5 permissions",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.22", "1.3.23")
             && !AppUpdater.isNewer("1.3.23", "1.3.22")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     String[] readmes323 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17583,7 +17593,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.23.md", "versionName `1.3.23`")
             && fileContains("docs/releases/v1.3.23.md", "v1.3.24")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.23)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.23)"));
     Lang.setLanguage("ko");
   }
@@ -17665,7 +17675,7 @@ public final class PadCtsTest {
     int catChipOrder = UpdateHistory.categoryFilterCount();
     List<String> cCats = UpdateHistory.visibleCategoryFilters(shortcutChecks, "all");
     ok("v1.3.24 shortcut: check shortcut candidates are the classes with records in chip order (zero-count classes omitted)",
-        catChipOrder == 5
+        catChipOrder == 6
             && cCats.size() == 5
             && UpdateHistory.FILTER_HTTP_403.equals(cCats.get(0))
             && UpdateHistory.FILTER_HTTP_5XX.equals(cCats.get(1))
@@ -17714,9 +17724,11 @@ public final class PadCtsTest {
                 "for (String key : UpdateHistory.visibleCategoryFilters(checks, checkFilter)) {")
             && summaryMethod.contains(
                 "for (String key : DownloadHistory.visibleCategoryFilters(downloads, dlFilterSummary)) {")
-            && summaryMethod.contains("extraLabels.add(UpdateHistory.filterShortcutLabel(key, checks));")
             && summaryMethod.contains(
-                "extraLabels.add(DownloadHistory.filterShortcutLabel(key, downloads));")
+                "String shortcutLabel = UpdateHistory.filterShortcutLabel(key, checks);")
+            && summaryMethod.contains(
+                "String shortcutLabel = DownloadHistory.filterShortcutLabel(key, downloads);")
+            && summaryMethod.contains("extraLabels.add(shortcutLabel);")
             && summaryMethod.contains(".putString(KEY_UPDATE_HISTORY_FILTER, key)")
             && summaryMethod.contains(".putBoolean(KEY_UPDATE_RECORDS_OPEN, true)")
             && summaryMethod.contains(".putBoolean(KEY_UPDATE_HISTORY_OPEN, true)")
@@ -17937,15 +17949,15 @@ public final class PadCtsTest {
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000")
             && langSrc.contains("// ---- v1.3.24:"));
-    ok("v1.3.24 version: UA is PadCTS/1.3.24, manifest is 1.3.24 / 74 with 5 permissions",
-        "PadCTS/1.3.24".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"74\"")
-            && manifest.contains("android:versionName=\"1.3.24\"")
+    ok("v1.3.24 version: UA is PadCTS/1.3.25, manifest is 1.3.24 / 74 with 5 permissions",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.23", "1.3.24")
             && !AppUpdater.isNewer("1.3.24", "1.3.23")
-            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.24\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
     String[] readmes324 = {
       "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17971,7 +17983,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.24.md", "versionName `1.3.24`")
             && fileContains("docs/releases/v1.3.24.md", "v1.3.25")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.24)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.24**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.24)"));
     Lang.setLanguage("ko");
   }
@@ -17997,6 +18009,446 @@ public final class PadCtsTest {
             && centerSrc.contains("pendingShaCache.clear();\n      try {\n        AppUpdater.cleanupAfterVerified")
             && centerSrc.contains("pendingShaCache.clear();\n                  } catch (java.io.IOException e) {")
             && centerSrc.contains("if (!AppUpdater.isSha256Hex(sha) || !pendingShaCache.matches(pending, sha)) {"));
+  }
+
+  private static void fortyFourthRound() throws Exception {
+    System.out.println(
+        "[51] v1.3.25: TLS-only class chip + chip retap toggle & focus + other-class next step + pending APK install block + audit");
+    String mainSrc = read("src/dev/warage/padcts/MainActivity.java");
+    String histSrc = read("src/dev/warage/padcts/UpdateHistory.java");
+    String dlSrc = read("src/dev/warage/padcts/DownloadHistory.java");
+    String centerSrc = read("src/dev/warage/padcts/UpdateCenter.java");
+    String checkSrc = read("src/dev/warage/padcts/InstallCheck.java");
+    String langSrc = read("src/dev/warage/padcts/Lang.java");
+    String manifest = read("AndroidManifest.xml");
+    String appSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String[] codes = {"ko", "en", "zh", "ja", "ru", "th"};
+    long t0 = 1_790_110_000_000L;
+
+    // ---- 51a. TLS-only failure class (PayCal v0.6.9 · SmoothOS v0.6.4 parity) ----
+    ok("v1.3.25 tls class: both histories keep FILTER_TLS = \"tls\" and add it to the class key order",
+        "tls".equals(UpdateHistory.FILTER_TLS)
+            && "tls".equals(DownloadHistory.FILTER_TLS)
+            && UpdateHistory.categoryFilterCount() == 6
+            && UpdateHistory.FILTER_HTTP_403.equals(UpdateHistory.categoryFilterKeyAt(0))
+            && UpdateHistory.FILTER_HTTP_5XX.equals(UpdateHistory.categoryFilterKeyAt(1))
+            && UpdateHistory.FILTER_TIMEOUT.equals(UpdateHistory.categoryFilterKeyAt(2))
+            && UpdateHistory.FILTER_OFFLINE.equals(UpdateHistory.categoryFilterKeyAt(3))
+            && UpdateHistory.FILTER_TLS.equals(UpdateHistory.categoryFilterKeyAt(4))
+            && UpdateHistory.FILTER_OTHER.equals(UpdateHistory.categoryFilterKeyAt(5))
+            && "".equals(UpdateHistory.categoryFilterKeyAt(6))
+            && DownloadHistory.filterCount() == 10
+            && DownloadHistory.FILTER_SPACE.equals(DownloadHistory.filterKeyAt(7))
+            && DownloadHistory.FILTER_TLS.equals(DownloadHistory.filterKeyAt(8))
+            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.filterKeyAt(9))
+            && "".equals(DownloadHistory.filterKeyAt(10))
+            && "TLS".equals(UpdateHistory.categoryLabel("tls"))
+            && "TLS".equals(UpdateHistory.filterLabel("tls"))
+            && "TLS".equals(DownloadHistory.filterLabel(DownloadHistory.FILTER_TLS))
+            && UpdateHistory.isCategoryFilter("tls")
+            && UpdateHistory.isClassFilter("tls")
+            && !UpdateHistory.isClassFilter("all")
+            && !UpdateHistory.isClassFilter("success")
+            && !UpdateHistory.isClassFilter(null)
+            && DownloadHistory.isClassFilter("tls")
+            && !DownloadHistory.isClassFilter("all")
+            && !DownloadHistory.isClassFilter("ok")
+            && !DownloadHistory.isClassFilter(null)
+            && "tls".equals(UpdateHistory.normalizeFilter("tls"))
+            && "tls".equals(UpdateHistory.normalizeFilter(" tls "))
+            && "tls".equals(DownloadHistory.normalizeFilter("tls"))
+            && UpdateHistory.isValidFilter("tls")
+            && "tls".equals(UpdateHistory.migrateStoredFilter(" tls "))
+            && DownloadHistory.isValidFilter("tls")
+            && "tls".equals(DownloadHistory.migrateStoredFilter(" tls ")));
+    UpdateHistory.Record tlsCheck =
+        new UpdateHistory.Record(false, t0 + 1, "javax.net.ssl.SSLHandshakeException: handshake failed");
+    ok("v1.3.25 tls class: TLS failures classify as tls in checks and downloads while other failures stay other",
+        "tls".equals(UpdateHistory.failureCategory("SSL handshake failed"))
+            && "tls".equals(UpdateHistory.failureCategory("certificate verify failed"))
+            && "tls".equals(UpdateHistory.failureCategory("trust anchor for certification path not found"))
+            && "tls".equals(UpdateHistory.failureCategory(tlsCheck))
+            && "tls".equals(UpdateHistory.failureCategory(new UpdateHistory.Record(false, t0, "", 0L,
+            repeat("x", 150) + " SSL handshake failed")))
+            && "other".equals(UpdateHistory.failureCategory("HTTP 404 Not Found"))
+            && "other".equals(UpdateHistory.failureCategory("weird boom"))
+            && "other".equals(UpdateHistory.failureCategory(""))
+            && "5xx".equals(UpdateHistory.failureCategory("HTTP 503 Service Unavailable"))
+            && "timeout".equals(UpdateHistory.failureCategory("connect timed out"))
+            && "offline".equals(UpdateHistory.failureCategory("Unable to resolve host api.github.com"))
+            && Lang.t("update_next_tls").equals(UpdateHistory.nextAction(tlsCheck))
+            && "update_next_tls".equals(UpdateHistory.nextActionKey("SSL handshake failed")));
+    DownloadHistory.Record tlsDl =
+        new DownloadHistory.Record("failed", t0 + 3, 100L, "", "SSL handshake failed");
+    DownloadHistory.Record dl5xx =
+        new DownloadHistory.Record("failed", t0 + 5, 100L, "", "HTTP 503 Service Unavailable");
+    DownloadHistory.Record dl403 =
+        new DownloadHistory.Record("failed", t0 + 4, 100L, "", "HTTP 403 Forbidden");
+    DownloadHistory.Record dl404 =
+        new DownloadHistory.Record("failed", t0 + 2, 100L, "", "HTTP 404 Not Found");
+    DownloadHistory.Record dlSpace = new DownloadHistory.Record("space", t0 + 1, 100L, "", "");
+    DownloadHistory.Record dlOk = new DownloadHistory.Record("ok", t0 + 6, 100L, "PadCTS-1.3.25.apk", "");
+    ok("v1.3.25 tls class: DownloadHistory.failureClassOf moves TLS out of 그 밖의 실패 and keeps 403 · 5xx · space · other",
+        DownloadHistory.FILTER_TLS.equals(DownloadHistory.failureClassOf(tlsDl))
+            && DownloadHistory.FILTER_OTHER.equals(DownloadHistory.failureClassOf(dl404))
+            && DownloadHistory.FILTER_HTTP_5XX.equals(DownloadHistory.failureClassOf(dl5xx))
+            && DownloadHistory.FILTER_HTTP_403.equals(DownloadHistory.failureClassOf(dl403))
+            && DownloadHistory.FILTER_SPACE.equals(DownloadHistory.failureClassOf(dlSpace))
+            && "다운로드 실패 상세 · 보안 연결 실패".equals(DownloadHistory.detailTitle(tlsDl))
+            && Lang.t("update_dl_next_tls").equals(DownloadHistory.nextAction(tlsDl))
+            && DownloadHistory.retryable(tlsDl));
+
+    List<UpdateHistory.Record> ckAll =
+        Arrays.asList(
+            new UpdateHistory.Record(true, t0 + 7, "", 500L),
+            new UpdateHistory.Record(false, t0 + 6, "HTTP 503 Service Unavailable", 500L),
+            new UpdateHistory.Record(false, t0 + 5, "HTTP 403 Forbidden", 500L),
+            new UpdateHistory.Record(false, t0 + 4, "connect timed out", 500L),
+            new UpdateHistory.Record(false, t0 + 3, "Unable to resolve host api.github.com", 500L),
+            new UpdateHistory.Record(false, t0 + 2, "SSL handshake failed", 500L),
+            new UpdateHistory.Record(false, t0 + 1, "weird boom", 500L));
+    String ckClasses = "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 1 · 오프라인 1 · TLS 1 · 그 밖의 실패 1";
+    ok("v1.3.25 tls counts: check class counts · summary · diag share and chips list TLS as its own class with counts",
+        ckClasses.equals(UpdateHistory.categoryCountsLine(ckAll))
+            && ckClasses.equals(UpdateHistory.summaryCategoryLine(ckAll))
+            && ("확인 실패 분류: " + ckClasses).equals(UpdateHistory.diagShareCheckLine(ckAll))
+            && Arrays.asList("403", "5xx", "timeout", "offline", "tls", "other")
+                .equals(UpdateHistory.visibleCategoryFilters(ckAll, "all"))
+            && UpdateHistory.filter(ckAll, "tls").size() == 1
+            && UpdateHistory.filter(ckAll, "tls").get(0) == ckAll.get(5)
+            && "TLS 1".equals(UpdateHistory.chipLabel("tls", ckAll))
+            && "확인 · TLS 1".equals(UpdateHistory.filterShortcutLabel("tls", ckAll))
+            && "tls".equals(UpdateHistory.effectiveFilter("tls", ckAll))
+            && "tls".equals(UpdateHistory.effectiveFilter("tls", null))
+            && "all".equals(UpdateHistory.effectiveFilter("tls", Arrays.asList(ckAll.get(0))))
+            && "TLS 1".equals(UpdateHistory.filterStateLine("tls", ckAll).replace("필터 선택: ", "")));
+    List<DownloadHistory.Record> dlAll =
+        Arrays.asList(dlOk, dl5xx, dl403, tlsDl, dl404, dlSpace);
+    String dlClasses =
+        "HTTP 403 1 · HTTP 5xx 1 · 시간 초과 0 · 체크섬 불일치 0 · 체크섬 파일 손상 0 · 저장 공간 부족 1 · TLS 1 · 그 밖의 실패 1";
+    ok("v1.3.25 tls counts: download class counts · summary · shortcut and filter list TLS separately",
+        dlClasses.equals(DownloadHistory.categoryCountsLine(dlAll))
+            && "HTTP 403 1 · HTTP 5xx 1 · 저장 공간 부족 1 · TLS 1 · 그 밖의 실패 1"
+                .equals(DownloadHistory.summaryCategoryLine(dlAll))
+            && Arrays.asList("http403", "http5xx", "space", "tls", "other")
+                .equals(DownloadHistory.visibleCategoryFilters(dlAll, "all"))
+            && DownloadHistory.filter(dlAll, "tls").size() == 1
+            && DownloadHistory.filter(dlAll, "tls").get(0) == tlsDl
+            && "TLS 1".equals(DownloadHistory.chipLabel("tls", dlAll))
+            && "다운로드 · TLS 1".equals(DownloadHistory.filterShortcutLabel("tls", dlAll))
+            && "tls".equals(DownloadHistory.effectiveFilter("tls", dlAll))
+            && "tls".equals(DownloadHistory.effectiveFilter("tls", null))
+            && "all".equals(DownloadHistory.effectiveFilter("tls", Arrays.asList(dlOk)))
+            && "필터 선택: TLS 1".equals(DownloadHistory.filterStateLine("tls", dlAll)));
+
+    // ---- 51b. chip retap clears to 전체 (toggleSelection) + focus/a11y ----
+    ok("v1.3.25 toggle: tapping the selected failure-class chip clears back to 전체; other taps select as-is",
+        "all".equals(UpdateHistory.toggleSelection("5xx", "5xx"))
+            && "all".equals(UpdateHistory.toggleSelection(" tls ", "tls"))
+            && "5xx".equals(UpdateHistory.toggleSelection("all", "5xx"))
+            && "403".equals(UpdateHistory.toggleSelection("5xx", "403"))
+            && "tls".equals(UpdateHistory.toggleSelection("success", "tls"))
+            && "success".equals(UpdateHistory.toggleSelection("success", "success"))
+            && "failure".equals(UpdateHistory.toggleSelection("failure", "failure"))
+            && "all".equals(UpdateHistory.toggleSelection("all", "all"))
+            && "tls".equals(UpdateHistory.toggleSelection(null, "tls"))
+            && "tls".equals(UpdateHistory.toggleSelection("bogus", "tls"))
+            && "all".equals(UpdateHistory.toggleSelection("other", "other"))
+            && "all".equals(DownloadHistory.toggleSelection("http5xx", "http5xx"))
+            && "all".equals(DownloadHistory.toggleSelection(" tls ", "tls"))
+            && "http5xx".equals(DownloadHistory.toggleSelection("all", "http5xx"))
+            && "tls".equals(DownloadHistory.toggleSelection("http5xx", "tls"))
+            && "ok".equals(DownloadHistory.toggleSelection("ok", "ok"))
+            && "ok".equals(DownloadHistory.toggleSelection("tls", "ok"))
+            && "all".equals(DownloadHistory.toggleSelection("all", "all"))
+            && "tls".equals(DownloadHistory.toggleSelection(null, "tls"))
+            && "all".equals(DownloadHistory.toggleSelection("space", "space")));
+    String renderSrc =
+        methodBlock(mainSrc, "private void renderPage() {");
+    String focusSrc = methodBlock(mainSrc, "private static void focusChipView(View chip) {");
+    ok("v1.3.25 toggle focus: chip taps use toggleSelection, tag the rebuilt chip and restore TalkBack focus to it",
+        mainSrc.contains("private String pendingChipFocusTag = \"\";")
+            && mainSrc.contains("String next = UpdateHistory.toggleSelection(now, f);")
+            && mainSrc.contains("String next = DownloadHistory.toggleSelection(now, f);")
+            && mainSrc.contains("chip.setTag(\"check-chip:\" + f);")
+            && mainSrc.contains("chip.setTag(\"dl-chip:\" + f);")
+            && mainSrc.contains("pendingChipFocusTag = \"check-chip:\" + next;")
+            && mainSrc.contains("pendingChipFocusTag = \"dl-chip:\" + next;")
+            && renderSrc.contains("final String chipFocusTag = pendingChipFocusTag;")
+            && renderSrc.contains("pendingChipFocusTag = \"\";")
+            && renderSrc.contains("if (chipHost != scroll) return;")
+            && renderSrc.contains("View chip = chipHost.findViewWithTag(chipFocusTag);")
+            && renderSrc.contains("if (chip != null) focusChipView(chip);")
+            && focusSrc.contains("chip.setFocusableInTouchMode(true);")
+            && focusSrc.contains("chip.requestFocus();")
+            && focusSrc.contains("chip.requestRectangleOnScreen(r, false);"));
+    ok("v1.3.25 toggle a11y: [기록 요약] shortcut buttons get a \"필터 적용: …\" TalkBack description and focus their chip",
+        mainSrc.contains("List<String> extraDescs = new ArrayList<>();")
+            && mainSrc.contains("extraDescs.add(Lang.f(\"update_summary_shortcut_a11y\", shortcutLabel));")
+            && mainSrc.contains("extraDescs.add(null);")
+            && mainSrc.contains("extraDescs.toArray(new String[0]),")
+            && mainSrc.contains("final String[] extraDescriptions,")
+            && mainSrc.contains("extraBtn.setContentDescription(extraDescriptions[i]);")
+            && mainSrc.contains("pendingChipFocusTag = \"check-chip:\" + key;")
+            && mainSrc.contains("pendingChipFocusTag = \"dl-chip:\" + key;")
+            && countOf(mainSrc, "extraDescs.add(Lang.f(\"update_summary_shortcut_a11y\", shortcutLabel));")
+                == 2
+            && mainSrc.contains(
+                "private void showGlassDialog(\n      String title,\n      String message,\n      String positiveLabel,\n      String negativeLabel,\n      final Runnable onPositive,\n      final Runnable onNegative,\n      final boolean alwaysColumn,\n      final String[] extraLabels,\n      final Runnable[] extraActions,\n      final String[] extraDescriptions,\n      final boolean selectableBody) {"));
+
+    // ---- 51c. 그 밖의 실패 전용 다음 행동 (v1.3.24 후보 2, PadGuard v0.3.14 parity) ----
+    ok("v1.3.25 other next: every non-blank unclassified check failure gets update_next_other; blank stays empty",
+        "update_next_other".equals(UpdateHistory.nextActionKey("HTTP 404 Not Found"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("HTTP 429 Too Many Requests"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("invalid release json"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("blocked redirect"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("myhttp 500"))
+            && "update_next_other".equals(UpdateHistory.nextActionKey("weird failure"))
+            && "".equals(UpdateHistory.nextActionKey(""))
+            && "".equals(UpdateHistory.nextActionKey("   "))
+            && "".equals(UpdateHistory.nextActionKey(null))
+            && Lang.t("update_next_other").equals(UpdateHistory.nextAction("HTTP 404 Not Found"))
+            && "".equals(UpdateHistory.nextAction(""))
+            && "".equals(UpdateHistory.nextAction((String) null))
+            && Lang.t("update_next_other")
+                .equals(UpdateHistory.nextAction(new UpdateHistory.Record(false, t0, "")))
+            && Lang.t("update_next_other")
+                .equals(UpdateHistory.nextAction(new UpdateHistory.Record(false, t0, "", 0L, "")))
+            && "".equals(UpdateHistory.nextAction(new UpdateHistory.Record(true, t0, "")))
+            && "".equals(UpdateHistory.nextAction((UpdateHistory.Record) null))
+            && "update_next_other".equals(UpdateHistory.categoryNextActionKey("other"))
+            && "update_next_tls".equals(UpdateHistory.categoryNextActionKey("tls"))
+            && "update_next_http_403".equals(UpdateHistory.categoryNextActionKey("403"))
+            && "update_next_5xx".equals(UpdateHistory.categoryNextActionKey("5xx"))
+            && "update_next_timeout".equals(UpdateHistory.categoryNextActionKey("timeout"))
+            && "update_next_offline".equals(UpdateHistory.categoryNextActionKey("offline"))
+            && "".equals(UpdateHistory.categoryNextActionKey("all"))
+            && "".equals(UpdateHistory.categoryNextActionKey("success"))
+            && "".equals(UpdateHistory.categoryNextActionKey("failure"))
+            && "".equals(UpdateHistory.categoryNextActionKey("bogus"))
+            && "".equals(UpdateHistory.categoryNextActionKey(""))
+            && "".equals(UpdateHistory.categoryNextActionKey(null))
+            && Lang.t("update_next_other").equals(UpdateHistory.categoryNextAction("other"))
+            && Lang.t("update_next_tls").equals(UpdateHistory.categoryNextAction("tls"))
+            && "".equals(UpdateHistory.categoryNextAction("all"))
+            && Lang.t("update_next_other").contains("차단")
+            && Lang.t("update_next_other").contains("[업데이트 확인]")
+            && Lang.t("update_next_other").contains("[릴리스 페이지 열기]")
+            && !Lang.t("update_next_other").contains("TLS")
+            && UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, ""), "12-30 17:00")
+                .contains(Lang.t("update_next_other"))
+            && UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, "", 0L, "HTTP 404"),
+                    "12-30 17:00")
+                .contains(Lang.t("update_next_other"))
+            && mainSrc.contains(
+                "String categoryNext = UpdateHistory.categoryNextAction(currentFilter);")
+            && mainSrc.contains("if (!categoryNext.isEmpty()) nextAction = categoryNext;"));
+
+    // ---- 51d. 대기 APK minSdk / 같은 versionCode 사전 안내 + 차단 시 [설치] 비활성·[파일 지우기] 안내 ----
+    ok("v1.3.25 compat notice: pendingCompatNotice warns for higher minSdk or the same versionCode and never on unknown values",
+        Lang.f("update_pending_warn_minsdk", 35, 33)
+                .equals(UpdateHistory.pendingCompatNotice(35, 75, 33, 74))
+            && Lang.f("update_pending_warn_minsdk", 35, 33)
+                .equals(UpdateHistory.pendingCompatNotice(35, 74, 33, 74))
+            && Lang.f("update_pending_warn_same", 75)
+                .equals(UpdateHistory.pendingCompatNotice(28, 75, 35, 75))
+            && "".equals(UpdateHistory.pendingCompatNotice(28, 76, 35, 75))
+            && "".equals(UpdateHistory.pendingCompatNotice(28, 74, 35, 75))
+            && "".equals(UpdateHistory.pendingCompatNotice(0, 0, 35, 75))
+            && "".equals(UpdateHistory.pendingCompatNotice(28, 0, 35, 75))
+            && "".equals(UpdateHistory.pendingCompatNotice(0, 75, 35, 0))
+            && "".equals(UpdateHistory.pendingCompatNotice(33, 75, 33, 74))
+            && UpdateHistory.pendingCompatNotice(9999, 0, 28, 74).contains("999")
+            && UpdateHistory.pendingCompatNotice(9999, 0, 28, 74).contains("28"));
+    ok("v1.3.25 install block: pendingBlock keeps install-check reasons first, then minSdk, then the same versionCode",
+        InstallCheck.SIGNER_MISMATCH.equals(InstallCheck.pendingBlock("signer_mismatch", 35, 75, 33, 75))
+            && InstallCheck.DOWNGRADE.equals(InstallCheck.pendingBlock("downgrade", 0, 70, 35, 75))
+            && InstallCheck.PACKAGE_MISMATCH.equals(
+                InstallCheck.pendingBlock("package_mismatch", 0, 75, 35, 75))
+            && InstallCheck.MIN_SDK.equals(InstallCheck.pendingBlock("ok", 35, 75, 33, 74))
+            && InstallCheck.MIN_SDK.equals(InstallCheck.pendingBlock("ok", 35, 75, 33, 75))
+            && InstallCheck.SAME_VERSION.equals(InstallCheck.pendingBlock("ok", 0, 75, 35, 75))
+            && InstallCheck.SAME_VERSION.equals(InstallCheck.pendingBlock(null, 0, 75, 0, 75))
+            && InstallCheck.OK.equals(InstallCheck.pendingBlock("ok", 34, 76, 35, 75))
+            && InstallCheck.OK.equals(InstallCheck.pendingBlock("ok", 0, 0, 35, 75))
+            && InstallCheck.OK.equals(InstallCheck.pendingBlock(null, 0, 76, 35, 75))
+            && InstallCheck.OK.equals(InstallCheck.pendingBlock("ok", 0, 75, 35, 0))
+            && InstallCheck.isBlocked("minsdk")
+            && InstallCheck.isBlocked("same")
+            && InstallCheck.isBlocked("downgrade")
+            && InstallCheck.isBlocked("package_mismatch")
+            && !InstallCheck.isBlocked("ok")
+            && !InstallCheck.isBlocked("")
+            && !InstallCheck.isBlocked("  ")
+            && !InstallCheck.isBlocked(null)
+            && InstallCheck.OK.equals(
+                InstallCheck.check(
+                    "dev.warage.padcts", "dev.warage.padcts", "aa", "aa", 75, 76))
+            && "update_sig_mismatch_text".equals(InstallCheck.messageKey(InstallCheck.SIGNER_MISMATCH))
+            && "update_package_mismatch_text"
+                .equals(InstallCheck.messageKey(InstallCheck.PACKAGE_MISMATCH))
+            && "".equals(InstallCheck.statusKey(InstallCheck.MIN_SDK)));
+    String compatCard =
+        methodBlock(mainSrc, "private void buildUpdateCard(LinearLayout card) {");
+    ok("v1.3.25 install block card: the waiting APK shows the compat notice, keeps [설치] disabled with the block reason and points at [파일 지우기]",
+        compatCard.contains("final String pendingCompat =")
+            && compatCard.contains("UpdateHistory.pendingCompatNotice(")
+            && compatCard.contains("if (!pendingCompat.isEmpty()) Views.caption(card, pendingCompat);")
+            && compatCard.contains("final String pendingBlock = installCompatibility(pending);")
+            && compatCard.contains("final boolean pendingBlocked = InstallCheck.isBlocked(pendingBlock);")
+            && compatCard.contains("} else if (pendingBlocked) {")
+            && compatCard.contains("Lang.t(\"update_install_blocked_btn\")")
+            && compatCard.contains("blockedBtn.setEnabled(false);")
+            && compatCard.contains("blockedBtn.setAlpha(0.45f);")
+            && compatCard.contains("Lang.t(\"update_pending_delete_hint\")")
+            && compatCard.contains("InstallCheck.MIN_SDK.equals(pendingBlock)")
+            && compatCard.contains("InstallCheck.SAME_VERSION.equals(pendingBlock)")
+            && compatCard.indexOf("} else if (pendingBlocked) {")
+                < compatCard.indexOf("} else if (!UpdateCenter.canInstall(this)) {"));
+    ok("v1.3.25 install block: installCompatibility blocks minSdk/same too, the blocked dialog names the reason and [파일 지우기], and the launch notice falls back",
+        methodBlock(mainSrc, "private String installCompatibility(String fileName) {")
+            .contains("return InstallCheck.pendingBlock(")
+            && methodBlock(mainSrc, "private String installCompatibility(String fileName) {")
+                .contains("AppUpdater.PendingMeta meta = UpdateCenter.pendingMeta(this, fileName);")
+            && methodBlock(mainSrc, "private void showInstallBlockedDialog(final String reason) {")
+                .contains("UpdateHistory.pendingCompatNotice(")
+            && methodBlock(mainSrc, "private void showInstallBlockedDialog(final String reason) {")
+                .contains("Lang.t(\"update_pending_delete_hint\")")
+            && methodBlock(mainSrc, "private void showInstallBlockedDialog(final String reason) {")
+                .contains("body = body + \"\\n\\n\" + hint;")
+            && mainSrc.contains(
+                "if (updateNotice.isEmpty()) updateNotice = Lang.t(\"update_blocked_title\");"));
+
+    // ---- 51e. 심층 감사 ----
+    ok("v1.3.25 audit: installedVersionCode is cached for the process lifetime (read on every card render now)",
+        centerSrc.contains("private static volatile long installedVersionCodeCache = 0L;")
+            && centerSrc.contains("long cached = installedVersionCodeCache;")
+            && centerSrc.contains("if (cached > 0L) return cached;")
+            && centerSrc.contains("if (code > 0L) installedVersionCodeCache = code;"));
+    ok("v1.3.25 audit: TLS detail title and next steps come from the same class (check TLS record detail message carries its TLS next step)",
+        UpdateHistory.detailMessage(tlsCheck, "12-30 17:00").contains(Lang.t("update_next_tls"))
+            && UpdateHistory.detailTitle(tlsCheck).equals("확인 실패 상세 · 보안 연결 실패")
+            && UpdateHistory.detailTitle(new UpdateHistory.Record(false, t0, "HTTP 404"))
+                .equals("확인 실패 상세 · HTTP 404")
+            && UpdateHistory.detailMessage(new UpdateHistory.Record(false, t0, "HTTP 404"), "12-30 17:00")
+                .contains(Lang.t("update_next_other"))
+            && histSrc.contains("public static final String FILTER_TLS = \"tls\";")
+            && histSrc.contains("public static String toggleSelection(String current, String tapped) {")
+            && histSrc.contains("public static String categoryNextActionKey(String category) {")
+            && histSrc.contains("public static String pendingCompatNotice(")
+            && histSrc.contains("if (\"update_reason_tls\".equals(key)) return FILTER_TLS;")
+            && dlSrc.contains("public static String toggleSelection(String current, String tapped) {")
+            && dlSrc.contains("if (\"update_reason_tls\".equals(key)) return FILTER_TLS;")
+            && checkSrc.contains("public static final String MIN_SDK = \"minsdk\";")
+            && checkSrc.contains("public static final String SAME_VERSION = \"same\";")
+            && checkSrc.contains("public static String pendingBlock("));
+
+    // ---- 51f. strings · width budgets ----
+    String[] newKeys325 = {
+      "update_dl_class_tls", "update_next_other", "update_pending_warn_minsdk",
+      "update_pending_warn_same", "update_pending_delete_hint", "update_install_blocked_btn",
+      "update_summary_shortcut_a11y"
+    };
+    int missing325 = 0, copied325 = 0, ph325 = 0;
+    for (String k : newKeys325) {
+      String ko = Lang.t("ko", k);
+      if (ko == null || ko.isEmpty() || ko.equals(k)) missing325++;
+      for (String code : codes) {
+        String v = Lang.t(code, k);
+        if (v == null || v.isEmpty() || v.equals(k)) missing325++;
+        if (!placeholders(v).equals(placeholders(ko))) ph325++;
+        if (!"ko".equals(code) && v.equals(ko) && !"update_dl_class_tls".equals(k)) copied325++;
+      }
+    }
+    Lang.setLanguage("ko");
+    eq("v1.3.25 strings: all 7 new keys exist in 6 languages with matching placeholders and translations", 0,
+        missing325 + copied325 + ph325);
+    eq("v1.3.25 strings: placeholders are {1},{2} for minsdk, {1} for same and shortcut a11y, none for the rest",
+        "update_pending_warn_minsdk={1},{2},update_pending_warn_same={1},update_summary_shortcut_a11y={1},"
+            + "update_next_other=update_pending_delete_hint=update_install_blocked_btn=update_dl_class_tls=",
+        "update_pending_warn_minsdk=" + placeholders(Lang.t("ko", "update_pending_warn_minsdk"))
+            + "update_pending_warn_same=" + placeholders(Lang.t("ko", "update_pending_warn_same"))
+            + "update_summary_shortcut_a11y=" + placeholders(Lang.t("ko", "update_summary_shortcut_a11y"))
+            + "update_next_other=" + placeholders(Lang.t("ko", "update_next_other"))
+            + "update_pending_delete_hint=" + placeholders(Lang.t("ko", "update_pending_delete_hint"))
+            + "update_install_blocked_btn=" + placeholders(Lang.t("ko", "update_install_blocked_btn"))
+            + "update_dl_class_tls=" + placeholders(Lang.t("ko", "update_dl_class_tls")));
+    double maxOther325 = 0, maxOtherCap325 = 0, maxWarn325 = 0, maxHint325 = 0;
+    for (String code : codes) {
+      Lang.setLanguage(code);
+      String other = Lang.t("update_next_other");
+      maxOther325 = Math.max(maxOther325, estWidthDp(other, 15f) * 1.15);
+      maxOtherCap325 = Math.max(maxOtherCap325, estWidthDp(other, 13f) * 1.15);
+      maxWarn325 =
+          Math.max(
+              maxWarn325,
+              estWidthDp(Lang.f("update_pending_warn_minsdk", 35, 33), 15f) * 1.15);
+      maxWarn325 =
+          Math.max(
+              maxWarn325, estWidthDp(Lang.f("update_pending_warn_same", 75), 15f) * 1.15);
+      maxHint325 =
+          Math.max(maxHint325, estWidthDp(Lang.t("update_pending_delete_hint"), 15f) * 1.15);
+      for (String k : new String[] {"update_dl_class_tls", "update_install_blocked_btn"}) {
+        String v = Lang.t(k);
+        if (v.contains("MiB") || v.contains("KiB") || v.contains("GiB")) missing325++;
+      }
+    }
+    Lang.setLanguage("ko");
+    ok("v1.3.25 budget: the other-class next step fits 5 dialog lines at 360 dp and 3 at 520 dp (card caption 4 lines); compat notices fit 4 dialog lines ("
+            + Math.round(maxOther325) + " / " + Math.round(maxOtherCap325) + " / "
+            + Math.round(maxWarn325) + " / " + Math.round(maxHint325) + " dp)",
+        maxOther325 <= 5 * 272f && maxOther325 <= 3 * 464f
+            && maxOtherCap325 <= 4 * 280f
+            && maxWarn325 <= 4 * 272f && maxWarn325 <= 4 * 280f
+            && maxHint325 <= 3 * 272f && maxHint325 <= 3 * 280f);
+
+    // ---- 51g. UI kept + version + docs ----
+    ok("v1.3.25 UI kept: round ⓘ / × icons, whole 48 dp accordion header row, pure white/black background and decimal KB/MB stay",
+        read("res/drawable/op_ic_info.xml").contains("android:strokeWidth=\"2\"")
+            && read("res/drawable/op_ic_close.xml").contains("android:viewportWidth=\"24\"")
+            && read("src/dev/warage/padcts/Views.java")
+                .contains("static TextView filterChip(Context c, String label, boolean selected, Runnable onClick) {")
+            && mainSrc.contains("Lang.f(\"update_apk_size\", AppUpdater.formatBytes(apkSize))")
+            && !histSrc.contains("MiB")
+            && !dlSrc.contains("MiB")
+            && langSrc.contains("// ---- v1.3.25: TLS-only class chip"));
+    ok("v1.3.25 version: UA is PadCTS/1.3.25, manifest is 1.3.25 / 75 with 5 permissions",
+        "PadCTS/1.3.25".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"75\"")
+            && manifest.contains("android:versionName=\"1.3.25\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && AppUpdater.isNewer("1.3.24", "1.3.25")
+            && !AppUpdater.isNewer("1.3.25", "1.3.24")
+            && appSrc.contains("USER_AGENT = \"PadCTS/1.3.25\""));
+    String[] readmes325 = {
+      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "docs/README.ru.md", "docs/README.th.md"
+    };
+    int stale325 = 0, binary325 = 0, switch325 = 0, mib325 = 0;
+    for (String r : readmes325) {
+      String text = read(r);
+      if (!text.contains("v1.3.25")) stale325++;
+      if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary325++;
+      if (!text.contains("README.en.md") && !text.contains("README.md")) switch325++;
+    }
+    for (String f : new String[] {"CHANGELOG.md", "GUIDE-v1.0.md", "docs/releases/v1.3.25.md"}) {
+      if (fileContains(f, "MiB") || fileContains(f, "GiB") || fileContains(f, "KiB")) mib325++;
+    }
+    eq("v1.3.25 docs: all 6 READMEs mention v1.3.25", 0, stale325);
+    eq("v1.3.25 docs: READMEs use KB/MB/GB only and keep the language switch links", 0, binary325 + switch325);
+    eq("v1.3.25 docs: CHANGELOG, GUIDE and v1.3.25 notes use KB/MB/GB only", 0, mib325);
+    ok("v1.3.25 docs: release notes, CHANGELOG and GUIDE record v1.3.25 and the v1.3.26 candidates",
+        fileSize("docs/releases/v1.3.25.md") > 500
+            && fileContains("docs/releases/v1.3.25.md", "PadCTS v1.3.25")
+            && fileContains("docs/releases/v1.3.25.md", "PadCTS-1.3.25.apk")
+            && fileContains("docs/releases/v1.3.25.md", "versionCode `75`")
+            && fileContains("docs/releases/v1.3.25.md", "versionName `1.3.25`")
+            && fileContains("docs/releases/v1.3.25.md", "v1.3.26")
+            && fileContains("CHANGELOG.md", "## 변경점 (v1.3.25)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v1.3.25**")
+            && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.25)"));
+    Lang.setLanguage("ko");
   }
 
   private static void writeHttp(OutputStream out, int code, String location, String body)

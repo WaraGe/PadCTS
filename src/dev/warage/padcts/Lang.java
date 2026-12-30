@@ -986,6 +986,15 @@ public final class Lang {
     // ---- v1.3.24: check-history 5-row fold + [기록 요약] filter shortcuts + undo dialog kind ----
     row("update_summary_check_shortcut", "확인 · {1} {2}", "Check · {1} {2}", "检查 · {1} {2}", "確認 · {1} {2}", "Проверки · {1} {2}", "ตรวจ · {1} {2}");
     row("update_summary_dl_shortcut", "다운로드 · {1} {2}", "Download · {1} {2}", "下载 · {1} {2}", "ダウンロード · {1} {2}", "Загрузки · {1} {2}", "ดาวน์โหลด · {1} {2}");
+
+    // ---- v1.3.25: TLS-only class chip + other-class next step + chip retap toggle · focus + pending APK install block ----
+    row("update_dl_class_tls", "TLS", "TLS", "TLS", "TLS", "TLS", "TLS");
+    row("update_next_other", "응답 형식·차단·403 아닌 4xx 등 다른 원인이에요. 잠시 뒤 [업데이트 확인]을 다시 누르거나 [릴리스 페이지 열기]로 받아 주세요.", "Other cause (format, blocked, non-403 4xx). Retry [Check for updates] or [Open release page].", "可能因响应格式、被拦截或 403 以外的 4xx 等原因失败。请稍后点按 [检查更新]，或用 [打开版本发布页] 直接下载。", "応答形式・遮断・403 以外の 4xx など別の理由です。再確認するか [リリースページを開く] から直接ダウンロードしてください。", "Причина иная: формат, блокировка, 4xx не 403. Повторите проверку или [Открыть страницу релиза].", "สาเหตุอื่น (รูปแบบตอบรับ ถูกบล็อก หรือ 4xx) ลองตรวจสอบอีกครั้งหรือเปิดหน้ารีลีส");
+    row("update_pending_warn_minsdk", "이 APK는 Android API {1} 이상이 필요해 이 기기(API {2})에는 설치할 수 없어요.", "This APK needs Android API {1} or newer, so it can't be installed on this device (API {2}).", "此 APK 需要 Android API {1} 或更高版本，无法安装到本机（API {2}）。", "この APK は Android API {1} 以上が必要なため、この端末 (API {2}) にはインストールできません。", "Этот APK требует Android API {1} или новее, поэтому его нельзя установить на это устройство (API {2}).", "APK นี้ต้องใช้ Android API {1} ขึ้นไป จึงติดตั้งบนเครื่องนี้ (API {2}) ไม่ได้");
+    row("update_pending_warn_same", "이미 설치된 버전과 versionCode가 같아요({1}). 설치해도 버전이 바뀌지 않아요.", "The versionCode matches the installed app ({1}), so installing won't change the version.", "与已安装版本的 versionCode 相同（{1}），安装后版本不会改变。", "インストール済みの版と同じ versionCode ({1}) なので、インストールしても版は変わりません。", "Код версии совпадает с установленным приложением ({1}), поэтому установка ничего не изменит.", "versionCode เท่ากับเวอร์ชันที่ติดตั้งอยู่ ({1}) ติดตั้งแล้วจะไม่เปลี่ยนเวอร์ชัน");
+    row("update_pending_delete_hint", "[파일 지우기]로 지우고 공식 릴리스를 다시 확인해 주세요.", "Delete it with [Delete file] and check the official release again.", "请用 [删除文件] 删除后重新确认官方发布。", "[ファイルを削除] で削除し、公式リリースをもう一度確認してください。", "Удалите его через [Удалить файл] и ещё раз проверьте официальный релиз.", "ลบด้วย [ลบไฟล์] แล้วตรวจสอบรีลีสทางการอีกครั้ง");
+    row("update_install_blocked_btn", "설치할 수 없어요", "Can't install", "无法安装", "インストールできません", "Установить нельзя", "ติดตั้งไม่ได้");
+    row("update_summary_shortcut_a11y", "필터 적용: {1}", "Apply filter: {1}", "应用筛选：{1}", "フィルターを適用: {1}", "Применить фильтр: {1}", "ใช้ตัวกรอง: {1}");
   }
 
   private Lang() {}

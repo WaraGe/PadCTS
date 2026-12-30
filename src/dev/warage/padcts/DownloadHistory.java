@@ -94,11 +94,16 @@ public final class DownloadHistory {
   public static final String FILTER_SHA_ASSET = "shaasset";
   /** v1.3.19: only storage-space failures. */
   public static final String FILTER_SPACE = "space";
-  /** v1.3.20: every remaining failure that is not in the named classes (offline · TLS · 4xx · …). */
+  /**
+   * v1.3.25 (PayCal v0.6.9 · SmoothOS v0.6.4 parity): only TLS (secure connection) failures —
+   * they leave 그 밖의 실패 for their own chip and count.
+   */
+  public static final String FILTER_TLS = "tls";
+  /** v1.3.20: every remaining failure that is not in the named classes (offline · 4xx · …). */
   public static final String FILTER_OTHER = "other";
   private static final String[] FILTER_KEYS = {
     FILTER_ALL, FILTER_OK, FILTER_HTTP_403, FILTER_HTTP_5XX, FILTER_TIMEOUT, FILTER_CHECKSUM,
-    FILTER_SHA_ASSET, FILTER_SPACE, FILTER_OTHER
+    FILTER_SHA_ASSET, FILTER_SPACE, FILTER_TLS, FILTER_OTHER
   };
   /**
    * v1.3.23 (PadGuard v0.3.12 parity): ui pref key holding the selected download filter — a valid
@@ -135,6 +140,9 @@ public final class DownloadHistory {
       return FILTER_HTTP_403;
     }
     if ("update_reason_timeout".equals(key)) return FILTER_TIMEOUT;
+    // v1.3.25 (PayCal v0.6.9 · SmoothOS v0.6.4 parity): TLS failures leave 그 밖의 실패 for their
+    // own chip and count.
+    if ("update_reason_tls".equals(key)) return FILTER_TLS;
     // v1.3.20: a server-side HTTP 5xx gets its own filter before the catch-all 그 밖의 실패.
     if ("update_reason_http".equals(key) && status >= 500 && status <= 599) {
       return FILTER_HTTP_5XX;
@@ -142,7 +150,31 @@ public final class DownloadHistory {
     return FILTER_OTHER;
   }
 
-  /** v1.3.20: number of filter chip keys (전체·성공·HTTP 403·HTTP 5xx·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족·그 밖의 실패). */
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): true only for one of the failure-class
+   * chip keys (전체 · 성공 are false).
+   */
+  public static boolean isClassFilter(String filter) {
+    if (filter == null) return false;
+    String v = filter.trim();
+    if (v.isEmpty() || FILTER_ALL.equals(v) || FILTER_OK.equals(v)) return false;
+    for (String k : FILTER_KEYS) if (k.equals(v)) return true;
+    return false;
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): the filter to select after a tap —
+   * tapping the already-selected download failure-class chip clears it back to 전체, any other
+   * tap selects the tapped chip as it is (전체 · 성공 keep their plain selection).
+   */
+  public static String toggleSelection(String current, String tapped) {
+    String cur = normalizeFilter(current);
+    String t = normalizeFilter(tapped);
+    if (isClassFilter(t) && t.equals(cur)) return FILTER_ALL;
+    return t;
+  }
+
+  /** v1.3.20: number of filter chip keys (전체·성공·HTTP 403·HTTP 5xx·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족·TLS·그 밖의 실패). */
   public static int filterCount() {
     return FILTER_KEYS.length;
   }
@@ -205,6 +237,7 @@ public final class DownloadHistory {
     if (FILTER_CHECKSUM.equals(f)) return Lang.t("update_dl_class_checksum");
     if (FILTER_SHA_ASSET.equals(f)) return Lang.t("update_dl_class_sha_asset");
     if (FILTER_SPACE.equals(f)) return Lang.t("update_dl_class_space");
+    if (FILTER_TLS.equals(f)) return Lang.t("update_dl_class_tls");
     if (FILTER_OTHER.equals(f)) return Lang.t("update_dl_class_other");
     return Lang.t("update_filter_all");
   }

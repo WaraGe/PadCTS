@@ -247,6 +247,13 @@ public final class MainActivity extends Activity {
   private String undoDialogKind = "";
   /** v1.3.24: one-shot hook run when the dialog being shown now closes for any reason. */
   private Runnable dialogDismissHook;
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 parity): view tag of the filter chip to focus after the next page
+   * rebuild ("check-chip:<filter>" / "dl-chip:<filter>") — a chip tap or [기록 요약] shortcut
+   * rebuilds the card and TalkBack focus follows the rebuilt chip (전체 when a class chip was
+   * cleared back to 전체).
+   */
+  private String pendingChipFocusTag = "";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
@@ -736,6 +743,19 @@ public final class MainActivity extends Activity {
     frame.addView(GlassDock.wrap(scroll, bottomNav(), 4), navLp);
     lastRenderedTabIndex = tabIndex(tab);
     animateIndicator = false;
+    // v1.3.25 (SmoothOS v0.6.4 parity): move TalkBack focus to the rebuilt filter chip the user
+    // just chose (or back to 전체 when a class chip was cleared) and bring it on screen.
+    final String chipFocusTag = pendingChipFocusTag;
+    pendingChipFocusTag = "";
+    if (!chipFocusTag.isEmpty()) {
+      final ScrollView chipHost = scroll;
+      chipHost.post(
+          () -> {
+            if (chipHost != scroll) return;
+            View chip = chipHost.findViewWithTag(chipFocusTag);
+            if (chip != null) focusChipView(chip);
+          });
+    }
 
     final ScrollView target = scroll;
     final ScrollAnchor.Anchor anchor = oldAnchor;
@@ -3448,7 +3468,7 @@ public final class MainActivity extends Activity {
         }
         ViewGroup filterRow = Views.chipFlow(this);
         for (String f : UpdateHistory.FILTERS) {
-          filterRow.addView(
+          TextView chip =
               Views.filterChip(
                   this,
                   UpdateHistory.chipLabel(f, checkHistory),
@@ -3458,22 +3478,33 @@ public final class MainActivity extends Activity {
                         UpdateHistory.normalizeFilter(
                             safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER)))) return;
                     uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, f).apply();
+                    pendingChipFocusTag = "check-chip:" + f;
                     render();
-                  }));
+                  });
+          chip.setTag("check-chip:" + f);
+          filterRow.addView(chip);
         }
         for (String f : UpdateHistory.visibleCategoryFilters(checkHistory, currentFilter)) {
-          filterRow.addView(
+          // v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): tapping the selected failure-class
+          // chip again clears it back to 전체 (toggleSelection); the three basic chips keep plain
+          // selection. The rebuilt chip receives focus so TalkBack stays on the row.
+          TextView chip =
               Views.filterChip(
                   this,
                   UpdateHistory.chipLabel(f, checkHistory),
                   f.equals(currentFilter),
                   () -> {
-                    if (f.equals(
+                    String now =
                         UpdateHistory.normalizeFilter(
-                            safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER)))) return;
-                    uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, f).apply();
+                            safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
+                    String next = UpdateHistory.toggleSelection(now, f);
+                    if (next.equals(now)) return;
+                    uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, next).apply();
+                    pendingChipFocusTag = "check-chip:" + next;
                     render();
-                  }));
+                  });
+          chip.setTag("check-chip:" + f);
+          filterRow.addView(chip);
         }
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
         filterParams.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
@@ -3519,6 +3550,10 @@ public final class MainActivity extends Activity {
         // v1.3.8: a one-line next step for the newest failure (offline · HTTP 403 · timed out);
         // other reasons and successful checks show nothing extra.
         String nextAction = UpdateHistory.nextAction(checkHistory.get(0));
+        // v1.3.25 (PadFont v1.3.22 · PadGuard v0.3.14 parity): when a failure-class filter is
+        // chosen the callout shows that class's next step instead of the newest record's.
+        String categoryNext = UpdateHistory.categoryNextAction(currentFilter);
+        if (!categoryNext.isEmpty()) nextAction = categoryNext;
         // v1.3.10 audit: when the last check failed but its history write did not land, the
         // newest stored record can still be an older success — fall back to the last error so
         // the [다음 행동] callout is not lost.
@@ -3698,6 +3733,24 @@ public final class MainActivity extends Activity {
       if (!pendingFp.isEmpty()) {
         Views.caption(card, Lang.f("update_pending_signer_fingerprint", pendingFp));
       }
+      // v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): the waiting APK's manifest metadata
+      // warns beforehand when its minSdk is newer than this device or its versionCode equals the
+      // installed app (installing changes nothing). Unknown values never raise a false alarm.
+      final String pendingCompat =
+          meta == null
+              ? ""
+              : UpdateHistory.pendingCompatNotice(
+                  meta.minSdk,
+                  meta.versionCode,
+                  Build.VERSION.SDK_INT,
+                  UpdateCenter.installedVersionCode(this));
+      if (!pendingCompat.isEmpty()) Views.caption(card, pendingCompat);
+      // v1.3.25 (SmoothOS v0.6.4 parity): one block decision for the card's [설치] button — the
+      // install check (signer · downgrade · package), a minSdk newer than this device, or a
+      // versionCode equal to the installed app. A blocked file keeps [설치] disabled and tells
+      // the user to delete it with [파일 지우기].
+      final String pendingBlock = installCompatibility(pending);
+      final boolean pendingBlocked = InstallCheck.isBlocked(pendingBlock);
       if (signer == UpdateCenter.SIGNER_MISMATCH) {
         // v1.1.1: Android cannot overwrite an app signed with another key (e.g. the re-signed
         // v1.0). Say so plainly and point to App info → Uninstall instead of letting the system
@@ -3712,6 +3765,25 @@ public final class MainActivity extends Activity {
             sr, Lang.t("update_signer_app_info_btn"), () -> openAppDetails());
         Views.button(
             sr, Lang.t("update_signer_install_anyway_btn"), () -> launchPendingInstallForce());
+      } else if (pendingBlocked) {
+        // v1.3.25 (SmoothOS v0.6.4 parity): blocked — explain the reason, keep [설치] disabled and
+        // point the user at the [파일 지우기] button that sits right below.
+        String blockWhy =
+            InstallCheck.MIN_SDK.equals(pendingBlock)
+                    || InstallCheck.SAME_VERSION.equals(pendingBlock)
+                ? pendingCompat
+                : Lang.t(InstallCheck.messageKey(pendingBlock));
+        if (blockWhy.isEmpty()) blockWhy = Lang.t("update_blocked_title");
+        Views.callout(
+            card,
+            Views.Tone.WARNING,
+            Lang.t("update_blocked_title"),
+            blockWhy + "\n" + Lang.t("update_pending_delete_hint"));
+        LinearLayout pr = Views.actions(card);
+        Button blockedBtn =
+            Views.primaryButton(pr, Lang.t("update_install_blocked_btn"), () -> {});
+        blockedBtn.setEnabled(false);
+        blockedBtn.setAlpha(0.45f);
       } else if (!UpdateCenter.canInstall(this)) {
         Views.callout(
             card,
@@ -3774,18 +3846,25 @@ public final class MainActivity extends Activity {
       Views.caption(card, DownloadHistory.filteredTitle(dlFilter, downloadHistory));
       ViewGroup dlFilterRow = Views.chipFlow(this);
       for (String f : DownloadHistory.visibleFilters(downloadHistory, dlFilter)) {
-        dlFilterRow.addView(
+        // v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): tapping the selected download
+        // failure-class chip again clears it back to 전체 (전체 · 성공 keep their plain selection).
+        TextView chip =
             Views.filterChip(
                 this,
                 DownloadHistory.chipLabel(f, downloadHistory),
                 f.equals(dlFilter),
                 () -> {
-                  if (f.equals(
+                  String now =
                       DownloadHistory.normalizeFilter(
-                          safeStringPref(uiPrefs, KEY_DOWNLOAD_HISTORY_FILTER)))) return;
-                  uiPrefs.edit().putString(KEY_DOWNLOAD_HISTORY_FILTER, f).apply();
+                          safeStringPref(uiPrefs, KEY_DOWNLOAD_HISTORY_FILTER));
+                  String next = DownloadHistory.toggleSelection(now, f);
+                  if (next.equals(now)) return;
+                  uiPrefs.edit().putString(KEY_DOWNLOAD_HISTORY_FILTER, next).apply();
+                  pendingChipFocusTag = "dl-chip:" + next;
                   render();
-                }));
+                });
+        chip.setTag("dl-chip:" + f);
+        dlFilterRow.addView(chip);
       }
       LinearLayout.LayoutParams dlFilterParams = new LinearLayout.LayoutParams(-1, -2);
       dlFilterParams.setMargins(0, Views.dp(this, Views.SPACE_TIGHT_DP), 0, 0);
@@ -4262,6 +4341,9 @@ public final class MainActivity extends Activity {
     final String subject = Lang.f("update_summary_share_subject", version);
     List<String> extraLabels = new ArrayList<>();
     List<Runnable> extraActions = new ArrayList<>();
+    // v1.3.25 (SmoothOS v0.6.4 parity): per-button TalkBack text — the filter shortcut buttons
+    // say they apply a filter and keep their count badge ("필터 적용: 확인 · TLS 1").
+    List<String> extraDescs = new ArrayList<>();
     extraLabels.add(Lang.t("update_summary_copy_btn"));
     extraActions.add(
         () -> {
@@ -4272,13 +4354,16 @@ public final class MainActivity extends Activity {
                   Toast.LENGTH_SHORT)
               .show();
         });
+    extraDescs.add(null);
     if (!checks.isEmpty()) {
       extraLabels.add(Lang.t("update_summary_clear_checks"));
       extraActions.add(this::confirmClearCheckHistory);
+      extraDescs.add(null);
     }
     if (!downloads.isEmpty()) {
       extraLabels.add(Lang.t("update_summary_clear_downloads"));
       extraActions.add(this::confirmClearDownloadHistory);
+      extraDescs.add(null);
     }
     // v1.3.24 (PayCal v0.6.7 · PadGuard v0.3.14 parity): shortcut buttons jump from the failure-
     // class counts to the card filter — at most two, keeping the whole button column at six or
@@ -4290,7 +4375,9 @@ public final class MainActivity extends Activity {
     int shortcuts = 0;
     for (String key : UpdateHistory.visibleCategoryFilters(checks, checkFilter)) {
       if (shortcuts >= maxShortcuts) break;
-      extraLabels.add(UpdateHistory.filterShortcutLabel(key, checks));
+      String shortcutLabel = UpdateHistory.filterShortcutLabel(key, checks);
+      extraLabels.add(shortcutLabel);
+      extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
       extraActions.add(
           () -> {
             uiPrefs
@@ -4299,13 +4386,16 @@ public final class MainActivity extends Activity {
                 .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
                 .putBoolean(KEY_UPDATE_HISTORY_OPEN, true)
                 .apply();
+            pendingChipFocusTag = "check-chip:" + key;
             render();
           });
       shortcuts++;
     }
     for (String key : DownloadHistory.visibleCategoryFilters(downloads, dlFilterSummary)) {
       if (shortcuts >= maxShortcuts) break;
-      extraLabels.add(DownloadHistory.filterShortcutLabel(key, downloads));
+      String shortcutLabel = DownloadHistory.filterShortcutLabel(key, downloads);
+      extraLabels.add(shortcutLabel);
+      extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
       extraActions.add(
           () -> {
             uiPrefs
@@ -4314,12 +4404,14 @@ public final class MainActivity extends Activity {
                 .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
                 .putBoolean(KEY_DOWNLOAD_HISTORY_OPEN, true)
                 .apply();
+            pendingChipFocusTag = "dl-chip:" + key;
             render();
           });
       shortcuts++;
     }
     extraLabels.add(Lang.t("update_share_btn"));
     extraActions.add(() -> shareSummaryText(subject, body));
+    extraDescs.add(null);
     showGlassDialog(
         Lang.t("update_summary_title"),
         body,
@@ -4330,6 +4422,7 @@ public final class MainActivity extends Activity {
         true,
         extraLabels.toArray(new String[0]),
         extraActions.toArray(new Runnable[0]),
+        extraDescs.toArray(new String[0]),
         true);
   }
 
@@ -4639,6 +4732,19 @@ public final class MainActivity extends Activity {
   }
 
   /**
+   * v1.3.25 (SmoothOS v0.6.4 parity): focuses one filter chip in the freshly rebuilt card and asks
+   * its scrolling ancestors to bring it on screen, so TalkBack follows the chip the user tapped
+   * (or overall 전체 after a class chip was cleared).
+   */
+  private static void focusChipView(View chip) {
+    chip.setFocusableInTouchMode(true);
+    chip.requestFocus();
+    android.graphics.Rect r = new android.graphics.Rect();
+    chip.getDrawingRect(r);
+    chip.requestRectangleOnScreen(r, false);
+  }
+
+  /**
    * v1.3.8 audit: cleaned update error text for the card status line — ANSI/control/FORMAT
    * characters removed, whitespace folded and clipped to 120 chars (surrogate safe); an empty
    * value becomes the localized "unknown error" instead of a blank bracket.
@@ -4835,6 +4941,7 @@ public final class MainActivity extends Activity {
         title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
         extraLabel == null ? null : new String[] {extraLabel},
         extraLabel == null ? null : new Runnable[] {onExtra},
+        null,
         false);
   }
 
@@ -4861,7 +4968,7 @@ public final class MainActivity extends Activity {
     Runnable[] actions = new Runnable[] {onExtra2, onExtra};
     showGlassDialogImpl(
         title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
-        labels, actions, selectableBody);
+        labels, actions, null, selectableBody);
   }
 
   /**
@@ -4883,7 +4990,29 @@ public final class MainActivity extends Activity {
       final boolean selectableBody) {
     showGlassDialogImpl(
         title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
-        extraLabels, extraActions, selectableBody);
+        extraLabels, extraActions, null, selectableBody);
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 parity): the same dialog with optional per-button TalkBack
+   * descriptions ({@code extraDescriptions[i]} for {@code extraLabels[i]}; null · empty keeps the
+   * button's visible label) — the [기록 요약] filter shortcut buttons name their action.
+   */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn,
+      final String[] extraLabels,
+      final Runnable[] extraActions,
+      final String[] extraDescriptions,
+      final boolean selectableBody) {
+    showGlassDialogImpl(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
+        extraLabels, extraActions, extraDescriptions, selectableBody);
   }
 
   private void showGlassDialogImpl(
@@ -4896,6 +5025,7 @@ public final class MainActivity extends Activity {
       final boolean alwaysColumn,
       final String[] extraLabels,
       final Runnable[] extraActions,
+      final String[] extraDescriptions,
       final boolean selectableBody) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -4940,13 +5070,22 @@ public final class MainActivity extends Activity {
         if (label == null) continue;
         final Runnable action =
             extraActions != null && i < extraActions.length ? extraActions[i] : null;
-        Views.button(
-            row,
-            label,
-            () -> {
-              dialog.dismiss();
-              if (action != null) action.run();
-            });
+        Button extraBtn =
+            Views.button(
+                row,
+                label,
+                () -> {
+                  dialog.dismiss();
+                  if (action != null) action.run();
+                });
+        // v1.3.25 (SmoothOS v0.6.4 parity): a button's TalkBack text can name its action (the
+        // [기록 요약] filter shortcuts read "필터 적용: 확인 · TLS 1") while keeping the label.
+        if (extraDescriptions != null
+            && i < extraDescriptions.length
+            && extraDescriptions[i] != null
+            && !extraDescriptions[i].isEmpty()) {
+          extraBtn.setContentDescription(extraDescriptions[i]);
+        }
       }
     }
     if (negativeLabel != null) {
@@ -5385,6 +5524,7 @@ public final class MainActivity extends Activity {
     final String blocked = installCompatibility(pending);
     if (!InstallCheck.OK.equals(blocked)) {
       updateNotice = Lang.t(InstallCheck.statusKey(blocked));
+      if (updateNotice.isEmpty()) updateNotice = Lang.t("update_blocked_title");
       updateNoticeError = true;
       showInstallBlockedDialog(blocked);
       return;
@@ -5403,21 +5543,51 @@ public final class MainActivity extends Activity {
     String archivePkg = install == null ? "" : install.packageName;
     String archiveSigners = install == null ? "" : install.signers;
     long archiveCode = install == null ? 0L : install.versionCode;
-    return InstallCheck.check(
-        getPackageName(),
-        archivePkg,
-        UpdateCenter.installedSignerFingerprints(this),
-        archiveSigners,
-        UpdateCenter.installedVersionCode(this),
-        archiveCode);
+    String base =
+        InstallCheck.check(
+            getPackageName(),
+            archivePkg,
+            UpdateCenter.installedSignerFingerprints(this),
+            archiveSigners,
+            UpdateCenter.installedVersionCode(this),
+            archiveCode);
+    // v1.3.25 (SmoothOS v0.6.4 parity): the same decision also blocks an APK whose minSdk is newer
+    // than this device or whose versionCode equals the installed app's (installing changes
+    // nothing). Unknown archive values never block.
+    AppUpdater.PendingMeta meta = UpdateCenter.pendingMeta(this, fileName);
+    int minSdk = meta == null ? 0 : meta.minSdk;
+    long code = archiveCode > 0L ? archiveCode : (meta == null ? 0L : meta.versionCode);
+    return InstallCheck.pendingBlock(
+        base, minSdk, code, Build.VERSION.SDK_INT, UpdateCenter.installedVersionCode(this));
   }
 
   /** v1.3.22: explains why the waiting APK cannot be installed over this app (downgrade · package). */
   private void showInstallBlockedDialog(final String reason) {
     if (!alive()) return;
+    // v1.3.25 (SmoothOS v0.6.4 parity): a minSdk / same-versionCode block is explained with the
+    // waiting APK's own metadata notice, and every blocked dialog points at [파일 지우기].
+    String body = Lang.t(InstallCheck.messageKey(reason));
+    if (body.isEmpty()
+        || InstallCheck.MIN_SDK.equals(reason)
+        || InstallCheck.SAME_VERSION.equals(reason)) {
+      String pending = UpdateCenter.pendingApk(this);
+      AppUpdater.PendingMeta meta =
+          pending.isEmpty() ? null : UpdateCenter.pendingMeta(this, pending);
+      String compat =
+          meta == null
+              ? ""
+              : UpdateHistory.pendingCompatNotice(
+                  meta.minSdk,
+                  meta.versionCode,
+                  Build.VERSION.SDK_INT,
+                  UpdateCenter.installedVersionCode(this));
+      body = compat.isEmpty() ? Lang.t("update_blocked_title") : compat;
+    }
+    String hint = Lang.t("update_pending_delete_hint");
+    if (!hint.isEmpty()) body = body + "\n\n" + hint;
     showGlassDialog(
         Lang.t("update_blocked_title"),
-        Lang.t(InstallCheck.messageKey(reason)),
+        body,
         Lang.t("update_detail_close"),
         null,
         null,

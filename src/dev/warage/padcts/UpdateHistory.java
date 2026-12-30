@@ -90,9 +90,14 @@ public final class UpdateHistory {
   public static final String FILTER_HTTP_5XX = "5xx";
   public static final String FILTER_TIMEOUT = "timeout";
   public static final String FILTER_OFFLINE = "offline";
+  /**
+   * v1.3.25 (PayCal v0.6.9 · SmoothOS v0.6.4 parity): TLS (secure connection) failures get their
+   * own class chip instead of hiding inside 그 밖의 실패.
+   */
+  public static final String FILTER_TLS = "tls";
   public static final String FILTER_OTHER = "other";
   private static final String[] CATEGORY_FILTER_KEYS = {
-    FILTER_HTTP_403, FILTER_HTTP_5XX, FILTER_TIMEOUT, FILTER_OFFLINE, FILTER_OTHER
+    FILTER_HTTP_403, FILTER_HTTP_5XX, FILTER_TIMEOUT, FILTER_OFFLINE, FILTER_TLS, FILTER_OTHER
   };
   /** v1.3.22: longest saved filter key accepted by {@link #normalizeFilter(String)}. */
   public static final int MAX_FILTER_CHARS = 16;
@@ -557,7 +562,34 @@ public final class UpdateHistory {
     // and a TLS failure get their own next steps instead of none.
     if (isHttp5xx(rawError)) return "update_next_5xx";
     if ("update_reason_tls".equals(key)) return "update_next_tls";
+    // v1.3.25 (PadGuard v0.3.14 · PayCal v0.6.9 parity): every remaining non-blank failure
+    // (response format · blocked request · HTTP 4xx other than 403 · unknown) gets the other-class
+    // guidance; only a blank reason returns "" so the card never guesses without one.
+    if (classifyText(rawError).isEmpty()) return "";
+    return "update_next_other";
+  }
+
+  /**
+   * v1.3.25 (PadGuard v0.3.14 · PayCal v0.6.9 parity): Lang key of the next step for one check
+   * failure-class filter (HTTP 403 · HTTP 5xx · 시간 초과 · 오프라인 · TLS · 그 밖의 실패), or ""
+   * for any other value (전체 · 성공 · 실패 · unknown).
+   */
+  public static String categoryNextActionKey(String category) {
+    if (category == null) return "";
+    String c = category.trim();
+    if (FILTER_HTTP_403.equals(c)) return "update_next_http_403";
+    if (FILTER_HTTP_5XX.equals(c)) return "update_next_5xx";
+    if (FILTER_TIMEOUT.equals(c)) return "update_next_timeout";
+    if (FILTER_OFFLINE.equals(c)) return "update_next_offline";
+    if (FILTER_TLS.equals(c)) return "update_next_tls";
+    if (FILTER_OTHER.equals(c)) return "update_next_other";
     return "";
+  }
+
+  /** v1.3.25: localized next step of one check failure class, or "" for a non-class value. */
+  public static String categoryNextAction(String category) {
+    String key = categoryNextActionKey(category);
+    return key.isEmpty() ? "" : Lang.t(key);
   }
 
   /** v1.3.8: localized one-line next step for a raw failure reason, or "" when none applies. */
@@ -573,7 +605,28 @@ public final class UpdateHistory {
    */
   public static String nextAction(Record rec) {
     if (rec == null || rec.ok) return "";
-    return nextAction(classifySource(rec));
+    // v1.3.25 (PadGuard v0.3.14 · PadFont v1.3.22 parity): a failed record with no reason at all
+    // still gets the other-class guidance instead of no sentence.
+    String action = nextAction(classifySource(rec));
+    return action.isEmpty() ? Lang.t("update_next_other") : action;
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.3 · PadRemote v0.1.41 parity): the advance notice for the waiting APK
+   * when its manifest metadata says the install cannot help or cannot run on this device — the
+   * APK's minSdk is higher than the device SDK, or its versionCode equals the installed app's
+   * (installing changes nothing). "" when both are fine or unknown (0), so a missing value never
+   * raises a false alarm. The minSdk notice wins when both apply.
+   */
+  public static String pendingCompatNotice(
+      int minSdk, long versionCode, int deviceSdk, long installedVersionCode) {
+    if (minSdk > 0 && deviceSdk > 0 && minSdk > deviceSdk) {
+      return Lang.f("update_pending_warn_minsdk", Math.min(minSdk, 999), Math.min(deviceSdk, 999));
+    }
+    if (versionCode > 0L && installedVersionCode > 0L && versionCode == installedVersionCode) {
+      return Lang.f("update_pending_warn_same", Math.min(versionCode, 9_999_999_999L));
+    }
+    return "";
   }
 
   /**
@@ -835,7 +888,7 @@ public final class UpdateHistory {
     return false;
   }
 
-  /** v1.3.22: number of failure-class filter chips (5 — HTTP 403 · HTTP 5xx · 시간 초과 · 오프라인 · 그 밖의 실패). */
+  /** v1.3.22 · v1.3.25: number of failure-class filter chips (6 — HTTP 403 · HTTP 5xx · 시간 초과 · 오프라인 · TLS · 그 밖의 실패). */
   public static int categoryFilterCount() {
     return CATEGORY_FILTER_KEYS.length;
   }
@@ -853,8 +906,32 @@ public final class UpdateHistory {
     if (FILTER_HTTP_5XX.equals(v)) return Lang.t("update_dl_class_http_5xx");
     if (FILTER_TIMEOUT.equals(v)) return Lang.t("update_dl_class_timeout");
     if (FILTER_OFFLINE.equals(v)) return Lang.t("update_reason_offline");
+    if (FILTER_TLS.equals(v)) return Lang.t("update_dl_class_tls");
     if (FILTER_OTHER.equals(v)) return Lang.t("update_dl_class_other");
     return "";
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): true only for one of the six
+   * failure-class chip keys (the three basic chips 전체 · 성공 · 실패 are false).
+   */
+  public static boolean isClassFilter(String filter) {
+    if (filter == null) return false;
+    String v = filter.trim();
+    for (String k : CATEGORY_FILTER_KEYS) if (k.equals(v)) return true;
+    return false;
+  }
+
+  /**
+   * v1.3.25 (SmoothOS v0.6.4 · PadRemote v0.1.41 parity): the filter to select after a tap —
+   * tapping the already-selected failure-class chip clears it back to 전체, any other tap selects
+   * the tapped chip as it is (전체 · 성공 · 실패 keep their plain selection).
+   */
+  public static String toggleSelection(String current, String tapped) {
+    String cur = normalizeFilter(current);
+    String t = normalizeFilter(tapped);
+    if (isClassFilter(t) && t.equals(cur)) return FILTER_ALL;
+    return t;
   }
 
   /**
@@ -877,6 +954,9 @@ public final class UpdateHistory {
     if (isHttp5xx(rawError)) return FILTER_HTTP_5XX;
     if ("update_reason_timeout".equals(key)) return FILTER_TIMEOUT;
     if ("update_reason_offline".equals(key)) return FILTER_OFFLINE;
+    // v1.3.25 (PayCal v0.6.9 · SmoothOS v0.6.4 parity): TLS failures leave 그 밖의 실패 for their
+    // own chip and count.
+    if ("update_reason_tls".equals(key)) return FILTER_TLS;
     return FILTER_OTHER;
   }
 
