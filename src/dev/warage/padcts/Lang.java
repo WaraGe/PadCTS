@@ -940,6 +940,17 @@ public final class Lang {
     row("update_summary_share_subject", "PadCTS {1} 기록 요약", "PadCTS {1} records summary", "PadCTS {1} 记录摘要", "PadCTS {1} 記録の概要", "PadCTS {1} — сводка записей", "PadCTS {1} สรุปประวัติ");
     row("update_summary_share_chooser", "기록 요약 공유", "Share records summary", "分享记录摘要", "記録の概要を共有", "Поделиться сводкой записей", "แชร์สรุปประวัติ");
 
+    // ---- v1.3.20: 5xx/other filters + trend line + summary clear shortcuts ----
+    row("update_dl_class_http_5xx", "HTTP 5xx", "HTTP 5xx", "HTTP 5xx", "HTTP 5xx", "HTTP 5xx", "HTTP 5xx");
+    row("update_dl_class_other", "그 밖의 실패", "Other failures", "其他失败", "その他の失敗", "Прочие ошибки", "ล้มเหลวอื่นๆ");
+    row("update_trend_up", "상승", "Up", "上升", "上昇", "рост", "ขึ้น");
+    row("update_trend_down", "하락", "Down", "下降", "下降", "спад", "ลง");
+    row("update_trend_same", "유지", "Same", "持平", "維持", "ровно", "คงที่");
+    row("update_dl_trend", "성공률 추세 · 이전 {1}건 {2}% → 최신 1건 {3}% ({4})", "Success trend · previous {1}: {2}% → latest: {3}% ({4})", "成功率趋势 · 之前 {1} 次 {2}% → 最新 1 次 {3}%（{4}）", "成功率の推移 · 以前 {1} 件 {2}% → 最新 1 件 {3}%（{4}）", "Тренд успеха · ранее {1}: {2}% → последняя: {3}% ({4})", "แนวโน้มความสำเร็จ · ก่อน {1} ครั้ง {2}% → ล่าสุด {3}% ({4})");
+    row("update_check_trend", "확인 성공률 추세 · 이전 {1}건 {2}% → 최신 1건 {3}% ({4})", "Check trend · previous {1}: {2}% → latest: {3}% ({4})", "检查成功率趋势 · 之前 {1} 次 {2}% → 最新 1 次 {3}%（{4}）", "確認成功率の推移 · 以前 {1} 件 {2}% → 最新 1 件 {3}%（{4}）", "Тренд проверок · ранее {1}: {2}% → последняя: {3}% ({4})", "แนวโน้มการตรวจ · ก่อน {1} ครั้ง {2}% → ล่าสุด {3}% ({4})");
+    row("update_summary_clear_checks", "확인 기록 지우기", "Clear check records", "清空检查记录", "確認履歴を消去", "Очистить проверки", "ล้างประวัติตรวจ");
+    row("update_summary_clear_downloads", "다운로드 기록 지우기", "Clear download records", "清空下载记录", "ダウンロード履歴を消去", "Очистить загрузки", "ล้างดาวน์โหลด");
+
   }
 
   private Lang() {}

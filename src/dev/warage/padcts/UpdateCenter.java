@@ -111,6 +111,12 @@ final class UpdateCenter {
    * the 1.4 MB APK again while the file is unchanged.
    */
   private static final AppUpdater.ShaMatchCache pendingShaCache = new AppUpdater.ShaMatchCache();
+  /**
+   * v1.3.20 (PadFont v1.3.17 · PayCal v0.6.4 parity): remembers the pending APK's signer match
+   * state and short signing-key fingerprint keyed by path · size · modified time so a card redraw
+   * or reopening the detail dialog does not read the archive through PackageManager again.
+   */
+  private static final AppUpdater.SignerCache pendingSignerCache = new AppUpdater.SignerCache();
   /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
   private static volatile boolean downloadCancelRequested;
   /**
@@ -578,6 +584,7 @@ final class UpdateCenter {
       } catch (RuntimeException ignored) {
       }
       // v1.3.19: a forgotten pending record also invalidates the SHA cache.
+      pendingSignerCache.clear();
       pendingShaCache.clear();
       return "";
     }
@@ -593,6 +600,7 @@ final class UpdateCenter {
           //noinspection ResultOfMethodCallIgnored
           pending.delete();
         }
+        pendingSignerCache.clear();
         pendingShaCache.clear();
         try {
           prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
@@ -655,6 +663,8 @@ final class UpdateCenter {
       } catch (RuntimeException ignored) {
       }
       // v1.3.19: the waiting file is gone — drop the remembered SHA-256 result as well.
+      // v1.3.20: …and the remembered signer fingerprint/state.
+      pendingSignerCache.clear();
       pendingShaCache.clear();
       try {
         AppUpdater.cleanupAfterVerified(UpdateProvider.updatesDir(c), "");
@@ -1017,6 +1027,8 @@ final class UpdateCenter {
                     outFile = fileName;
                     sha = expected;
                     // v1.3.19: a freshly verified pending APK invalidates the old SHA cache entry.
+                    // v1.3.20: …and the old signer fingerprint/state cache entry.
+                    pendingSignerCache.clear();
                     pendingShaCache.clear();
                   } catch (java.io.IOException e) {
                     final String msg =
@@ -1298,20 +1310,45 @@ final class UpdateCenter {
    * then explains that the app must be uninstalled and installed fresh instead of failing in the
    * system installer with a cryptic error.
    */
-  static int signerState(Context c, String fileName) {
-    if (!UpdateProvider.isSafeName(fileName)) return SIGNER_UNKNOWN;
+  /**
+   * v1.3.20 (PadFont v1.3.17 · PayCal v0.6.4 parity): the pending APK's signer match state and
+   * short signing-key fingerprint from {@link AppUpdater.SignerCache} — path · size · modified
+   * time keyed, so redrawing the card reuses the remembered result instead of reading the archive
+   * through PackageManager again. A missing, unsafe or non-regular file is never cached and
+   * returns an unknown state with an empty fingerprint. Both values come from one archive read on
+   * a cache miss.
+   */
+  static AppUpdater.SignerCache.Entry pendingSignerInfo(Context c, String fileName) {
+    if (c == null || !UpdateProvider.isSafeName(fileName)) {
+      return new AppUpdater.SignerCache.Entry("", SIGNER_UNKNOWN);
+    }
     File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return SIGNER_UNKNOWN;
+    if (pendingSignerCache.matches(f)) {
+      return new AppUpdater.SignerCache.Entry(
+          pendingSignerCache.fingerprint(), pendingSignerCache.state());
+    }
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) {
+      pendingSignerCache.clear();
+      return new AppUpdater.SignerCache.Entry("", SIGNER_UNKNOWN);
+    }
+    PackageInfo info = archiveSignerInfo(c, f);
     String[] installed = installedSignerDigests(c);
-    String[] apk = archiveSignerDigests(c, f);
-    if (installed == null || apk == null) return SIGNER_UNKNOWN;
-    // v1.1.3: with signing-key rotation the APK's history (getSigningCertificateHistory) also
-    // lists the previous key that signed the installed app, so the installed set can be a strict
-    // subset of the archive's. Parity with PadFont's InstallCheck.signersCoverInstalled.
-    boolean compatible =
-        AppUpdater.sameSignerSets(installed, apk)
-            || AppUpdater.signerSetCoveredBy(installed, apk);
-    return compatible ? SIGNER_MATCH : SIGNER_MISMATCH;
+    String[] apk = signerDigests(info);
+    int state = SIGNER_UNKNOWN;
+    if (installed != null && apk != null) {
+      boolean compatible =
+          AppUpdater.sameSignerSets(installed, apk)
+              || AppUpdater.signerSetCoveredBy(installed, apk);
+      state = compatible ? SIGNER_MATCH : SIGNER_MISMATCH;
+    }
+    String fp = currentSignerFingerprint(info);
+    pendingSignerCache.store(f, fp, state);
+    return new AppUpdater.SignerCache.Entry(
+        pendingSignerCache.fingerprint(), pendingSignerCache.state());
+  }
+
+  static int signerState(Context c, String fileName) {
+    return pendingSignerInfo(c, fileName).state;
   }
 
   private static String[] installedSignerDigests(Context c) {
@@ -1329,16 +1366,14 @@ final class UpdateCenter {
     }
   }
 
-  private static String[] archiveSignerDigests(Context c, File apk) {
+  private static PackageInfo archiveSignerInfo(Context c, File apk) {
     try {
       PackageManager pm = c.getPackageManager();
-      PackageInfo info =
-          Build.VERSION.SDK_INT >= 33
-              ? pm.getPackageArchiveInfo(
-                  apk.getAbsolutePath(),
-                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
-              : pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
-      return signerDigests(info);
+      return Build.VERSION.SDK_INT >= 33
+          ? pm.getPackageArchiveInfo(
+              apk.getAbsolutePath(),
+              PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
+          : pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
     } catch (RuntimeException e) {
       return null;
     }
@@ -1398,22 +1433,7 @@ final class UpdateCenter {
 
   /** v1.3.2: short fingerprint of a verified pending APK's signing certificate, or "". */
   static String pendingSignerFingerprint(Context c, String fileName) {
-    if (!UpdateProvider.isSafeName(fileName)) return "";
-    File f = new File(UpdateProvider.updatesDir(c), fileName);
-    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return "";
-    try {
-      PackageManager pm = c.getPackageManager();
-      PackageInfo info =
-          Build.VERSION.SDK_INT >= 33
-              ? pm.getPackageArchiveInfo(
-                  f.getAbsolutePath(),
-                  PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES))
-              : pm.getPackageArchiveInfo(
-                  f.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
-      return currentSignerFingerprint(info);
-    } catch (RuntimeException e) {
-      return "";
-    }
+    return pendingSignerInfo(c, fileName).fingerprint;
   }
 
   /** The certificate that signed the APK contents (current signer), short fingerprint or "". */

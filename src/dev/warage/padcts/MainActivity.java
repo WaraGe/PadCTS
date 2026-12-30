@@ -54,6 +54,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -3582,10 +3583,15 @@ public final class MainActivity extends Activity {
     // v1.3.19 audit: the pending APK's signer state and short fingerprint each cost one
     // PackageManager archive read — compute them once for both the waiting-file block and the
     // download-history detail/copy instead of reading the archive twice per render.
-    final int pendingSignerState =
-        pending.isEmpty() ? UpdateCenter.SIGNER_UNKNOWN : UpdateCenter.signerState(this, pending);
-    final String pendingSignerFp =
-        pending.isEmpty() ? "" : UpdateCenter.pendingSignerFingerprint(this, pending);
+    // v1.3.20 (PadFont v1.3.17 parity): one cached lookup — path · size · modified time keyed
+    // (UpdateCenter.pendingSignerInfo) — so redrawing the card reuses the remembered signer
+    // state and fingerprint instead of reading the archive through PackageManager again.
+    final AppUpdater.SignerCache.Entry pendingSigner =
+        pending.isEmpty()
+            ? new AppUpdater.SignerCache.Entry("", UpdateCenter.SIGNER_UNKNOWN)
+            : UpdateCenter.pendingSignerInfo(this, pending);
+    final int pendingSignerState = pendingSigner.state;
+    final String pendingSignerFp = pendingSigner.fingerprint;
     boolean installAction = false;
     if (!pending.isEmpty()) {
       installAction = true;
@@ -3963,6 +3969,11 @@ public final class MainActivity extends Activity {
     // · SHA-256 first 12 hex) as its own block — for a failed record and for a success record.
     // v1.3.19 (PayCal v0.6.3 parity): the waiting APK's signing key fingerprint and match state
     // follow in the same block (7-argument detailMessage).
+    // v1.3.20: the signer lookup goes through the pending signer cache (one archive read at most).
+    AppUpdater.SignerCache.Entry pendingSigner =
+        pending.isEmpty()
+            ? new AppUpdater.SignerCache.Entry("", UpdateCenter.SIGNER_UNKNOWN)
+            : UpdateCenter.pendingSignerInfo(this, pending);
     String msg =
         DownloadHistory.detailMessage(
             rec,
@@ -3970,8 +3981,8 @@ public final class MainActivity extends Activity {
             pending,
             pending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, pending),
             pending.isEmpty() ? "" : UpdateCenter.pendingSha(this),
-            pending.isEmpty() ? "" : UpdateCenter.pendingSignerFingerprint(this, pending),
-            pending.isEmpty() ? UpdateCenter.SIGNER_UNKNOWN : UpdateCenter.signerState(this, pending));
+            pendingSigner.fingerprint,
+            pendingSigner.state);
     if (msg.isEmpty()) return;
     final Runnable copyDetail = () -> copyDownloadDetail(msg);
     final String deleteLabel = pending.isEmpty() ? null : Lang.t("update_dl_delete_btn");
@@ -4063,15 +4074,40 @@ public final class MainActivity extends Activity {
    * v1.3.19 (PayCal v0.6.3 parity): [기록 요약] — the check history and the download history in one
    * dialog: recent success rate · average ms · outcome counts · newest failure class for both,
    * with [복사] · [공유] · [닫기] in one stacked column (body selectable, same as download detail).
+   * v1.3.20 (PayCal v0.6.4 parity): the same column also offers [확인 기록 지우기] / [다운로드 기록
+   * 지우기] shortcuts for the sides that hold records (each opens its own count confirmation), and
+   * the body carries the success-rate trend line of each side (UpdateHistory.summaryDialogBody).
    */
   private void showUpdateSummaryDialog() {
     if (!alive()) return;
-    final String body =
-        UpdateHistory.summaryDialogBody(
-            UpdateCenter.checkHistory(this), UpdateCenter.downloadHistory(this));
+    final List<UpdateHistory.Record> checks = UpdateCenter.checkHistory(this);
+    final List<DownloadHistory.Record> downloads = UpdateCenter.downloadHistory(this);
+    final String body = UpdateHistory.summaryDialogBody(checks, downloads);
     String cur = UpdateCenter.currentVersion(this);
     final String version = cur.isEmpty() ? "?" : cur;
     final String subject = Lang.f("update_summary_share_subject", version);
+    List<String> extraLabels = new ArrayList<>();
+    List<Runnable> extraActions = new ArrayList<>();
+    extraLabels.add(Lang.t("update_summary_copy_btn"));
+    extraActions.add(
+        () -> {
+          boolean copied = copyToClipboard(body);
+          Toast.makeText(
+                  this,
+                  Lang.t(copied ? "update_summary_copied_toast" : "guide_ps_copy_failed"),
+                  Toast.LENGTH_SHORT)
+              .show();
+        });
+    if (!checks.isEmpty()) {
+      extraLabels.add(Lang.t("update_summary_clear_checks"));
+      extraActions.add(this::confirmClearCheckHistory);
+    }
+    if (!downloads.isEmpty()) {
+      extraLabels.add(Lang.t("update_summary_clear_downloads"));
+      extraActions.add(this::confirmClearDownloadHistory);
+    }
+    extraLabels.add(Lang.t("update_share_btn"));
+    extraActions.add(() -> shareSummaryText(subject, body));
     showGlassDialog(
         Lang.t("update_summary_title"),
         body,
@@ -4080,17 +4116,8 @@ public final class MainActivity extends Activity {
         null,
         null,
         true,
-        Lang.t("update_share_btn"),
-        () -> shareSummaryText(subject, body),
-        Lang.t("update_summary_copy_btn"),
-        () -> {
-          boolean copied = copyToClipboard(body);
-          Toast.makeText(
-                  this,
-                  Lang.t(copied ? "update_summary_copied_toast" : "guide_ps_copy_failed"),
-                  Toast.LENGTH_SHORT)
-              .show();
-        },
+        extraLabels.toArray(new String[0]),
+        extraActions.toArray(new Runnable[0]),
         true);
   }
 
@@ -4547,7 +4574,9 @@ public final class MainActivity extends Activity {
       final Runnable onExtra) {
     showGlassDialogImpl(
         title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
-        extraLabel, onExtra, null, null, false);
+        extraLabel == null ? null : new String[] {extraLabel},
+        extraLabel == null ? null : new Runnable[] {onExtra},
+        false);
   }
 
   /**
@@ -4569,9 +4598,33 @@ public final class MainActivity extends Activity {
       final String extraLabel2,
       final Runnable onExtra2,
       final boolean selectableBody) {
+    String[] labels = new String[] {extraLabel2, extraLabel};
+    Runnable[] actions = new Runnable[] {onExtra2, onExtra};
     showGlassDialogImpl(
         title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
-        extraLabel, onExtra, extraLabel2, onExtra2, selectableBody);
+        labels, actions, selectableBody);
+  }
+
+  /**
+   * v1.3.20 (PayCal v0.6.4 parity): the same Liquid Glass dialog with any number of neutral
+   * actions stacked in one column — the [기록 요약] dialog's [복사] · [확인 기록 지우기] ·
+   * [다운로드 기록 지우기] · [공유]. A null or empty extraLabels behaves like the plain 2-button
+   * dialog; a null entry is skipped.
+   */
+  private void showGlassDialog(
+      String title,
+      String message,
+      String positiveLabel,
+      String negativeLabel,
+      final Runnable onPositive,
+      final Runnable onNegative,
+      final boolean alwaysColumn,
+      final String[] extraLabels,
+      final Runnable[] extraActions,
+      final boolean selectableBody) {
+    showGlassDialogImpl(
+        title, message, positiveLabel, negativeLabel, onPositive, onNegative, alwaysColumn,
+        extraLabels, extraActions, selectableBody);
   }
 
   private void showGlassDialogImpl(
@@ -4582,10 +4635,8 @@ public final class MainActivity extends Activity {
       final Runnable onPositive,
       final Runnable onNegative,
       final boolean alwaysColumn,
-      final String extraLabel,
-      final Runnable onExtra,
-      final String extraLabel2,
-      final Runnable onExtra2,
+      final String[] extraLabels,
+      final Runnable[] extraActions,
       final boolean selectableBody) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -4614,23 +4665,23 @@ public final class MainActivity extends Activity {
     box.addView(m, mp);
 
     LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
-    if (extraLabel2 != null) {
-      Views.button(
-          row,
-          extraLabel2,
-          () -> {
-            dialog.dismiss();
-            if (onExtra2 != null) onExtra2.run();
-          });
-    }
-    if (extraLabel != null) {
-      Views.button(
-          row,
-          extraLabel,
-          () -> {
-            dialog.dismiss();
-            if (onExtra != null) onExtra.run();
-          });
+    // v1.3.20 (PayCal v0.6.4 parity): neutral actions are a list — the [기록 요약] dialog stacks
+    // [복사] · [확인 기록 지우기] · [다운로드 기록 지우기] · [공유] above [닫기]; earlier callers pass
+    // at most two (the second-listed action sits on top, as before).
+    if (extraLabels != null) {
+      for (int i = 0; i < extraLabels.length; i++) {
+        final String label = extraLabels[i];
+        if (label == null) continue;
+        final Runnable action =
+            extraActions != null && i < extraActions.length ? extraActions[i] : null;
+        Views.button(
+            row,
+            label,
+            () -> {
+              dialog.dismiss();
+              if (action != null) action.run();
+            });
+      }
     }
     if (negativeLabel != null) {
       Views.button(

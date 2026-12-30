@@ -81,6 +81,8 @@ public final class DownloadHistory {
   public static final String FILTER_OK = "ok";
   /** v1.3.19: only failures classified as HTTP 403. */
   public static final String FILTER_HTTP_403 = "http403";
+  /** v1.3.20: only failures classified as HTTP 5xx (500–599). */
+  public static final String FILTER_HTTP_5XX = "http5xx";
   /** v1.3.19: only failures classified as a timeout. */
   public static final String FILTER_TIMEOUT = "timeout";
   /** v1.3.19: only checksum / digest verification mismatches. */
@@ -89,15 +91,20 @@ public final class DownloadHistory {
   public static final String FILTER_SHA_ASSET = "shaasset";
   /** v1.3.19: only storage-space failures. */
   public static final String FILTER_SPACE = "space";
+  /** v1.3.20: every remaining failure that is not in the named classes (offline · TLS · 4xx · …). */
+  public static final String FILTER_OTHER = "other";
   private static final String[] FILTER_KEYS = {
-    FILTER_ALL, FILTER_OK, FILTER_HTTP_403, FILTER_TIMEOUT, FILTER_CHECKSUM, FILTER_SHA_ASSET,
-    FILTER_SPACE
+    FILTER_ALL, FILTER_OK, FILTER_HTTP_403, FILTER_HTTP_5XX, FILTER_TIMEOUT, FILTER_CHECKSUM,
+    FILTER_SHA_ASSET, FILTER_SPACE, FILTER_OTHER
   };
 
   /**
-   * v1.3.19: the failure class of one failed record — {@link #FILTER_HTTP_403} ·
-   * {@link #FILTER_TIMEOUT} · {@link #FILTER_CHECKSUM} · {@link #FILTER_SHA_ASSET} ·
-   * {@link #FILTER_SPACE}, or "" for success, cancel or an unclassified failure.
+   * v1.3.19 · v1.3.20: the failure class of one failed record — {@link #FILTER_HTTP_403} ·
+   * {@link #FILTER_HTTP_5XX} · {@link #FILTER_TIMEOUT} · {@link #FILTER_CHECKSUM} ·
+   * {@link #FILTER_SHA_ASSET} · {@link #FILTER_SPACE} · {@link #FILTER_OTHER} — or "" for a
+   * success or a cancel. Every failure lands in exactly one class: a failure whose reason is not
+   * one of the named classes (offline · TLS · HTTP 4xx other than 403 · blocked · unknown) is
+   * {@link #FILTER_OTHER} so no failure is left out of the filter chips.
    */
   public static String failureClassOf(Record rec) {
     if (rec == null) return "";
@@ -112,14 +119,19 @@ public final class DownloadHistory {
     }
     if ("sha".equals(res)) return FILTER_CHECKSUM;
     if ("update_reason_http_403".equals(key)) return FILTER_HTTP_403;
-    if ("update_reason_http".equals(key) && UpdateHistory.httpStatus(rec.detail) == 403) {
+    int status = UpdateHistory.httpStatus(rec.detail);
+    if ("update_reason_http".equals(key) && status == 403) {
       return FILTER_HTTP_403;
     }
     if ("update_reason_timeout".equals(key)) return FILTER_TIMEOUT;
-    return "";
+    // v1.3.20: a server-side HTTP 5xx gets its own filter before the catch-all 그 밖의 실패.
+    if ("update_reason_http".equals(key) && status >= 500 && status <= 599) {
+      return FILTER_HTTP_5XX;
+    }
+    return FILTER_OTHER;
   }
 
-  /** v1.3.19: number of filter chip keys (전체·성공·HTTP 403·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족). */
+  /** v1.3.20: number of filter chip keys (전체·성공·HTTP 403·HTTP 5xx·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족·그 밖의 실패). */
   public static int filterCount() {
     return FILTER_KEYS.length;
   }
@@ -144,10 +156,12 @@ public final class DownloadHistory {
     String f = normalizeFilter(filter);
     if (FILTER_OK.equals(f)) return Lang.t("update_hist_ok");
     if (FILTER_HTTP_403.equals(f)) return Lang.t("update_dl_class_http_403");
+    if (FILTER_HTTP_5XX.equals(f)) return Lang.t("update_dl_class_http_5xx");
     if (FILTER_TIMEOUT.equals(f)) return Lang.t("update_dl_class_timeout");
     if (FILTER_CHECKSUM.equals(f)) return Lang.t("update_dl_class_checksum");
     if (FILTER_SHA_ASSET.equals(f)) return Lang.t("update_dl_class_sha_asset");
     if (FILTER_SPACE.equals(f)) return Lang.t("update_dl_class_space");
+    if (FILTER_OTHER.equals(f)) return Lang.t("update_dl_class_other");
     return Lang.t("update_filter_all");
   }
 
@@ -206,13 +220,18 @@ public final class DownloadHistory {
   }
 
   /**
-   * v1.3.19 audit: the filter that is actually shown — a remembered class filter whose records
-   * have all rotated out falls back to 전체 so new records are never hidden behind a filter chip
-   * the user did not deliberately pick for the new list.
+   * v1.3.19 audit · v1.3.20 (PadFont v1.3.17 parity): the filter that is actually shown — a
+   * remembered failure-class filter whose records have all rotated out falls back to 전체 so new
+   * records are never hidden behind a chip the user picked for an older list. The always-shown
+   * 전체 / 성공 chips keep the user's own choice (성공 may honestly show its empty caption), and
+   * with no stored record at all there is nothing to judge against, so a restored filter survives
+   * until the first record arrives. Only a failure-class filter returns to 전체.
    */
   public static String effectiveFilter(String saved, List<Record> records) {
     String f = normalizeFilter(saved);
-    if (FILTER_ALL.equals(f) || countFilter(records, f) > 0) return f;
+    if (FILTER_ALL.equals(f) || FILTER_OK.equals(f)) return f;
+    if (validCount(records) == 0) return f;
+    if (countFilter(records, f) > 0) return f;
     return FILTER_ALL;
   }
 
@@ -810,6 +829,39 @@ public final class DownloadHistory {
     long avg = Math.round((double) sum / timed);
     if (avg < 0L) avg = 0L;
     return Lang.f("update_dl_stats", total, ok, pct, String.format(Locale.ROOT, "%,d", avg));
+  }
+
+  /**
+   * v1.3.20 (PayCal v0.6.4 parity): the success-rate trend within the stored window (at most
+   * {@link #MAX_RECORDS}) — how the newest record compares with the older ones, e.g.
+   * {@code 성공률 추세 · 이전 2건 50% → 최신 1건 100% (상승)}. A success is the {@code ok} result;
+   * canceled and failed records count as non-success. Empty when fewer than two valid records.
+   */
+  public static String trendLine(List<Record> records) {
+    List<Record> valid = new ArrayList<>();
+    if (records != null) {
+      for (Record r : records) {
+        if (r == null) continue;
+        if (normalizeResult(r.result).isEmpty()) continue;
+        valid.add(r);
+        if (valid.size() >= MAX_RECORDS) break;
+      }
+    }
+    if (valid.size() < 2) return "";
+    int newestPct = RESULT_OK.equals(normalizeResult(valid.get(0).result)) ? 100 : 0;
+    int olderOk = 0;
+    for (int i = 1; i < valid.size(); i++) {
+      if (RESULT_OK.equals(normalizeResult(valid.get(i).result))) olderOk++;
+    }
+    int olderTotal = valid.size() - 1;
+    int olderPct = (int) Math.round(olderOk * 100.0 / olderTotal);
+    if (olderPct < 0) olderPct = 0;
+    if (olderPct > 100) olderPct = 100;
+    String dir =
+        newestPct > olderPct
+            ? Lang.t("update_trend_up")
+            : (newestPct < olderPct ? Lang.t("update_trend_down") : Lang.t("update_trend_same"));
+    return Lang.f("update_dl_trend", olderTotal, olderPct, newestPct, dir);
   }
 
   /**

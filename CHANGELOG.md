@@ -1,6 +1,20 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.19`, `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v1.3.20`, `v1.3.19`, `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v1.3.20)
+
+- **HTTP 5xx · 그 밖의 실패 필터 (v1.3.20 후보 2)** — `DownloadHistory.FILTER_HTTP_5XX`(`http5xx`)·`FILTER_OTHER`(`other`), `FILTER_KEYS` 9개(전체·성공·HTTP 403·HTTP 5xx·시간 초과·체크섬 불일치·체크섬 파일 손상·저장 공간 부족·그 밖의 실패). `failureClassOf`가 HTTP 500~599를 `HTTP 5xx`로, 분류 밖의 모든 실패(오프라인·TLS·403 아닌 4xx·알 수 없는 오류)를 `그 밖의 실패`로 보내 모든 실패가 정확히 한 칩에 속합니다. 칩 라벨 `HTTP 5xx`·`그 밖의 실패`(6개 언어), `filter`·`countFilter`·`chipLabel`·`visibleFilters`·`filteredTitle`·`emptyFilterText`가 새 분류를 그대로 다룹니다.
+- **`effectiveFilter` 패리티 (PadFont v1.3.17)** — 성공 칩은 0건이어도 선택을 유지하고, 기록이 0건이면 복원된 필터를 유지하며, 사라진 실패 분류만 `전체`로 돌아갑니다.
+- **요약 다이얼로그 성공률 추세 줄 (PayCal v0.6.4 패리티)** — `DownloadHistory.trendLine`(`성공률 추세 · 이전 2건 50% → 최신 1건 100% (상승)`)·`UpdateHistory.checkTrendLine`(`확인 성공률 추세 · …`)이 `summaryDialogBody`의 각 통계 줄 바로 아래에 붙습니다. 기록 2건 미만이면 생략하고 상승·하락·유지 방향 단어는 6개 언어로 번역합니다.
+- **`[기록 요약]` 확인·다운로드 기록 지우기 바로가기 (v1.3.20 후보 2, PayCal v0.6.4 패리티)** — `MainActivity.showUpdateSummaryDialog`가 `[복사]`·`[공유]`와 같은 세로 버튼 열에 기록이 있는 쪽만 `[확인 기록 지우기]`·`[다운로드 기록 지우기]`를 더하고 기존 건수 확인 창(`confirmClearCheckHistory`·`confirmClearDownloadHistory`)으로 이어 줍니다. `showGlassDialog`에 `String[] extraLabels`/`Runnable[] extraActions` 오버로드를 더해 중립 버튼을 원하는 만큼 쌓습니다.
+- **대기 APK 서명 상태·지문 캐시 (v1.3.20 후보 3, PadFont v1.3.17·PayCal v0.6.4 패리티)** — `AppUpdater.SignerCache`(경로·크기·수정 시각 키, `Entry`, `matches`/`store`/`clear`, `hits`/`misses`, 링크·특수 파일 거부, `isShortFingerprint` 8…6 hex 검증), `UpdateCenter.pendingSignerCache`·`pendingSignerInfo`가 캐시 미스에서 `archiveSignerInfo` 한 번으로 지문과 일치 상태를 함께 계산하고 `signerState`·`pendingSignerFingerprint`가 이를 공유합니다. 카드·다운로드 상세가 `pendingSignerInfo`를 쓰고 `PENDING_CLEAR`·손상 삭제·`deletePendingApk`·다운로드 성공 때 함께 비웁니다.
+- **교차 패치·심층 감사** — ① 성공 칩이 0건일 때 `effectiveFilter`가 선택을 `전체`로 덮어쓰던 문제를 패리티 규칙으로 수정(성공 칩·빈 기록은 유지, 사라진 실패 분류만 `전체`). ② 기록이 0건일 때 복원된 분류 필터가 사라지던 문제를 수정. ③ 분류 밖 실패가 어느 칩에도 속하지 않아 필터에서 보이지 않던 문제를 HTTP 5xx·그 밖의 실패 분류로 수정. ④ 카드 렌더마다 대기 APK 서명 상태·지문을 PackageManager 아카이브에서 두 번 읽던 것을 `pendingSignerInfo` 캐시(미스 때 한 번)로 줄임. ⑤ `showGlassDialog`가 중립 버튼 2개까지만 지원해 요약 다이얼로그에 지우기 바로가기를 둘 수 없던 구조를 배열 오버로드로 일반화. ⑥ 새 문자열 9개×6개 언어(한국어·English·中文·日本語·Русский·ไทย) 존재·플레이스홀더·1.15× 폭 예산(칩 1줄, 추세 360 dp 3줄, 지우기 버튼 1줄) 검증 — 태국어 지우기 버튼 라벨을 줄여 360 dp 폭에 맞췄습니다.
+- **동향 (2026-12-30 12:0x KST 확인)** — `choksta/oppo-pad-mini-unlock-skill` `135c5f5`(12-22)·`ByteJuno/OPPO-Pad-Mini-Root-Research` `ab70aca`(12-02)·`JngVedere/Spectrum` `cfe6482`(12-29, v0.7.3) 변동 없음. OPD2515 중국 최신 `OPD2515_17.0.2.300(CN01)` C.10(2026-12-16, 2026-12-01 보안 패치) 그대로 — ARB 미확인으로 현 `17.0.1.201(CN01)` 유지 권장, PadCTS는 계속 훅 0개입니다.
+- 신규 UI 문자열 9개(`update_dl_class_http_5xx`, `update_dl_class_other`, `update_trend_up`, `update_trend_down`, `update_trend_same`, `update_dl_trend`, `update_check_trend`, `update_summary_clear_checks`, `update_summary_clear_downloads`) × 6개 언어, `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.20.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
+- 버전: `v1.3.20` (`versionName="1.3.20"`, `versionCode="70"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.20` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,423,588 bytes · 1,423.59 KB · 약 1.42 MB · SHA-256 `24846c669259a9cf4f6f9c6cc772476ac74b3d743e4ed299f4c41e0bec040040`.
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **2,471**(+27, 신규 `thirtyNinthRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **2,759체크**
+- 릴리스 노트: [docs/releases/v1.3.20.md](docs/releases/v1.3.20.md)
 
 ## 변경점 (v1.3.19)
 

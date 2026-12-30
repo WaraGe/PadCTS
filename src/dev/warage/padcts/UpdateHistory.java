@@ -986,10 +986,40 @@ public final class UpdateHistory {
   }
 
   /**
+   * v1.3.20 (PayCal v0.6.4 parity): the success-rate trend within the check-history window (at
+   * most {@link #MAX_RECORDS}) — how the newest check compares with the older ones, e.g.
+   * {@code 확인 성공률 추세 · 이전 2건 50% → 최신 1건 100% (상승)}. Empty when fewer than two records.
+   */
+  public static String checkTrendLine(List<Record> records) {
+    List<Record> valid = new ArrayList<>();
+    if (records != null) {
+      for (Record r : records) {
+        if (r == null) continue;
+        valid.add(r);
+        if (valid.size() >= MAX_RECORDS) break;
+      }
+    }
+    if (valid.size() < 2) return "";
+    int newestPct = valid.get(0).ok ? 100 : 0;
+    int olderOk = 0;
+    for (int i = 1; i < valid.size(); i++) {
+      if (valid.get(i).ok) olderOk++;
+    }
+    int olderTotal = valid.size() - 1;
+    int olderPct = percentOf(olderOk, olderTotal);
+    String dir =
+        newestPct > olderPct
+            ? Lang.t("update_trend_up")
+            : (newestPct < olderPct ? Lang.t("update_trend_down") : Lang.t("update_trend_same"));
+    return Lang.f("update_check_trend", olderTotal, olderPct, newestPct, dir);
+  }
+
+  /**
    * v1.3.19 ([기록 요약] dialog): both record blocks in one screen — recent success rate · average
    * ms, outcome counts and the newest failure class of the check history and of the download
-   * history, each side shown as 없음 when it has no record. Pure Java; every value is cleaned to
-   * one line. Always returns a non-empty body.
+   * history, each side shown as 없음 when it has no record. v1.3.20: each side with two or more
+   * records also carries its success-rate trend line right under the stats line. Pure Java; every
+   * value is cleaned to one line. Always returns a non-empty body.
    */
   public static String summaryDialogBody(
       List<Record> checks, List<DownloadHistory.Record> downloads) {
@@ -998,6 +1028,8 @@ public final class UpdateHistory {
     String checkStats = checkStatsLine(checks);
     sb.append(Lang.f("update_summary_check_head", checkStats.isEmpty() ? none : checkStats));
     if (!checkStats.isEmpty()) {
+      String checkTrend = cleanLine(checkTrendLine(checks));
+      if (!checkTrend.isEmpty()) sb.append('\n').append(checkTrend);
       String counts = cleanLine(summaryLine(checks));
       if (!counts.isEmpty()) {
         sb.append('\n').append(Lang.f("update_summary_counts", counts));
@@ -1010,6 +1042,8 @@ public final class UpdateHistory {
     String dlStats = DownloadHistory.statsLine(downloads);
     sb.append(Lang.f("update_summary_dl_head", dlStats.isEmpty() ? none : dlStats));
     if (!dlStats.isEmpty()) {
+      String dlTrend = cleanLine(DownloadHistory.trendLine(downloads));
+      if (!dlTrend.isEmpty()) sb.append('\n').append(dlTrend);
       String counts = cleanLine(DownloadHistory.countsLine(downloads));
       if (!counts.isEmpty()) {
         sb.append('\n').append(Lang.f("update_summary_counts", counts));
