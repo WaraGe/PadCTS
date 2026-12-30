@@ -3630,7 +3630,9 @@ public final class MainActivity extends Activity {
       }
       // v1.3.0: pending APK metadata read from the verified file itself — version, version code,
       // minSdk and decimal size (KB/MB/GB). Fields the platform could not parse show "?".
-      UpdateCenter.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
+      // v1.3.21 (PadFont v1.3.18 parity): metadata comes from the same cached archive read as
+      // the signer lookup above (UpdateCenter.pendingMeta → AppUpdater.PendingMetaCache).
+      AppUpdater.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
       if (meta != null) {
         String vName = meta.versionName.isEmpty() ? "?" : "v" + meta.versionName;
         String codeText = meta.versionCode > 0L ? String.valueOf(meta.versionCode) : "?";
@@ -4260,7 +4262,7 @@ public final class MainActivity extends Activity {
     long apkSize = UpdateCenter.latestApkSize(this);
     if (!pending.isEmpty()) {
       pendingLine = pending;
-      UpdateCenter.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
+      AppUpdater.PendingMeta meta = UpdateCenter.pendingMeta(this, pending);
       if (meta != null && meta.sizeBytes > 0L) apkSize = meta.sizeBytes;
     }
     String apkSizeLine = apkSize > 0L ? AppUpdater.formatBytes(apkSize) : "";
@@ -4332,7 +4334,10 @@ public final class MainActivity extends Activity {
     String currentFilter =
         UpdateHistory.normalizeFilter(
             safeStringPref(getSharedPreferences("ui", MODE_PRIVATE), KEY_UPDATE_HISTORY_FILTER));
-    String body = UpdateHistory.diagShareBody(version, report, currentFilter, hist);
+    // v1.3.21 (PayCal v0.6.5 parity): the header also carries the download failure-class counts
+    // and the success-rate trend of the stored download records (diagShareBody 5인자).
+    List<DownloadHistory.Record> dlHistory = UpdateCenter.downloadHistory(this);
+    String body = UpdateHistory.diagShareBody(version, report, currentFilter, hist, dlHistory);
     if (body.isEmpty()) return;
     String subject = UpdateHistory.diagShareSubject(version);
     try {
@@ -4640,7 +4645,12 @@ public final class MainActivity extends Activity {
       final boolean selectableBody) {
     final Dialog dialog = new Dialog(this);
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-    LinearLayout box = new LinearLayout(this);
+    // v1.3.21 (PayCal v0.2.5 dialog height budget parity): the box is capped at 85 % of the
+    // screen height and the body scrolls inside a CappedScrollView, so five or more stacked
+    // buttons (the [기록 요약] dialog) never push the buttons off a short screen / large font.
+    int maxHeightPx =
+        NarrowLayout.dialogMaxHeightPx(getResources().getDisplayMetrics().heightPixels);
+    GlassDialogBox box = new GlassDialogBox(this, maxHeightPx);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setBackground(LiquidGlassDrawable.dialog(this));
     int pad = Views.dp(this, 28);
@@ -4660,9 +4670,11 @@ public final class MainActivity extends Activity {
     m.setLineSpacing(0f, 1.18f);
     // v1.3.18: a download detail body can be partially selected and copied from the text.
     if (selectableBody) m.setTextIsSelectable(true);
+    CappedScrollView sv = new CappedScrollView(this);
+    sv.addView(m, new FrameLayout.LayoutParams(-1, -2));
     LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
     mp.setMargins(0, Views.dp(this, 10), 0, 0);
-    box.addView(m, mp);
+    box.addView(sv, mp);
 
     LinearLayout row = alwaysColumn ? Views.buttonColumn(box) : Views.actions(box);
     // v1.3.20 (PayCal v0.6.4 parity): neutral actions are a list — the [기록 요약] dialog stacks
@@ -4712,6 +4724,103 @@ public final class MainActivity extends Activity {
       w.setLayout(Math.max(1, width), WindowManager.LayoutParams.WRAP_CONTENT);
     }
     dialog.show();
+  }
+
+  /**
+   * v1.3.21 (PayCal v0.2.5 CappedScrollView parity): a ScrollView that measures its content up
+   * to a maximum height (px) and scrolls beyond it — short content keeps its own height. Its
+   * LayoutParams stay (MATCH_PARENT, WRAP_CONTENT) and are never changed while measuring.
+   */
+  static final class CappedScrollView extends ScrollView {
+    private int maxHeightPx;
+
+    CappedScrollView(Context c) {
+      super(c);
+      setFillViewport(false);
+      setVerticalScrollBarEnabled(true);
+    }
+
+    void setMaxHeight(int px) {
+      int next = Math.max(0, px);
+      if (next != maxHeightPx) {
+        maxHeightPx = next;
+        requestLayout();
+      }
+    }
+
+    int getMaxHeight() {
+      return maxHeightPx;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+      int mode = MeasureSpec.getMode(heightMeasureSpec);
+      int size = MeasureSpec.getSize(heightMeasureSpec);
+      int cap = maxHeightPx;
+      if (mode == MeasureSpec.AT_MOST || mode == MeasureSpec.EXACTLY) {
+        if (cap <= 0 || size <= 0) cap = size;
+        else cap = Math.min(cap, size);
+      }
+      super.onMeasure(
+          widthMeasureSpec, MeasureSpec.makeMeasureSpec(Math.max(0, cap), MeasureSpec.AT_MOST));
+    }
+  }
+
+  /**
+   * v1.3.21 (PayCal v0.2.5 FormDialogBox parity): the Liquid Glass dialog box. Its height is
+   * capped at maxHeightPx (85 % of the screen from NarrowLayout.dialogMaxHeightPx); before the
+   * scroll child is measured, the chrome outside it (padding · title · buttons) is measured and
+   * the scroll area gets the rest of the budget (at least 72 dp) through
+   * NarrowLayout.dialogScrollMaxPx.
+   */
+  static final class GlassDialogBox extends LinearLayout {
+    private final int maxHeightPx;
+    private final int minScrollPx;
+
+    GlassDialogBox(Context c, int maxHeightPx) {
+      super(c);
+      this.maxHeightPx = Math.max(0, maxHeightPx);
+      this.minScrollPx =
+          Math.round(
+              c.getResources().getDisplayMetrics().density * NarrowLayout.DIALOG_MIN_SCROLL_DP);
+      setOrientation(VERTICAL);
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+      int mode = MeasureSpec.getMode(heightMeasureSpec);
+      int size = MeasureSpec.getSize(heightMeasureSpec);
+      boolean windowBounded = mode == MeasureSpec.AT_MOST || mode == MeasureSpec.EXACTLY;
+      int cap = maxHeightPx;
+      if (windowBounded && size > 0) cap = cap <= 0 ? size : Math.min(cap, size);
+      CappedScrollView scroll = null;
+      int chrome = getPaddingTop() + getPaddingBottom();
+      for (int i = 0; i < getChildCount(); i++) {
+        View child = getChildAt(i);
+        if (child.getVisibility() == GONE) continue;
+        if (child instanceof CappedScrollView) {
+          scroll = (CappedScrollView) child;
+          LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) child.getLayoutParams();
+          chrome += slp.topMargin + slp.bottomMargin;
+          continue;
+        }
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+        int ml = lp.leftMargin, mr = lp.rightMargin, mt = lp.topMargin, mb = lp.bottomMargin;
+        int childWSpec =
+            getChildMeasureSpec(
+                widthMeasureSpec, getPaddingLeft() + getPaddingRight() + ml + mr, lp.width);
+        int childHSpec =
+            getChildMeasureSpec(
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0, lp.height);
+        child.measure(childWSpec, childHSpec);
+        chrome += child.getMeasuredHeight() + mt + mb;
+      }
+      if (scroll != null) {
+        scroll.setMaxHeight(NarrowLayout.dialogScrollMaxPx(cap, chrome, minScrollPx));
+      }
+      super.onMeasure(
+          widthMeasureSpec, MeasureSpec.makeMeasureSpec(Math.max(0, cap), MeasureSpec.AT_MOST));
+    }
   }
 
   /**

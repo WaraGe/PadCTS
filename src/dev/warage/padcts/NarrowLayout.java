@@ -217,4 +217,39 @@ public final class NarrowLayout {
   public static float tabCellWidthDp(int screenWidthDp) {
     return (Math.min(520f, screenWidthDp - 40f) - 16f) / 3f;
   }
+
+  // ---------------------------------------------------------------- v1.3.21 dialog height budget
+
+  /**
+   * v1.3.21 (PayCal v0.2.5 DialogLayout parity): a Liquid Glass dialog box may use at most this
+   * share of the screen height (85 %). The [기록 요약] dialog stacks up to five buttons under a
+   * multi-line body — on a short split-screen window or with large fonts the body must scroll
+   * instead of pushing the buttons off screen.
+   */
+  public static final int DIALOG_MAX_HEIGHT_PERCENT = 85;
+  /** v1.3.21: the scroll body keeps at least this many dp even on a very short screen. */
+  public static final float DIALOG_MIN_SCROLL_DP = 72f;
+
+  /** v1.3.21: dialog box height cap in px (85 % of the screen height, 0 when unknown). */
+  public static int dialogMaxHeightPx(int screenHeightPx) {
+    if (screenHeightPx <= 0) return 0;
+    return (int) Math.round(screenHeightPx * (DIALOG_MAX_HEIGHT_PERCENT / 100.0));
+  }
+
+  /**
+   * v1.3.21: tallest the scrollable dialog body may measure — the box budget minus the fixed
+   * chrome outside the scroll (padding · title · buttons), never below the minimum scroll height.
+   * All values and the result are px.
+   */
+  public static int dialogScrollMaxPx(int budgetPx, int chromePx, int minScrollPx) {
+    int budget = Math.max(0, budgetPx);
+    int chrome = Math.max(0, chromePx);
+    return Math.max(Math.max(0, minScrollPx), budget - chrome);
+  }
+
+  /** v1.3.21: height the scroll body actually occupies — the smaller of content and cap. */
+  public static int dialogVisibleScrollPx(int contentPx, int maxHeightPx) {
+    if (contentPx <= 0 || maxHeightPx <= 0) return 0;
+    return Math.min(contentPx, maxHeightPx);
+  }
 }

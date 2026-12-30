@@ -951,6 +951,10 @@ public final class Lang {
     row("update_summary_clear_checks", "확인 기록 지우기", "Clear check records", "清空检查记录", "確認履歴を消去", "Очистить проверки", "ล้างประวัติตรวจ");
     row("update_summary_clear_downloads", "다운로드 기록 지우기", "Clear download records", "清空下载记录", "ダウンロード履歴を消去", "Очистить загрузки", "ล้างดาวน์โหลด");
 
+    // ---- v1.3.21: 10-record window + EtaWindow + PendingMetaCache + dialog scroll cap + diag share header ----
+    row("update_diag_dl_classes", "다운로드 실패 분류: {1}", "Download failure classes: {1}", "下载失败分类：{1}", "ダウンロード失敗分類: {1}", "Классы ошибок загрузки: {1}", "ประเภทความล้มเหลวดาวน์โหลด: {1}");
+    row("update_dl_no_failures", "실패 없음", "No failures", "无失败", "失敗なし", "Ошибок нет", "ไม่มีความล้มเหลว");
+
   }
 
   private Lang() {}

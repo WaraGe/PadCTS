@@ -74,8 +74,8 @@ import java.util.regex.Pattern;
 public final class UpdateHistory {
   private UpdateHistory() {}
 
-  /** Entries kept for the card (five lines since v1.3.9). */
-  public static final int MAX_RECORDS = 5;
+  /** Entries kept for the card (v1.3.21: 10 lines — five lines v1.3.9~v1.3.20). */
+  public static final int MAX_RECORDS = 10;
   /** Update-check history filter values (전체 · 성공 · 실패). */
   public static final String FILTER_ALL = "all";
   public static final String FILTER_SUCCESS = "success";
@@ -103,9 +103,9 @@ public final class UpdateHistory {
    * <p>v1.3.11: raised from 4,096 to 8,192 so five worst-case records (120-char error + 400-char
    * detail, each character JSON-escaped to two) still round-trip; at 4,096 a hostile failure
    * text could push the stored JSON over the limit and the next check would silently drop the
-   * four older records.
+   * four older records. v1.3.21: raised to 16,384 for the ten-record window.
    */
-  public static final int MAX_RAW_CHARS = 8192;
+  public static final int MAX_RAW_CHARS = 16384;
   /** Longest raw failure text inspected before cleaning (guards against huge exception text). */
   static final int MAX_RAW_ERROR_CHARS = 4096;
   /** Sane upper bound for a stored check time (year 3000) — anything beyond is a damaged value. */
@@ -578,7 +578,8 @@ public final class UpdateHistory {
     int n = 0;
     if (shown != null) {
       for (Record r : shown) {
-        if (r != null) n++;
+        if (r == null) continue;
+        if (++n >= MAX_RECORDS) break;
       }
     }
     return Lang.f("update_history_toggle_a11y", n, toggleLabel(expanded));
@@ -662,6 +663,9 @@ public final class UpdateHistory {
     Map<String, Integer> reasons = new java.util.LinkedHashMap<>();
     for (Record r : records) {
       if (r == null) continue;
+      // v1.3.21 audit: count only the newest MAX_RECORDS records (10) so the summary always
+      // matches successRateLine / checkStatsLine / checkTrendLine when a longer list is passed.
+      if (ok + fail >= MAX_RECORDS) break;
       if (r.ok) {
         ok++;
         continue;
@@ -712,8 +716,13 @@ public final class UpdateHistory {
     List<Record> out = new ArrayList<>();
     if (source == null) return java.util.Collections.unmodifiableList(out);
     String f = normalizeFilter(filter);
+    int seen = 0;
     for (Record r : source) {
       if (r == null) continue;
+      // v1.3.21 audit: chips, stats and the shown list all stop at the newest MAX_RECORDS (10)
+      // records, so a longer direct list can never show counts beyond the window.
+      if (seen >= MAX_RECORDS) break;
+      seen++;
       if (FILTER_SUCCESS.equals(f) && !r.ok) continue;
       if (FILTER_FAILURE.equals(f) && r.ok) continue;
       out.add(r);
@@ -742,8 +751,12 @@ public final class UpdateHistory {
     if (source == null) return 0;
     String f = normalizeFilter(filter);
     int n = 0;
+    int seen = 0;
     for (Record r : source) {
       if (r == null) continue;
+      // v1.3.21 audit: the chip badge counts the same newest MAX_RECORDS window as filter().
+      if (seen >= MAX_RECORDS) break;
+      seen++;
       if (FILTER_SUCCESS.equals(f) && !r.ok) continue;
       if (FILTER_FAILURE.equals(f) && r.ok) continue;
       n++;
@@ -1312,7 +1325,8 @@ public final class UpdateHistory {
     if (records == null) return "";
     int valid = 0;
     for (Record r : records) {
-      if (r != null) valid++;
+      if (r == null) continue;
+      if (++valid >= MAX_RECORDS) break;
     }
     if (valid == 0) return "";
     String f = normalizeFilter(filter);
@@ -1332,6 +1346,21 @@ public final class UpdateHistory {
    */
   public static String diagShareBody(
       String version, String report, String filter, List<Record> records) {
+    return diagShareBody(version, report, filter, records, null);
+  }
+
+  /**
+   * v1.3.21 (PayCal v0.6.5 parity): the same share body with one extra header line for the
+   * download records — failure-class counts and the success-rate trend
+   * ({@link #diagShareDownloadLine}) sit under the version · filter · summary header and above
+   * the report. No download records (or null) keeps the 4-argument result unchanged.
+   */
+  public static String diagShareBody(
+      String version,
+      String report,
+      String filter,
+      List<Record> records,
+      List<DownloadHistory.Record> downloads) {
     String rep = report == null ? "" : report.trim();
     if (rep.isEmpty()) return "";
     String v = safeShareVersion(version);
@@ -1352,7 +1381,24 @@ public final class UpdateHistory {
         if (!sum.isEmpty()) header.append(" \u00b7 ").append(cleanLine(sum));
       }
     }
+    String dlLine = diagShareDownloadLine(downloads);
+    if (!dlLine.isEmpty()) header.append('\n').append(cleanLine(dlLine));
     return header + "\n\n" + rep;
+  }
+
+  /**
+   * v1.3.21 (PayCal v0.6.5 parity): the download summary line of the [진단 공유] header —
+   * {@code 다운로드 실패 분류: HTTP 403 1 · HTTP 5xx 0 · … · 성공률 추세 · 이전 2건 50% → 최신 1건 100% (상승)}
+   * (six languages). "" when there is no download record; the trend is omitted with fewer than
+   * two records and a list without failures reads {@code 실패 없음}.
+   */
+  public static String diagShareDownloadLine(List<DownloadHistory.Record> downloads) {
+    String counts = DownloadHistory.categoryCountsLine(downloads);
+    if (counts.isEmpty()) return "";
+    String line = Lang.f("update_diag_dl_classes", counts);
+    String trend = DownloadHistory.trendLine(downloads);
+    if (!trend.isEmpty()) line += " \u00b7 " + trend;
+    return line;
   }
 
   /** A clean, short version string for the share subject/header (never raw stored text). */
@@ -1413,18 +1459,19 @@ public final class UpdateHistory {
     return -1L;
   }
 
-  /**
-   * Puts one new result in front of the stored history and serialises the newest MAX_RECORDS
-   * entries as compact JSON. A time of 0 or below (or beyond the sane clock range) is not stored;
-   * a damaged old value is ignored.
-   */
+  /** v1.3.10: the same append with no elapsed time (0 ms). */
   public static String append(String raw, boolean ok, long atMs, String error) {
     return append(raw, ok, atMs, error, 0L);
   }
 
   /**
-   * v1.3.10: the same append with the check's elapsed time in milliseconds (stored as "ms" only
-   * when sane and positive).
+   * Puts one new result in front of the stored history and serialises the newest MAX_RECORDS
+   * entries as compact JSON. A time of 0 or below (or beyond the sane clock range) is not stored;
+   * a damaged old value is ignored.
+   *
+   * <p>v1.3.21: cleaned records fit {@link #MAX_RAW_CHARS} (16,384) ten times over, but if a
+   * hostile failure text ever pushed the JSON over the cap, the oldest records are dropped one
+   * at a time so {@link #parse(String)} never rejects the whole stored value as damaged.
    */
   public static String append(
       String raw, boolean ok, long atMs, String error, long elapsedMs) {
@@ -1440,6 +1487,16 @@ public final class UpdateHistory {
       if (r != null) all.add(r);
     }
     if (all.isEmpty()) return "";
+    String json = toJson(all);
+    while (json.length() > MAX_RAW_CHARS && all.size() > 1) {
+      all.remove(all.size() - 1);
+      json = toJson(all);
+    }
+    return json.length() <= MAX_RAW_CHARS ? json : "";
+  }
+
+  /** v1.3.21: serialises the check-history list to compact JSON in one place. */
+  private static String toJson(List<Record> all) {
     StringBuilder b = new StringBuilder("[");
     for (int i = 0; i < all.size(); i++) {
       Record r = all.get(i);

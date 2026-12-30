@@ -48,12 +48,15 @@ import java.util.Map;
 public final class DownloadHistory {
   private DownloadHistory() {}
 
-  /** Records kept for the card and the diagnostics report (최근 3건). */
-  public static final int MAX_RECORDS = 3;
+  /** Records kept for the card and the diagnostics report (최근 10건 — v1.3.14~v1.3.20은 3건). */
+  public static final int MAX_RECORDS = 10;
   /** Result code of a verified download (the newest pending APK is on disk). */
   public static final String RESULT_OK = "ok";
-  /** Longest stored JSON text read back ({@code 3} worst-case records round-trip comfortably). */
-  public static final int MAX_RAW_CHARS = 4096;
+  /**
+   * Longest stored JSON text read back (v1.3.21: 4,096 → 16,384 so ten worst-case records
+   * round-trip comfortably; anything longer is treated as damaged by {@link #parse(String)}).
+   */
+  public static final int MAX_RAW_CHARS = 16384;
   /** Longest file name kept in one record. */
   public static final int MAX_FILE_CHARS = 80;
   /** Longest failure/cancel reason kept in one record. */
@@ -271,7 +274,9 @@ public final class DownloadHistory {
         && newest.atMs == rec.atMs
         && newest.elapsedMs == rec.elapsedMs
         && newest.file.equals(rec.file)
-        && newest.detail.equals(rec.detail);
+        && newest.detail.equals(rec.detail)
+        && newest.shaExpected.equals(rec.shaExpected)
+        && newest.shaActual.equals(rec.shaActual);
   }
 
   /** v1.3.19: empty-filter caption — {@code • HTTP 403 기록이 없어요.}; "" for 전체. */
@@ -865,6 +870,31 @@ public final class DownloadHistory {
   }
 
   /**
+   * v1.3.21 (PayCal v0.6.5 parity): failure-class counts over the stored window for the
+   * [진단 공유] header — {@code HTTP 403 1 · HTTP 5xx 0 · 시간 초과 1 · 체크섬 불일치 0 · 체크섬 파일
+   * 손상 0 · 저장 공간 부족 0 · 그 밖의 실패 0} in chip order (six languages). A list without any
+   * failure reads {@code 실패 없음}; an empty list (or only null entries) returns "".
+   */
+  public static String categoryCountsLine(List<Record> records) {
+    // v1.3.21 audit: only records with a known result count — a list of malformed entries is ""
+    // (not a misleading 실패 없음).
+    if (filter(records, FILTER_ALL).isEmpty()) return "";
+    int failures = 0;
+    for (int i = 2; i < FILTER_KEYS.length; i++) {
+      failures += countFilter(records, FILTER_KEYS[i]);
+    }
+    if (failures == 0) return Lang.t("update_dl_no_failures");
+    StringBuilder sb = new StringBuilder();
+    for (int i = 2; i < FILTER_KEYS.length; i++) {
+      if (sb.length() > 0) sb.append(" \u00b7 ");
+      sb.append(filterLabel(FILTER_KEYS[i]))
+          .append(' ')
+          .append(countFilter(records, FILTER_KEYS[i]));
+    }
+    return sb.toString();
+  }
+
+  /**
    * v1.3.15: true when the detail dialog may offer the {@code [다시 다운로드]} shortcut — a hash
    * (sha) failure, or a failed record where downloading the same release again can succeed
    * (offline · timeout · HTTP 5xx · 408/429 · generic). A full volume (free space first), a 4xx
@@ -888,7 +918,7 @@ public final class DownloadHistory {
     return true;
   }
 
-  /** Reads the stored download records (newest first, at most 3). A damaged value is an empty list. */
+  /** Reads the stored download records (newest first, at most {@link #MAX_RECORDS} = 10). A damaged value is an empty list. */
   public static List<Record> parse(String raw) {
     List<Record> out = new ArrayList<>();
     if (raw == null) return out;
@@ -985,6 +1015,19 @@ public final class DownloadHistory {
       if (r != null) all.add(r);
     }
     if (all.isEmpty()) return "";
+    String json = toJson(all);
+    // v1.3.21: cleaned records fit MAX_RAW_CHARS (16,384) ten times over, but if a hostile
+    // record ever pushed the JSON over the cap, drop the oldest records one at a time instead
+    // of letting parse() reject the whole stored value as damaged.
+    while (json.length() > MAX_RAW_CHARS && all.size() > 1) {
+      all.remove(all.size() - 1);
+      json = toJson(all);
+    }
+    return json.length() <= MAX_RAW_CHARS ? json : "";
+  }
+
+  /** v1.3.21: serialises the record list to the compact JSON array in one place. */
+  private static String toJson(List<Record> all) {
     StringBuilder b = new StringBuilder("[");
     for (int i = 0; i < all.size(); i++) {
       Record r = all.get(i);
