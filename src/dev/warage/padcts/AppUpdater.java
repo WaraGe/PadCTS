@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.25";
+  public static final String USER_AGENT = "PadCTS/1.3.26";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -106,6 +106,12 @@ public final class AppUpdater {
   public static final String APK_PREFIX = "PadCTS-";
   public static final String APK_SUFFIX = ".apk";
   public static final String SHA_SUFFIX = ".apk.sha256";
+  /**
+   * v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): a {@code .part} file
+   * younger than six hours may belong to a download that is still running, so {@link UpdateStorage}
+   * leaves it alone — the same rule the stale-file cleanup uses.
+   */
+  public static final long STALE_PART_AGE_MS = 6L * 60L * 60L * 1000L;
   /** Authority of the app-private ContentProvider that serves only cache/updates/*.apk. */
   public static final String PROVIDER_AUTHORITY = "dev.warage.padcts.updates";
   public static final String APK_MIME = "application/vnd.android.package-archive";
@@ -1289,6 +1295,23 @@ public final class AppUpdater {
           && java.nio.file.Files.isRegularFile(f.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS);
     } catch (RuntimeException e) {
       return false;
+    }
+  }
+
+  /**
+   * v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): byte size of a regular
+   * file without following symbolic links — 0 for a link, directory, special file, missing file
+   * or error.
+   */
+  public static long regularFileSizeNoFollow(File f) {
+    try {
+      if (f == null || isSymlink(f) || !isRegularNoFollow(f)) return 0L;
+      Object size =
+          java.nio.file.Files.getAttribute(
+              f.toPath(), "size", java.nio.file.LinkOption.NOFOLLOW_LINKS);
+      return size instanceof Number ? Math.max(0L, ((Number) size).longValue()) : 0L;
+    } catch (java.io.IOException | RuntimeException e) {
+      return 0L;
     }
   }
 

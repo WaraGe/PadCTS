@@ -34,6 +34,7 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/UpdateCheck.java \
   src/dev/warage/padcts/UpdateHistory.java \
   src/dev/warage/padcts/DownloadHistory.java \
+  src/dev/warage/padcts/UpdateStorage.java \
   src/dev/warage/padcts/AccordionPrefs.java \
   src/dev/warage/padcts/SingleFlight.java \
   src/dev/warage/padcts/NarrowLayout.java \

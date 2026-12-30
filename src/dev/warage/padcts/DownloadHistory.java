@@ -188,6 +188,10 @@ public final class DownloadHistory {
   public static String normalizeFilter(String raw) {
     if (raw == null) return FILTER_ALL;
     String v = raw.trim();
+    // v1.3.26 audit (PadFont v1.3.21 parity): like UpdateHistory.normalizeFilter, reject an
+    // over-long value before comparing it against the filter keys instead of scanning a huge
+    // trimmed string on every render.
+    if (v.isEmpty() || v.length() > MAX_FILTER_CHARS) return FILTER_ALL;
     for (String k : FILTER_KEYS) {
       if (k.equals(v)) return k;
     }

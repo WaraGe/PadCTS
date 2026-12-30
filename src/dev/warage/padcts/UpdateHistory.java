@@ -426,7 +426,13 @@ public final class UpdateHistory {
     String key = failureReasonKey(rawError);
     if (key.isEmpty()) return sanitizeError(rawError);
     if ("update_reason_http".equals(key)) {
-      int code = httpCode(classifyText(rawError).toLowerCase(Locale.ROOT));
+      int code = httpStatus(rawError);
+      // v1.3.26 (PadFont v1.3.21 · SmoothOS v0.6.2 parity): an HTTP 5xx failure pairs its status
+      // code with the class name — HTTP 503 (HTTP 5xx) — on check/download rows, summaries and
+      // the last-download line alike; other codes (HTTP 404 · myhttp 500) stay unpaired.
+      if (code >= 500 && code <= 599) {
+        return Lang.f(key, code + " (" + Lang.t("update_dl_class_http_5xx") + ")");
+      }
       return Lang.f(key, code);
     }
     // v1.3.11: a timeout record names the whole-check time budget (16 s) as its cause.
@@ -1012,6 +1018,82 @@ public final class UpdateHistory {
   }
 
   /**
+   * v1.3.26 (PadGuard v0.3.15 · NextStop v0.1.42 · PadFont v1.3.23 · PadRemote v0.1.42 parity):
+   * one [기록 요약] failure-class shortcut. {@code downloads} tells which side the filter belongs
+   * to; {@code filter} is a class key.
+   */
+  public static final class SummaryShortcut {
+    public final boolean downloads;
+    public final String filter;
+
+    public SummaryShortcut(boolean downloads, String filter) {
+      this.downloads = downloads;
+      this.filter = filter;
+    }
+  }
+
+  /**
+   * v1.3.26 (PadGuard v0.3.15 · NextStop v0.1.42 · PadFont v1.3.23 · PadRemote v0.1.42 parity):
+   * the [기록 요약] failure-class shortcut buttons within the remaining button budget ({@code max}).
+   * Only classes with at least one matching record are offered (chip order). When the budget
+   * leaves one slot and both sides have a failure class, the side whose newest failure is more
+   * recent goes first (a tie gives the slot to check); with two or more slots both sides get one
+   * first, alternating check → download → check …, so a download shortcut is reachable whenever
+   * the download history has a failure class (v1.3.25 gave the single slot to the check side
+   * first and starved the download shortcut). Null/empty histories and max <= 0 give an empty
+   * list.
+   */
+  public static List<SummaryShortcut> summaryFilterShortcuts(
+      List<Record> checks,
+      List<DownloadHistory.Record> downloads,
+      String checkFilter,
+      String downloadFilter,
+      int max) {
+    List<SummaryShortcut> out = new ArrayList<>();
+    if (max <= 0) return out;
+    List<String> c = new ArrayList<>();
+    for (String k : visibleCategoryFilters(checks, effectiveFilter(checkFilter, checks))) {
+      if (isCategoryFilter(k) && count(checks, k) > 0) c.add(k);
+    }
+    List<String> d = new ArrayList<>();
+    for (String k : DownloadHistory.visibleCategoryFilters(downloads, downloadFilter)) {
+      if (DownloadHistory.isClassFilter(k) && DownloadHistory.countFilter(downloads, k) > 0) {
+        d.add(k);
+      }
+    }
+    boolean dlFirst =
+        !c.isEmpty()
+            && !d.isEmpty()
+            && max == 1
+            && newestDownloadFailureAt(downloads) > newestCheckFailureAt(checks);
+    int ci = 0;
+    int di = 0;
+    while (out.size() < max && (ci < c.size() || di < d.size())) {
+      if (dlFirst) {
+        if (di < d.size()) out.add(new SummaryShortcut(true, d.get(di++)));
+        else if (ci < c.size()) out.add(new SummaryShortcut(false, c.get(ci++)));
+      } else {
+        if (ci < c.size()) out.add(new SummaryShortcut(false, c.get(ci++)));
+        else if (di < d.size()) out.add(new SummaryShortcut(true, d.get(di++)));
+      }
+      dlFirst = !dlFirst;
+    }
+    return out;
+  }
+
+  /** v1.3.26: newest failed check record's time, or 0 when there is none. */
+  private static long newestCheckFailureAt(List<Record> checks) {
+    Record r = newestFailure(checks);
+    return r == null ? 0L : r.atMs;
+  }
+
+  /** v1.3.26: newest failed (not canceled) download record's time, or 0 when there is none. */
+  private static long newestDownloadFailureAt(List<DownloadHistory.Record> downloads) {
+    DownloadHistory.Record r = DownloadHistory.newestFailure(downloads);
+    return r == null ? 0L : r.atMs;
+  }
+
+  /**
    * v1.3.22 (PayCal v0.6.6 parity): the compact [기록 요약] failure-class line — only the classes
    * that actually have records, in chip order (e.g. {@code 시간 초과 1}). "" when there is no
    * failure. The full zero-padded list stays in {@link #categoryCountsLine(List)} for the
@@ -1336,23 +1418,34 @@ public final class UpdateHistory {
   }
 
   /**
-   * v1.3.19: the short label of the newest failed check (first failed record in newest-first
-   * order) — its classified reason, or "" when every stored check succeeded / the list is empty.
+   * v1.3.26 (PadFont v1.3.23 · PadGuard v0.3.15 parity): the newest failed check record (first
+   * failed record in newest-first order inside the newest {@link #MAX_RECORDS} window), or null
+   * when every stored check succeeded / the list is empty. Shared by {@link #newestFailureLabel}
+   * and the [기록 요약] shortcut allocation so the two can never disagree on "newest failure".
    */
-  public static String newestFailureLabel(List<Record> records) {
-    if (records == null) return "";
+  public static Record newestFailure(List<Record> records) {
+    if (records == null) return null;
     int n = 0;
     for (Record r : records) {
       if (r == null) continue;
       if (n >= MAX_RECORDS) break;
       n++;
-      if (r.ok) continue;
-      String raw = sanitizeDetail(r.detail);
-      if (raw.isEmpty()) raw = sanitizeDetail(r.error);
-      String why = reasonLabel(raw);
-      return why.isEmpty() ? Lang.t("update_error_unknown") : why;
+      if (!r.ok) return r;
     }
-    return "";
+    return null;
+  }
+
+  /**
+   * v1.3.19: the short label of the newest failed check (first failed record in newest-first
+   * order) — its classified reason, or "" when every stored check succeeded / the list is empty.
+   */
+  public static String newestFailureLabel(List<Record> records) {
+    Record r = newestFailure(records);
+    if (r == null) return "";
+    String raw = sanitizeDetail(r.detail);
+    if (raw.isEmpty()) raw = sanitizeDetail(r.error);
+    String why = reasonLabel(raw);
+    return why.isEmpty() ? Lang.t("update_error_unknown") : why;
   }
 
   /**
@@ -1426,8 +1519,10 @@ public final class UpdateHistory {
       sb.append('\n')
           .append(Lang.f("update_summary_newest_check_fail", fail.isEmpty() ? none : fail));
       if (failureCount(checks) > 0) {
-        sb.append('\n')
-            .append(Lang.f("update_summary_check_classes", summaryCategoryLine(checks)));
+        String classes = cleanLine(summaryCategoryLine(checks));
+        if (!classes.isEmpty()) {
+          sb.append('\n').append(Lang.f("update_summary_check_classes", classes));
+        }
       }
     }
     sb.append("\n\n");
@@ -1448,11 +1543,10 @@ public final class UpdateHistory {
       sb.append('\n')
           .append(Lang.f("update_summary_newest_dl_fail", fail.isEmpty() ? none : fail));
       if (DownloadHistory.failureCount(downloads) > 0) {
-        sb.append('\n')
-            .append(
-                Lang.f(
-                    "update_summary_dl_classes",
-                    DownloadHistory.summaryCategoryLine(downloads)));
+        String dlClasses = cleanLine(DownloadHistory.summaryCategoryLine(downloads));
+        if (!dlClasses.isEmpty()) {
+          sb.append('\n').append(Lang.f("update_summary_dl_classes", dlClasses));
+        }
       }
     }
     return sb.toString();

@@ -3819,6 +3819,37 @@ public final class MainActivity extends Activity {
       installBtn.setAlpha(installEnabled ? 1f : 0.45f);
     }
 
+    // v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): storage cleanup —
+    // the waiting update file and the stale .idsig/.part leftovers in cache/updates in decimal
+    // KB/MB, with a one-tap cleanup (NOFOLLOW · directory safe) that refuses while a download runs.
+    final String storagePending = pending.isEmpty() ? "" : pending;
+    final long storagePendingBytes =
+        storagePending.isEmpty() ? 0L : UpdateCenter.pendingSizeBytes(this, storagePending);
+    final java.util.List<UpdateStorage.Leftover> storageLeftovers =
+        UpdateCenter.staleUpdateLeftovers(this, storagePending);
+    final int storageLeftoverCount = storageLeftovers.size();
+    final long storageLeftoverBytes = UpdateStorage.totalBytes(storageLeftovers);
+    String storageLine =
+        UpdateStorage.spaceLine(
+            !storagePending.isEmpty(),
+            storagePendingBytes,
+            storageLeftoverCount,
+            storageLeftoverBytes);
+    if (!storageLine.isEmpty()) Views.caption(card, storageLine);
+    if (storageLeftoverCount > 0) {
+      Button cleanStorageBtn =
+          Views.button(
+              Views.actions(card),
+              Lang.t("update_storage_clean_btn"),
+              this::cleanStaleUpdateFiles);
+      cleanStorageBtn.setContentDescription(
+          UpdateStorage.cleanButtonA11y(storageLeftoverCount, storageLeftoverBytes));
+      boolean storageBusy =
+          updateBusy || updateChecking || UpdateCenter.isDownloadInFlight();
+      cleanStorageBtn.setEnabled(!storageBusy);
+      cleanStorageBtn.setAlpha(storageBusy ? 0.45f : 1f);
+    }
+
     // v1.3.14: the recent three download outcomes (result · time · file · reason) with their own
     // [기록 비우기] — independent of the check history, so they stay visible when the last check
     // failed or the check history was cleared. The same lines go into the diagnostics report.
@@ -4370,44 +4401,46 @@ public final class MainActivity extends Activity {
     // fewer (copy · clear shortcuts · shortcuts · share · close) so a short screen or large font
     // never pushes the close button off. Tapping one toggles that filter on, expands the record
     // area and the side's own fold so the card shows the filtered rows right away.
+    // v1.3.26 (PadGuard v0.3.15 · NextStop v0.1.42 · PadFont v1.3.23 · PadRemote v0.1.42 parity):
+    // check and download classes share the budget — one free slot goes to the side whose newest
+    // failure is more recent, two alternate check → download (UpdateHistory.summaryFilterShortcuts).
     final int maxShortcuts =
         Math.min(SUMMARY_MAX_FILTER_SHORTCUTS, Math.max(0, 6 - (extraLabels.size() + 2)));
-    int shortcuts = 0;
-    for (String key : UpdateHistory.visibleCategoryFilters(checks, checkFilter)) {
-      if (shortcuts >= maxShortcuts) break;
-      String shortcutLabel = UpdateHistory.filterShortcutLabel(key, checks);
-      extraLabels.add(shortcutLabel);
-      extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
-      extraActions.add(
-          () -> {
-            uiPrefs
-                .edit()
-                .putString(KEY_UPDATE_HISTORY_FILTER, key)
-                .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
-                .putBoolean(KEY_UPDATE_HISTORY_OPEN, true)
-                .apply();
-            pendingChipFocusTag = "check-chip:" + key;
-            render();
-          });
-      shortcuts++;
-    }
-    for (String key : DownloadHistory.visibleCategoryFilters(downloads, dlFilterSummary)) {
-      if (shortcuts >= maxShortcuts) break;
-      String shortcutLabel = DownloadHistory.filterShortcutLabel(key, downloads);
-      extraLabels.add(shortcutLabel);
-      extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
-      extraActions.add(
-          () -> {
-            uiPrefs
-                .edit()
-                .putString(KEY_DOWNLOAD_HISTORY_FILTER, key)
-                .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
-                .putBoolean(KEY_DOWNLOAD_HISTORY_OPEN, true)
-                .apply();
-            pendingChipFocusTag = "dl-chip:" + key;
-            render();
-          });
-      shortcuts++;
+    for (UpdateHistory.SummaryShortcut sc :
+        UpdateHistory.summaryFilterShortcuts(
+            checks, downloads, checkFilter, dlFilterSummary, maxShortcuts)) {
+      final String shortcutKey = sc.filter;
+      if (sc.downloads) {
+        String shortcutLabel = DownloadHistory.filterShortcutLabel(shortcutKey, downloads);
+        extraLabels.add(shortcutLabel);
+        extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
+        extraActions.add(
+            () -> {
+              uiPrefs
+                  .edit()
+                  .putString(KEY_DOWNLOAD_HISTORY_FILTER, shortcutKey)
+                  .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
+                  .putBoolean(KEY_DOWNLOAD_HISTORY_OPEN, true)
+                  .apply();
+              pendingChipFocusTag = "dl-chip:" + shortcutKey;
+              render();
+            });
+      } else {
+        String shortcutLabel = UpdateHistory.filterShortcutLabel(shortcutKey, checks);
+        extraLabels.add(shortcutLabel);
+        extraDescs.add(Lang.f("update_summary_shortcut_a11y", shortcutLabel));
+        extraActions.add(
+            () -> {
+              uiPrefs
+                  .edit()
+                  .putString(KEY_UPDATE_HISTORY_FILTER, shortcutKey)
+                  .putBoolean(KEY_UPDATE_RECORDS_OPEN, true)
+                  .putBoolean(KEY_UPDATE_HISTORY_OPEN, true)
+                  .apply();
+              pendingChipFocusTag = "check-chip:" + shortcutKey;
+              render();
+            });
+      }
     }
     extraLabels.add(Lang.t("update_share_btn"));
     extraActions.add(() -> shareSummaryText(subject, body));
@@ -4495,6 +4528,31 @@ public final class MainActivity extends Activity {
             this,
             Lang.t(deleted ? "update_dl_deleted_toast" : "update_dl_delete_failed_toast"),
             Toast.LENGTH_SHORT)
+        .show();
+    render();
+  }
+
+  /**
+   * v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): [오래된 파일 정리] —
+   * deletes the stale .idsig/.part leftovers under cache/updates (NOFOLLOW · directory safe) and
+   * reports the honest removed count / decimal size in a toast. Refuses while a download runs.
+   */
+  private void cleanStaleUpdateFiles() {
+    if (!alive()) return;
+    if (updateChecking || updateBusy || UpdateCenter.isDownloadInFlight()) {
+      Toast.makeText(this, Lang.t("update_storage_toast_failed"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    String pendingNow = UpdateCenter.pendingApk(this);
+    UpdateStorage.CleanResult res = UpdateCenter.cleanStaleUpdateFiles(this, pendingNow);
+    if (res == null) {
+      Toast.makeText(this, Lang.t("update_storage_toast_failed"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    Toast.makeText(
+            this,
+            UpdateStorage.cleanToast(res.removedCount, res.freedBytes, res.failedCount),
+            Toast.LENGTH_LONG)
         .show();
     render();
   }
@@ -5523,10 +5581,18 @@ public final class MainActivity extends Activity {
     // again — package mismatch and downgrade block here with a clear explanation.
     final String blocked = installCompatibility(pending);
     if (!InstallCheck.OK.equals(blocked)) {
-      updateNotice = Lang.t(InstallCheck.statusKey(blocked));
-      if (updateNotice.isEmpty()) updateNotice = Lang.t("update_blocked_title");
+      // v1.3.26 audit (PadFont v1.3.23 parity): a minSdk / same-versionCode block names the
+      // waiting APK's own compat notice in the card notice too instead of only the vague title.
+      String blockedWhy = Lang.t(InstallCheck.statusKey(blocked));
+      if (blockedWhy.isEmpty()
+          || InstallCheck.MIN_SDK.equals(blocked)
+          || InstallCheck.SAME_VERSION.equals(blocked)) {
+        blockedWhy = blockedCompatNotice(pending);
+      }
+      if (blockedWhy.isEmpty()) blockedWhy = Lang.t("update_blocked_title");
+      updateNotice = blockedWhy;
       updateNoticeError = true;
-      showInstallBlockedDialog(blocked);
+      showInstallBlockedDialog(blocked, pending);
       return;
     }
     launchPendingInstallForce();
@@ -5561,26 +5627,34 @@ public final class MainActivity extends Activity {
         base, minSdk, code, Build.VERSION.SDK_INT, UpdateCenter.installedVersionCode(this));
   }
 
+  /**
+   * v1.3.26 audit (PadFont v1.3.23 parity): the compat notice of the exact file that was checked
+   * ({@code fileName}), or "" when its metadata is unknown or the device/version are fine.
+   */
+  private String blockedCompatNotice(String fileName) {
+    AppUpdater.PendingMeta meta =
+        fileName == null || fileName.isEmpty() ? null : UpdateCenter.pendingMeta(this, fileName);
+    if (meta == null) return "";
+    return UpdateHistory.pendingCompatNotice(
+        meta.minSdk,
+        meta.versionCode,
+        Build.VERSION.SDK_INT,
+        UpdateCenter.installedVersionCode(this));
+  }
+
   /** v1.3.22: explains why the waiting APK cannot be installed over this app (downgrade · package). */
-  private void showInstallBlockedDialog(final String reason) {
+  private void showInstallBlockedDialog(final String reason, final String fileName) {
     if (!alive()) return;
     // v1.3.25 (SmoothOS v0.6.4 parity): a minSdk / same-versionCode block is explained with the
     // waiting APK's own metadata notice, and every blocked dialog points at [파일 지우기].
+    // v1.3.26 audit (PadFont v1.3.23 parity): read the metadata of the file that was actually
+    // checked (fileName) instead of re-reading whatever pendingApk() returns at dialog time — a
+    // pending record cleared in between used to drop the compat sentence to the generic title.
     String body = Lang.t(InstallCheck.messageKey(reason));
     if (body.isEmpty()
         || InstallCheck.MIN_SDK.equals(reason)
         || InstallCheck.SAME_VERSION.equals(reason)) {
-      String pending = UpdateCenter.pendingApk(this);
-      AppUpdater.PendingMeta meta =
-          pending.isEmpty() ? null : UpdateCenter.pendingMeta(this, pending);
-      String compat =
-          meta == null
-              ? ""
-              : UpdateHistory.pendingCompatNotice(
-                  meta.minSdk,
-                  meta.versionCode,
-                  Build.VERSION.SDK_INT,
-                  UpdateCenter.installedVersionCode(this));
+      String compat = blockedCompatNotice(fileName);
       body = compat.isEmpty() ? Lang.t("update_blocked_title") : compat;
     }
     String hint = Lang.t("update_pending_delete_hint");

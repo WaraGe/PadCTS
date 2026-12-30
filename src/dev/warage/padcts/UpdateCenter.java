@@ -830,11 +830,37 @@ final class UpdateCenter {
     if (c == null || !UpdateProvider.isSafeName(fileName)) return 0L;
     try {
       File f = new File(UpdateProvider.updatesDir(c), fileName);
-      if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) return 0L;
-      return Math.max(0L, f.length());
+      // v1.3.26 audit: read the size through the NOFOLLOW attribute helper like UpdateStorage so a
+      // swapped link between the check and f.length() can never report a target's size.
+      return AppUpdater.regularFileSizeNoFollow(f);
     } catch (RuntimeException e) {
       return 0L;
     }
+  }
+
+  /**
+   * v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): leftover {@code .idsig} /
+   * {@code .part} files in cache/updates (name order). A directory that is a link or not a
+   * directory gives an empty list; symbolic links are seen as the link itself (NOFOLLOW) and
+   * directories/special files are never counted ({@link UpdateStorage#scan}).
+   */
+  static List<UpdateStorage.Leftover> staleUpdateLeftovers(Context c, String pendingFileName) {
+    if (c == null) return java.util.Collections.emptyList();
+    File dir = UpdateProvider.updatesDir(c);
+    return UpdateStorage.scan(dir, pendingFileName, System.currentTimeMillis());
+  }
+
+  /**
+   * v1.3.26 (NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 parity): one-tap cleanup of the
+   * stale {@code .idsig}/{@code .part} leftovers only. Refuses while a download runs (returns null) so
+   * a start/delete race cannot happen; a directory that is a link or not a directory is untouched
+   * (NOFOLLOW · directory safe).
+   */
+  static UpdateStorage.CleanResult cleanStaleUpdateFiles(Context c, String pendingFileName) {
+    if (c == null) return new UpdateStorage.CleanResult(0, 0L, 0);
+    File dir = UpdateProvider.updatesDir(c);
+    if (isDownloadInFlight()) return null;
+    return UpdateStorage.clean(dir, pendingFileName, System.currentTimeMillis());
   }
 
   /**
