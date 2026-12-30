@@ -14,6 +14,7 @@ PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.m
 - 신규 UI 문자열 2개(`update_diag_dl_classes`, `update_dl_no_failures`) × 6개 언어, `README.md` + 5개 언어 README, `GUIDE-v1.0.md`, `docs/releases/v1.3.21.md` 갱신, `KB`/`MB`/`GB`/`TB`만 사용.
 - 버전: `v1.3.21` (`versionName="1.3.21"`, `versionCode="71"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/1.3.21` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,427,684 bytes · 1,427.68 KB · 약 1.43 MB · SHA-256 `0ec39b4ab92f3a592f2261d822ab8cb0908c3983140df287762f64cd52082e4e`.
 - 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **2,504**(+33, 신규 `fortiethRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **2,792체크**
+- 라이브 검증 (2026-12-30 13:18 KST) — 실제 GitHub `fetchLatest()` tag `v1.3.21`·302 `Location` 945자 → `downloadVerified` 1,427,684 B / 275 ms / 재시도 0 / `intact=true` / `.part` 없음 / SHA 일치, 23 이벤트→11 버킷; 크기 1.43 MB. `PendingMetaCache` `hits=2 misses=1`·mtime 무효화·링크 거부, `PendingMeta` minSdk 28·코드 71·`1.3.21`; 12번 append → 10건(556자/760자), 10건 창 요약 `성공 5 · 실패 5`·`최근 10건 중 성공 5건 (50%)`; `EtaWindow` 4초 창 일반 `남은 시간 약 2초`·1초 멈춤 `약 4초`·완료/0바이트 생략, 실측 275 ms라 생략; `dialogMaxHeightPx` 850/680·`dialogScrollMaxPx` 380/72; `categoryCountsLine`·`diagShareBody` 2줄 머리말("HTTP 403 1 · HTTP 5xx 1 · … · 성공률 추세 · 이전 3건 0% → 최신 1건 100% (상승)").
 - 릴리스 노트: [docs/releases/v1.3.21.md](docs/releases/v1.3.21.md)
 
 ## 변경점 (v1.3.20)
