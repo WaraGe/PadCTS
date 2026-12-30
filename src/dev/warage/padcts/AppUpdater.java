@@ -44,7 +44,7 @@ public final class AppUpdater {
   public static final String RELEASES_DOWNLOAD_BASE =
       "https://github.com/" + REPO + "/releases/download/";
   /** User-Agent sent with every update request. */
-  public static final String USER_AGENT = "PadCTS/1.3.21";
+  public static final String USER_AGENT = "PadCTS/1.3.22";
   /**
    * v1.3.3 (SmoothOS v0.4.2 cross-patch): maximum length of any update URL (check, release
    * page, tag Location, download and redirect hops). GitHub's real release-asset 302 Location
@@ -2440,6 +2440,92 @@ public final class AppUpdater {
     public synchronized void clear() {
       key = "";
       meta = null;
+    }
+  }
+
+  /**
+   * v1.3.22 (PadFont v1.3.19 parity): install-compatibility fields read from the waiting APK
+   * archive in the same single {@code PackageManager.getPackageArchiveInfo} read that yields the
+   * signing-key fingerprint and the manifest metadata — package name, canonical signing-history
+   * fingerprints (comma-joined, lower-cased, sorted, de-duplicated) and version code. Fields the
+   * platform could not parse stay "" / 0 and never block the install ({@link InstallCheck}).
+   */
+  public static final class InstallArchive {
+    public final String packageName;
+    public final String signers;
+    public final long versionCode;
+
+    public InstallArchive(String packageName, String signers, long versionCode) {
+      String p = packageName == null ? "" : packageName.trim();
+      this.packageName = p.length() > 255 ? p.substring(0, 255) : p;
+      this.signers = signers == null ? "" : signers.trim().toLowerCase(Locale.ROOT);
+      this.versionCode = Math.max(0L, versionCode);
+    }
+  }
+
+  /**
+   * v1.3.22 (PadFont v1.3.19 · SignerCache/PendingMetaCache parity): caches the waiting APK's
+   * install-compatibility fields ({@link InstallArchive}) keyed by path · byte size · last-modified
+   * millis so the pre-install check reuses the archive read the card already did instead of
+   * calling {@code getPackageArchiveInfo} again. A symbolic link, directory or special file is
+   * never cached (and clears the remembered entry); a changed file misses at once. {@link #hits}
+   * counts reused results, {@link #misses} counts fresh stores.
+   */
+  public static final class InstallArchiveCache {
+    private String key = "";
+    private InstallArchive value;
+    /** How many times the remembered install fields were reused without reading the archive. */
+    public int hits;
+    /** How many times freshly read install fields were stored. */
+    public int misses;
+
+    /**
+     * True when the remembered install fields still describe this file. A different file (another
+     * path, size or modified time) and an invalid path (null, link, directory, missing, zero
+     * bytes) clear the remembered entry and return false — a false answer never leaves old fields
+     * readable through {@link #value()}.
+     */
+    public synchronized boolean matches(File file) {
+      String k = SignerCache.cacheKey(file);
+      if (k.isEmpty()) {
+        key = "";
+        value = null;
+        return false;
+      }
+      if (k.equals(key)) {
+        hits++;
+        return true;
+      }
+      key = "";
+      value = null;
+      return false;
+    }
+
+    /** The remembered install fields — null when none matches the current file. */
+    public synchronized InstallArchive value() {
+      return value;
+    }
+
+    /**
+     * Stores freshly read install fields for {@code file}. A null value or an invalid file (null,
+     * link, directory, missing, zero bytes) clears the cache instead of storing anything.
+     */
+    public synchronized void store(File file, InstallArchive v) {
+      String k = SignerCache.cacheKey(file);
+      if (k.isEmpty() || v == null) {
+        key = "";
+        value = null;
+        return;
+      }
+      misses++;
+      key = k;
+      value = v;
+    }
+
+    /** Drops the remembered install fields (no waiting APK, after [파일 지우기], a new download or install). */
+    public synchronized void clear() {
+      key = "";
+      value = null;
     }
   }
 

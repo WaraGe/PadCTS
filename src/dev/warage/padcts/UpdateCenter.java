@@ -106,6 +106,22 @@ final class UpdateCenter {
    */
   private static final Object DOWNLOAD_HISTORY_LOCK = new Object();
   /**
+   * v1.3.22 audit (PadGuard v0.3.12 · PayCal v0.6.5 parity): serialises the check-history pref
+   * read-modify-write (worker append vs. main-thread clear / undo) so a clear can never be
+   * undone by a concurrent append, and an undo right after a new check never mixes lists.
+   */
+  private static final Object CHECK_HISTORY_LOCK = new Object();
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): one-shot in-memory snapshot of the check history just cleared
+   * — the raw stored JSON and its record count. Written by clearCheckHistory, consumed once by
+   * undoClearCheckHistory and dropped when a new check landed in between.
+   */
+  private static String clearedCheckSnapshot = "";
+  private static int clearedCheckCount = 0;
+  /** v1.3.22: the same one-shot snapshot for the cleared download history. */
+  private static String clearedDownloadSnapshot = "";
+  private static int clearedDownloadCount = 0;
+  /**
    * v1.3.19 (PayCal v0.6.3 parity): remembers the pending APK's SHA-256 verification result keyed
    * by path · size · modified time · expected digest — redrawing the UPDATE card does not hash
    * the 1.4 MB APK again while the file is unchanged.
@@ -125,6 +141,13 @@ final class UpdateCenter {
    */
   private static final AppUpdater.PendingMetaCache pendingMetaCache =
       new AppUpdater.PendingMetaCache();
+  /**
+   * v1.3.22 (PadFont v1.3.19 parity): install-compatibility fields (package name · signing
+   * history fingerprints · version code) read from the same single archive read and cached by
+   * path · size · modified time, so the pre-install check reuses what the card already read.
+   */
+  private static final AppUpdater.InstallArchiveCache pendingInstallCache =
+      new AppUpdater.InstallArchiveCache();
   /** v1.3.12: set by cancelDownload() before the worker starts so an early cancel is never lost. */
   private static volatile boolean downloadCancelRequested;
   /**
@@ -424,16 +447,23 @@ final class UpdateCenter {
     return AppUpdater.cleanAssetSize(safeLongPref(prefs(c), KEY_LATEST_SIZE, 0L));
   }
 
-  /** One archive read result shared by the signer cache and the metadata cache (v1.3.21). */
+  /** One archive read result shared by the signer cache, the metadata cache and the install cache (v1.3.21 · v1.3.22). */
   private static final class PendingArchive {
     final String fingerprint;
     final int signerState;
     final AppUpdater.PendingMeta meta;
+    /** v1.3.22: package name · signing history · version code from the same single read. */
+    final AppUpdater.InstallArchive install;
 
-    PendingArchive(String fingerprint, int signerState, AppUpdater.PendingMeta meta) {
+    PendingArchive(
+        String fingerprint,
+        int signerState,
+        AppUpdater.PendingMeta meta,
+        AppUpdater.InstallArchive install) {
       this.fingerprint = fingerprint == null ? "" : fingerprint;
       this.signerState = signerState;
       this.meta = meta;
+      this.install = install;
     }
   }
 
@@ -458,19 +488,26 @@ final class UpdateCenter {
     int minSdk = 0;
     long code = 0L;
     String versionName = "";
+    String packageName = "";
     if (info != null) {
       if (info.applicationInfo != null) minSdk = info.applicationInfo.minSdkVersion;
       if (Build.VERSION.SDK_INT >= 28) code = info.getLongVersionCode();
       else code = info.versionCode;
       versionName = info.versionName == null ? "" : info.versionName.trim();
+      packageName = info.packageName == null ? "" : info.packageName;
     }
     long size = 0L;
     try {
       size = Math.max(0L, f.length());
     } catch (RuntimeException ignored) {
     }
+    // v1.3.22 (PadFont v1.3.19 parity): the same single read also yields the install-compatibility
+    // fields (package name · canonical signing history fingerprints · version code).
+    AppUpdater.InstallArchive install =
+        new AppUpdater.InstallArchive(
+            packageName, InstallCheck.normalizeFingerprints(apk), code);
     return new PendingArchive(
-        fp, state, new AppUpdater.PendingMeta(minSdk, code, versionName, size));
+        fp, state, new AppUpdater.PendingMeta(minSdk, code, versionName, size), install);
   }
 
   /**
@@ -490,6 +527,7 @@ final class UpdateCenter {
     if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) {
       pendingSignerCache.clear();
       pendingMetaCache.clear();
+      pendingInstallCache.clear();
       return null;
     }
     PendingArchive archive = readPendingArchive(c, f);
@@ -497,7 +535,40 @@ final class UpdateCenter {
       pendingSignerCache.store(f, archive.fingerprint, archive.signerState);
     }
     pendingMetaCache.store(f, archive.meta);
+    if (!pendingInstallCache.matches(f)) {
+      pendingInstallCache.store(f, archive.install);
+    }
     return archive.meta;
+  }
+
+  /**
+   * v1.3.22 (PadFont v1.3.19 parity): the waiting APK's install-compatibility fields (package name
+   * · signing history fingerprints · version code). Reuses {@link #pendingInstallCache} while the
+   * file is unchanged; on a miss the SAME single archive read fills the signer, metadata and
+   * install caches instead of calling {@code getPackageArchiveInfo} again right before the
+   * installer opens. Returns null for an unsafe name or a missing / link / non-regular file.
+   */
+  static AppUpdater.InstallArchive pendingInstallArchive(Context c, String fileName) {
+    if (c == null || !UpdateProvider.isSafeName(fileName)) return null;
+    File f = new File(UpdateProvider.updatesDir(c), fileName);
+    if (pendingInstallCache.matches(f) && pendingInstallCache.value() != null) {
+      return pendingInstallCache.value();
+    }
+    if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) {
+      pendingSignerCache.clear();
+      pendingMetaCache.clear();
+      pendingInstallCache.clear();
+      return null;
+    }
+    PendingArchive archive = readPendingArchive(c, f);
+    if (!pendingSignerCache.matches(f)) {
+      pendingSignerCache.store(f, archive.fingerprint, archive.signerState);
+    }
+    if (!pendingMetaCache.matches(f) || pendingMetaCache.meta() == null) {
+      pendingMetaCache.store(f, archive.meta);
+    }
+    pendingInstallCache.store(f, archive.install);
+    return archive.install;
   }
 
   static String latestUrl(Context c) {
@@ -591,11 +662,49 @@ final class UpdateCenter {
     return UpdateHistory.parse(safeStringPref(prefs(c), KEY_CHECK_HISTORY, ""));
   }
 
-  /** v1.3.7: [기록 비우기] — removes only the check history, keeping the last result and pending APK. */
+  /** v1.3.7: [기록 비우기] — removes only the check history, keeping the last result and pending APK.
+   * v1.3.22 (PayCal v0.6.6 parity): holds CHECK_HISTORY_LOCK with the worker append and keeps a
+   * one-shot snapshot (raw JSON + count) so undoClearCheckHistory can restore it once. */
   static void clearCheckHistory(Context c) {
-    try {
-      prefs(c).edit().remove(KEY_CHECK_HISTORY).apply();
-    } catch (RuntimeException ignored) {
+    synchronized (CHECK_HISTORY_LOCK) {
+      try {
+        SharedPreferences sp = prefs(c);
+        String raw = safeStringPref(sp, KEY_CHECK_HISTORY, "");
+        List<UpdateHistory.Record> list = UpdateHistory.parse(raw);
+        clearedCheckSnapshot = list.isEmpty() ? "" : raw;
+        clearedCheckCount = list.size();
+      } catch (RuntimeException ignored) {
+      }
+      try {
+        prefs(c).edit().remove(KEY_CHECK_HISTORY).apply();
+      } catch (RuntimeException ignored) {
+      }
+    }
+  }
+
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): restores the check history cleared just now — exactly once.
+   * The snapshot is consumed on the first call whether it succeeds or not. If a new check landed
+   * in between (the stored history is no longer empty) nothing is overwritten and 0 is returned;
+   * otherwise the cleared raw JSON goes back as it was and the restored record count is returned.
+   */
+  static int undoClearCheckHistory(Context c) {
+    synchronized (CHECK_HISTORY_LOCK) {
+      String snapshot = clearedCheckSnapshot;
+      int count = clearedCheckCount;
+      clearedCheckSnapshot = "";
+      clearedCheckCount = 0;
+      if (snapshot.isEmpty() || count <= 0) return 0;
+      try {
+        SharedPreferences sp = prefs(c);
+        if (!UpdateHistory.parse(safeStringPref(sp, KEY_CHECK_HISTORY, "")).isEmpty()) {
+          return 0;
+        }
+        sp.edit().putString(KEY_CHECK_HISTORY, snapshot).apply();
+        return UpdateHistory.parse(snapshot).size();
+      } catch (RuntimeException ignored) {
+        return 0;
+      }
     }
   }
 
@@ -651,6 +760,7 @@ final class UpdateCenter {
       // v1.3.19: a forgotten pending record also invalidates the SHA cache.
       pendingSignerCache.clear();
       pendingMetaCache.clear();
+      pendingInstallCache.clear();
       pendingShaCache.clear();
       return "";
     }
@@ -668,6 +778,7 @@ final class UpdateCenter {
         }
         pendingSignerCache.clear();
         pendingMetaCache.clear();
+        pendingInstallCache.clear();
         pendingShaCache.clear();
         try {
           prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
@@ -732,8 +843,10 @@ final class UpdateCenter {
       // v1.3.19: the waiting file is gone — drop the remembered SHA-256 result as well.
       // v1.3.20: …and the remembered signer fingerprint/state.
       // v1.3.21: …and the remembered manifest metadata.
+      // v1.3.22: …and the remembered install-compatibility fields.
       pendingSignerCache.clear();
       pendingMetaCache.clear();
+      pendingInstallCache.clear();
       pendingShaCache.clear();
       try {
         AppUpdater.cleanupAfterVerified(UpdateProvider.updatesDir(c), "");
@@ -872,6 +985,7 @@ final class UpdateCenter {
             // before delivery. The stored string is re-read (bounded JSON, damaged = empty).
             // v1.3.10: the check's elapsed ms is stored in the same record.
             try {
+              synchronized (CHECK_HISTORY_LOCK) {
               SharedPreferences sp = prefs(app);
               sp.edit()
                   .putString(
@@ -883,6 +997,7 @@ final class UpdateCenter {
                           ok ? "" : error,
                           elapsedMs))
                   .apply();
+              }
             } catch (RuntimeException ignored) {
             }
             // v1.1.7: the flight stays adoptable (DELIVERING) until the main-thread take, so a
@@ -1098,8 +1213,10 @@ final class UpdateCenter {
                     // v1.3.19: a freshly verified pending APK invalidates the old SHA cache entry.
                     // v1.3.20: …and the old signer fingerprint/state cache entry.
                     // v1.3.21: …and the old manifest metadata cache entry.
+                    // v1.3.22: …and the old install-compatibility cache entry.
                     pendingSignerCache.clear();
                     pendingMetaCache.clear();
+                    pendingInstallCache.clear();
                     pendingShaCache.clear();
                   } catch (java.io.IOException e) {
                     final String msg =
@@ -1319,6 +1436,29 @@ final class UpdateCenter {
   static void clearDownloadHistory(Context c) {
     synchronized (DOWNLOAD_HISTORY_LOCK) {
       try {
+        SharedPreferences sp = prefs(c);
+        String raw = safeStringPref(sp, KEY_DOWNLOAD_HISTORY, "");
+        String snapshot = "";
+        int n = 0;
+        List<DownloadHistory.Record> hist = DownloadHistory.parse(raw);
+        if (!hist.isEmpty()) {
+          snapshot = raw;
+          n = hist.size();
+        } else {
+          // v1.3.22: a v1.3.13 install whose only record comes from the legacy single keys —
+          // serialize that record so undo restores it through the structured history.
+          LastDownload last = lastDownload(c);
+          if (last != null) {
+            snapshot =
+                DownloadHistory.append("", last.result, last.atMs, last.file, last.detail);
+            n = DownloadHistory.parse(snapshot).size();
+          }
+        }
+        clearedDownloadSnapshot = snapshot;
+        clearedDownloadCount = n;
+      } catch (RuntimeException ignored) {
+      }
+      try {
         prefs(c)
             .edit()
             .remove(KEY_DOWNLOAD_HISTORY)
@@ -1328,6 +1468,29 @@ final class UpdateCenter {
             .remove(KEY_LAST_DL_DETAIL)
             .apply();
       } catch (RuntimeException ignored) {
+      }
+    }
+  }
+
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): restores the download history cleared just now — exactly
+   * once. The snapshot is consumed on the first call. If a new download record arrived in
+   * between (the current history is no longer empty) nothing is overwritten and 0 is returned;
+   * otherwise the cleared raw JSON is stored back and the restored count is returned.
+   */
+  static int undoClearDownloadHistory(Context c) {
+    synchronized (DOWNLOAD_HISTORY_LOCK) {
+      String snapshot = clearedDownloadSnapshot;
+      int count = clearedDownloadCount;
+      clearedDownloadSnapshot = "";
+      clearedDownloadCount = 0;
+      if (snapshot.isEmpty() || count <= 0) return 0;
+      try {
+        if (!downloadHistory(c).isEmpty()) return 0;
+        prefs(c).edit().putString(KEY_DOWNLOAD_HISTORY, snapshot).apply();
+        return DownloadHistory.parse(snapshot).size();
+      } catch (RuntimeException ignored) {
+        return 0;
       }
     }
   }
@@ -1401,6 +1564,7 @@ final class UpdateCenter {
     if (AppUpdater.isSymlink(f) || !AppUpdater.isRegularNoFollow(f)) {
       pendingSignerCache.clear();
       pendingMetaCache.clear();
+      pendingInstallCache.clear();
       return new AppUpdater.SignerCache.Entry("", SIGNER_UNKNOWN);
     }
     // v1.3.21: one archive read refreshes the signer cache and, when it was missing, the
@@ -1410,6 +1574,9 @@ final class UpdateCenter {
     pendingSignerCache.store(f, archive.fingerprint, archive.signerState);
     if (!pendingMetaCache.matches(f) || pendingMetaCache.meta() == null) {
       pendingMetaCache.store(f, archive.meta);
+    }
+    if (!pendingInstallCache.matches(f)) {
+      pendingInstallCache.store(f, archive.install);
     }
     return new AppUpdater.SignerCache.Entry(
         pendingSignerCache.fingerprint(), pendingSignerCache.state());
@@ -1502,6 +1669,36 @@ final class UpdateCenter {
   /** v1.3.2: short fingerprint of a verified pending APK's signing certificate, or "". */
   static String pendingSignerFingerprint(Context c, String fileName) {
     return pendingSignerInfo(c, fileName).fingerprint;
+  }
+
+  /**
+   * v1.3.22 (PadFont v1.3.19 parity): the installed app's canonical signing-certificate
+   * fingerprints (the comma-joined form {@link InstallCheck} compares), read once per process.
+   */
+  private static volatile String installedSignerFingerprintsCache = "";
+
+  static String installedSignerFingerprints(Context c) {
+    String cached = installedSignerFingerprintsCache;
+    if (!cached.isEmpty()) return cached;
+    String[] d = installedSignerDigests(c);
+    if (d == null) return "";
+    String fps = InstallCheck.normalizeFingerprints(d);
+    if (!fps.isEmpty()) installedSignerFingerprintsCache = fps;
+    return fps;
+  }
+
+  /** v1.3.22: the installed app's versionCode (0 when unreadable) for the downgrade check. */
+  static long installedVersionCode(Context c) {
+    try {
+      PackageManager pm = c.getPackageManager();
+      PackageInfo info =
+          Build.VERSION.SDK_INT >= 33
+              ? pm.getPackageInfo(c.getPackageName(), PackageManager.PackageInfoFlags.of(0))
+              : pm.getPackageInfo(c.getPackageName(), 0);
+      return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+      return 0L;
+    }
   }
 
   /** The certificate that signed the APK contents (current signer), short fingerprint or "". */

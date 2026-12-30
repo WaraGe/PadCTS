@@ -206,18 +206,19 @@ public final class DownloadHistory {
 
   /**
    * v1.3.19: the chips the card draws — 전체 and 성공 always, then each failure class that has at
-   * least one matching record (a zero-count class badge never clutters the card). The currently
-   * selected filter stays in the list even when its count drops to 0 so the selected chip is
-   * always visible and the user can switch away.
+   * least one matching record (a zero-count class badge never clutters the card).
+   * v1.3.22 (PadFont v1.3.19 · PayCal v0.6.6 parity): the selected class is no longer forced into
+   * the row — a class that lost its records is already returned to 전체 by {@link
+   * #effectiveFilter(String, List)}, so no zero-count orphan chip is ever drawn (not even on an
+   * empty restored filter until the first matching record arrives).
    */
   public static List<String> visibleFilters(List<Record> records, String selected) {
     List<String> out = new ArrayList<>();
-    String current = normalizeFilter(selected);
     out.add(FILTER_ALL);
     out.add(FILTER_OK);
     for (int i = 2; i < FILTER_KEYS.length; i++) {
       String k = FILTER_KEYS[i];
-      if (k.equals(current) || countFilter(records, k) > 0) out.add(k);
+      if (countFilter(records, k) > 0) out.add(k);
     }
     return out;
   }
@@ -451,16 +452,111 @@ public final class DownloadHistory {
     return Lang.f("update_dl_detail_sha_asset", cause);
   }
 
-  /** v1.3.18 (PadGuard v0.3.9 parity): number of non-null download records (bounded by MAX_RECORDS). */
+  /** v1.3.18 (PadGuard v0.3.9 parity): number of valid download records (bounded by MAX_RECORDS).
+   * v1.3.22 audit (PadFont v1.3.19 parity): a record whose result code is unknown (normalized to
+   * "") is not a stored outcome — {@link #parse} and {@link #filter} already skip it, so it is
+   * not counted here either. */
   public static int validCount(List<Record> records) {
     int n = 0;
     if (records != null) {
       for (Record r : records) {
         if (r == null) continue;
+        if (normalizeResult(r.result).isEmpty()) continue;
         if (++n >= MAX_RECORDS) break;
       }
     }
     return n;
+  }
+
+  /** v1.3.22 (PayCal v0.6.6 parity): failed download records (성공·취소 제외) in the newest window. */
+  public static int failureCount(List<Record> records) {
+    if (records == null) return 0;
+    int n = 0;
+    int fail = 0;
+    for (Record r : records) {
+      if (r == null) continue;
+      if (normalizeResult(r.result).isEmpty()) continue;
+      if (n >= MAX_RECORDS) break;
+      n++;
+      if (isFailure(r)) fail++;
+    }
+    return fail;
+  }
+
+  /**
+   * v1.3.22: one line of the selected download filter and its count — {@code 필터 선택: HTTP 5xx 2}.
+   * "" when there is no valid record (same rule as the check-history filter state line).
+   */
+  public static String filterStateLine(String filter, List<Record> records) {
+    if (filter(records, FILTER_ALL).isEmpty()) return "";
+    return Lang.f("update_filter_state", chipLabel(normalizeFilter(filter), records));
+  }
+
+  // ---------------------------------------------------------------- v1.3.22 block collapse (10-record window)
+
+  /** v1.3.22: rows kept visible while the download block is collapsed (newest five). */
+  public static final int COLLAPSED_VISIBLE_RECORDS = 5;
+
+  /**
+   * v1.3.22: the download block collapses once the shown list holds more than
+   * {@link #COLLAPSED_VISIBLE_RECORDS} (5) valid records — the newest 5 stay visible and
+   * [자세히 보기] reveals the rest up to {@link #MAX_RECORDS} (10). Up to five rows always show in
+   * full so a three- or four-record history is never hidden.
+   */
+  public static final int MIN_COLLAPSE_RECORDS = COLLAPSED_VISIBLE_RECORDS + 1;
+
+  /** v1.3.22: true when the shown download rows fold (more than five valid records). */
+  public static boolean collapsible(List<Record> shown) {
+    return validCount(shown) >= MIN_COLLAPSE_RECORDS;
+  }
+
+  /**
+   * v1.3.22: the download rows to draw — collapsed keeps the newest
+   * {@link #COLLAPSED_VISIBLE_RECORDS} (5) valid records, expanded returns every valid record
+   * (at most {@link #MAX_RECORDS} = 10). Null lists and null records are skipped.
+   */
+  public static List<Record> visibleRecords(List<Record> shown, boolean expanded) {
+    List<Record> out = new ArrayList<>();
+    if (shown == null) return java.util.Collections.unmodifiableList(out);
+    int limit = expanded ? MAX_RECORDS : COLLAPSED_VISIBLE_RECORDS;
+    for (Record r : shown) {
+      if (r == null) continue;
+      if (normalizeResult(r.result).isEmpty()) continue;
+      out.add(r);
+      if (out.size() >= limit) break;
+    }
+    return java.util.Collections.unmodifiableList(out);
+  }
+
+  /** v1.3.22: the block toggle label — 자세히 보기 when collapsed, 접기 when expanded. */
+  public static String toggleLabel(boolean expanded) {
+    return Lang.t(expanded ? "update_history_less" : "update_history_more");
+  }
+
+  /** v1.3.22: TalkBack description of the toggle — 다운로드 기록 10건 자세히 보기. */
+  public static String toggleA11y(List<Record> shown, boolean expanded) {
+    int n = 0;
+    if (shown != null) {
+      for (Record r : shown) {
+        if (r == null) continue;
+        if (normalizeResult(r.result).isEmpty()) continue;
+        if (++n >= MAX_RECORDS) break;
+      }
+    }
+    return Lang.f("update_dl_history_toggle_a11y", n, toggleLabel(expanded));
+  }
+
+  // ---------------------------------------------------------------- v1.3.22 undo-once messages
+
+  /** v1.3.22 (PayCal v0.6.6 parity): title of the one-shot undo dialog after clearing the download history. */
+  public static String clearUndoTitle() {
+    return Lang.t("update_dl_undo_title");
+  }
+
+  /** v1.3.22: body of the one-shot undo dialog — the cleared count and the one-time promise ("" for 0). */
+  public static String clearUndoBody(int count) {
+    if (count <= 0) return "";
+    return Lang.f("update_dl_undo_body", count);
   }
 
   /**
@@ -478,6 +574,7 @@ public final class DownloadHistory {
     Map<String, Integer> reasons = new java.util.LinkedHashMap<>();
     for (Record r : records) {
       if (r == null) continue;
+      if (normalizeResult(r.result).isEmpty()) continue;
       if (total >= MAX_RECORDS) break;
       total++;
       if (RESULT_OK.equals(r.result)) {
@@ -817,6 +914,7 @@ public final class DownloadHistory {
     long sum = 0L;
     for (Record r : records) {
       if (r == null) continue;
+      if (normalizeResult(r.result).isEmpty()) continue;
       if (total >= MAX_RECORDS) break;
       total++;
       if (RESULT_OK.equals(r.result)) ok++;
@@ -867,6 +965,23 @@ public final class DownloadHistory {
             ? Lang.t("update_trend_up")
             : (newestPct < olderPct ? Lang.t("update_trend_down") : Lang.t("update_trend_same"));
     return Lang.f("update_dl_trend", olderTotal, olderPct, newestPct, dir);
+  }
+
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): the compact [기록 요약] failure-class line — only the classes
+   * with records in chip order (e.g. {@code 체크섬 파일 손상 1}). "" when there is no failure. The
+   * full zero-padded {@link #categoryCountsLine(List)} stays for the [진단 공유] header.
+   */
+  public static String summaryCategoryLine(List<Record> records) {
+    if (failureCount(records) == 0) return "";
+    StringBuilder sb = new StringBuilder();
+    for (int i = 2; i < FILTER_KEYS.length; i++) {
+      int n = countFilter(records, FILTER_KEYS[i]);
+      if (n <= 0) continue;
+      if (sb.length() > 0) sb.append(" \u00b7 ");
+      sb.append(filterLabel(FILTER_KEYS[i])).append(' ').append(n);
+    }
+    return sb.toString();
   }
 
   /**

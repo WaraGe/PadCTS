@@ -232,6 +232,12 @@ public final class MainActivity extends Activity {
    * toggles, so the accordion orphan cleanup never touches it.
    */
   private static final String KEY_UPDATE_RECORDS_OPEN = "update_records_open";
+  /**
+   * v1.3.22: ui pref holding whether the download-history block (folded to its newest 5 rows once
+   * more than 5 match in the 10-record window) is expanded. Plain key like the notes/SHA toggles,
+   * so the accordion orphan cleanup never touches it.
+   */
+  private static final String KEY_DOWNLOAD_HISTORY_OPEN = "update_dl_history_open";
   /** v1.3.5: view tag of the HOME SETUP accordion panel (scroll target of the compare shortcut). */
   private static final String PANEL_TAG_SETUP = "home.setup";
   private Practice.Compare practiceCompare;
@@ -3411,10 +3417,30 @@ public final class MainActivity extends Activity {
         // history, kept in the ui prefs across rotation/theme/language changes and reset to 전체
         // when the history is cleared. They flow onto a second line in a 360 dp window.
         // v1.3.10: each chip also shows its count (전체 5 · 성공 3 · 실패 2) via UpdateHistory.chipLabel.
-        final String currentFilter =
-            UpdateHistory.normalizeFilter(safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER));
+        // v1.3.22 (PayCal v0.6.6 parity): effectiveFilter keeps 전체·성공·실패 as chosen and returns
+        // a failure-class filter whose records rotated out to 전체 (no orphan chip); the five
+        // failure-class chips follow the three basic ones for classes with records in the window.
+        final String savedCheckFilter = safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER);
+        final String currentFilter = UpdateHistory.effectiveFilter(savedCheckFilter, checkHistory);
+        if (!currentFilter.equals(UpdateHistory.normalizeFilter(savedCheckFilter))) {
+          uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, UpdateHistory.FILTER_ALL).apply();
+        }
         ViewGroup filterRow = Views.chipFlow(this);
         for (String f : UpdateHistory.FILTERS) {
+          filterRow.addView(
+              Views.filterChip(
+                  this,
+                  UpdateHistory.chipLabel(f, checkHistory),
+                  f.equals(currentFilter),
+                  () -> {
+                    if (f.equals(
+                        UpdateHistory.normalizeFilter(
+                            safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER)))) return;
+                    uiPrefs.edit().putString(KEY_UPDATE_HISTORY_FILTER, f).apply();
+                    render();
+                  }));
+        }
+        for (String f : UpdateHistory.visibleCategoryFilters(checkHistory, currentFilter)) {
           filterRow.addView(
               Views.filterChip(
                   this,
@@ -3748,6 +3774,18 @@ public final class MainActivity extends Activity {
         String emptyDl = DownloadHistory.emptyFilterText(dlFilter);
         if (!emptyDl.isEmpty()) Views.caption(card, emptyDl);
       }
+      // v1.3.22: the 10-record window folds the download block to the newest 5 rows by default
+      // once more than 5 match ([자세히 보기] reveals the rest up to 10). The open state lives in
+      // the ui prefs (update_dl_history_open) and is dropped when the block can no longer fold.
+      if (!DownloadHistory.collapsible(shownDownloads)
+          && uiPrefs.contains(KEY_DOWNLOAD_HISTORY_OPEN)) {
+        uiPrefs.edit().remove(KEY_DOWNLOAD_HISTORY_OPEN).apply();
+      }
+      final boolean dlCollapsible = DownloadHistory.collapsible(shownDownloads);
+      final boolean dlExpanded =
+          dlCollapsible && safeBoolPref(uiPrefs, KEY_DOWNLOAD_HISTORY_OPEN, false);
+      List<DownloadHistory.Record> visibleDownloads =
+          DownloadHistory.visibleRecords(shownDownloads, !dlCollapsible || dlExpanded);
       // v1.3.16: one line of recent download statistics right under the history title — recalculated
       // for the selected filter (v1.3.19).
       String dlStats = DownloadHistory.statsLine(shownDownloads);
@@ -3755,7 +3793,7 @@ public final class MainActivity extends Activity {
       // v1.3.18: per-outcome counts — 성공 1 · 취소 1 · 실패 1 · 체크섬 불일치 ×1.
       String dlCounts = DownloadHistory.countsLine(shownDownloads);
       if (!dlCounts.isEmpty()) Views.caption(card, dlCounts);
-      for (DownloadHistory.Record dlRec : shownDownloads) {
+      for (DownloadHistory.Record dlRec : visibleDownloads) {
         final String dlTime = formatHistoryTime(dlRec.atMs);
         final String dlLine =
             "\u2022 " + DownloadHistory.line(dlRec, formatHistoryTime(dlRec.atMs));
@@ -3787,6 +3825,21 @@ public final class MainActivity extends Activity {
         }
       }
       LinearLayout dlRow = Views.actions(card);
+      if (dlCollapsible) {
+        Button dlToggle =
+            Views.button(
+                dlRow,
+                DownloadHistory.toggleLabel(dlExpanded),
+                () -> {
+                  uiPrefs
+                      .edit()
+                      .putBoolean(KEY_DOWNLOAD_HISTORY_OPEN, !dlExpanded)
+                      .apply();
+                  render();
+                });
+        dlToggle.setContentDescription(
+            DownloadHistory.toggleA11y(shownDownloads, dlExpanded));
+      }
       Button clearDownloads =
           Views.button(
               dlRow, Lang.t("update_history_clear_btn"), () -> confirmClearDownloadHistory());
@@ -3906,6 +3959,33 @@ public final class MainActivity extends Activity {
               .apply();
           Toast.makeText(this, Lang.t("update_history_cleared_toast"), Toast.LENGTH_SHORT).show();
           render();
+          // v1.3.22 (PayCal v0.6.6 parity): one-shot [되돌리기] right after clearing.
+          showCheckHistoryUndoDialog(count);
+        },
+        null);
+  }
+
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): the one-shot undo confirmation shown right after the check
+   * history was cleared — [되돌리기] restores exactly what was deleted once; [닫기] drops it.
+   */
+  private void showCheckHistoryUndoDialog(final int cleared) {
+    if (!alive() || cleared <= 0) return;
+    showGlassDialog(
+        UpdateHistory.clearUndoTitle(),
+        UpdateHistory.clearUndoBody(cleared),
+        Lang.t("update_undo_btn"),
+        Lang.t("update_detail_close"),
+        () -> {
+          int restored = UpdateCenter.undoClearCheckHistory(this);
+          Toast.makeText(
+                  this,
+                  restored > 0
+                      ? UpdateHistory.undoDoneToast(restored)
+                      : UpdateHistory.undoNoneToast(),
+                  Toast.LENGTH_SHORT)
+              .show();
+          render();
         },
         null);
   }
@@ -3930,8 +4010,36 @@ public final class MainActivity extends Activity {
           getSharedPreferences("ui", MODE_PRIVATE)
               .edit()
               .putString(KEY_DOWNLOAD_HISTORY_FILTER, DownloadHistory.FILTER_ALL)
+              .remove(KEY_DOWNLOAD_HISTORY_OPEN)
               .apply();
           Toast.makeText(this, Lang.t("update_dl_history_cleared_toast"), Toast.LENGTH_SHORT)
+              .show();
+          render();
+          // v1.3.22 (PayCal v0.6.6 parity): one-shot [되돌리기] right after clearing.
+          showDownloadHistoryUndoDialog(count);
+        },
+        null);
+  }
+
+  /**
+   * v1.3.22 (PayCal v0.6.6 parity): the one-shot undo confirmation shown right after the download
+   * history was cleared — [되돌리기] restores exactly what was deleted once; [닫기] drops it.
+   */
+  private void showDownloadHistoryUndoDialog(final int cleared) {
+    if (!alive() || cleared <= 0) return;
+    showGlassDialog(
+        DownloadHistory.clearUndoTitle(),
+        DownloadHistory.clearUndoBody(cleared),
+        Lang.t("update_undo_btn"),
+        Lang.t("update_detail_close"),
+        () -> {
+          int restored = UpdateCenter.undoClearDownloadHistory(this);
+          Toast.makeText(
+                  this,
+                  restored > 0
+                      ? UpdateHistory.undoDoneToast(restored)
+                      : UpdateHistory.undoNoneToast(),
+                  Toast.LENGTH_SHORT)
               .show();
           render();
         },
@@ -4084,7 +4192,17 @@ public final class MainActivity extends Activity {
     if (!alive()) return;
     final List<UpdateHistory.Record> checks = UpdateCenter.checkHistory(this);
     final List<DownloadHistory.Record> downloads = UpdateCenter.downloadHistory(this);
-    final String body = UpdateHistory.summaryDialogBody(checks, downloads);
+    // v1.3.22: the body states each side's selected filter (effectiveFilter) and adds the
+    // failure-class counts of each side (PayCal v0.6.6 parity).
+    SharedPreferences uiPrefs = getSharedPreferences("ui", MODE_PRIVATE);
+    final String checkFilter =
+        UpdateHistory.effectiveFilter(
+            safeStringPref(uiPrefs, KEY_UPDATE_HISTORY_FILTER), checks);
+    final String dlFilterSummary =
+        DownloadHistory.effectiveFilter(
+            safeStringPref(uiPrefs, KEY_DOWNLOAD_HISTORY_FILTER), downloads);
+    final String body =
+        UpdateHistory.summaryDialogBody(checks, downloads, checkFilter, dlFilterSummary);
     String cur = UpdateCenter.currentVersion(this);
     final String version = cur.isEmpty() ? "?" : cur;
     final String subject = Lang.f("update_summary_share_subject", version);
@@ -5111,7 +5229,49 @@ public final class MainActivity extends Activity {
       showSignerMismatchDialog();
       return;
     }
+    // v1.3.22 (PadFont v1.3.19 parity): the pre-install compatibility check reuses the archive
+    // read cached by the card (InstallArchiveCache) instead of calling getPackageArchiveInfo
+    // again — package mismatch and downgrade block here with a clear explanation.
+    final String blocked = installCompatibility(pending);
+    if (!InstallCheck.OK.equals(blocked)) {
+      updateNotice = Lang.t(InstallCheck.statusKey(blocked));
+      updateNoticeError = true;
+      showInstallBlockedDialog(blocked);
+      return;
+    }
     launchPendingInstallForce();
+  }
+
+  /**
+   * v1.3.22 (PadFont v1.3.19 parity): pre-install compatibility check between the running app and
+   * the waiting APK — package name, signing history and version code. The archive fields come from
+   * UpdateCenter.pendingInstallArchive (path · size · mtime cache shared with the card's single
+   * archive read); unknown archive fields never block, the system installer stays final.
+   */
+  private String installCompatibility(String fileName) {
+    AppUpdater.InstallArchive install = UpdateCenter.pendingInstallArchive(this, fileName);
+    String archivePkg = install == null ? "" : install.packageName;
+    String archiveSigners = install == null ? "" : install.signers;
+    long archiveCode = install == null ? 0L : install.versionCode;
+    return InstallCheck.check(
+        getPackageName(),
+        archivePkg,
+        UpdateCenter.installedSignerFingerprints(this),
+        archiveSigners,
+        UpdateCenter.installedVersionCode(this),
+        archiveCode);
+  }
+
+  /** v1.3.22: explains why the waiting APK cannot be installed over this app (downgrade · package). */
+  private void showInstallBlockedDialog(final String reason) {
+    if (!alive()) return;
+    showGlassDialog(
+        Lang.t("update_blocked_title"),
+        Lang.t(InstallCheck.messageKey(reason)),
+        Lang.t("update_detail_close"),
+        null,
+        null,
+        null);
   }
 
   /** Opens the system install screen for the verified pending APK (no signer pre-check). */
