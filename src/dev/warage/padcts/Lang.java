@@ -982,6 +982,10 @@ public final class Lang {
     row("update_dl_next_5xx", "서버가 잠시 응답하지 않았어요(HTTP 5xx). 잠시 뒤 [다시 다운로드]를 눌러 주세요.", "The server did not respond for a moment (HTTP 5xx). Tap [Download again] shortly.", "服务器暂时没有响应（HTTP 5xx）。请稍后点按 [重新下载]。", "サーバーが一時的に応答しませんでした（HTTP 5xx）。しばらくしてから [再ダウンロード] を押してください。", "Сервер временно не ответил (HTTP 5xx). Нажмите [Скачать снова] чуть позже.", "เซิร์ฟเวอร์ไม่ตอบสนองชั่วคราว (HTTP 5xx) ลองแตะ [ดาวน์โหลดอีกครั้ง] ในอีกสักครู่");
     row("update_dl_next_tls", "보안 연결(TLS)을 확인하지 못했어요. Wi-Fi나 모바일 네트워크를 바꿔 [다시 다운로드]를 눌러 주세요.", "Could not verify the secure connection (TLS). Switch Wi-Fi or mobile network, then tap [Download again].", "无法验证安全连接（TLS）。请切换 Wi-Fi 或移动网络后点按 [重新下载]。", "セキュア接続（TLS）を確認できませんでした。Wi-Fi かモバイルネットワークを切り替えてから [再ダウンロード] を押してください。", "Не удалось проверить соединение (TLS). Переключите Wi-Fi или мобильную сеть и нажмите [Скачать снова].", "ตรวจสอบ TLS ไม่ได้ ลองสลับ Wi-Fi หรือเครือข่ายมือถือแล้วแตะ [ดาวน์โหลดอีกครั้ง]");
 
+
+    // ---- v1.3.24: check-history 5-row fold + [기록 요약] filter shortcuts + undo dialog kind ----
+    row("update_summary_check_shortcut", "확인 · {1} {2}", "Check · {1} {2}", "检查 · {1} {2}", "確認 · {1} {2}", "Проверки · {1} {2}", "ตรวจ · {1} {2}");
+    row("update_summary_dl_shortcut", "다운로드 · {1} {2}", "Download · {1} {2}", "下载 · {1} {2}", "ダウンロード · {1} {2}", "Загрузки · {1} {2}", "ดาวน์โหลด · {1} {2}");
   }
 
   private Lang() {}

@@ -116,8 +116,19 @@ public final class UpdateHistory {
   public static final int MAX_ERROR_CHARS = 120;
   /** v1.3.11: longest failure reason shown in the detail dialog (stored as JSON "detail"). */
   public static final int MAX_DETAIL_CHARS = 400;
-  /** v1.3.11: the history collapses (newest row only) from this many shown rows up. */
-  public static final int MIN_COLLAPSE_RECORDS = 3;
+  /**
+   * v1.3.24 (PayCal v0.6.8 · PadRemote v0.1.40 · SmoothOS v0.6.2 parity): rows kept visible while
+   * the check history is collapsed (the newest five) — the same fold the download block has had
+   * since v1.3.22.
+   */
+  public static final int COLLAPSED_VISIBLE_RECORDS = 5;
+  /**
+   * v1.3.24: the check history collapses once the shown list holds more than
+   * {@link #COLLAPSED_VISIBLE_RECORDS} (5) valid records — up to five rows always show in full and
+   * [자세히 보기] reveals the rest up to {@link #MAX_RECORDS} (10). Before v1.3.24 it folded three
+   * or more rows down to the single newest one.
+   */
+  public static final int MIN_COLLAPSE_RECORDS = COLLAPSED_VISIBLE_RECORDS + 1;
   /**
    * v1.3.10: sane upper bound for a stored check elapsed time — the check itself is budgeted at
    * {@link UpdateCheck#TOTAL_MS} (16 s), so anything past 60 s is a damaged value and is not shown.
@@ -522,8 +533,12 @@ public final class UpdateHistory {
     // v1.3.10: the check's elapsed time (ms) sits between the time and a failure reason.
     String elapsed = elapsedText(rec.elapsedMs);
     if (!elapsed.isEmpty()) sb.append(" \u00b7 ").append(elapsed);
-    if (rec.hasError()) {
-      String why = reasonLabel(rec.error);
+    // v1.3.24 audit (PadGuard v0.3.14 parity): the row reason classifies from the stored detail
+    // (400 chars) first, exactly like detailTitle · nextAction · failureCategory · summaryLine —
+    // before this a status or timeout cue past the 120-char card clip printed the clipped text,
+    // and a failed record that kept only a detail (empty card error) printed no reason at all.
+    if (!rec.ok) {
+      String why = reasonLabel(classifySource(rec));
       if (!why.isEmpty()) sb.append(" \u2014 ").append(why);
     }
     return sb.toString();
@@ -596,30 +611,27 @@ public final class UpdateHistory {
   }
 
   /**
-   * v1.3.11: true when the shown history has at least {@link #MIN_COLLAPSE_RECORDS} (3) valid
-   * records and can be collapsed to the newest one. Null lists and null records are skipped.
+   * v1.3.11 · v1.3.24: true when the shown history has at least {@link #MIN_COLLAPSE_RECORDS} (6)
+   * valid records (null entries skipped, newest {@link #MAX_RECORDS} window only) and folds to
+   * the newest {@link #COLLAPSED_VISIBLE_RECORDS} (5) rows.
    */
   public static boolean collapsible(List<Record> shown) {
-    if (shown == null) return false;
-    int n = 0;
-    for (Record r : shown) {
-      if (r != null && ++n >= MIN_COLLAPSE_RECORDS) return true;
-    }
-    return false;
+    return validCount(shown) >= MIN_COLLAPSE_RECORDS;
   }
 
   /**
-   * v1.3.11: the rows to draw — collapsed ({@code expanded=false}) keeps only the newest valid
-   * record, expanded returns every valid record (at most {@link #MAX_RECORDS}). Null lists and
-   * null records are skipped.
+   * v1.3.11 · v1.3.24: the rows to draw — collapsed ({@code expanded=false}) keeps the newest
+   * {@link #COLLAPSED_VISIBLE_RECORDS} (5) valid records, expanded returns every valid record
+   * (at most {@link #MAX_RECORDS} = 10). Null lists and null records are skipped.
    */
   public static List<Record> visibleRecords(List<Record> shown, boolean expanded) {
     List<Record> out = new ArrayList<>();
     if (shown == null) return java.util.Collections.unmodifiableList(out);
+    int limit = expanded ? MAX_RECORDS : COLLAPSED_VISIBLE_RECORDS;
     for (Record r : shown) {
       if (r == null) continue;
       out.add(r);
-      if (!expanded || out.size() >= MAX_RECORDS) break;
+      if (out.size() >= limit) break;
     }
     return java.util.Collections.unmodifiableList(out);
   }
@@ -907,6 +919,16 @@ public final class UpdateHistory {
           .append(count(records, CATEGORY_FILTER_KEYS[i]));
     }
     return sb.toString();
+  }
+
+  /**
+   * v1.3.24 (PayCal v0.6.7 · PadGuard v0.3.14 parity): [기록 요약] failure-class shortcut button
+   * label — {@code 확인 · HTTP 5xx 1}. "" for a non-class key. Uses the same class name and count
+   * badge as the card's chip.
+   */
+  public static String filterShortcutLabel(String filter, List<Record> records) {
+    if (!isCategoryFilter(filter)) return "";
+    return Lang.f("update_summary_check_shortcut", categoryLabel(filter), count(records, filter));
   }
 
   /**
@@ -1773,6 +1795,17 @@ public final class UpdateHistory {
   /** v1.3.22: toast when there was nothing to restore (new records arrived or already undone). */
   public static String undoNoneToast() {
     return Lang.t("update_undo_none");
+  }
+
+  /**
+   * v1.3.24 (PadGuard v0.3.14 parity): true when a recreated screen may re-show the [되돌리기]
+   * confirmation for the remembered check stash — the stash still holds records, its count is
+   * positive, and no new record has filled the stored history in between.
+   */
+  public static boolean canUndo(String stashRaw, int count, String storedRaw) {
+    if (stashRaw == null || stashRaw.isEmpty() || count <= 0) return false;
+    // Same condition the undo itself enforces: the stored history parses to no records.
+    return storedRaw == null || parse(storedRaw).isEmpty();
   }
 
   /** v1.3.10: the same append with no elapsed time (0 ms). */

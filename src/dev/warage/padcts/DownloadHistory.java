@@ -210,6 +210,17 @@ public final class DownloadHistory {
   }
 
   /**
+   * v1.3.24 (PayCal v0.6.7 · PadGuard v0.3.14 parity): [기록 요약] failure-class shortcut button
+   * label — {@code 다운로드 · HTTP 5xx 1}. Uses the same class name and count badge as the
+   * download chip. "" for a non-class key (전체 · 성공 · unknown).
+   */
+  public static String filterShortcutLabel(String filter, List<Record> records) {
+    String f = normalizeFilter(filter);
+    if (FILTER_ALL.equals(f) || FILTER_OK.equals(f)) return "";
+    return Lang.f("update_summary_dl_shortcut", filterLabel(f), countFilter(records, f));
+  }
+
+  /**
    * v1.3.19: the records matching the selected filter in their newest-first order (at most
    * {@link #MAX_RECORDS}); null entries, unknown results and records past the cap are skipped.
    */
@@ -257,6 +268,20 @@ public final class DownloadHistory {
     List<String> out = new ArrayList<>();
     out.add(FILTER_ALL);
     out.add(FILTER_OK);
+    for (int i = 2; i < FILTER_KEYS.length; i++) {
+      String k = FILTER_KEYS[i];
+      if (countFilter(records, k) > 0) out.add(k);
+    }
+    return out;
+  }
+
+  /**
+   * v1.3.24 (PayCal v0.6.7 parity): the failure-class filters with at least one matching record
+   * in the newest {@link #MAX_RECORDS} window, in chip order — the [기록 요약] shortcut candidates.
+   * Zero-count classes are never offered, so a shortcut never opens an empty filter.
+   */
+  public static List<String> visibleCategoryFilters(List<Record> records, String selected) {
+    List<String> out = new ArrayList<>();
     for (int i = 2; i < FILTER_KEYS.length; i++) {
       String k = FILTER_KEYS[i];
       if (countFilter(records, k) > 0) out.add(k);
@@ -598,6 +623,17 @@ public final class DownloadHistory {
   public static String clearUndoBody(int count) {
     if (count <= 0) return "";
     return Lang.f("update_dl_undo_body", count);
+  }
+
+  /**
+   * v1.3.24 (PadGuard v0.3.14 parity): true when a recreated screen may re-show the [되돌리기]
+   * confirmation for the remembered download stash — the stash still holds records, its count is
+   * positive, and no new download record filled the stored history in between.
+   */
+  public static boolean canUndo(String stashRaw, int count, String storedRaw) {
+    if (stashRaw == null || stashRaw.isEmpty() || count <= 0) return false;
+    // Same condition the undo itself enforces: the stored history parses to no records.
+    return storedRaw == null || parse(storedRaw).isEmpty();
   }
 
   /**

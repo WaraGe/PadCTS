@@ -708,6 +708,29 @@ final class UpdateCenter {
     }
   }
 
+  /**
+   * v1.3.24 (PadGuard v0.3.14 parity): the one-shot check-history undo still applies — the stash
+   * holds records, its count is positive and no new check filled the stored history in between.
+   * Returns the restored count to show in the [되돌리기] confirmation, or 0 when there is nothing
+   * to offer. Checked under {@code CHECK_HISTORY_LOCK} like the clear and undo themselves.
+   */
+  static int undoableCheckHistoryCount(Context c) {
+    synchronized (CHECK_HISTORY_LOCK) {
+      try {
+        SharedPreferences sp = prefs(c);
+        if (!UpdateHistory.canUndo(
+            clearedCheckSnapshot,
+            clearedCheckCount,
+            safeStringPref(sp, KEY_CHECK_HISTORY, ""))) {
+          return 0;
+        }
+        return clearedCheckCount;
+      } catch (RuntimeException e) {
+        return 0;
+      }
+    }
+  }
+
   /** v1.2: the "update popup on launch" toggle (stored under UpdatePopup.KEY_ENABLED, default ON). */
   static boolean popupEnabled(Context c) {
     // getAll() is type-safe: a stray non-string value can never throw ClassCastException here.
@@ -1490,6 +1513,30 @@ final class UpdateCenter {
         prefs(c).edit().putString(KEY_DOWNLOAD_HISTORY, snapshot).apply();
         return DownloadHistory.parse(snapshot).size();
       } catch (RuntimeException ignored) {
+        return 0;
+      }
+    }
+  }
+
+  /**
+   * v1.3.24 (PadGuard v0.3.14 parity): the one-shot download-history undo still applies — the
+   * stash holds records, its count is positive and no new download record filled the stored
+   * history in between. Returns the restored count for the [되돌리기] confirmation, or 0.
+   * Checked under {@code DOWNLOAD_HISTORY_LOCK} like the clear and undo themselves.
+   */
+  static int undoableDownloadHistoryCount(Context c) {
+    synchronized (DOWNLOAD_HISTORY_LOCK) {
+      try {
+        SharedPreferences sp = prefs(c);
+        if (!DownloadHistory.canUndo(
+            clearedDownloadSnapshot,
+            clearedDownloadCount,
+            safeStringPref(sp, KEY_DOWNLOAD_HISTORY, ""))) {
+          return 0;
+        }
+        if (!downloadHistory(c).isEmpty()) return 0;
+        return clearedDownloadCount;
+      } catch (RuntimeException e) {
         return 0;
       }
     }
