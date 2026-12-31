@@ -14,6 +14,7 @@ PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.m
 - **문서 정리** — README 6개 언어(`한국어 | English | 简体中文 | 繁體中文 | 日本語 | ไทย` 전환 링크 유지)에 v2.0.0 최종 안정화 릴리스 안내와 글로벌롬 참고를 추가, `docs/releases/v2.0.0.md`·`GUIDE-v1.0.md`·`CHANGELOG.md` 갱신.
 - 버전: `v2.0.0` (`versionName="2.0.0"`, `versionCode="77"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/2.0.0` · 권한 5개(`READ_LOGS` 없음, 훅 0개, 새 의존성 0개) · APK 1,444,068 bytes · 1,444.07 KB · 약 1.44 MB · SHA-256 `4e23e843584c9bf356cae297538a1a34d7f13492a4f5a68547b7f94131883add`.
 - 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM **2,656**(+14, 신규 `fortySixthRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 107 — 합계 **2,944체크**
+- 라이브 검증 (2026-12-31 11:59 KST) — 실제 GitHub `fetchLatest()` tag `v2.0.0`(857 ms)·302 `Location` 941자 → `downloadVerified` 1,444,068 B / 379 ms / 재시도 0 / `intact=true` / `.part` 없음 / SHA 일치(`4e23e843…83add`), 24 이벤트→11 버킷, 공개 URL 1,444,068 B 동일; `pendingState` 설치됨 `PENDING_CLEAR`·이전 `PENDING_USE`, `UpdateStorage` `scanCount=2`·`clean removed=2 freed=500`·보존 3종, 분류 불변식 `bad=0`, 858키 빈 번역 0, 6개 언어 저장 공간 줄 확인.
 - 릴리스 노트: [docs/releases/v2.0.0.md](docs/releases/v2.0.0.md)
 
 ## 변경점 (v1.3.26)
