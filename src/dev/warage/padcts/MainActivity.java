@@ -348,6 +348,10 @@ public final class MainActivity extends Activity {
       // the recreated screen can show it again (only "check" / "download" are accepted).
       String undoKind = state.getString("undoDialog", "");
       undoDialogKind = "check".equals(undoKind) || "download".equals(undoKind) ? undoKind : "";
+      // v2.0.0 audit: a background notification-permission request is answered on the recreated
+      // instance (rotation / theme / low memory while the system dialog is up); without the
+      // remembered source the grant fell into the STATUS-row branch and the watch never started.
+      notifRequestForWatch = state.getBoolean("notifRequestForWatch", false);
       // v1.3.0 numeric audit: pending (blank or rejected) transparency entries follow recreation.
       if (state.containsKey("glassDraftDock")) glassDraftDock = glassDraftFor(state.getString("glassDraftDock"));
       if (state.containsKey("glassDraftCard")) glassDraftCard = glassDraftFor(state.getString("glassDraftCard"));
@@ -433,6 +437,9 @@ public final class MainActivity extends Activity {
     out.putBoolean("updateNoticeError", updateNoticeError);
     // v1.3.24 (PadGuard v0.3.14 parity): remember which [되돌리기] confirmation is showing.
     out.putString("undoDialog", undoDialogKind);
+    // v2.0.0 audit: remember that the pending POST_NOTIFICATIONS dialog belongs to the watch
+    // toggle so the recreated screen still starts the watcher when the permission is granted.
+    out.putBoolean("notifRequestForWatch", notifRequestForWatch);
     // v1.3.0 numeric audit: carry an uncommitted transparency entry across recreation.
     out.putString("glassDraftDock", glassDraftDock == null ? null : glassDraftDock.text);
     out.putString("glassDraftCard", glassDraftCard == null ? null : glassDraftCard.text);

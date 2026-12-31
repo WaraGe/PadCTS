@@ -776,6 +776,22 @@ final class UpdateCenter {
     // safe name is forgotten together with its SHA key — not only the stale installed version.
     int state = AppUpdater.pendingState(name, safe, exists, currentVersion(c));
     if (state == AppUpdater.PENDING_CLEAR) {
+      // v2.0.0 audit: a recorded name that can no longer be used (the update was installed,
+      // the file is gone, the name is unsafe) used to be forgotten without touching the file,
+      // so the ~1.4 MB verified APK of the version that was just installed stayed in
+      // cache/updates forever — invisible to the storage line (no pending) and to [파일 지우기].
+      // Remove the stale entry itself (NOFOLLOW: a regular file or the link alone; a directory
+      // or special file is left alone) before the pending prefs are dropped.
+      if (safe && exists) {
+        File stale = new File(UpdateProvider.updatesDir(c), name);
+        try {
+          if (AppUpdater.isSymlink(stale) || AppUpdater.isRegularNoFollow(stale)) {
+            //noinspection ResultOfMethodCallIgnored
+            stale.delete();
+          }
+        } catch (RuntimeException ignored) {
+        }
+      }
       try {
         prefs(c).edit().remove(KEY_PENDING_APK).remove(KEY_PENDING_SHA).apply();
       } catch (RuntimeException ignored) {

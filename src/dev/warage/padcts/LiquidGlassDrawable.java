@@ -234,9 +234,16 @@ public final class LiquidGlassDrawable extends Drawable {
   // ---------------------------------------------------------------- transparency preferences
 
   private static Map<String, ?> uiPrefs(Context c) {
-    SharedPreferences p =
-        c.getApplicationContext().getSharedPreferences(GlassOpacity.PREFS, Context.MODE_PRIVATE);
-    return p.getAll();
+    // v2.0.0 audit: the same guarded getAll() snapshot as UpdateCenter / Views / MainActivity —
+    // a damaged prefs file that makes getAll() throw must fall back to the default transparency
+    // instead of crashing every glass draw (card, capsule and dialog surfaces all read this).
+    try {
+      SharedPreferences p =
+          c.getApplicationContext().getSharedPreferences(GlassOpacity.PREFS, Context.MODE_PRIVATE);
+      return p.getAll();
+    } catch (RuntimeException e) {
+      return java.util.Collections.emptyMap();
+    }
   }
 
   private static String text(Map<String, ?> all, String key) {

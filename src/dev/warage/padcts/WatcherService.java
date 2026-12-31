@@ -657,13 +657,30 @@ public final class WatcherService extends Service {
    */
   static String lastEventText(Context c) {
     SharedPreferences p = c.getSharedPreferences(TriggerRunner.PREFS, Context.MODE_PRIVATE);
-    String key = p.getString(KEY_LAST_EVENT, null);
+    // v2.0.0 audit: type-safe reads — the TRIGGERS card renders this on every draw and the
+    // standing notification resolves it after each trigger, so a wrong-typed or damaged
+    // watch_last / watch_last_arg value must read as "no event" instead of throwing
+    // ClassCastException on the main thread (same rule as isWanted / resumeAfterBootIfWanted).
+    String key = safePrefString(p, KEY_LAST_EVENT, null);
     if (key == null) return null;
     if (EVENT_FINISHED_ERR.equals(key)) {
-      String arg = p.getString(KEY_LAST_EVENT_ARG, "");
+      String arg = safePrefString(p, KEY_LAST_EVENT_ARG, "");
       return Lang.f("watch_finished_err", arg == null ? "" : arg);
     }
     return Lang.t(key);
+  }
+
+  /**
+   * v2.0.0 audit: guarded, type-safe string read — one getAll() snapshot inside try/catch with an
+   * instanceof check, so a damaged prefs file or a value of another type returns {@code def}.
+   */
+  private static String safePrefString(SharedPreferences p, String key, String def) {
+    try {
+      Object v = p.getAll().get(key);
+      return v instanceof String ? (String) v : def;
+    } catch (RuntimeException e) {
+      return def;
+    }
   }
 
   /** Body for the idle / last-event state, localized at display time. */

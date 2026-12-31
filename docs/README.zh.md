@@ -8,6 +8,10 @@
   <img src="icon.png" width="108" alt="PadCTS 图标" style="border-radius:24px;">
 </p>
 
+**v2.0.0** · **最终稳定化正式版 —— 不新增功能，全面代码审计与收尾 4 项（`WatcherService.lastEventText` 类型安全读取偏好 · `LiquidGlassDrawable.uiPrefs` 防护快照 · `UpdateCenter.pendingApk` 安装后清理遗留的待安装 APK · `MainActivity` 通知权限请求中重建时保留 `notifRequestForWatch`）+ 858 条字符串 × 6 种语言与 UI/UX 收尾复查 + 文档整理** — 面向中国版 OPD2515 的最后稳定化版本；在国际版（global ROM）上，基本功能（快捷设置磁贴、首页一键启动、应用内更新）仍可正常使用。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v2.0.0 发布说明](releases/v2.0.0.md)。
+
+> **国际版（global ROM）说明** · 本版本是以中国版 OPD2515（ColorOS 17）为基准的最后稳定化版本。在国际版（OPD2516 等）上，即使没有 Breeno 日志监视，**基本功能**（两个快捷设置磁贴——即圈即搜·Gemini、首页一键启动、临时 root `su` 调用、应用内更新）仍可照常使用。
+
 **v1.3.26** · **存储空间清理提示（`UpdateStorage` — 以十进制 `KB`/`MB` 显示已下载的更新文件与旧的 `.idsig`/`.part` 残留并一键清理 · NOFOLLOW · 目录安全，NextStop v0.1.42 · PadFont v1.3.23 · PadGuard v0.3.15 对齐）+ `[记录摘要]` 快捷按钮最近失败优先·交替分配（`UpdateHistory.SummaryShortcut` · `summaryFilterShortcuts` · `newestFailure`，隐藏 0 条分类）+ 下载记录行 HTTP 5xx 分类标签统一（`HTTP 503 (HTTP 5xx)`，`reasonLabel`）+ 交叉补丁 · 深度审计（`DownloadHistory.normalizeFilter` 长度上限 · `showInstallBlockedDialog(reason, fileName)` · `pendingSizeBytes` NOFOLLOW）** — 旧的更新残留可一键清理，记录摘要会把剩余一个快捷位置交给更新的失败并交替分配两个，HTTP 5xx 失败显示为 `HTTP 503 (HTTP 5xx)`。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.3.26 发布说明](releases/v1.3.26.md)。
 
 **v1.3.25** · **TLS 专用失败分类标签与计数（`UpdateHistory.FILTER_TLS` · `DownloadHistory.FILTER_TLS`，`failureCategory` · `failureClassOf`，`update_dl_class_tls`，标签 `TLS 1` · 分类计数 · `[记录摘要]` 快捷按钮，PayCal v0.6.9 · SmoothOS v0.6.4 对齐）+ 再次点按分类标签时清除回 `全部` 并补强焦点/无障碍（`toggleSelection`，`pendingChipFocusTag` · `focusChipView`，快捷按钮 `应用筛选：…` TalkBack 文案，SmoothOS v0.6.4 · PadRemote v0.1.41 对齐）+ 待安装 APK 的 minSdk/相同 versionCode 提前提示，拦截时禁用 `[安装]` 并提示 `[删除文件]`（`pendingCompatNotice`，`InstallCheck.pendingBlock`，`update_install_blocked_btn`，`update_pending_delete_hint`）+ 其他失败专用下一步（`update_next_other`，`categoryNextAction`，v1.3.24 候选 2）+ 交叉补丁 · 深度审计（`installedVersionCodeCache`）** — TLS 失败拥有独立标签与计数，再次点按分类标签会回到 `全部`，无法安装的待安装 APK 会提前提示并锁定 `[安装]`。详见 [CHANGELOG.md](../CHANGELOG.md) 与 [v1.3.25 发布说明](releases/v1.3.25.md)。
