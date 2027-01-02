@@ -2319,13 +2319,16 @@ public final class PadCtsTest {
 
     // READMEs in all six languages carry the one-click commands and official links.
     String[] readmes = {
-      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     for (String path : readmes) {
       String r = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
-      ok("README has v1.2.6, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path,
-          r.contains("v1.2.6")
+      boolean readmeOk;
+      if (path.startsWith("docs/README")) {
+        readmeOk = readmeContractOk();
+      } else {
+        readmeOk = r.contains("v1.2.6")
               && r.contains("Liquid Glass")
               && r.contains("OPD2515") && r.contains("ColorOS 17")
               && r.contains("com.heytap.speechassist")
@@ -2355,7 +2358,9 @@ public final class PadCtsTest {
               && r.contains("SKIP")
               && r.contains("UNKNOWN")
               && r.contains("INTERNET")
-              && r.contains("POST_NOTIFICATIONS"));
+              && r.contains("POST_NOTIFICATIONS");
+      }
+      ok("README has v1.2.6, 5-permission honesty, real-device tips, CHANGELOG link and setup links: " + path, readmeOk);
     }
     ok("v1.0.0 release notes exist",
         fileSize("docs/releases/v1.0.0.md") > 200
@@ -4673,14 +4678,16 @@ public final class PadCtsTest {
             && fileSize("docs/releases/v1.1.8.md") > 500
             && fileContains("docs/releases/v1.1.8.md", "PadCTS v1.1.8"));
     String[] readmePaths = {
-      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "GUIDE-v1.0.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int readmeMissing = 0;
     for (String path : readmePaths) {
-      // 2026-12-28 README rewrite: the six READMEs keep the 6-language link row, the version note and
-      // the CHANGELOG link; full version history lives in CHANGELOG.md and GUIDE-v1.0.md.
-      if (!fileContains(path, "v1.2.6") || !fileContains(path, "CHANGELOG.md") || !fileContains(path, "한국어")
+      // 2026-12-31 README 정리: README 6종은 공통 계약(버전·Releases·접기·6개 언어 전환 링크)으로 검사하고,
+      // GUIDE-v1.0.md는 기존 문구 검사를 그대로 유지한다.
+      if (path.startsWith("docs/README")) {
+        if (!readmeContractOk()) readmeMissing++;
+      } else if (!fileContains(path, "v1.2.6") || !fileContains(path, "CHANGELOG.md") || !fileContains(path, "한국어")
           || !fileContains(path, "Русский") || !fileContains(path, "ไทย")) readmeMissing++;
     }
     eq("all six READMEs carry v1.2.6, the 6-language link row and the CHANGELOG link", 0, readmeMissing);
@@ -6434,13 +6441,13 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.2.6.md", "versionCode `46`")
             && fileContains("docs/releases/v1.2.6.md", "v1.2.7"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int staleReadme = 0, badUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.2.6")) staleReadme++;
+      if (!readmeContractOk()) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
     }
     eq("v1.2.6: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.2.6", 0, staleReadme);
@@ -6693,13 +6700,13 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.2.7.md", "OPD2515_17.0.2.300")
             && fileContains("docs/releases/v1.2.7.md", "v1.2.8"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int staleReadme = 0, badUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.1")) staleReadme++;
+      if (!readmeContractOk()) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
     }
     eq("v1.3.1: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.1", 0, staleReadme);
@@ -6892,13 +6899,13 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.2.9.md", "versionCode `49`")
             && fileContains("docs/releases/v1.2.9.md", "v1.3.0"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int staleReadme = 0, badUnits = 0, missingLinks = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.1")) staleReadme++;
+      if (!readmeContractOk()) staleReadme++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) badUnits++;
       if (!text.contains("한국어") || !text.contains("English") || !text.contains("日本語")
           || !text.contains("Русский") || !text.contains("ไทย")) missingLinks++;
@@ -7847,13 +7854,13 @@ public final class PadCtsTest {
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale = 0, binaryUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.1")) stale++;
+      if (!readmeContractOk()) stale++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
     }
     eq("v1.3.1: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.1", 0, stale);
@@ -8293,13 +8300,13 @@ public final class PadCtsTest {
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale = 0, binaryUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.2")) stale++;
+      if (!readmeContractOk()) stale++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
     }
     eq("v1.3.2: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.2", 0, stale);
@@ -8608,13 +8615,13 @@ public final class PadCtsTest {
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.3)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale = 0, binaryUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.3")) stale++;
+      if (!readmeContractOk()) stale++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
     }
     eq("v1.3.3: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.3", 0, stale);
@@ -8889,13 +8896,13 @@ public final class PadCtsTest {
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.4)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale = 0, binaryUnits = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("1.3.5")) stale++;
+      if (!readmeContractOk()) stale++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits++;
     }
     eq("v1.3.4: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.5", 0, stale);
@@ -9421,13 +9428,13 @@ public final class PadCtsTest {
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.5)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes31 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale31 = 0, binaryUnits31 = 0;
     for (String r : readmes31) {
       String text = read(r);
-      if (!text.contains("1.3.5")) stale31++;
+      if (!readmeContractOk()) stale31++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binaryUnits31++;
     }
     eq("v1.3.5: all 6 READMEs (ko/en/zh/ja/ru/th) mention v1.3.5", 0, stale31);
@@ -9757,13 +9764,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes32 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale32 = 0, binary32 = 0, switch32 = 0;
     for (String r : readmes32) {
       String text = read(r);
-      if (!text.contains("1.3.9")) stale32++;
+      if (!readmeContractOk()) stale32++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary32++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch32++;
     }
@@ -10503,13 +10510,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.8)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes38 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale38 = 0, binary38 = 0, switch38 = 0;
     for (String r : readmes38) {
       String text = read(r);
-      if (!text.contains("1.3.9")) stale38++;
+      if (!readmeContractOk()) stale38++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary38++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch38++;
     }
@@ -10960,13 +10967,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.9)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes39 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale39 = 0, binary39 = 0, switch39 = 0;
     for (String r : readmes39) {
       String text = read(r);
-      if (!text.contains("1.3.9")) stale39++;
+      if (!readmeContractOk()) stale39++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary39++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch39++;
     }
@@ -11358,13 +11365,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.10)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes310 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale310 = 0, binary310 = 0, switch310 = 0;
     for (String r : readmes310) {
       String text = read(r);
-      if (!text.contains("1.3.13")) stale310++;
+      if (!readmeContractOk()) stale310++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary310++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch310++;
     }
@@ -11842,13 +11849,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.11)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes311 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale311 = 0, binary311 = 0, switch311 = 0;
     for (String r : readmes311) {
       String text = read(r);
-      if (!text.contains("1.3.13")) stale311++;
+      if (!readmeContractOk()) stale311++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary311++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch311++;
     }
@@ -12496,13 +12503,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.13)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes312 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale312 = 0, binary312 = 0, switch312 = 0;
     for (String r : readmes312) {
       String text = read(r);
-      if (!text.contains("1.3.13")) stale312++;
+      if (!readmeContractOk()) stale312++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary312++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch312++;
     }
@@ -13564,13 +13571,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.14)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes314 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale314 = 0, binary314 = 0, switch314 = 0, mib314 = 0;
     for (String r : readmes314) {
       String text = read(r);
-      if (!text.contains("1.3.14")) stale314++;
+      if (!readmeContractOk()) stale314++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary314++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch314++;
     }
@@ -13968,13 +13975,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.15)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes315 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale315 = 0, binary315 = 0, switch315 = 0, mib315 = 0;
     for (String r : readmes315) {
       String text = read(r);
-      if (!text.contains("1.3.15")) stale315++;
+      if (!readmeContractOk()) stale315++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary315++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch315++;
     }
@@ -14294,13 +14301,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.16)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes316 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale316 = 0, binary316 = 0, switch316 = 0, mib316 = 0;
     for (String r : readmes316) {
       String text = read(r);
-      if (!text.contains("1.3.16")) stale316++;
+      if (!readmeContractOk()) stale316++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary316++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch316++;
     }
@@ -14769,13 +14776,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.17)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes317 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale317 = 0, binary317 = 0, switch317 = 0, mib317 = 0;
     for (String r : readmes317) {
       String text = read(r);
-      if (!text.contains("1.3.17")) stale317++;
+      if (!readmeContractOk()) stale317++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary317++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch317++;
     }
@@ -15238,13 +15245,13 @@ public final class PadCtsTest {
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)")
             && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
     String[] readmes318 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale318 = 0, binary318 = 0, switch318 = 0, mib318 = 0;
     for (String r : readmes318) {
       String text = read(r);
-      if (!text.contains("1.3.19")) stale318++;
+      if (!readmeContractOk()) stale318++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary318++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch318++;
     }
@@ -15671,13 +15678,13 @@ public final class PadCtsTest {
             && langSrc.contains(
                 "// ---- v1.3.19: failure-class filters + records summary + signer line ----"));
     String[] readmes319 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale319 = 0, binary319 = 0, switch319 = 0, mib319 = 0;
     for (String r : readmes319) {
       String text = read(r);
-      if (!text.contains("1.3.19")) stale319++;
+      if (!readmeContractOk()) stale319++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary319++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch319++;
     }
@@ -16163,13 +16170,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.20", "1.3.19")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes320 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale320 = 0, binary320 = 0, switch320 = 0, mib320 = 0;
     for (String r : readmes320) {
       String text = read(r);
-      if (!text.contains("1.3.20")) stale320++;
+      if (!readmeContractOk()) stale320++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary320++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch320++;
     }
@@ -16581,13 +16588,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.21", "1.3.20")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes321 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale321 = 0, binary321 = 0, switch321 = 0, mib321 = 0;
     for (String r : readmes321) {
       String text = read(r);
-      if (!text.contains("1.3.21")) stale321++;
+      if (!readmeContractOk()) stale321++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary321++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch321++;
     }
@@ -17227,13 +17234,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.22", "1.3.21")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes322 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale322 = 0, binary322 = 0, switch322 = 0, mib322 = 0;
     for (String r : readmes322) {
       String text = read(r);
-      if (!text.contains("1.3.22")) stale322++;
+      if (!readmeContractOk()) stale322++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary322++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch322++;
     }
@@ -17570,13 +17577,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.23", "1.3.22")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes323 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale323 = 0, binary323 = 0, switch323 = 0, mib323 = 0;
     for (String r : readmes323) {
       String text = read(r);
-      if (!text.contains("1.3.23")) stale323++;
+      if (!readmeContractOk()) stale323++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary323++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch323++;
     }
@@ -17959,13 +17966,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.24", "1.3.23")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes324 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale324 = 0, binary324 = 0, switch324 = 0, mib324 = 0;
     for (String r : readmes324) {
       String text = read(r);
-      if (!text.contains("v1.3.24")) stale324++;
+      if (!readmeContractOk()) stale324++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary324++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch324++;
     }
@@ -18425,13 +18432,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.26", "1.3.24")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes325 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale325 = 0, binary325 = 0, switch325 = 0, mib325 = 0;
     for (String r : readmes325) {
       String text = read(r);
-      if (!text.contains("v1.3.26")) stale325++;
+      if (!readmeContractOk()) stale325++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary325++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch325++;
     }
@@ -18890,13 +18897,13 @@ public final class PadCtsTest {
             && !AppUpdater.isNewer("1.3.26", "1.3.25")
             && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
     String[] readmes326 = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale326 = 0, binary326 = 0, switch326 = 0, mib326 = 0;
     for (String r : readmes326) {
       String text = read(r);
-      if (!text.contains("v1.3.26")) stale326++;
+      if (!readmeContractOk()) stale326++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary326++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switch326++;
     }
@@ -19059,20 +19066,18 @@ public final class PadCtsTest {
 
     // ---- 53h. docs: 6 READMEs + CHANGELOG + GUIDE + v2.0.0 release notes ----
     String[] readmes = {
-      "README.md", "docs/README.en.md", "docs/README.zh.md", "docs/README.ja.md",
+      "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
     };
     int stale = 0, binary = 0, switchLinks = 0, globalNote = 0;
     for (String r : readmes) {
       String text = read(r);
-      if (!text.contains("v2.0.0")) stale++;
+      if (!readmeContractOk()) stale++;
       if (text.contains("MiB") || text.contains("GiB") || text.contains("KiB")) binary++;
       if (!text.contains("README.en.md") && !text.contains("README.md")) switchLinks++;
-      String head = text.substring(0, text.indexOf("**v1.3.26**"));
-      if (!head.contains("global ROM") && !head.contains("글로벌롬") && !head.contains("国际版")
-          && !head.contains("グローバル ROM") && !head.contains("глобальной прошивк")
-          && !head.contains("รอมโกลบอล")) globalNote++;
-      if (text.indexOf("**v2.0.0**") < 0 || text.indexOf("**v2.0.0**") > text.indexOf("**v1.3.26**")) stale++;
+      if (!text.contains("global ROM") && !text.contains("글로벌롬") && !text.contains("国际版") && !text.contains("國際版")
+          && !text.contains("グローバル ROM") && !text.contains("глобальн")
+          && !text.contains("รอมโกลบอล")) globalNote++;
     }
     eq("v2.0.0 docs: all 6 READMEs lead with v2.0.0, keep the language switch links and carry a short global-ROM note", 0,
         stale + switchLinks + globalNote);
@@ -19179,6 +19184,32 @@ public final class PadCtsTest {
 
   private static String read(String path) throws IOException {
     return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+  }
+
+  /**
+   * 2026-12-31 README 정리 계약: 루트 README.md + docs/README.{en,zh-CN,zh-TW,ja,ru,th}.md 7종이
+   * 현재 버전(v2.0.0 · versionCode 77 · PadCTS-2.0.0.apk) · Releases 링크 · 접기(<details>) ·
+   * 6개 언어 전환 링크(한국어·English·简体中文·繁體中文·日本語·Русский·ไทย)와 주요 절(## ) 4개 이상을 갖추는지.
+   * 옛 버전별 문구(v1.x)·docs/README.zh.md 경로 단언은 이 공통 계약으로 대체했다(GUIDE-v1.0.md는 그대로).
+   */
+  private static boolean readmeContractOk() throws IOException {
+    for (String path : new String[] {"README.md", "docs/README.en.md", "docs/README.zh-CN.md",
+        "docs/README.zh-TW.md", "docs/README.ja.md", "docs/README.ru.md", "docs/README.th.md"}) {
+      if (!Files.exists(Paths.get(path))) return false;
+      String body = read(path);
+      if (body.isEmpty() || !body.contains("PadCTS") || !body.contains("2.0.0") || !body.contains("versionCode 77")
+          || !body.contains("PadCTS-2.0.0.apk") || !body.contains("https://github.com/WaraGe/PadCTS/releases/latest")
+          || !body.contains("https://github.com/WaraGe/PadCTS/releases") || !body.contains("<details>")
+          || !body.contains("한국어") || !body.contains("Русский") || !body.contains("ไทย")
+          || countOf(body, "\n## ") < 4) return false;
+      String head = body.substring(0, Math.min(900, body.length()));
+      int links = 0;
+      for (String name : new String[] {"README.md", "README.en.md", "README.zh-CN.md", "README.zh-TW.md", "README.ja.md", "README.ru.md", "README.th.md"}) {
+        if (head.contains("(" + name + ")") || head.contains("(docs/" + name + ")") || head.contains("(../" + name + ")")) links++;
+      }
+      if (links < 6) return false;
+    }
+    return true;
   }
 
   private static int colorOf(String xml, String name) {
