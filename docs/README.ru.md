@@ -10,9 +10,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/WaraGe/PadCTS?label=release&color=4F46E5)](https://github.com/WaraGe/PadCTS/releases/latest) [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](../LICENSE) ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84) ![Device](https://img.shields.io/badge/OPPO%20Pad%20Mini-OPD2515-4F46E5) ![Languages](https://img.shields.io/badge/languages-7-555)
 
-[**⬇ Скачать последнюю версию (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [История изменений (Releases)](https://github.com/WaraGe/PadCTS/releases) · [Подробное руководство (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
+[**⬇ Скачать последнюю версию (PadCTS-2.0.2.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [История изменений (Releases)](https://github.com/WaraGe/PadCTS/releases) · [Подробное руководство (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
 
-Текущая версия **2.0.1** (versionCode 78) · пакет `dev.warage.padcts` · [подробное руководство](../GUIDE-v1.0.md)
+Текущая версия **2.0.2** (versionCode 79) · пакет `dev.warage.padcts` · [подробное руководство](../GUIDE-v1.0.md)
 
 </div>
 
@@ -61,7 +61,7 @@
 
 ## Установка и использование
 
-1. Скачайте `PadCTS-2.0.1.apk` со страницы [Releases](https://github.com/WaraGe/PadCTS/releases/latest) и установите. Целостность проверяется `.sha256`.
+1. Скачайте `PadCTS-2.0.2.apk` со страницы [Releases](https://github.com/WaraGe/PadCTS/releases/latest) и установите. Целостность проверяется `.sha256`.
 2. Подготовьте временный root: запустите Shizuku → в Shark-en выберите **Root manager → KernelSU** и нажмите **[One-click root]** (дождитесь `DONE`) → разрешите PadCTS в **Суперпользователь** KernelSU → нажмите **Проверить снова** на главном экране PadCTS.
 3. В **SETUP** нажмите по порядку **Сделать Google помощником по умолчанию** и **Включить чтение экрана**, затем проверьте запуск Circle to Search и Gemini с главного экрана.
 4. Для долгого нажатия: в планшете **Настройки → Системная навигация → Жесты** включите «Долгое нажатие на направляющую панель жестов включает Breeno» → в PadCTS нажмите **Отключить Breeno** → разрешите уведомления и включите **Наблюдатель логов Breeno**. Если нужны только плитки, шаг 4 не требуется.

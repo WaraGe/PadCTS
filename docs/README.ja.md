@@ -10,9 +10,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/WaraGe/PadCTS?label=release&color=4F46E5)](https://github.com/WaraGe/PadCTS/releases/latest) [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](../LICENSE) ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84) ![Device](https://img.shields.io/badge/OPPO%20Pad%20Mini-OPD2515-4F46E5) ![Languages](https://img.shields.io/badge/languages-7-555)
 
-[**⬇ 最新版をダウンロード（PadCTS-2.0.1.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [変更履歴（Releases）](https://github.com/WaraGe/PadCTS/releases) · [詳しいインストールガイド（GUIDE-v1.0.md）](../GUIDE-v1.0.md)
+[**⬇ 最新版をダウンロード（PadCTS-2.0.2.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [変更履歴（Releases）](https://github.com/WaraGe/PadCTS/releases) · [詳しいインストールガイド（GUIDE-v1.0.md）](../GUIDE-v1.0.md)
 
-現在のバージョン **2.0.1**（versionCode 78） · パッケージ `dev.warage.padcts` · [詳しいインストールガイド](../GUIDE-v1.0.md)
+現在のバージョン **2.0.2**（versionCode 79） · パッケージ `dev.warage.padcts` · [詳しいインストールガイド](../GUIDE-v1.0.md)
 
 </div>
 
@@ -61,7 +61,7 @@
 
 ## インストールと使い方
 
-1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest) から `PadCTS-2.0.1.apk` をダウンロードしてインストールします。`.sha256` で整合性を確認できます。
+1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest) から `PadCTS-2.0.2.apk` をダウンロードしてインストールします。`.sha256` で整合性を確認できます。
 2. 一時 root を準備します：Shizuku を起動 → Shark-en で **Root manager → KernelSU** を選び **[One-click root]**（`DONE` を確認）→ KernelSU の**スーパーユーザー**で PadCTS を許可 → PadCTS ホームの**再確認**。
 3. **SETUP** で **Google の既定アシスタントに設定** と **画面読み取りをオン** を順に押し、ホームから検索してハイライトと Gemini をそれぞれ実行して確認します。
 4. 長押しを使う場合：タブレットの **設定 → システム ナビゲーション → ジェスチャー** で「ジェスチャーガイドバーを長押しして Breeno を有効化」をオン → PadCTS で **Breeno を無効化** → 通知を許可して **Breeno ログ監視** をオンにします。クイック設定タイルだけなら 4 番は不要です。

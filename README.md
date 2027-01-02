@@ -10,9 +10,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/WaraGe/PadCTS?label=release&color=4F46E5)](https://github.com/WaraGe/PadCTS/releases/latest) [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE) ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84) ![Device](https://img.shields.io/badge/OPPO%20Pad%20Mini-OPD2515-4F46E5) ![Languages](https://img.shields.io/badge/languages-7-555)
 
-[**⬇ 최신 버전 내려받기 (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [변경 이력 (Releases)](https://github.com/WaraGe/PadCTS/releases) · [상세 설치 가이드 (GUIDE-v1.0.md)](GUIDE-v1.0.md)
+[**⬇ 최신 버전 내려받기 (PadCTS-2.0.2.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [변경 이력 (Releases)](https://github.com/WaraGe/PadCTS/releases) · [상세 설치 가이드 (GUIDE-v1.0.md)](GUIDE-v1.0.md)
 
-지금 버전은 **2.0.1** (versionCode 78) · 패키지 `dev.warage.padcts` · [상세 설치 가이드](GUIDE-v1.0.md)
+지금 버전은 **2.0.2** (versionCode 79) · 패키지 `dev.warage.padcts` · [상세 설치 가이드](GUIDE-v1.0.md)
 
 </div>
 
@@ -61,7 +61,7 @@
 
 ## 설치 및 사용법
 
-1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest)에서 `PadCTS-2.0.1.apk`를 받아 설치합니다. `.sha256`으로 무결성을 확인할 수 있습니다.
+1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest)에서 `PadCTS-2.0.2.apk`를 받아 설치합니다. `.sha256`으로 무결성을 확인할 수 있습니다.
 2. 임시 루팅을 준비합니다: Shizuku 시작 → Shark-en에서 **Root manager → KernelSU** 선택 후 **[One-click root]**(`DONE` 확인) → KernelSU **슈퍼유저**에서 PadCTS 허용 → PadCTS 홈에서 **다시 확인**.
 3. PadCTS의 **SETUP**에서 **Google 기본 어시스턴트로 설정**과 **화면 읽기 켜기**를 차례로 누른 뒤, 홈에서 서클 투 서치와 제미나이를 각각 실행해 확인합니다.
 4. 길게 누르기를 쓰려면: 태블릿 **설정 → 시스템 탐색 → 제스처**에서 ‘제스처 가이드 바를 길게 눌러 Breeno 활성화’를 켜고 → PadCTS에서 **Breeno 비활성화** → 알림을 허용하고 **Breeno 로그 감시**를 켭니다. 빠른 설정 타일만 쓸 거라면 4번은 필요 없습니다.

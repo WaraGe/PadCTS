@@ -38,6 +38,29 @@ projects below.
 - PadCTS keeps its own isolated paths (`/data/adb/padcts/`) and does not include OpdCTS's
   accessibility service, `READ_LOGS` permission, Shizuku integration or debloat features.
 
+## LiquidDroid (Apache License 2.0)
+
+- Source: <https://github.com/NiladriHazra/LiquidDroid>
+- License: Apache License 2.0 (Copyright the LiquidDroid authors; see the upstream `LICENSE`)
+- What PadCTS adapts (v2.0.2, via the GuardWire crystal glass port):
+  - The rounded-box crystal lens optics from `library/glass/src/lens.wgsl` and
+    `launcher/Optics.kt` `LENS_SOURCE` (rounded-box distance field, circular sag lip
+    `u = 1 − clamp(d / min(14dp, r·0.84))`, directional light ray `(−0.49, −0.87)`, specular
+    `pow(|n·l|, 4)`, focus/rim falloff, mist and glow weights) are ported line-for-line to Android
+    AGSL (`RuntimeShader`, API 33+) in `src/dev/warage/padcts/AgslLens.java`. PadCTS feeds the
+    model a monochrome uniform glass base colour instead of a wallpaper bitmap; no LiquidDroid
+    binary, Rust library or Jetpack Compose code is embedded.
+  - The critically damped spring response convention (LiquidDroid `BoundedSpring` / Free lens
+    responses 0.155 s lift, 0.225 s release) is reimplemented in pure Java in
+    `src/dev/warage/padcts/Spring.java`, and the compact centred dock geometry conventions in
+    `src/dev/warage/padcts/TabBarMath.java`.
+  - API 28–32 and software canvases use the pure Canvas crystal fallback in
+    `src/dev/warage/padcts/CrystalGlass.java` (translucent solid fill + hairline + alpha-gradient
+    specular rim + top lens sheen + bottom glint); no RenderEffect/blur is used.
+  - Ported from GuardWire v0.0.1–v0.0.3 (Copyright 2026 이성욱, Apache-2.0) and integrated into
+    PadCTS's GPL-3.0-only source tree; the Apache-2.0 licensed files keep their
+    `SPDX-License-Identifier: Apache-2.0` header.
+
 ## Material Design icons (Apache License 2.0)
 
 - Source: <https://fonts.google.com/icons>

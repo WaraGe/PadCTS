@@ -10,9 +10,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/WaraGe/PadCTS?label=release&color=4F46E5)](https://github.com/WaraGe/PadCTS/releases/latest) [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](../LICENSE) ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84) ![Device](https://img.shields.io/badge/OPPO%20Pad%20Mini-OPD2515-4F46E5) ![Languages](https://img.shields.io/badge/languages-7-555)
 
-[**⬇ Download the latest release (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [Changelog (Releases)](https://github.com/WaraGe/PadCTS/releases) · [Detailed install guide (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
+[**⬇ Download the latest release (PadCTS-2.0.2.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [Changelog (Releases)](https://github.com/WaraGe/PadCTS/releases) · [Detailed install guide (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
 
-Current version **2.0.1** (versionCode 78) · package `dev.warage.padcts` · [detailed install guide](../GUIDE-v1.0.md)
+Current version **2.0.2** (versionCode 79) · package `dev.warage.padcts` · [detailed install guide](../GUIDE-v1.0.md)
 
 </div>
 
@@ -61,7 +61,7 @@ Launcher icons you can pick in the app settings (default **Amber** — tapping o
 
 ## Install and use
 
-1. Download `PadCTS-2.0.1.apk` from [Releases](https://github.com/WaraGe/PadCTS/releases/latest) and install it. Check integrity with `.sha256`.
+1. Download `PadCTS-2.0.2.apk` from [Releases](https://github.com/WaraGe/PadCTS/releases/latest) and install it. Check integrity with `.sha256`.
 2. Prepare temporary root: start Shizuku → in Shark-en choose **Root manager → KernelSU** and tap **[One-click root]** (wait for `DONE`) → allow PadCTS under KernelSU **Superuser** → tap **Re-check** on PadCTS home.
 3. In **SETUP** tap **Set as Google default assistant** and **Turn on screen reading** in order, then try Circle to Search and Gemini from the home screen.
 4. For long press: in tablet **Settings → System navigation → Gestures** turn on ‘Long-press the gesture guide bar to activate Breeno’ → in PadCTS tap **Disable Breeno** → allow notifications and turn on **Breeno log watcher**. If you only use the Quick Settings tiles, step 4 is not needed.

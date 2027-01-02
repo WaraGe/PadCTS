@@ -10,37 +10,32 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Native Liquid Glass floating bottom tab bar (v1.2.6), pure Android Java.
+ * Native crystal liquid-glass floating bottom tab bar (PadCTS v2.0.2, pure Android Java).
  *
- * <p>Core ideas from {@code Kashifstar151/rn-liquid-glass-bottom-tabs}, re-implemented on plain
- * {@code View}s with no external dependency and no new permission. v1.2.6 clear crystal glass
- * (same formula as PayCal v0.4.2):
- * <ul>
- *   <li>a <b>clear translucent outer capsule</b> ({@link LiquidGlassDrawable}) — no backdrop blur
- *       (content behind the bar stays sharp) + white glass tint (light 0.22–0.35 / dark
- *       0.08–0.14) + 1 dp hairline + a 1.5 dp white <b>specular rim</b> and top <b>lens
- *       highlight</b>, 28 dp outer radius;</li>
- *   <li>a <b>translucent crystal selection pill</b> — light ink glass 0.10–0.14 / dark white
- *       glass 0.20–0.26 (v1.2.7 contrast floor), never an opaque inverted pill — with its own
- *       1.25 dp specular rim and
- *       top lens; selected icon/label ink is light {@code #111111} / dark {@code #FFFFFF};</li>
- *   <li>a <b>draggable droplet pill</b>: press a tab and drag horizontally — the 24 dp inner pill
- *       (concentric 28 − 4) follows the finger across tabs;</li>
- *   <li><b>magnify on grab</b>: the pill and the tab under it scale to 1.07 (1.06–1.08 lens
- *       range) the moment it is grabbed, with haptic feedback, and tabs flex as the pill passes
- *       over them — v1.2.7 adds a light {@code CLOCK_TICK} haptic each time the dragged pill
- *       crosses a tab boundary (throttled by {@link TabBarMotion#BOUNDARY_HAPTIC_MIN_MS});</li>
- *   <li><b>spring snap</b>: releasing integrates a damped spring
- *       ({@link TabBarMotion#springStep}) to the nearest tab with a small fling bias; tapping a
- *       tab still selects it directly through the cell's click listener.</li>
- * </ul>
+ * <p>v2.0.2 replaces the former Canvas-only capsule with GuardWire's {@link CrystalGlass}
+ * renderer: on API 33+ the LiquidDroid-adapted AGSL lens ({@link AgslLens}) draws the rounded-box
+ * refraction lip, specular return, focus ring and glow (no blur — content behind stays sharp);
+ * API 28–32 and software canvases use the pure Canvas crystal fallback (translucent fill +
+ * alpha-gradient specular rim + top lens sheen + bottom glint). The dock is a compact centred
+ * falling capsule (default {@link TabBarMath#DOCK_WIDTH_DEFAULT_DP} 320 dp, 56 dp tall inside the
+ * 64 dp view, 28 dp outer radius, 4 dp inner padding → 24 dp concentric selection pill).
+ *
+ * <p>Motion is critically damped ({@link Spring}, no overshoot — the bouncy under-damped
+ * {@code springStep} snap is gone): the pill follows the finger and snaps to the nearest tab in
+ * {@link Spring#SNAP_MS} 140 ms; pressing lifts the glass energy and pill scale to 1.07
+ * (LiquidDroid 0.155 s lift) and releases in 0.225 s, feeding the AGSL touch highlight.
+ *
+ * <p>Interaction details kept from v1.2.5–v1.3.4: drag-to-select across tabs, magnify-on-grab
+ * haptic, boundary {@code CLOCK_TICK} ticks (45 ms throttled), tap-inside-the-bar tap check,
+ * multi-touch cancel, NaN/Infinite touch guards, and the dock transparency slider live preview
+ * ({@link CrystalGlassDrawable#previewDockPercent}).
  */
 public final class LiquidGlassTabBar extends FrameLayout {
 
@@ -51,7 +46,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
 
   private final String[] tabs;
   private final LinearLayout row;
-  private final LiquidGlassDrawable glass;
+  private final CrystalGlassDrawable glass;
   private final Listener listener;
   private final float density;
   private final int count;
@@ -83,13 +78,15 @@ public final class LiquidGlassTabBar extends FrameLayout {
    */
   private boolean dragMoved;
 
-  // Spring snap loop.
+  // Critically damped snap loop (v2.0.2: Spring, 140 ms, no overshoot).
   private float snapPos;
+  private float snapFrom;
   private float snapVel;
   private int snapTarget;
-  private long snapLastNs;
+  private long snapStartNs;
   private boolean snapping;
   private ValueAnimator grabAnim;
+  private ValueAnimator energyAnim;
   private float grabFrom = 1f;
 
   private final Runnable snapFrame =
@@ -98,15 +95,15 @@ public final class LiquidGlassTabBar extends FrameLayout {
         public void run() {
           if (!snapping) return;
           long now = System.nanoTime();
-          float dtMs = Math.max(0f, (now - snapLastNs) / 1_000_000f);
-          snapLastNs = now;
-          TabBarMotion.SpringStep step =
-              TabBarMotion.springStep(snapPos, snapVel, snapTarget, dtMs);
-          snapPos = step.position;
-          snapVel = step.velocity;
+          float elapsedMs = Math.max(0f, (now - snapStartNs) / 1_000_000f);
+          float duration = Spring.SNAP_MS;
+          float response = Spring.responseForMs(Spring.SNAP_MS);
+          float p = Spring.value(snapFrom, snapTarget, response, elapsedMs / 1000f);
+          if (!Float.isFinite(p)) p = snapTarget;
+          snapPos = p;
           glass.setIndicatorPosition(snapPos);
           applyRipple(snapPos);
-          if (TabBarMotion.settled(snapPos, snapVel, snapTarget)) {
+          if (elapsedMs >= duration || Math.abs(snapTarget - snapPos) < 0.002f) {
             finishSnap();
           } else {
             postOnAnimation(this);
@@ -132,9 +129,10 @@ public final class LiquidGlassTabBar extends FrameLayout {
     this.currentIndex = Math.max(0, Math.min(count - 1, selectedIndex));
     this.pos = currentIndex;
 
-    // Clear crystal capsule glass: outer radius 28 dp, 4 dp inner padding → inner pill radius 24 dp.
+    // v2.0.2 crystal glass: the dock capsule + sliding pill are drawn by CrystalGlass (LiquidDroid
+    // AGSL lens on API 33+, Canvas crystal fallback below) via the background drawable.
     int start = Math.max(0, Math.min(count - 1, startIndex));
-    glass = LiquidGlassDrawable.capsule(c, start, count);
+    glass = CrystalGlassDrawable.capsule(c, start, count);
     glass.setIndicator(currentIndex, count, animateIndicator);
     setBackground(glass);
     setClipToPadding(false);
@@ -297,6 +295,7 @@ public final class LiquidGlassTabBar extends FrameLayout {
     }
     lastX = x;
     lastT = now;
+    glass.setPointer(x, ev.getY());
     // v1.3.3 (PadFont v1.3.1 wasDragging parity): the MOVE that starts the drag follows the
     // grab CLOCK_TICK on DOWN, so it never adds a second boundary tick in the same start.
     boolean wasDragging = dragMoved;
@@ -328,22 +327,29 @@ public final class LiquidGlassTabBar extends FrameLayout {
     if (listener != null) listener.onTabSelected(index);
   }
 
-  /** Magnify on grab: the pill and the tab under it grow to 1.07 (lens) with a haptic tick. */
+  /**
+   * Magnify on grab: the pill and the tab under it grow to 1.07 (lens) with a haptic tick and the
+   * glass press energy rises (LiquidDroid 0.155 s lift), feeding the AGSL touch highlight.
+   */
   private void beginGrab() {
     if (grabbed) return;
     grabbed = true;
+    glass.setPointer(downX, downY);
     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-    animateGrabScale(TabBarMotion.GRAB_SCALE, 120L);
+    animateGrabScale(TabBarMotion.GRAB_SCALE, Spring.PRESS_MS);
+    animateEnergy(1f, Spring.PRESS_MS);
     applyRipple(pos);
   }
 
   private void endGrab() {
     if (!grabbed) return;
     grabbed = false;
-    animateGrabScale(TabBarMotion.REST_SCALE, 160L);
+    animateGrabScale(TabBarMotion.REST_SCALE, Spring.RELEASE_MS);
+    animateEnergy(0f, Spring.RELEASE_MS);
     resetCellScales();
   }
 
+  /** v2.0.2: critically damped scale lift (Spring, no overshoot) instead of a decelerate curve. */
   private void animateGrabScale(float target, long duration) {
     if (grabAnim != null) grabAnim.cancel();
     grabFrom = glass.indicatorScale();
@@ -351,12 +357,45 @@ public final class LiquidGlassTabBar extends FrameLayout {
       glass.setIndicatorScale(target);
       return;
     }
-    grabAnim = ValueAnimator.ofFloat(grabFrom, target);
+    if (duration <= 0L) {
+      glass.setIndicatorScale(target);
+      return;
+    }
+    final float from = grabFrom;
+    final float response = Spring.responseForMs(duration);
+    grabAnim = ValueAnimator.ofFloat(0f, 1f);
     grabAnim.setDuration(duration);
-    grabAnim.setInterpolator(new DecelerateInterpolator());
+    grabAnim.setInterpolator(new LinearInterpolator());
     grabAnim.addUpdateListener(
-        a -> glass.setIndicatorScale(((Float) a.getAnimatedValue()).floatValue()));
+        a -> {
+          float elapsedMs = ((Float) a.getAnimatedValue()) * duration;
+          glass.setIndicatorScale(Spring.value(from, target, response, elapsedMs / 1000f));
+        });
     grabAnim.start();
+  }
+
+  /** v2.0.2: press-lift spring energy 0..1 for the AGSL touch highlight. */
+  private void animateEnergy(float target, long duration) {
+    if (energyAnim != null) energyAnim.cancel();
+    final float from = glass.energy();
+    if (Math.abs(from - target) < 0.0005f) {
+      glass.setEnergy(target);
+      return;
+    }
+    if (duration <= 0L) {
+      glass.setEnergy(target);
+      return;
+    }
+    final float response = Spring.responseForMs(duration);
+    energyAnim = ValueAnimator.ofFloat(0f, 1f);
+    energyAnim.setDuration(duration);
+    energyAnim.setInterpolator(new LinearInterpolator());
+    energyAnim.addUpdateListener(
+        a -> {
+          float elapsedMs = ((Float) a.getAnimatedValue()) * duration;
+          glass.setEnergy(Spring.value(from, target, response, elapsedMs / 1000f));
+        });
+    energyAnim.start();
   }
 
   /** Ripple/flex: tabs near the passing pill scale toward 1.07, far tabs stay at rest. */
@@ -381,14 +420,17 @@ public final class LiquidGlassTabBar extends FrameLayout {
     }
   }
 
+  /** Starts the critically damped snap (Spring, 140 ms) to the destination tab. */
   private void startSnap(int target) {
     if (grabAnim != null) grabAnim.cancel();
     snapping = true;
-    snapTarget = target;
+    snapTarget = Math.max(0, Math.min(count - 1, target));
     snapPos = pos;
-    // springStep's velocity unit is slots per second (dt is applied in seconds).
+    snapFrom = pos;
+    // Fling velocity (slots per second) is kept on the field for diagnostics; the critically
+    // damped curve itself never overshoots and always settles on the chosen tab.
     snapVel = Math.max(-4f, Math.min(4f, velocitySlotsPerMs * 1000f));
-    snapLastNs = System.nanoTime();
+    snapStartNs = System.nanoTime();
     removeCallbacks(snapFrame);
     postOnAnimation(snapFrame);
   }
@@ -415,6 +457,10 @@ public final class LiquidGlassTabBar extends FrameLayout {
     if (grabAnim != null) {
       grabAnim.cancel();
       grabAnim = null;
+    }
+    if (energyAnim != null) {
+      energyAnim.cancel();
+      energyAnim = null;
     }
   }
 

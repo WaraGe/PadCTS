@@ -10,9 +10,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/WaraGe/PadCTS?label=release&color=4F46E5)](https://github.com/WaraGe/PadCTS/releases/latest) [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue)](../LICENSE) ![Android](https://img.shields.io/badge/Android-9%2B-3DDC84) ![Device](https://img.shields.io/badge/OPPO%20Pad%20Mini-OPD2515-4F46E5) ![Languages](https://img.shields.io/badge/languages-7-555)
 
-[**⬇ ดาวน์โหลดเวอร์ชันล่าสุด (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [ประวัติการเปลี่ยนแปลง (Releases)](https://github.com/WaraGe/PadCTS/releases) · [คู่มือติดตั้งละเอียด (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
+[**⬇ ดาวน์โหลดเวอร์ชันล่าสุด (PadCTS-2.0.2.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [ประวัติการเปลี่ยนแปลง (Releases)](https://github.com/WaraGe/PadCTS/releases) · [คู่มือติดตั้งละเอียด (GUIDE-v1.0.md)](../GUIDE-v1.0.md)
 
-เวอร์ชันปัจจุบัน **2.0.1** (versionCode 78) · แพ็กเกจ `dev.warage.padcts` · [คู่มือติดตั้งละเอียด](../GUIDE-v1.0.md)
+เวอร์ชันปัจจุบัน **2.0.2** (versionCode 79) · แพ็กเกจ `dev.warage.padcts` · [คู่มือติดตั้งละเอียด](../GUIDE-v1.0.md)
 
 </div>
 
@@ -61,7 +61,7 @@
 
 ## ติดตั้งและใช้งาน
 
-1. ดาวน์โหลด `PadCTS-2.0.1.apk` จาก [Releases](https://github.com/WaraGe/PadCTS/releases/latest) แล้วติดตั้ง ตรวจสอบความถูกต้องได้ด้วย `.sha256`
+1. ดาวน์โหลด `PadCTS-2.0.2.apk` จาก [Releases](https://github.com/WaraGe/PadCTS/releases/latest) แล้วติดตั้ง ตรวจสอบความถูกต้องได้ด้วย `.sha256`
 2. เตรียมรูทชั่วคราว: เริ่ม Shizuku → ใน Shark-en เลือก **Root manager → KernelSU** แล้วกด **[One-click root]** (รอ `DONE`) → อนุญาต PadCTS ใน KernelSU **ซูเปอร์ยูสเซอร์** → กด **ตรวจสอบอีกครั้ง** ในหน้าแรก PadCTS
 3. ใน **SETUP** กด **ตั้งเป็นผู้ช่วยเริ่มต้นของ Google** และ **เปิดการอ่านหน้าจอ** ตามลำดับ แล้วลองเปิด Circle to Search กับ Gemini จากหน้าแรก
 4. หากใช้การกดค้าง: ในแท็บเล็ต **ตั้งค่า → การนำทางระบบ → ท่าทาง** เปิด ‘กดค้างแถบนำทางเพื่อเปิด Breeno’ → ใน PadCTS กด **ปิด Breeno** → อนุญาตการแจ้งเตือนและเปิด **ตัวตรวจบันทึก Breeno** หากใช้แค่ไทล์การตั้งค่าด่วนไม่ต้องทำข้อ 4

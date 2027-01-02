@@ -44,6 +44,8 @@ mkdir -p build/test-classes
   src/dev/warage/padcts/ScrollAnchor.java \
   src/dev/warage/padcts/GlassSliderTrack.java \
   src/dev/warage/padcts/TabBarMotion.java \
+  src/dev/warage/padcts/Spring.java \
+  src/dev/warage/padcts/TabBarMath.java \
   src/dev/warage/padcts/PathDiagnosis.java \
   src/dev/warage/padcts/Diagnostics.java \
   src/dev/warage/padcts/UpdatePopup.java \

@@ -1,6 +1,15 @@
 # PadCTS CHANGELOG
 
-PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v2.0.0`, `v1.3.26`, `v1.3.25`, `v1.3.24`, `v1.3.23`, `v1.3.22`, `v1.3.21`, `v1.3.20`, `v1.3.19`, `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v2.0.2`, `v2.0.1`, `v2.0.0`, `v1.3.26`, `v1.3.25`, `v1.3.24`, `v1.3.23`, `v1.3.22`, `v1.3.21`, `v1.3.20`, `v1.3.19`, `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
+
+## 변경점 (v2.0.2)
+
+- **하단 유리 탭바를 GuardWire의 LiquidDroid 크리스탈 유리로 전면 교체** — GuardWire v0.0.1–v0.0.3의 `AgslLens.java`·`CrystalGlass.java`·`CrystalGlassDrawable.java`·`Spring.java`·`TabBarMath.java`·`LiquidGlassTabBar.java`를 이식해 기존 하단 유리 탭바를 교체했습니다. API 33+ 하드웨어 가속은 LiquidDroid `lens.wgsl`/`Optics.kt` `LENS_SOURCE`를 줄 단위로 옮긴 AGSL `RuntimeShader`(굴절 립·스펙큘러 `pow(|n·l|,4)`·포커스 링·글로우, 블러 없음), API 28–32·소프트웨어 캔버스는 알파 그라데이션 스펙큘러 림 + 상단 렌즈 시인 + 하단 글린트의 순수 Canvas 크리스탈로 폴백합니다. 스냅은 오버슈트 없는 임계 감쇠 `Spring` **140ms**(누름 155ms·릴리즈 225ms), 드래그·경계 `CLOCK_TICK` 햅틱(45ms)·탭 내부 탭 판정·멀티터치·NaN/무한대 가드는 유지합니다. 모노크롬 화이트/블랙 유리 베이스(#F2F2F2/#101010 캡슐, #D8D8D8/#2E2E2E 알약)와 선택 잉크 `#111111`/`#FFFFFF`, 하단 바 폭 **320dp 기본 콤팩트 중앙 독**(`TabBarMath.dockWidthPx`, 화면 − 32dp, 240–720dp 클램프), 기존 하단 바 투명도 슬라이더의 새 크리스탈 유리 실시간 연동(`CrystalGlassDrawable.previewDockPercent`)을 적용했습니다.
+- **실행 크래시 방어(#18129)** — `MainActivity.contentReady`로 `setContentView()` 이후에만 시스템 바를 적용하고, `styleSystemBars()`는 `window.getDecorView()` → `decor.post(() -> applySystemBars(decor, dark))`로 호출합니다. `applySystemBars()`는 null·`isFinishing()`/`isDestroyed()`·`catch (Throwable)` 가드와 `decor.getWindowInsetsController()` null 시 레거시 플래그 폴백을 갖췄으며, `setDecorFitsSystemWindows(false)`도 `setContentView()` 이후 try/catch 안에서 부릅니다. `CrystalGlass`의 `RuntimeShader` 생성은 `try/catch(Throwable)`로 보호되어 실패 시 Canvas 폴백으로 전환합니다.
+- **라이선스·문서** — `THIRD_PARTY_NOTICES.md`에 `LiquidDroid` (Apache-2.0, `NiladriHazra/LiquidDroid`) 크리스탈 렌즈 광학·스프링 응답 이식 내역과 파일별 `SPDX-License-Identifier: Apache-2.0` 표기를 추가했습니다. README 7종은 버전·링크만 v2.0.2(`versionCode 79`, `PadCTS-2.0.2.apk`)로 갱신(중앙정렬 유지), `GUIDE-v1.0.md`·`docs/releases/v2.0.2.md`에 변경점을 기록했습니다. 기존 ColorOS 글로벌롬 권한 모니터링 안내(`Disable system optimization`) 유지.
+- 버전: `v2.0.2` (`versionName="2.0.2"`, `versionCode="79"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/2.0.2` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,456,356 bytes · 1,456.36 KB · 약 1.46 MB · SHA-256 `ad1f1a30e73e56b1365c095602649b7b7a7dbf7ce1647c8dde9f23ef84831ced`
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 2,715(+45, 신규 `v202CrystalGlass`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 121 — 합계 3,017체크
+- 릴리스 노트: [docs/releases/v2.0.2.md](docs/releases/v2.0.2.md)
 
 ## 변경점 (v2.0.1)
 

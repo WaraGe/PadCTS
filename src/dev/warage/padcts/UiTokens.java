@@ -184,6 +184,81 @@ public final class UiTokens {
     return dark ? SELECTED_INK_DARK : SELECTED_INK_LIGHT;
   }
 
+  // ---------------------------------------------------------------- v2.0.2 LiquidDroid crystal glass
+  /**
+   * Optic strength (power) and depth per crystal glass piece, ported from GuardWire / LiquidDroid
+   * (lens.wgsl / Optics.kt): circular sag lip {@code u = 1 − clamp(d / min(14dp, r·0.84))},
+   * directional light ray (−0.49, −0.87), specular {@code pow(|n·l|, 4)}, focus and rim
+   * {@code exp(−d / 1.48dp)}. Monochrome glass body colours only (no colour accent).
+   */
+  public static final float GLASS_POWER_CAPSULE = 0.72f;
+  public static final float GLASS_DEPTH_CAPSULE = 0.00f;
+  public static final float GLASS_POWER_PILL = 0.88f;
+  public static final float GLASS_DEPTH_PILL = 0.36f;
+  public static final float GLASS_POWER_BUTTON = 0.78f;
+  public static final float GLASS_DEPTH_BUTTON = 0.14f;
+  public static final float GLASS_POWER_CHIP = 0.74f;
+  public static final float GLASS_DEPTH_CHIP = 0.08f;
+
+  /**
+   * Overall opacity of the AGSL crystal layer at the 50 % default dock slider (GuardWire tuned
+   * defaults): capsule light 0xE0 / dark 0xD8, pill light 0xE6 / dark 0xE8.
+   */
+  public static final int GLASS_ALPHA_CAPSULE_LIGHT = 0xE0;
+  public static final int GLASS_ALPHA_CAPSULE_DARK = 0xD8;
+  public static final int GLASS_ALPHA_PILL_LIGHT = 0xE6;
+  public static final int GLASS_ALPHA_PILL_DARK = 0xE8;
+
+  /** Opaque monochrome glass base tones fed to the lens shader (neutral grey, R=G=B). */
+  public static final int GLASS_BASE_CAPSULE_LIGHT = 0xFFF2F2F2;
+  public static final int GLASS_BASE_CAPSULE_DARK = 0xFF101010;
+  public static final int GLASS_BASE_PILL_LIGHT = 0xFFD8D8D8;
+  public static final int GLASS_BASE_PILL_DARK = 0xFF2E2E2E;
+  public static final int GLASS_BASE_SURFACE_LIGHT = 0xFFE8E8E8;
+  public static final int GLASS_BASE_SURFACE_DARK = 0xFF1C1C1C;
+  public static final int GLASS_BASE_DANGER = 0xFFC62828;
+
+  /**
+   * v2.0.2 crystal layer alpha for the dock transparency slider (0–100 %): 0 % (opaque) → 255,
+   * 50 % (default) → the GuardWire tuned {@code baseAlpha}, 100 % (clear) → 45 % of baseAlpha
+   * (the crystal rim/highlight stays faintly visible so the glass never disappears entirely).
+   * Monotonic: more transparency never raises the alpha.
+   */
+  public static int crystalGlassAlpha(int baseAlpha, int percent) {
+    int base = Math.max(0, Math.min(255, baseAlpha));
+    int p = GlassOpacity.clamp(percent);
+    if (p <= 50) {
+      double t = p / 50.0;
+      return (int) Math.round(255 + (base - 255) * t);
+    }
+    double t = (p - 50) / 50.0;
+    int floor = (int) Math.round(base * 0.45);
+    return (int) Math.round(base + (floor - base) * t);
+  }
+
+  /** Crystal capsule alpha for the current dock transparency, light or dark. */
+  public static int crystalDockCapsuleAlpha(boolean dark, int percent) {
+    return crystalGlassAlpha(dark ? GLASS_ALPHA_CAPSULE_DARK : GLASS_ALPHA_CAPSULE_LIGHT, percent);
+  }
+
+  /** Crystal selection pill alpha for the current dock transparency, light or dark. */
+  public static int crystalDockPillAlpha(boolean dark, int percent) {
+    return crystalGlassAlpha(dark ? GLASS_ALPHA_PILL_DARK : GLASS_ALPHA_PILL_LIGHT, percent);
+  }
+
+  /** Opaque glass base colour for the capsule / pill (dark or light, monochrome). */
+  public static int crystalCapsuleBase(boolean dark) {
+    return dark ? GLASS_BASE_CAPSULE_DARK : GLASS_BASE_CAPSULE_LIGHT;
+  }
+
+  public static int crystalPillBase(boolean dark) {
+    return dark ? GLASS_BASE_PILL_DARK : GLASS_BASE_PILL_LIGHT;
+  }
+
+  public static int crystalSurfaceBase(boolean dark) {
+    return dark ? GLASS_BASE_SURFACE_DARK : GLASS_BASE_SURFACE_LIGHT;
+  }
+
   /** Flat surface step (expanded detail panel, dialog). */
   public static int surface(boolean dark) {
     return dark ? DARK_SURFACE : LIGHT_SURFACE;

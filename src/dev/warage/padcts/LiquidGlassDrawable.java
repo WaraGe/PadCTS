@@ -294,6 +294,9 @@ public final class LiquidGlassDrawable extends Drawable {
   /** Repaints only the dock surfaces at {@code percent} immediately while the dock slider moves. */
   public static void previewDockTransparency(int percent) {
     previewTransparency(percent, true);
+    // v2.0.2: the bottom tab dock is now drawn by CrystalGlassDrawable (LiquidDroid crystal glass)
+    // — repaint its live crystal docks with the same dock-channel percentage.
+    CrystalGlassDrawable.previewDockPercent(percent);
   }
 
   /** Repaints only the card surfaces at {@code percent} immediately while the card slider moves. */

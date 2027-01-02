@@ -137,6 +137,12 @@ public final class MainActivity extends Activity {
   private FrameLayout frame;
   private ScrollView scroll;
   /**
+   * v2.0.2 crash guard (#18129): true only after {@code setContentView(frame)} has installed the
+   * DecorView. Window insets/system-bar calls before that threw NullPointerException inside
+   * PhoneWindow.getInsetsController() on vendor ROMs (GuardWire v0.0.2 launch crash).
+   */
+  private boolean contentReady;
+  /**
    * Scroll offset to carry into the next laid-out ScrollView (recreate(), and renders that run
    * before the rebuilt ScrollView has been measured). Kept until a live ScrollView replaces it:
    * onCreate() renders, then refreshStatus() renders again before that first ScrollView is ever
@@ -309,7 +315,6 @@ public final class MainActivity extends Activity {
     // v1.3.23 (PadFont v1.3.19 · PadGuard v0.3.12 parity): a damaged / unknown / over-long stored
     // filter value (update_history_filter · download_history_filter) is removed once at start-up.
     cleanUpdateFilterPrefs();
-    if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     frame = new FrameLayout(this);
     // v1.2.1: soft ambient gradient + orbs behind the clear glass (light: sky/lavender/silver).
     frame.setBackground(new AmbientBackground(this));
@@ -324,6 +329,15 @@ public final class MainActivity extends Activity {
           });
     }
     setContentView(frame);
+    contentReady = true;
+    // v2.0.2 crash guard: edge-to-edge after setContentView (DecorView exists), every platform
+    // call guarded so a vendor ROM window quirk can never stop the app from opening.
+    if (Build.VERSION.SDK_INT >= 30) {
+      try {
+        getWindow().setDecorFitsSystemWindows(false);
+      } catch (Throwable ignored) {
+      }
+    }
     if (state != null) {
       notice = state.getString("notice");
       problem = state.getString("problem");
@@ -635,25 +649,61 @@ public final class MainActivity extends Activity {
     return getColor(res);
   }
 
+  /**
+   * v2.0.2 crash guard (#18129): applies the system-bar icon contrast only AFTER
+   * {@code setContentView()} has created the DecorView, always through
+   * {@code window.getDecorView() → decor.post(...)} with null and try/catch guards. Calling
+   * {@code window.getInsetsController()} before setContentView() threw a NullPointerException
+   * inside PhoneWindow (GuardWire v0.0.2 launch crash on the vendor ROM).
+   */
   private void styleSystemBars() {
-    boolean dark = ThemePreference.dark(this);
-    Window w = getWindow();
-    if (Build.VERSION.SDK_INT >= 30) {
-      WindowInsetsController c = w.getInsetsController();
-      if (c != null) {
-        int mask =
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        c.setSystemBarsAppearance(dark ? 0 : mask, mask);
+    if (!contentReady) return;
+    try {
+      Window w = getWindow();
+      if (w == null) return;
+      final View decor = w.getDecorView();
+      if (decor == null) return;
+      final boolean dark = ThemePreference.dark(this);
+      decor.post(() -> applySystemBars(decor, dark));
+    } catch (Throwable ignored) {
+      // A window/insets quirk on a vendor ROM must never crash the screen.
+    }
+  }
+
+  /** Applies light/dark system-bar appearance on the posted DecorView (all calls guarded). */
+  private void applySystemBars(View decor, boolean dark) {
+    if (decor == null) return;
+    try {
+      if (isFinishing() || isDestroyed()) return;
+      boolean applied = false;
+      if (Build.VERSION.SDK_INT >= 30) {
+        WindowInsetsController c = decor.getWindowInsetsController();
+        if (c != null) {
+          int mask =
+              WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                  | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+          c.setSystemBarsAppearance(dark ? 0 : mask, mask);
+          applied = true;
+        }
       }
-    } else {
-      w.setStatusBarColor(ink(R.color.op_background));
-      w.setNavigationBarColor(ink(R.color.op_background));
-      View d = w.getDecorView();
-      int flags =
-          View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-      int cur = d.getSystemUiVisibility();
-      d.setSystemUiVisibility(dark ? (cur & ~flags) : (cur | flags));
+      if (!applied) {
+        if (Build.VERSION.SDK_INT < 30) {
+          try {
+            Window w = getWindow();
+            if (w != null) {
+              w.setStatusBarColor(ink(R.color.op_background));
+              w.setNavigationBarColor(ink(R.color.op_background));
+            }
+          } catch (Throwable ignored) {
+          }
+        }
+        int flags =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int cur = decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(dark ? (cur & ~flags) : (cur | flags));
+      }
+    } catch (Throwable ignored) {
+      // Never let a system-bar problem stop rendering.
     }
   }
 
@@ -737,10 +787,11 @@ public final class MainActivity extends Activity {
 
     // v1.2.5: floating flat Liquid Glass tab bar (native LiquidGlassTabBar: drag-to-select,
     // magnify-on-grab, spring snap, outer radius 28 dp − 4 dp padding = 24 dp inner pill).
+    // v2.0.2: compact centred floating dock (default 320 dp, GuardWire parity; was 520 dp).
     int navWidth =
-        Math.min(
-            Views.dp(this, 520),
-            getResources().getDisplayMetrics().widthPixels - Views.dp(this, 40));
+        TabBarMath.dockWidthPx(
+            getResources().getDisplayMetrics().widthPixels,
+            getResources().getDisplayMetrics().density);
     FrameLayout.LayoutParams navLp =
         new FrameLayout.LayoutParams(navWidth, Views.dp(this, Views.NAV_BAR_HEIGHT_DP));
     navLp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
