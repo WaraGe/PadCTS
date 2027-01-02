@@ -8,9 +8,9 @@
 
 **只需暫時 root（`su`），在 OPPO Pad Mini（OPD2515 · ColorOS 17）上啟動圈選搜尋與 Gemini 的應用程式**
 
-[**⬇ 下載最新版本（PadCTS-2.0.0.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [更新紀錄（Releases）](https://github.com/WaraGe/PadCTS/releases)
+[**⬇ 下載最新版本（PadCTS-2.0.1.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [更新紀錄（Releases）](https://github.com/WaraGe/PadCTS/releases)
 
-目前版本 **2.0.0**（versionCode 77） · 套件名稱 `dev.warage.padcts` · [詳細安裝指南](../GUIDE-v1.0.md)
+目前版本 **2.0.1**（versionCode 78） · 套件名稱 `dev.warage.padcts` · [詳細安裝指南](../GUIDE-v1.0.md)
 
 </div>
 
@@ -33,11 +33,11 @@
 | Android | Android 9.0 以上（minSdk 28） |
 | 準備 | 必須安裝並登入 Google 應用程式 · 暫時 root（Shizuku · Shark-en **v2.6.1** · KernelSU **v3.3.1**） |
 | 權限 | 5 個（見下方摺疊） |
-| 國際版 ROM | 基本功能（兩個快速設定圖磚、首頁一鍵啟動、su 呼叫、應用程式內更新）不需 Breeno 日誌監視即可使用 |
+| 國際版 ROM | 基本功能（兩個快速設定圖磚、首頁一鍵啟動、su 呼叫、應用程式內更新）不需 Breeno 日誌監視即可使用；如果授權失敗，請在開發者選項中開啟「Disable system optimization」（權限監控停用，國際版 ColorOS 16+，可能僅在英文介面顯示）後重新執行 |
 
 ## 安裝與使用
 
-1. 從 [Releases](https://github.com/WaraGe/PadCTS/releases/latest) 下載 `PadCTS-2.0.0.apk` 並安裝。可用 `.sha256` 驗證完整性。
+1. 從 [Releases](https://github.com/WaraGe/PadCTS/releases/latest) 下載 `PadCTS-2.0.1.apk` 並安裝。可用 `.sha256` 驗證完整性。
 2. 準備暫時 root：啟動 Shizuku → 在 Shark-en 選擇 **Root manager → KernelSU** 後按 **[One-click root]**（確認 `DONE`）→ 在 KernelSU **超級使用者**中允許 PadCTS → 在 PadCTS 首頁按**再次檢查**。
 3. 在 PadCTS 的 **SETUP** 中依序按 **設為 Google 預設助理** 和 **開啟螢幕讀取**，然後在首頁分別執行圈選搜尋與 Gemini 確認。
 4. 若要使用長按：在平板 **設定 → 系統導覽 → 手勢**中開啟「長按手勢導覽列啟動 Breeno」→ 在 PadCTS 按 **停用 Breeno** → 允許通知並開啟 **Breeno 日誌監視**。只用快速設定圖磚則不需第 4 步。
@@ -124,7 +124,7 @@ adb shell pm disable-user --user 0 com.heytap.speechassist
 
 - [詳細安裝指南（GUIDE-v1.0.md）](../GUIDE-v1.0.md) · [第三方軟體聲明](../THIRD_PARTY_NOTICES.md)
 - 授權：**GPL-3.0-only**（[LICENSE](../LICENSE)）
-- 以中國版 OPD2515（ColorOS 17）為基準的最終穩定版本；在國際版 ROM 上只確認了基本功能。
+- 以中國版 OPD2515（ColorOS 17）為基準的最終穩定版本；在國際版 ROM 上只確認了基本功能。國際版 ColorOS 16+ 若授權失敗，請在開發者選項中開啟「Disable system optimization」（可能僅在英文介面顯示）後重新執行。
 
 </details>
 

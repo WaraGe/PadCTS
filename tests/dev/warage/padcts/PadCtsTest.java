@@ -153,6 +153,7 @@ public final class PadCtsTest {
     fortyFourthRound();
     fortyFifthRound();
     fortySixthRound();
+    fortySeventhRound();
 
     System.out.println();
     if (fails > 0) {
@@ -2069,8 +2070,8 @@ public final class PadCtsTest {
             && manifest.contains("android.permission.POST_NOTIFICATIONS\"")
             && manifest.contains("android.permission.INTERNET\"")
             && manifest.contains("android.permission.REQUEST_INSTALL_PACKAGES\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
 
     // tools/setup-windows.ps1
     byte[] raw = Files.readAllBytes(Paths.get("tools/setup-windows.ps1"));
@@ -2409,8 +2410,8 @@ public final class PadCtsTest {
         && !script.toLowerCase(Locale.ROOT).contains("zygisk") && !script.contains("system_server"));
 
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
-    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"2.0.0\""));
-    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"77\""));
+    ok("manifest versionName 1.3.2", manifest.contains("android:versionName=\"2.0.1\""));
+    ok("manifest versionCode 52", manifest.contains("android:versionCode=\"78\""));
     ok("manifest has exactly the 5 permissions (3 watch + 2 update)",
         countOf(manifest, "<uses-permission ") == 5
             && manifest.contains("android.permission.FOREGROUND_SERVICE\"")
@@ -3043,7 +3044,7 @@ public final class PadCtsTest {
     String src = new String(Files.readAllBytes(Paths.get("src/dev/warage/padcts/AppUpdater.java")), StandardCharsets.UTF_8);
     ok("AppUpdater targets WaraGe/PadCTS latest release with 8s timeout and UA PadCTS/1.3.7",
         src.contains("https://api.github.com/repos/") && src.contains("\"WaraGe/PadCTS\"")
-            && src.contains("USER_AGENT = \"PadCTS/2.0.0\"")
+            && src.contains("USER_AGENT = \"PadCTS/2.0.1\"")
             && src.contains("TIMEOUT_MS = 8000")
             && src.contains("/releases/latest")
             && src.contains("setConnectTimeout(TIMEOUT_MS)")
@@ -4639,8 +4640,8 @@ public final class PadCtsTest {
     // ---- 15f. Current version + documentation coherence (v1.2 history kept, v1.2.5 current) ----
     String manifest = new String(Files.readAllBytes(Paths.get("AndroidManifest.xml")), StandardCharsets.UTF_8);
     ok("manifest is v1.3.2 / versionCode 52",
-        manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+        manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("CHANGELOG.md records v1.2.6 above v1.2.5 and keeps the v1.2.3 / v1.2.2 / v1.2.1 / v1.2 / v1.1.8 records",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.5)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.4)")
@@ -6078,13 +6079,13 @@ public final class PadCtsTest {
 
     // ---- 21h. Version: v1.2.5 / 45 / UA PadCTS/1.2.5 ----
     ok("v1.3.1: manifest versionName 1.3.2 / versionCode 51 / exactly 5 permissions",
-        manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\"")
+        manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
     ok("v1.3.0: AppUpdater UA is PadCTS/1.3.0 and compares 1.3.0 newer than 1.2.9",
-        AppUpdater.USER_AGENT.equals("PadCTS/2.0.0")
+        AppUpdater.USER_AGENT.equals("PadCTS/2.0.1")
             && AppUpdater.isNewer("1.2.9", "1.3.0")
             && !AppUpdater.isNewer("1.3.0", "1.2.9")
             && !AppUpdater.isNewer("1.3.0", "1.3.0"));
@@ -6426,7 +6427,7 @@ public final class PadCtsTest {
 
     // ---- 22g. docs: v1.2.6 release notes, CHANGELOG, 6 READMEs, KB/MB/GB only ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"2.0.0\"") && manifest.contains("android:versionCode=\"77\"")
+        manifest.contains("android:versionName=\"2.0.1\"") && manifest.contains("android:versionCode=\"78\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
@@ -6683,11 +6684,11 @@ public final class PadCtsTest {
 
     // ---- 23e. version / docs / 6-language README / KB-MB-GB units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"2.0.0\"") && manifest.contains("android:versionCode=\"77\"")
+        manifest.contains("android:versionName=\"2.0.1\"") && manifest.contains("android:versionCode=\"78\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/2.0.0", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/2.0.1", AppUpdater.USER_AGENT);
     ok("v1.2.7: CHANGELOG has a v1.2.7 section above v1.2.6 and v1.2.6 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.7)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.6)")
@@ -6881,11 +6882,11 @@ public final class PadCtsTest {
 
     // ---- 24f. version / docs / 6-language READMEs / units ----
     ok("v1.3.1: manifest 1.3.2 / 52 with exactly 5 permissions (no READ_LOGS, no battery-request permission)",
-        manifest.contains("android:versionName=\"2.0.0\"") && manifest.contains("android:versionCode=\"77\"")
+        manifest.contains("android:versionName=\"2.0.1\"") && manifest.contains("android:versionCode=\"78\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"));
-    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/2.0.0", AppUpdater.USER_AGENT);
+    eq("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7", "PadCTS/2.0.1", AppUpdater.USER_AGENT);
     ok("v1.2.9: CHANGELOG has v1.2.9 above v1.2.8 and the v1.2.8/v1.2.7 release notes stay",
         fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.8)")
@@ -7317,8 +7318,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
   }
 
   // ---------------------------------------------------------------- 26. 19th round (v1.3.0)
@@ -7628,8 +7629,8 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.0: CHANGELOG has v1.3.0 above v1.2.9 and release notes record APK, tests and v1.3.1 candidates",
         fileContains("CHANGELOG.md", "## 변경점 (v1.3.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.2.9)")
@@ -7835,10 +7836,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.1: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.1 is newer than 1.3.0",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.0", "1.3.1")
             && !AppUpdater.isNewer("1.3.1", "1.3.0")
             && !AppUpdater.isNewer("1.3.1", "1.3.1"));
@@ -7852,7 +7853,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.1.md", "v1.3.2"));
     ok("v1.3.1: GUIDE keeps the 1.3.1 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.1)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8281,10 +8282,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.2: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.2 is newer than 1.3.1",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.1", "1.3.2")
             && !AppUpdater.isNewer("1.3.2", "1.3.1")
             && !AppUpdater.isNewer("1.3.2", "1.3.2"));
@@ -8298,7 +8299,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.2.md", "v1.3.3"));
     ok("v1.3.2: GUIDE keeps the 1.3.2 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.2)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8596,10 +8597,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.3: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.3 is newer than 1.3.2",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.2", "1.3.3")
             && !AppUpdater.isNewer("1.3.3", "1.3.2")
             && !AppUpdater.isNewer("1.3.3", "1.3.3"));
@@ -8613,7 +8614,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.3.md", "v1.3.4"));
     ok("v1.3.3: GUIDE keeps the 1.3.3 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.3)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -8877,10 +8878,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.4: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.4 is newer than 1.3.3",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -8894,7 +8895,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.4.md", "v1.3.5"));
     ok("v1.3.4: GUIDE keeps the 1.3.4 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.4)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9409,10 +9410,10 @@ public final class PadCtsTest {
         countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && !manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
-            && manifest.contains("android:versionName=\"2.0.0\"")
-            && manifest.contains("android:versionCode=\"77\""));
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && manifest.contains("android:versionCode=\"78\""));
     ok("v1.3.5: AppUpdater User-Agent is PadCTS/1.3.7 and 1.3.5 is newer than 1.3.4",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.4", "1.3.5")
             && !AppUpdater.isNewer("1.3.5", "1.3.4")
             && !AppUpdater.isNewer("1.3.5", "1.3.5"));
@@ -9426,7 +9427,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.5.md", "v1.3.6"));
     ok("v1.3.5: GUIDE keeps the 1.3.5 version line and changelog section",
         fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.5)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes31 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -9755,14 +9756,14 @@ public final class PadCtsTest {
 
     // ---- 32f. docs and version ----
     ok("v1.3.6 docs: manifest is 1.3.7 / 57 and the release notes, CHANGELOG and GUIDE record it",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS-1.3.7.apk")
             && fileContains("docs/releases/v1.3.7.md", "versionCode `57`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes32 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10168,8 +10169,8 @@ public final class PadCtsTest {
             && "{1},{2},{3},".equals(placeholders(Lang.t("ru", "cmp_status_recheck_frozen")))
             && "{1},{2},{3},".equals(placeholders(Lang.t("th", "cmp_status_recheck_frozen"))));
     ok("v1.3.7 docs: manifest is 1.3.7 / 57, release notes, CHANGELOG and GUIDE record v1.3.7 and v1.3.8 candidates",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.7.md", "PadCTS v1.3.7")
@@ -10178,9 +10179,9 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.7.md", "v1.3.8")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.7)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.7)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     ok("v1.3.7 version: UA is PadCTS/1.3.7 and 1.3.7 is newer than 1.3.6",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10498,8 +10499,8 @@ public final class PadCtsTest {
             && "".equals(placeholders(Lang.t("ko", "update_next_offline")))
             && "".equals(placeholders(Lang.t("th", "update_next_http_403"))));
     ok("v1.3.8 docs: manifest is 1.3.8 / 58, release notes, CHANGELOG and GUIDE record v1.3.8 and v1.3.9 candidates",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.8.md", "PadCTS v1.3.8")
@@ -10508,7 +10509,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.8.md", "v1.3.9")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.8)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.8)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes38 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10528,7 +10529,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.8 docs: CHANGELOG, GUIDE and v1.3.8 notes use KB/MB/GB only", 0, mib38);
     ok("v1.3.8 version: UA is PadCTS/1.3.8 and 1.3.8 is newer than 1.3.7",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.7", "1.3.8")
             && !AppUpdater.isNewer("1.3.8", "1.3.7")
             && !AppUpdater.isNewer("1.3.8", "1.3.8"));
@@ -10956,8 +10957,8 @@ public final class PadCtsTest {
     ok("v1.3.9 audit: New Diagnostics/Lang keys are declared in the v1.3.9 block and no duplicate key rows exist",
         historySrc.contains("FILTER_SUCCESS") && langSrc.contains("// ---- v1.3.9: check-history filter chips + diagnostics copy/share ----"));
     ok("v1.3.9 docs: manifest is 1.3.9 / 59, release notes, CHANGELOG and GUIDE record v1.3.9",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.9.md", "PadCTS v1.3.9")
@@ -10965,7 +10966,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.9.md", "versionCode `59`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.9)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.9)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes39 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -10985,7 +10986,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.9 docs: CHANGELOG, GUIDE and v1.3.9 notes use KB/MB/GB only", 0, mib39);
     ok("v1.3.9 version: UA is PadCTS/1.3.14 and 1.3.9 is newer than 1.3.8",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.8", "1.3.9")
             && !AppUpdater.isNewer("1.3.9", "1.3.8")
             && !AppUpdater.isNewer("1.3.9", "1.3.9"));
@@ -11354,8 +11355,8 @@ public final class PadCtsTest {
             && Lang.t("th", "update_hist_elapsed").contains("มิลลิวินาที")
             && langSrc.contains("// ---- v1.3.10: check elapsed time (ms) ----"));
     ok("v1.3.10 docs: manifest is 1.3.10 / 60, release notes, CHANGELOG and GUIDE record v1.3.10",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.10.md", "PadCTS v1.3.10")
@@ -11363,7 +11364,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.10.md", "versionCode `60`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.10)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.10)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes310 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11383,7 +11384,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.10 docs: CHANGELOG, GUIDE and v1.3.10 notes use KB/MB/GB only", 0, mib310);
     ok("v1.3.10 version: UA is PadCTS/1.3.14 and 1.3.10 is newer than 1.3.9",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.9", "1.3.10")
             && !AppUpdater.isNewer("1.3.10", "1.3.9")
             && !AppUpdater.isNewer("1.3.10", "1.3.10"));
@@ -11838,8 +11839,8 @@ public final class PadCtsTest {
 
     // ---- 37g. docs and version ----
     ok("v1.3.11 docs: manifest is 1.3.11 / 61, release notes, CHANGELOG and GUIDE record v1.3.11",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.11.md", "PadCTS v1.3.11")
@@ -11847,7 +11848,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.11.md", "versionCode `61`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.11)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.11)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes311 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -11867,7 +11868,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.11 docs: CHANGELOG, GUIDE and v1.3.11 notes use KB/MB/GB only", 0, mib311);
     ok("v1.3.11 version: UA is PadCTS/1.3.14 and 1.3.11 is newer than 1.3.10",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.10", "1.3.11")
             && !AppUpdater.isNewer("1.3.11", "1.3.10")
             && !AppUpdater.isNewer("1.3.11", "1.3.11")
@@ -12492,8 +12493,8 @@ public final class PadCtsTest {
 
     // ---- 38g. docs and version ----
     ok("v1.3.13 docs: manifest is 1.3.13 / 63, release notes, CHANGELOG and GUIDE record v1.3.13",
-        manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && fileContains("docs/releases/v1.3.13.md", "PadCTS v1.3.13")
@@ -12501,7 +12502,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.13.md", "versionCode `63`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.13)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.13)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes312 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -12521,7 +12522,7 @@ public final class PadCtsTest {
     }
     eq("v1.3.13 docs: CHANGELOG, GUIDE and v1.3.13 notes use KB/MB/GB only", 0, mib312);
     ok("v1.3.13 version: UA is PadCTS/1.3.14 and 1.3.13 is newer than 1.3.11",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
             && AppUpdater.isNewer("1.3.11", "1.3.13")
             && !AppUpdater.isNewer("1.3.13", "1.3.11")
             && !AppUpdater.isNewer("1.3.13", "1.3.13")
@@ -13059,9 +13060,9 @@ public final class PadCtsTest {
         maxProgRetry <= 3 * (NarrowLayout.cardContentWidthDp(360) - 34f)
             && maxProgRetry <= 2 * NarrowLayout.cardContentWidthDp(600));
     ok("v1.3.13 version: UA is PadCTS/1.3.14, manifest is 1.3.13 / 63 with 5 permissions and Lang has the v1.3.13 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13552,9 +13553,9 @@ public final class PadCtsTest {
 
     // ---- 40i. version + docs ----
     ok("v1.3.14 version: UA is PadCTS/1.3.14, manifest is 1.3.14 / 64 with 5 permissions and Lang has the v1.3.14 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13569,7 +13570,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.14.md", "versionName `1.3.14`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.14)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.14)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes314 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -13955,10 +13956,10 @@ public final class PadCtsTest {
         maxNext315 <= 4 * 272f && maxNext315 <= 3 * 464f);
 
     // ---- 41g. version + docs ----
-    ok("v1.3.15 version: UA is PadCTS/2.0.0, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.15 version: UA is PadCTS/2.0.1, manifest is 1.3.15 / 65 with 5 permissions and Lang has the v1.3.15 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -13973,7 +13974,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.15.md", "versionName `1.3.15`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.15)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.15)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes315 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14281,10 +14282,10 @@ public final class PadCtsTest {
         maxHint16 <= 2 * 272f && maxCopy16 <= 272f && maxCopy16 <= 464f);
 
     // ---- 42g. version + docs ----
-    ok("v1.3.16 version: UA is PadCTS/2.0.0, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.16 version: UA is PadCTS/2.0.1, manifest is 1.3.16 / 66 with 5 permissions and Lang has the v1.3.16 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
@@ -14299,7 +14300,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.16.md", "versionName `1.3.16`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.16)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.16)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes316 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -14755,17 +14756,17 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 43j. version + docs ----
-    ok("v1.3.17 version: UA is PadCTS/2.0.0, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.17 version: UA is PadCTS/2.0.1, manifest is 1.3.17 / 67 with 5 permissions and Lang has the v1.3.17 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.17: pending APK file cleanup + SHA/digest labels + chunked bytes ----")
             && AppUpdater.isNewer("1.3.16", "1.3.17")
             && !AppUpdater.isNewer("1.3.17", "1.3.16") 
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     ok("v1.3.17 docs: release notes, CHANGELOG and GUIDE record v1.3.17",
         fileSize("docs/releases/v1.3.17.md") > 500
             && fileContains("docs/releases/v1.3.17.md", "PadCTS v1.3.17")
@@ -14774,7 +14775,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.17.md", "versionName `1.3.17`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.17)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.17)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes317 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -15224,17 +15225,17 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 44h. version + docs ----
-    ok("v1.3.19 version: UA is PadCTS/2.0.0, manifest is 1.3.19 / 68 with 5 permissions and Lang has the v1.3.19 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.19 version: UA is PadCTS/2.0.1, manifest is 1.3.19 / 68 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.19: failure-class filters + records summary + signer line ----")
             && AppUpdater.isNewer("1.3.17", "1.3.19")
             && !AppUpdater.isNewer("1.3.19", "1.3.17")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     ok("v1.3.19 docs: release notes, CHANGELOG and GUIDE record v1.3.19",
         fileSize("docs/releases/v1.3.19.md") > 500
             && fileContains("docs/releases/v1.3.19.md", "PadCTS v1.3.19")
@@ -15243,7 +15244,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.19.md", "versionName `1.3.19`")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
     String[] readmes318 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -15669,10 +15670,10 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));"));
 
     // ---- 45f. version + docs ----
-    ok("v1.3.19 version: UA is PadCTS/2.0.0, manifest is 1.3.19 / 69 with 5 permissions and Lang has the v1.3.19 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.19 version: UA is PadCTS/2.0.1, manifest is 1.3.19 / 69 with 5 permissions and Lang has the v1.3.19 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
@@ -15703,7 +15704,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.19.md", "v1.3.20")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.18)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)"));
     Lang.setLanguage("ko");
   }
@@ -16158,17 +16159,17 @@ public final class PadCtsTest {
             && mainSrc.contains("DownloadHistory.filter(downloadHistory, dlFilter)"));
 
     // ---- 46g. version + docs ----
-    ok("v1.3.20 version: UA is PadCTS/2.0.0, manifest is 1.3.20 / 70 with 5 permissions and Lang has the v1.3.20 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.20 version: UA is PadCTS/2.0.1, manifest is 1.3.20 / 70 with 5 permissions and Lang has the v1.3.20 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && langSrc.contains(
                 "// ---- v1.3.20: 5xx/other filters + trend line + summary clear shortcuts ----")
             && AppUpdater.isNewer("1.3.19", "1.3.20")
             && !AppUpdater.isNewer("1.3.20", "1.3.19")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes320 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -16196,7 +16197,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.20.md", "v1.3.21")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.20)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.19)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.20)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.19)"));
     Lang.setLanguage("ko");
@@ -16578,15 +16579,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.21 version: UA is PadCTS/2.0.0, manifest is 1.3.21 / 71 with 5 permissions and Lang has the v1.3.21 marker",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.21 version: UA is PadCTS/2.0.1, manifest is 1.3.21 / 71 with 5 permissions and Lang has the v1.3.21 marker",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.20", "1.3.21")
             && !AppUpdater.isNewer("1.3.21", "1.3.20")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes321 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -16613,7 +16614,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.21.md", "v1.3.22")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.21)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.20)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.21)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.20)"));
     Lang.setLanguage("ko");
@@ -17224,15 +17225,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.22 version: UA is PadCTS/2.0.0, manifest is 1.3.22 / 72 with 5 permissions",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.22 version: UA is PadCTS/2.0.1, manifest is 1.3.22 / 72 with 5 permissions",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.21", "1.3.22")
             && !AppUpdater.isNewer("1.3.22", "1.3.21")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes322 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17258,7 +17259,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.22.md", "versionName `1.3.22`")
             && fileContains("docs/releases/v1.3.22.md", "v1.3.23")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.22)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.22)"));
     Lang.setLanguage("ko");
   }
@@ -17567,15 +17568,15 @@ public final class PadCtsTest {
                 .contains("helpBtn.setMinimumWidth(dp(c, TOUCH_MIN_DP));")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000"));
-    ok("v1.3.23 version: UA is PadCTS/2.0.0, manifest is 1.3.23 / 73 with 5 permissions",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.23 version: UA is PadCTS/2.0.1, manifest is 1.3.23 / 73 with 5 permissions",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.22", "1.3.23")
             && !AppUpdater.isNewer("1.3.23", "1.3.22")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes323 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17601,7 +17602,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.23.md", "versionName `1.3.23`")
             && fileContains("docs/releases/v1.3.23.md", "v1.3.24")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.23)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.23)"));
     Lang.setLanguage("ko");
   }
@@ -17956,15 +17957,15 @@ public final class PadCtsTest {
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000")
             && langSrc.contains("// ---- v1.3.24:"));
-    ok("v1.3.24 version: UA is PadCTS/2.0.0, manifest is 1.3.24 / 74 with 5 permissions",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.24 version: UA is PadCTS/2.0.1, manifest is 1.3.24 / 74 with 5 permissions",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android:permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.23", "1.3.24")
             && !AppUpdater.isNewer("1.3.24", "1.3.23")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes324 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -17990,7 +17991,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.24.md", "versionName `1.3.24`")
             && fileContains("docs/releases/v1.3.24.md", "v1.3.25")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.24)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.24)"));
     Lang.setLanguage("ko");
   }
@@ -18422,15 +18423,15 @@ public final class PadCtsTest {
             && !histSrc.contains("MiB")
             && !dlSrc.contains("MiB")
             && langSrc.contains("// ---- v1.3.25: TLS-only class chip"));
-    ok("v1.3.25 version: UA is PadCTS/2.0.0, manifest is 1.3.25 / 75 with 5 permissions",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.25 version: UA is PadCTS/2.0.1, manifest is 1.3.25 / 75 with 5 permissions",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.24", "1.3.26")
             && !AppUpdater.isNewer("1.3.26", "1.3.24")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes325 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -18456,7 +18457,7 @@ public final class PadCtsTest {
             && fileContains("docs/releases/v1.3.25.md", "versionName `1.3.25`")
             && fileContains("docs/releases/v1.3.25.md", "v1.3.26")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.25)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v1.3.25)"));
     Lang.setLanguage("ko");
   }
@@ -18887,15 +18888,15 @@ public final class PadCtsTest {
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#FFFFFF")
             && read("src/dev/warage/padcts/AmbientBackground.java").contains("#000000")
             && langSrc.contains("// ---- v1.3.26: storage cleanup caption"));
-    ok("v1.3.26 version: UA is PadCTS/2.0.0, manifest is 1.3.26 / 76 with 5 permissions (no READ_LOGS)",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v1.3.26 version: UA is PadCTS/2.0.1, manifest is 1.3.26 / 76 with 5 permissions (no READ_LOGS)",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.25", "1.3.26")
             && !AppUpdater.isNewer("1.3.26", "1.3.25")
-            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.0\""));
+            && appSrc.contains("USER_AGENT = \"PadCTS/2.0.1\""));
     String[] readmes326 = {
       "README.md", "docs/README.en.md", "docs/README.zh-CN.md", "docs/README.zh-TW.md", "docs/README.ja.md",
       "docs/README.ru.md", "docs/README.th.md"
@@ -18938,10 +18939,10 @@ public final class PadCtsTest {
     Lang.setLanguage("ko");
 
     // ---- 53a. version v2.0.0 / 77 ----
-    ok("v2.0.0 version: UA is PadCTS/2.0.0, manifest is 2.0.0 / 77 with 5 permissions (no READ_LOGS) and no 1.3.26 UA left",
-        "PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)
-            && manifest.contains("android:versionCode=\"77\"")
-            && manifest.contains("android:versionName=\"2.0.0\"")
+    ok("v2.0.0 version: UA is PadCTS/2.0.1, manifest is 2.0.0 / 77 with 5 permissions (no READ_LOGS) and no 1.3.26 UA left",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
             && countOf(manifest, "<uses-permission ") == 5
             && !manifest.contains("android.permission.READ_LOGS")
             && AppUpdater.isNewer("1.3.26", "2.0.0")
@@ -18949,7 +18950,7 @@ public final class PadCtsTest {
             && AppUpdater.isNewer("1.9.99", "2.0.0")
             && !AppUpdater.isNewer("2.0.0", "1.9.99")
             && !AppUpdater.isNewer("2.0", "2.0.0")
-            && read("src/dev/warage/padcts/AppUpdater.java").contains("USER_AGENT = \"PadCTS/2.0.0\"")
+            && read("src/dev/warage/padcts/AppUpdater.java").contains("USER_AGENT = \"PadCTS/2.0.1\"")
             && !read("src/dev/warage/padcts/AppUpdater.java").contains("PadCTS/1.3.26"));
 
     // ---- 53b. audit fix 1: WatcherService.lastEventText type-safe pref reads ----
@@ -19045,7 +19046,7 @@ public final class PadCtsTest {
     for (String code : codes) {
       Lang.setLanguage(code);
       if (Lang.t("update_storage_title").isEmpty() || Lang.t("update_title").equals("update_title")) langMiss++;
-      if (!"PadCTS/2.0.0".equals(AppUpdater.USER_AGENT)) langMiss++;
+      if (!"PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)) langMiss++;
     }
     Lang.setLanguage("ko");
     eq("v2.0.0 strings: 858 keys have all six non-empty translations with identical placeholders", 0,
@@ -19098,7 +19099,92 @@ public final class PadCtsTest {
             && fileContains("CHANGELOG.md", "## 변경점 (v2.0.0)")
             && fileContains("CHANGELOG.md", "## 변경점 (v1.3.26)")
             && fileContains("GUIDE-v1.0.md", "## 변경점 (v2.0.0)")
-            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.0**"));
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
+    Lang.setLanguage("ko");
+  }
+
+  private static void fortySeventhRound() throws Exception {
+    System.out.println(
+        "[54] v2.0.1: settings --user 0 · ColorOS global-ROM permission-monitoring guidance (PC scripts + 6-language GUIDE) · docs");
+    String manifest = read("AndroidManifest.xml");
+    String updaterSrc = read("src/dev/warage/padcts/AppUpdater.java");
+    String sh = read("tools/setup-unix.sh");
+    String ps = read("tools/setup-windows.ps1");
+    Lang.setLanguage("ko");
+
+    // ---- 54a. version v2.0.1 / 78 ----
+    ok("v2.0.1 version: UA is PadCTS/2.0.1, manifest is 2.0.1 / 78 with 5 permissions (no READ_LOGS)",
+        "PadCTS/2.0.1".equals(AppUpdater.USER_AGENT)
+            && manifest.contains("android:versionCode=\"78\"")
+            && manifest.contains("android:versionName=\"2.0.1\"")
+            && countOf(manifest, "<uses-permission ") == 5
+            && !manifest.contains("android.permission.READ_LOGS")
+            && updaterSrc.contains("USER_AGENT = \"PadCTS/2.0.1\"")
+            && AppUpdater.isNewer("2.0.0", "2.0.1")
+            && !AppUpdater.isNewer("2.0.1", "2.0.0"));
+
+    // ---- 54b. PC scripts: settings get/put carry --user 0 ----
+    ok("v2.0.1 scripts: unix settings put/get all carry --user 0 (no bare settings put/get secure)",
+        sh.contains("shell settings --user 0 put secure assist_structure_enabled 1")
+            && sh.contains("shell settings --user 0 put secure assist_screenshot_enabled 1")
+            && sh.contains("shell settings --user 0 get secure assistant")
+            && !sh.contains("settings put secure")
+            && !sh.contains("settings get secure"));
+    ok("v2.0.1 scripts: PowerShell settings put/get all carry --user 0 (no bare settings put/get secure)",
+        ps.contains("'settings', '--user', '0', 'put', 'secure', 'assist_structure_enabled', '1'")
+            && ps.contains("'settings', '--user', '0', 'put', 'secure', 'assist_screenshot_enabled', '1'")
+            && ps.contains("'settings', '--user', '0', 'get', 'secure', 'assistant'")
+            && !ps.contains("'settings', 'put', 'secure'")
+            && !ps.contains("'settings', 'get', 'secure'"));
+
+    // ---- 54c. permission-monitoring hint (global ROM ColorOS 16+: Disable system optimization) ----
+    eq("v2.0.1 scripts: unix opt_perm_monitor_hint exists in six languages",
+        6, countOf(sh, "opt_perm_monitor_hint) printf %s '"));
+    eq("v2.0.1 scripts: PowerShell opt_perm_monitor_hint exists in six languages",
+        6, countOf(ps, "'opt_perm_monitor_hint' = '"));
+    ok("v2.0.1 scripts: unix prints the hint on role failure, appops readback failure and missing POST_NOTIFICATIONS",
+        sh.contains("perm_hint() {")
+            && sh.contains("adb_text shell cmd appops get --user 0 \"$GOOGLE_PKG\" READ_SCREEN_CONTEXT | grep -q 'allow'")
+            && sh.contains("if [ \"$nb_notif\" -eq 0 ]; then perm_hint; fi")
+            && countOf(sh, "perm_hint") >= 4
+            && sh.contains("Disable system optimization")
+            && sh.contains("Disable permission monitoring"));
+    ok("v2.0.1 scripts: PowerShell prints the hint on role failure, appops readback failure and missing POST_NOTIFICATIONS",
+        ps.contains("function Show-PermHint {")
+            && ps.contains("$screenOp = Invoke-Adb @('shell', 'cmd', 'appops', 'get', '--user', '0', $GooglePkg, 'READ_SCREEN_CONTEXT')")
+            && ps.contains("$screenOp.Text -notmatch 'READ_SCREEN_CONTEXT:\\s*allow'")
+            && ps.contains("if (-not $nb.Notif) { Show-PermHint }")
+            && ps.contains("Disable system optimization")
+            && ps.contains("Disable permission monitoring"));
+
+    // ---- 54d. 6-language GUIDE rows ----
+    for (String key : new String[] {"guide_p1_body", "guide_p3_body", "guide_ps_optional"}) {
+      int missing = 0;
+      for (String code : new String[] {"ko", "en", "zh", "ja", "ru", "th"}) {
+        if (!Lang.t(code, key).contains("Disable system optimization")) missing++;
+      }
+      eq("v2.0.1 guide: " + key + " carries the global-ROM permission hint in all six languages", 0, missing);
+    }
+    ok("v2.0.1 guide: Korean and English rows name both the domestic and global switches",
+        Lang.t("ko", "guide_p3_body").contains("권한 모니터링 사용 안 함")
+            && Lang.t("en", "guide_p3_body").contains("Disable permission monitoring")
+            && Lang.t("ko", "guide_p1_body").contains("권한 모니터링 사용 안 함")
+            && Lang.t("en", "guide_ps_optional").contains("Disable permission monitoring"));
+
+    // ---- 54e. docs ----
+    ok("v2.0.1 docs: release notes, CHANGELOG and GUIDE record v2.0.1 (versionCode 78, global-ROM permission hint)",
+        fileSize("docs/releases/v2.0.1.md") > 500
+            && fileContains("docs/releases/v2.0.1.md", "PadCTS v2.0.1")
+            && fileContains("docs/releases/v2.0.1.md", "PadCTS-2.0.1.apk")
+            && fileContains("docs/releases/v2.0.1.md", "versionCode `78`")
+            && fileContains("docs/releases/v2.0.1.md", "versionName `2.0.1`")
+            && fileContains("docs/releases/v2.0.1.md", "Disable system optimization")
+            && fileContains("docs/releases/v2.0.1.md", "글로벌롬")
+            && fileContains("CHANGELOG.md", "## 변경점 (v2.0.1)")
+            && fileContains("GUIDE-v1.0.md", "## 변경점 (v2.0.1)")
+            && fileContains("GUIDE-v1.0.md", "버전: **v2.0.1**"));
+    ok("v2.0.1 docs: every README (7 files) leads with v2.0.1 and carries the global-ROM permission hint",
+        readmeContractOk());
     Lang.setLanguage("ko");
   }
 
@@ -19188,7 +19274,7 @@ public final class PadCtsTest {
 
   /**
    * 2026-12-31 README 정리 계약: 루트 README.md + docs/README.{en,zh-CN,zh-TW,ja,ru,th}.md 7종이
-   * 현재 버전(v2.0.0 · versionCode 77 · PadCTS-2.0.0.apk) · Releases 링크 · 접기(<details>) ·
+   * 현재 버전(v2.0.1 · versionCode 78 · PadCTS-2.0.1.apk) · Releases 링크 · 접기(<details>) ·
    * 6개 언어 전환 링크(한국어·English·简体中文·繁體中文·日本語·Русский·ไทย)와 주요 절(## ) 4개 이상을 갖추는지.
    * 옛 버전별 문구(v1.x)·docs/README.zh.md 경로 단언은 이 공통 계약으로 대체했다(GUIDE-v1.0.md는 그대로).
    */
@@ -19197,9 +19283,10 @@ public final class PadCtsTest {
         "docs/README.zh-TW.md", "docs/README.ja.md", "docs/README.ru.md", "docs/README.th.md"}) {
       if (!Files.exists(Paths.get(path))) return false;
       String body = read(path);
-      if (body.isEmpty() || !body.contains("PadCTS") || !body.contains("2.0.0") || !body.contains("versionCode 77")
-          || !body.contains("PadCTS-2.0.0.apk") || !body.contains("https://github.com/WaraGe/PadCTS/releases/latest")
+      if (body.isEmpty() || !body.contains("PadCTS") || !body.contains("2.0.1") || !body.contains("versionCode 78")
+          || !body.contains("PadCTS-2.0.1.apk") || !body.contains("https://github.com/WaraGe/PadCTS/releases/latest")
           || !body.contains("https://github.com/WaraGe/PadCTS/releases") || !body.contains("<details>")
+          || !body.contains("Disable system optimization")
           || !body.contains("한국어") || !body.contains("Русский") || !body.contains("ไทย")
           || countOf(body, "\n## ") < 4) return false;
       String head = body.substring(0, Math.min(900, body.length()));

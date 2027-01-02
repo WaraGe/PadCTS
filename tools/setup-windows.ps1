@@ -49,6 +49,7 @@ $Script:TempCreated = $false
 $Script:DeviceOk = $false
 $Script:Install = @{ kernelsu = 'PENDING'; shizuku = 'PENDING'; sharken = 'PENDING'; padcts = 'PENDING'; padfont = 'SKIP' }
 $Script:Opt = @{ assistant = 'SKIP'; assistantDetail = ''; breeno = 'SKIP'; breenoDetail = ''; notif = 'SKIP'; notifDetail = '' }
+$Script:PermHintShown = $false
 $Script:Supported = @('ko', 'en', 'zh', 'ja', 'ru', 'th')
 $Script:LangCode = 'en'
 
@@ -113,6 +114,7 @@ $L10N = @{
     'opt_ask_notif' = 'PadCTS 알림 권한을 허용하고 배터리 화이트리스트에 추가할까요? [Y/n]'
     'opt_notif_done' = 'POST_NOTIFICATIONS 권한을 허용하고 PadCTS를 배터리 화이트리스트에 추가했어요.'
     'opt_notif_partial' = '알림·배터리 설정을 일부만 적용했어요: {0}'
+    'opt_perm_monitor_hint' = '권한이 적용되지 않았어요. 개발자 옵션에서 ''권한 모니터링 사용 안 함''(글로벌롬 ColorOS 16+: ''Disable system optimization'', 영문 UI에서만 보일 수 있음)을 켜고 다시 실행하세요.'
     'opt_note_system' = '참고: 이 스크립트는 ColorOS 시스템 전역 최적화 설정은 바꾸지 않아요. 백그라운드에서 감시가 멈추면 태블릿에서 PadCTS의 배터리 최적화·자동 실행을 확인하세요.'
     'step_summary' = '설치 요약'
     'col_item' = '항목'
@@ -221,6 +223,7 @@ $L10N = @{
     'opt_ask_notif' = 'Grant PadCTS notification permission and add it to the battery whitelist? [Y/n]'
     'opt_notif_done' = 'POST_NOTIFICATIONS granted and PadCTS added to the battery whitelist.'
     'opt_notif_partial' = 'Applied only part of the notification/battery settings: {0}'
+    'opt_perm_monitor_hint' = 'A permission was not applied. In Developer options turn on ''Disable permission monitoring'' (global ColorOS 16+: ''Disable system optimization'', may appear only in an English UI) and run the script again.'
     'opt_note_system' = 'Note: this script never changes ColorOS system-wide optimization settings. If the watcher stops in the background, check battery optimization / auto-launch for PadCTS on the tablet.'
     'step_summary' = 'Setup summary'
     'col_item' = 'Item'
@@ -329,6 +332,7 @@ $L10N = @{
     'opt_ask_notif' = '授予 PadCTS 通知权限并加入电池白名单吗？[Y/n]'
     'opt_notif_done' = '已授予 POST_NOTIFICATIONS 并将 PadCTS 加入电池白名单。'
     'opt_notif_partial' = '仅应用了部分通知/电池设置：{0}'
+    'opt_perm_monitor_hint' = '权限未生效。请在开发者选项中开启「权限监控停用」（国际版 ColorOS 16+：''Disable system optimization''，可能仅在英文界面显示），然后重新运行脚本。'
     'opt_note_system' = '注意：本脚本不会更改 ColorOS 系统级优化设置。若监视在后台停止，请在平板上检查 PadCTS 的电池优化/自动启动。'
     'step_summary' = '安装汇总'
     'col_item' = '项目'
@@ -437,6 +441,7 @@ $L10N = @{
     'opt_ask_notif' = 'PadCTS の通知権限を許可し、バッテリー許可リストに追加しますか？ [Y/n]'
     'opt_notif_done' = 'POST_NOTIFICATIONS を許可し、PadCTS をバッテリー許可リストに追加しました。'
     'opt_notif_partial' = '通知・バッテリー設定の一部だけ適用しました: {0}'
+    'opt_perm_monitor_hint' = '権限が適用されませんでした。開発者向けオプションで「権限モニタリングを使用しない」(グローバル版 ColorOS 16+：''Disable system optimization''、英語 UI でのみ表示される場合があります)をオンにして、もう一度実行してください。'
     'opt_note_system' = '注意: このスクリプトは ColorOS のシステム全体の最適化設定は変更しません。バックグラウンドで監視が止まる場合は、タブレットで PadCTS のバッテリー最適化・自動起動を確認してください。'
     'step_summary' = 'セットアップ結果'
     'col_item' = '項目'
@@ -545,6 +550,7 @@ $L10N = @{
     'opt_ask_notif' = 'Выдать PadCTS разрешение на уведомления и добавить в белый список батареи? [Y/n]'
     'opt_notif_done' = 'POST_NOTIFICATIONS выдано, PadCTS добавлен в белый список батареи.'
     'opt_notif_partial' = 'Применена только часть настроек уведомлений/батареи: {0}'
+    'opt_perm_monitor_hint' = 'Разрешение не применено. В параметрах разработчика включите «Отключить мониторинг разрешений» (глобальная ColorOS 16+: ''Disable system optimization'', может показываться только в английском интерфейсе) и запустите скрипт снова.'
     'opt_note_system' = 'Примечание: скрипт не меняет системные настройки оптимизации ColorOS. Если наблюдение останавливается в фоне, проверьте оптимизацию батареи и автозапуск PadCTS на планшете.'
     'step_summary' = 'Итоги настройки'
     'col_item' = 'Пункт'
@@ -653,6 +659,7 @@ $L10N = @{
     'opt_ask_notif' = 'อนุญาตสิทธิ์การแจ้งเตือนของ PadCTS และเพิ่มในไวต์ลิสต์แบตเตอรี่ไหม [Y/n]'
     'opt_notif_done' = 'อนุญาต POST_NOTIFICATIONS และเพิ่ม PadCTS ในไวต์ลิสต์แบตเตอรี่แล้ว'
     'opt_notif_partial' = 'ใช้การตั้งค่าการแจ้งเตือน/แบตเตอรี่เพียงบางส่วน: {0}'
+    'opt_perm_monitor_hint' = 'สิทธิ์ไม่ถูกนำไปใช้ เปิด ''ปิดการเฝ้าติดตามสิทธิ์'' ในตัวเลือกนักพัฒนา (ColorOS 16+ โกลบอล: ''Disable system optimization'' อาจแสดงเฉพาะ UI ภาษาอังกฤษ) แล้วรันสคริปต์อีกครั้ง'
     'opt_note_system' = 'หมายเหตุ: สคริปต์นี้ไม่เปลี่ยนการตั้งค่าการปรับแต่งระดับระบบของ ColorOS หากตัวเฝ้าดูหยุดในเบื้องหลัง ให้ตรวจสอบการปรับแบตเตอรี่/เปิดอัตโนมัติของ PadCTS บนแท็บเล็ต'
     'step_summary' = 'สรุปการตั้งค่า'
     'col_item' = 'รายการ'
@@ -741,6 +748,16 @@ function Info([string]$text) { Write-Host ('   ' + $text) }
 function Warn([string]$text) { Write-Host ('!  ' + $text) -ForegroundColor Yellow }
 function Err([string]$text) { Write-Host ('X  ' + $text) -ForegroundColor Red }
 
+# One guidance line when pm grant / appops did not take effect. On a global ColorOS 16+ ROM the
+# permission-monitoring switch is renamed 'Disable system optimization' and may only show in an
+# English UI.
+function Show-PermHint {
+  if (-not $Script:PermHintShown) {
+    $Script:PermHintShown = $true
+    Warn (T 'opt_perm_monitor_hint')
+  }
+}
+
 function Ask-YesNo([string]$key, [bool]$defaultYes) {
   if ($Yes) { return $true }
   $answer = ''
@@ -798,7 +815,7 @@ function Get-VersionName([string]$pkg) {
 function Get-AssistantHolder {
   $r = Invoke-Adb @('shell', 'cmd', 'role', 'get-role-holders', '--user', '0', 'android.app.role.ASSISTANT')
   if ($r.Code -eq 0 -and $r.Text -match 'com\.google\.android\.googlequicksearchbox') { return 'google' }
-  $r2 = Invoke-Adb @('shell', 'settings', 'get', 'secure', 'assistant')
+  $r2 = Invoke-Adb @('shell', 'settings', '--user', '0', 'get', 'secure', 'assistant')
   if ($r2.Code -eq 0 -and $r2.Text -match '^com\.google\.android\.googlequicksearchbox/') { return 'google' }
   $other = ''
   if ($r.Code -eq 0 -and $r.Text) { $other = ([string]$r.Text).Split("`n")[0].Trim() }
@@ -1033,16 +1050,19 @@ function Configure-Optional {
 
   if (Ask-YesNo 'opt_ask_assistant' $true) {
     $role = Invoke-Adb @('shell', 'cmd', 'role', 'add-role-holder', '--user', '0', 'android.app.role.ASSISTANT', $GooglePkg)
-    $null = Invoke-Adb @('shell', 'settings', 'put', 'secure', 'assist_structure_enabled', '1')
-    $null = Invoke-Adb @('shell', 'settings', 'put', 'secure', 'assist_screenshot_enabled', '1')
+    $null = Invoke-Adb @('shell', 'settings', '--user', '0', 'put', 'secure', 'assist_structure_enabled', '1')
+    $null = Invoke-Adb @('shell', 'settings', '--user', '0', 'put', 'secure', 'assist_screenshot_enabled', '1')
     $null = Invoke-Adb @('shell', 'cmd', 'appops', 'set', '--user', '0', $GooglePkg, 'READ_SCREEN_CONTEXT', 'allow')
+    $screenOp = Invoke-Adb @('shell', 'cmd', 'appops', 'get', '--user', '0', $GooglePkg, 'READ_SCREEN_CONTEXT')
     if ($role.Code -eq 0) {
       $Script:Opt.assistant = 'PASS'
       Info (T 'opt_assistant_done')
+      if ($screenOp.Code -ne 0 -or $screenOp.Text -notmatch 'READ_SCREEN_CONTEXT:\s*allow') { Show-PermHint }
     } else {
       $Script:Opt.assistant = 'FAIL'
       $Script:Opt.assistantDetail = (F 'opt_assistant_fail' @($role.Text))
       Err $Script:Opt.assistantDetail
+      Show-PermHint
     }
   } else {
     $Script:Opt.assistantDetail = T 'detail_declined'
@@ -1084,6 +1104,7 @@ function Configure-Optional {
       if (-not $nb.Batt) { $missing += 'deviceidle whitelist' }
       $Script:Opt.notifDetail = (F 'opt_notif_partial' @(($missing -join ', ')))
       Warn $Script:Opt.notifDetail
+      if (-not $nb.Notif) { Show-PermHint }
     }
   } else {
     $Script:Opt.notifDetail = T 'detail_declined'

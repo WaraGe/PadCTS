@@ -141,6 +141,21 @@ assert 'if ($Serial) {' in wd and 'if ($devs -contains $Serial) { return $Serial
 assert "elseif ($offline -gt 0)" in wd and "'device_offline'" in wd, 'Wait-Device must warn about offline devices'
 for lang in ['ko', 'en', 'zh', 'ja', 'ru', 'th']:
     assert blocks[lang].get('device_offline'), 'missing device_offline for ' + lang
+# v2.0.1: settings get/put carry --user 0, and a permission-monitoring hint exists in six languages.
+for lang in langs:
+    assert 'Disable system optimization' in blocks[lang].get('opt_perm_monitor_hint', ''), 'missing opt_perm_monitor_hint for ' + lang
+    assert 'Disable system optimization' in sh_t.split(lang + ':opt_perm_monitor_hint) printf %s ', 1)[1][:400], 'unix opt_perm_monitor_hint for ' + lang
+assert '권한 모니터링 사용 안 함' in blocks['ko']['opt_perm_monitor_hint']
+assert 'Disable permission monitoring' in blocks['en']['opt_perm_monitor_hint']
+assert "Invoke-Adb @('shell', 'settings', '--user', '0', 'put', 'secure', 'assist_structure_enabled', '1')" in t
+assert "Invoke-Adb @('shell', 'settings', '--user', '0', 'put', 'secure', 'assist_screenshot_enabled', '1')" in t
+assert "Invoke-Adb @('shell', 'settings', '--user', '0', 'get', 'secure', 'assistant')" in t
+assert not re.search(r"'settings', '(put|get)', 'secure'", t), 'settings call without --user 0'
+assert 'settings --user 0 put secure assist_structure_enabled 1' in sh_t
+assert 'settings --user 0 put secure assist_screenshot_enabled 1' in sh_t
+assert 'settings --user 0 get secure assistant' in sh_t
+assert not re.search(r'settings (put|get) secure', sh_t), 'unix settings call without --user 0'
+assert 'Show-PermHint' in t and 'perm_hint' in sh_t
 print('ps-static-ok', len(keys), 'keys x', len(langs), 'languages')
 PY
   then ok "setup-windows.ps1 static checks (no BOM, brackets, 6-language table, options, URLs, Wait-Device)"; else fail "setup-windows.ps1 static checks"; fi

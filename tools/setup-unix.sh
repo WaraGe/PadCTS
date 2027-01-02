@@ -48,6 +48,7 @@ OPT_BREENO="SKIP"
 OPT_BREENO_DETAIL=""
 OPT_NOTIF="SKIP"
 OPT_NOTIF_DETAIL=""
+PERM_HINT_SHOWN=0
 
 msg() {
   case "${LANG_CODE:-en}:$1" in
@@ -110,6 +111,7 @@ msg() {
     ko:opt_ask_notif) printf %s 'PadCTS 알림 권한을 허용하고 배터리 화이트리스트에 추가할까요? [Y/n]' ;;
     ko:opt_notif_done) printf %s 'POST_NOTIFICATIONS 권한을 허용하고 PadCTS를 배터리 화이트리스트에 추가했어요.' ;;
     ko:opt_notif_partial) printf %s '알림·배터리 설정을 일부만 적용했어요: {0}' ;;
+    ko:opt_perm_monitor_hint) printf %s '권한이 적용되지 않았어요. 개발자 옵션에서 '\''권한 모니터링 사용 안 함'\''(글로벌롬 ColorOS 16+: '\''Disable system optimization'\'', 영문 UI에서만 보일 수 있음)을 켜고 다시 실행하세요.' ;;
     ko:opt_note_system) printf %s '참고: 이 스크립트는 ColorOS 시스템 전역 최적화 설정은 바꾸지 않아요. 백그라운드에서 감시가 멈추면 태블릿에서 PadCTS의 배터리 최적화·자동 실행을 확인하세요.' ;;
     ko:step_summary) printf %s '설치 요약' ;;
     ko:col_item) printf %s '항목' ;;
@@ -221,6 +223,7 @@ msg() {
     en:opt_ask_notif) printf %s 'Grant PadCTS notification permission and add it to the battery whitelist? [Y/n]' ;;
     en:opt_notif_done) printf %s 'POST_NOTIFICATIONS granted and PadCTS added to the battery whitelist.' ;;
     en:opt_notif_partial) printf %s 'Applied only part of the notification/battery settings: {0}' ;;
+    en:opt_perm_monitor_hint) printf %s 'A permission was not applied. In Developer options turn on '\''Disable permission monitoring'\'' (global ColorOS 16+: '\''Disable system optimization'\'', may appear only in an English UI) and run the script again.' ;;
     en:opt_note_system) printf %s 'Note: this script never changes ColorOS system-wide optimization settings. If the watcher stops in the background, check battery optimization / auto-launch for PadCTS on the tablet.' ;;
     en:step_summary) printf %s 'Setup summary' ;;
     en:col_item) printf %s 'Item' ;;
@@ -332,6 +335,7 @@ msg() {
     zh:opt_ask_notif) printf %s '授予 PadCTS 通知权限并加入电池白名单吗？[Y/n]' ;;
     zh:opt_notif_done) printf %s '已授予 POST_NOTIFICATIONS 并将 PadCTS 加入电池白名单。' ;;
     zh:opt_notif_partial) printf %s '仅应用了部分通知/电池设置：{0}' ;;
+    zh:opt_perm_monitor_hint) printf %s '权限未生效。请在开发者选项中开启「权限监控停用」（国际版 ColorOS 16+：'\''Disable system optimization'\''，可能仅在英文界面显示），然后重新运行脚本。' ;;
     zh:opt_note_system) printf %s '注意：本脚本不会更改 ColorOS 系统级优化设置。若监视在后台停止，请在平板上检查 PadCTS 的电池优化/自动启动。' ;;
     zh:step_summary) printf %s '安装汇总' ;;
     zh:col_item) printf %s '项目' ;;
@@ -443,6 +447,7 @@ msg() {
     ja:opt_ask_notif) printf %s 'PadCTS の通知権限を許可し、バッテリー許可リストに追加しますか？ [Y/n]' ;;
     ja:opt_notif_done) printf %s 'POST_NOTIFICATIONS を許可し、PadCTS をバッテリー許可リストに追加しました。' ;;
     ja:opt_notif_partial) printf %s '通知・バッテリー設定の一部だけ適用しました: {0}' ;;
+    ja:opt_perm_monitor_hint) printf %s '権限が適用されませんでした。開発者向けオプションで「権限モニタリングを使用しない」(グローバル版 ColorOS 16+：'\''Disable system optimization'\''、英語 UI でのみ表示される場合があります)をオンにして、もう一度実行してください。' ;;
     ja:opt_note_system) printf %s '注意: このスクリプトは ColorOS のシステム全体の最適化設定は変更しません。バックグラウンドで監視が止まる場合は、タブレットで PadCTS のバッテリー最適化・自動起動を確認してください。' ;;
     ja:step_summary) printf %s 'セットアップ結果' ;;
     ja:col_item) printf %s '項目' ;;
@@ -554,6 +559,7 @@ msg() {
     ru:opt_ask_notif) printf %s 'Выдать PadCTS разрешение на уведомления и добавить в белый список батареи? [Y/n]' ;;
     ru:opt_notif_done) printf %s 'POST_NOTIFICATIONS выдано, PadCTS добавлен в белый список батареи.' ;;
     ru:opt_notif_partial) printf %s 'Применена только часть настроек уведомлений/батареи: {0}' ;;
+    ru:opt_perm_monitor_hint) printf %s 'Разрешение не применено. В параметрах разработчика включите «Отключить мониторинг разрешений» (глобальная ColorOS 16+: '\''Disable system optimization'\'', может показываться только в английском интерфейсе) и запустите скрипт снова.' ;;
     ru:opt_note_system) printf %s 'Примечание: скрипт не меняет системные настройки оптимизации ColorOS. Если наблюдение останавливается в фоне, проверьте оптимизацию батареи и автозапуск PadCTS на планшете.' ;;
     ru:step_summary) printf %s 'Итоги настройки' ;;
     ru:col_item) printf %s 'Пункт' ;;
@@ -665,6 +671,7 @@ msg() {
     th:opt_ask_notif) printf %s 'อนุญาตสิทธิ์การแจ้งเตือนของ PadCTS และเพิ่มในไวต์ลิสต์แบตเตอรี่ไหม [Y/n]' ;;
     th:opt_notif_done) printf %s 'อนุญาต POST_NOTIFICATIONS และเพิ่ม PadCTS ในไวต์ลิสต์แบตเตอรี่แล้ว' ;;
     th:opt_notif_partial) printf %s 'ใช้การตั้งค่าการแจ้งเตือน/แบตเตอรี่เพียงบางส่วน: {0}' ;;
+    th:opt_perm_monitor_hint) printf %s 'สิทธิ์ไม่ถูกนำไปใช้ เปิด '\''ปิดการเฝ้าติดตามสิทธิ์'\'' ในตัวเลือกนักพัฒนา (ColorOS 16+ โกลบอล: '\''Disable system optimization'\'' อาจแสดงเฉพาะ UI ภาษาอังกฤษ) แล้วรันสคริปต์อีกครั้ง' ;;
     th:opt_note_system) printf %s 'หมายเหตุ: สคริปต์นี้ไม่เปลี่ยนการตั้งค่าการปรับแต่งระดับระบบของ ColorOS หากตัวเฝ้าดูหยุดในเบื้องหลัง ให้ตรวจสอบการปรับแบตเตอรี่/เปิดอัตโนมัติของ PadCTS บนแท็บเล็ต' ;;
     th:step_summary) printf %s 'สรุปการตั้งค่า' ;;
     th:col_item) printf %s 'รายการ' ;;
@@ -1049,6 +1056,16 @@ wait_enter() {
   if ! prompt_input >/dev/null; then sleep 2; fi
 }
 
+# One guidance line when pm grant / appops did not take effect. On a global ColorOS 16+ ROM the
+# permission-monitoring switch is renamed 'Disable system optimization' and may only show in an
+# English UI.
+perm_hint() {
+  if [ "$PERM_HINT_SHOWN" -eq 0 ]; then
+    PERM_HINT_SHOWN=1
+    warn "$(msg opt_perm_monitor_hint)"
+  fi
+}
+
 configure_optional() {
   local run=0 role d missing nb_notif nb_batt
   step step_optional
@@ -1074,16 +1091,20 @@ configure_optional() {
   if ask_yes_no opt_ask_assistant 1; then
     if role=$(adb_run shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT "$GOOGLE_PKG" 2>&1); then
       role=$(printf '%s' "$role" | tr -d '\r')
-      adb_run shell settings put secure assist_structure_enabled 1 >/dev/null 2>&1 || true
-      adb_run shell settings put secure assist_screenshot_enabled 1 >/dev/null 2>&1 || true
+      adb_run shell settings --user 0 put secure assist_structure_enabled 1 >/dev/null 2>&1 || true
+      adb_run shell settings --user 0 put secure assist_screenshot_enabled 1 >/dev/null 2>&1 || true
       adb_run shell cmd appops set --user 0 "$GOOGLE_PKG" READ_SCREEN_CONTEXT allow >/dev/null 2>&1 || true
       OPT_ASSISTANT="PASS"
       info "$(msg opt_assistant_done)"
+      if ! adb_text shell cmd appops get --user 0 "$GOOGLE_PKG" READ_SCREEN_CONTEXT | grep -q 'allow'; then
+        perm_hint
+      fi
     else
       role=$(printf '%s' "$role" | tr -d '\r')
       OPT_ASSISTANT="FAIL"
       OPT_ASSISTANT_DETAIL="$(fmt opt_assistant_fail "$role")"
       err "$OPT_ASSISTANT_DETAIL"
+      perm_hint
     fi
   else
     OPT_ASSISTANT_DETAIL="$(msg detail_declined)"
@@ -1130,6 +1151,7 @@ configure_optional() {
       fi
       OPT_NOTIF_DETAIL="$(fmt opt_notif_partial "$missing")"
       warn "$OPT_NOTIF_DETAIL"
+      if [ "$nb_notif" -eq 0 ]; then perm_hint; fi
     fi
   else
     OPT_NOTIF_DETAIL="$(msg detail_declined)"
@@ -1203,7 +1225,7 @@ show_summary() {
       if printf '%s' "$holder" | grep -q "com.google.android.googlequicksearchbox"; then
         add_row "$(msg item_assistant)" "PASS" "$(msg detail_assistant_google)"
       else
-        holder=$(adb_text shell settings get secure assistant)
+        holder=$(adb_text shell settings --user 0 get secure assistant)
         if printf '%s' "$holder" | grep -q "^com.google.android.googlequicksearchbox/"; then
           add_row "$(msg item_assistant)" "PASS" "$(msg detail_assistant_google)"
         elif [ "$OPT_ASSISTANT" = "FAIL" ]; then

@@ -8,9 +8,9 @@
 
 **Launch Circle to Search and Gemini on the OPPO Pad Mini (OPD2515 · ColorOS 17) with temporary root (`su`) only**
 
-[**⬇ Download the latest release (PadCTS-2.0.0.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [Changelog (Releases)](https://github.com/WaraGe/PadCTS/releases)
+[**⬇ Download the latest release (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [Changelog (Releases)](https://github.com/WaraGe/PadCTS/releases)
 
-Current version **2.0.0** (versionCode 77) · package `dev.warage.padcts` · [Detailed install guide](../GUIDE-v1.0.md)
+Current version **2.0.1** (versionCode 78) · package `dev.warage.padcts` · [Detailed install guide](../GUIDE-v1.0.md)
 
 </div>
 
@@ -33,11 +33,11 @@ Current version **2.0.0** (versionCode 77) · package `dev.warage.padcts` · [De
 | Android | Android 9.0 or later (minSdk 28) |
 | Preparation | Google app installed and signed in (required) · temporary root (Shizuku · Shark-en **v2.6.1** · KernelSU **v3.3.1**) |
 | Permissions | 5 (see the fold below) |
-| Global ROM | Basic features (two Quick Settings tiles, home one-tap, su call, in-app update) work without the Breeno log watcher |
+| Global ROM | Basic features (two Quick Settings tiles, home one-tap, su call, in-app update) work without the Breeno log watcher · If a permission step fails, turn on 'Disable system optimization' (permission monitoring; global ColorOS 16+, may appear only in an English UI) in Developer options and run the script again |
 
 ## Install and use
 
-1. Download `PadCTS-2.0.0.apk` from [Releases](https://github.com/WaraGe/PadCTS/releases/latest) and install it. Check integrity with `.sha256`.
+1. Download `PadCTS-2.0.1.apk` from [Releases](https://github.com/WaraGe/PadCTS/releases/latest) and install it. Check integrity with `.sha256`.
 2. Prepare temporary root: start Shizuku → in Shark-en choose **Root manager → KernelSU** and tap **[One-click root]** (wait for `DONE`) → allow PadCTS in KernelSU **Superuser** → tap **Check again** on the PadCTS home.
 3. In the PadCTS **SETUP** card tap **Set Google as default assistant** and **Turn on screen reading**, then run Circle to Search and Gemini from the home page to check.
 4. For long press: turn on **Settings → System navigation → Gestures → hold gesture guide bar to activate Breeno** → in PadCTS tap **Disable Breeno** → allow notifications and turn on the **Breeno log watcher**. Skip step 4 if you only use the Quick Settings tiles.
@@ -124,7 +124,7 @@ Then tap **Check again** in PadCTS and check the gesture option.
 
 - [Detailed install guide (GUIDE-v1.0.md)](../GUIDE-v1.0.md) · [Third-party notices](../THIRD_PARTY_NOTICES.md)
 - License: **GPL-3.0-only** ([LICENSE](../LICENSE))
-- The final stabilization release for the Chinese-ROM OPD2515 (ColorOS 17); on the global ROM only the basic features have been reviewed.
+- The final stabilization release for the Chinese-ROM OPD2515 (ColorOS 17); on the global ROM only the basic features have been reviewed. On global ColorOS 16+, if a permission step fails, turn on 'Disable system optimization' (may appear only in an English UI) in Developer options and run the script again.
 
 </details>
 

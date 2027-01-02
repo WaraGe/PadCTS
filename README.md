@@ -8,9 +8,9 @@
 
 **OPPO Pad Mini(OPD2515 · ColorOS 17)에서 임시 루팅(`su`)만으로 서클 투 서치와 제미나이를 실행하는 앱**
 
-[**⬇ 최신 버전 내려받기 (PadCTS-2.0.0.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [변경 이력 (Releases)](https://github.com/WaraGe/PadCTS/releases)
+[**⬇ 최신 버전 내려받기 (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [변경 이력 (Releases)](https://github.com/WaraGe/PadCTS/releases)
 
-지금 버전은 **2.0.0** (versionCode 77) · 패키지 `dev.warage.padcts` · [상세 설치 가이드](GUIDE-v1.0.md)
+지금 버전은 **2.0.1** (versionCode 78) · 패키지 `dev.warage.padcts` · [상세 설치 가이드](GUIDE-v1.0.md)
 
 </div>
 
@@ -33,11 +33,11 @@
 | 안드로이드 | Android 9.0 이상 (minSdk 28) |
 | 준비물 | Google 앱 설치·로그인 필수 · 임시 루팅(Shizuku · Shark-en **v2.6.1** · KernelSU **v3.3.1**) |
 | 권한 | 5개 (아래 접기 참고) |
-| 글로벌롬 | 기본 기능(빠른 설정 타일 2종·홈 원탭 실행·su 호출·앱 내 업데이트)은 Breeno 로그 감시 없이 그대로 사용 가능 |
+| 글로벌롬 | 기본 기능(빠른 설정 타일 2종·홈 원탭 실행·su 호출·앱 내 업데이트)은 Breeno 로그 감시 없이 그대로 사용 가능 · 권한 부여가 실패하면 개발자 옵션의 '권한 모니터링 사용 안 함'(글로벌롬 ColorOS 16+: 'Disable system optimization', 영문 UI에서만 보일 수 있음)을 켜고 다시 실행 |
 
 ## 설치 및 사용법
 
-1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest)에서 `PadCTS-2.0.0.apk`를 받아 설치합니다. `.sha256`으로 무결성을 확인할 수 있습니다.
+1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest)에서 `PadCTS-2.0.1.apk`를 받아 설치합니다. `.sha256`으로 무결성을 확인할 수 있습니다.
 2. 임시 루팅을 준비합니다: Shizuku 시작 → Shark-en에서 **Root manager → KernelSU** 선택 후 **[One-click root]**(`DONE` 확인) → KernelSU **슈퍼유저**에서 PadCTS 허용 → PadCTS 홈에서 **다시 확인**.
 3. PadCTS의 **SETUP**에서 **Google 기본 어시스턴트로 설정**과 **화면 읽기 켜기**를 차례로 누른 뒤, 홈에서 서클 투 서치와 제미나이를 각각 실행해 확인합니다.
 4. 길게 누르기를 쓰려면: 태블릿 **설정 → 시스템 탐색 → 제스처**에서 ‘제스처 가이드 바를 길게 눌러 Breeno 활성화’를 켜고 → PadCTS에서 **Breeno 비활성화** → 알림을 허용하고 **Breeno 로그 감시**를 켭니다. 빠른 설정 타일만 쓸 거라면 4번은 필요 없습니다.
@@ -124,7 +124,7 @@ adb shell pm disable-user --user 0 com.heytap.speechassist
 
 - [상세 설치 가이드 (GUIDE-v1.0.md)](GUIDE-v1.0.md) · [함께 쓰는 소프트웨어 (THIRD_PARTY_NOTICES.md)](THIRD_PARTY_NOTICES.md)
 - 라이선스: **GPL-3.0-only** ([LICENSE](LICENSE))
-- 중국롬 OPD2515(ColorOS 17) 기준의 최종 안정화 릴리스이며, 글로벌롬에서는 기본 기능만 확인된 상태입니다.
+- 중국롬 OPD2515(ColorOS 17) 기준이며, 글로벌롬에서는 기본 기능만 확인된 상태입니다. 글로벌롬 ColorOS 16+에서 권한 부여가 실패하면 개발자 옵션의 'Disable system optimization'(권한 모니터링 사용 안 함, 영문 UI에서만 보일 수 있음)을 켜고 다시 실행하세요.
 
 </details>
 

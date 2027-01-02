@@ -22,6 +22,10 @@ has() { # description, output, literal
 hasnt() { # description, output, literal
   if printf '%s' "$2" | grep -qF -- "$3"; then fail "$1 (unexpected: $3)"; else ok "$1"; fi
 }
+has_count() { # description, output, literal, expected matching-line count
+  c=$(printf '%s' "$2" | grep -cF -- "$3")
+  if [ "$c" -eq "$4" ]; then ok "$1"; else fail "$1 (count $c, expected $4: $3)"; fi
+}
 file_has() { # description, file, literal
   if [ -f "$2" ] && grep -qF -- "$3" "$2"; then ok "$1"; else fail "$1 (missing in $2: $3)"; fi
 }
@@ -101,6 +105,7 @@ case "$cmd" in
             printf 'Package %s new state: disabled-user\n' "$pkg"
             exit 0 ;;
           grant)
+            if [ -f "$ST/notif_grant_fail" ]; then exit 1; fi
             case "$*" in *POST_NOTIFICATIONS*) : > "$ST/notif_granted" ;; esac
             exit 0 ;;
         esac
@@ -150,9 +155,18 @@ case "$cmd" in
           role:get-role-holders)
             cat "$ST/role.txt" 2>/dev/null
             exit 0 ;;
+          appops:set)
+            if [ -f "$ST/appops_fail" ]; then exit 1; fi
+            last=""; for a in "$@"; do last="$a"; done
+            [ "$last" = "allow" ] && : > "$ST/appops_allow"
+            exit 0 ;;
+          appops:get)
+            if [ -f "$ST/appops_allow" ]; then printf 'READ_SCREEN_CONTEXT: allow\n'; else printf 'READ_SCREEN_CONTEXT: default\n'; fi
+            exit 0 ;;
         esac
         exit 0 ;;
       settings)
+        if [ "${1:-}" = "--user" ]; then shift 2; fi
         mode="${1:-}"; key="${3:-}"
         if [ "$mode" = "get" ] && [ "$key" = "assistant" ]; then cat "$ST/assistant.txt" 2>/dev/null; fi
         exit 0 ;;
@@ -480,6 +494,9 @@ has "notification permission + battery whitelist applied" "$OUT" "POST_NOTIFICAT
 has "summary: assistant FAIL" "$OUT" "[FAIL] Google assistant role"
 has "summary: Breeno PASS" "$OUT" "[PASS] Breeno disabled"
 has "summary: notifications PASS" "$OUT" "[PASS] Notifications / battery"
+has_count "permission hint is shown once when the assistant role fails" "$OUT" "Disable system optimization" 1
+has "permission hint names the legacy switch" "$OUT" "Disable permission monitoring"
+file_has "settings get secure assistant uses --user 0" "$ST/calls.log" "shell settings --user 0 get secure assistant"
 
 new_state s13b
 happy_state
@@ -491,6 +508,33 @@ has "assistant role success is reported" "$OUT" "Google assistant role and scree
 has "summary: assistant PASS (Google holder)" "$OUT" "[PASS] Google assistant role - Google"
 hasnt "Breeno stays enabled after N" "$OUT" "Breeno disabled."
 has "summary: Breeno SKIP (declined)" "$OUT" "[SKIP] Breeno disabled - declined"
+has_count "no permission hint when every permission step applied" "$OUT" "Disable system optimization" 0
+file_has "settings put secure assist_structure_enabled uses --user 0" "$ST/calls.log" "shell settings --user 0 put secure assist_structure_enabled 1"
+file_has "settings put secure assist_screenshot_enabled uses --user 0" "$ST/calls.log" "shell settings --user 0 put secure assist_screenshot_enabled 1"
+file_has "appops set READ_SCREEN_CONTEXT keeps --user 0" "$ST/calls.log" "shell cmd appops set --user 0 com.google.android.googlequicksearchbox READ_SCREEN_CONTEXT allow"
+file_has "appops get READ_SCREEN_CONTEXT is read back with --user 0" "$ST/calls.log" "shell cmd appops get --user 0 com.google.android.googlequicksearchbox READ_SCREEN_CONTEXT"
+
+new_state s13c
+happy_state
+: > "$ST/appops_fail"
+printf 'y\nn\ny\n' > "$ST/answers_ync"
+STDIN_FILE="$ST/answers_ync"
+OUT=$(run_sh --lang en --configure-assistant)
+STDIN_FILE=""
+has "role still succeeds when only appops fails" "$OUT" "Google assistant role and screen reading applied."
+has_count "permission hint is shown once when appops did not apply" "$OUT" "Disable system optimization" 1
+has "summary: assistant PASS even when appops failed" "$OUT" "[PASS] Google assistant role - Google"
+has "summary: notifications still PASS" "$OUT" "[PASS] Notifications / battery"
+
+new_state s13d
+happy_state
+: > "$ST/notif_grant_fail"
+printf 'y\nn\ny\n' > "$ST/answers_yn2"
+STDIN_FILE="$ST/answers_yn2"
+OUT=$(run_sh --lang en --configure-assistant)
+STDIN_FILE=""
+has "notification permission failure is reported" "$OUT" "Applied only part of the notification/battery settings: POST_NOTIFICATIONS"
+has_count "permission hint is shown once when POST_NOTIFICATIONS was not granted" "$OUT" "Disable system optimization" 1
 
 echo "[14] six languages in the full flow"
 new_state s14

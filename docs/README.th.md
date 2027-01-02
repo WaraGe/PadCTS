@@ -8,9 +8,9 @@
 
 **แอปที่เปิด Circle to Search และ Gemini บน OPPO Pad Mini (OPD2515 · ColorOS 17) ด้วยรูทชั่วคราว (`su`) เท่านั้น**
 
-[**⬇ ดาวน์โหลดเวอร์ชันล่าสุด (PadCTS-2.0.0.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [ประวัติการเปลี่ยนแปลง (Releases)](https://github.com/WaraGe/PadCTS/releases)
+[**⬇ ดาวน์โหลดเวอร์ชันล่าสุด (PadCTS-2.0.1.apk)**](https://github.com/WaraGe/PadCTS/releases/latest) · [ประวัติการเปลี่ยนแปลง (Releases)](https://github.com/WaraGe/PadCTS/releases)
 
-เวอร์ชันปัจจุบัน **2.0.0** (versionCode 77) · แพ็กเกจ `dev.warage.padcts` · [คู่มือติดตั้งละเอียด](../GUIDE-v1.0.md)
+เวอร์ชันปัจจุบัน **2.0.1** (versionCode 78) · แพ็กเกจ `dev.warage.padcts` · [คู่มือติดตั้งละเอียด](../GUIDE-v1.0.md)
 
 </div>
 
@@ -33,11 +33,11 @@
 | Android | Android 9.0 ขึ้นไป (minSdk 28) |
 | เตรียม | ต้องติดตั้งและลงชื่อเข้าใช้แอป Google · รูทชั่วคราว (Shizuku · Shark-en **v2.6.1** · KernelSU **v3.3.1**) |
 | สิทธิ์ | 5 สิทธิ์ (ดูส่วนย่อด้านล่าง) |
-| รอมโกลบอล | ฟังก์ชันพื้นฐาน (ไทล์ 2 แบบ · เปิดจากหน้าแรก · เรียก su · อัปเดตในแอป) ใช้ได้โดยไม่ต้องเฝ้าดูบันทึก Breeno |
+| รอมโกลบอล | ฟังก์ชันพื้นฐาน (ไทล์ 2 แบบ · เปิดจากหน้าแรก · เรียก su · อัปเดตในแอป) ใช้ได้โดยไม่ต้องเฝ้าดูบันทึก Breeno หากให้สิทธิ์ไม่สำเร็จ ให้เปิด 'Disable system optimization' (ปิดการเฝ้าติดตามสิทธิ์; ColorOS 16+ โกลบอล อาจแสดงเฉพาะ UI ภาษาอังกฤษ) ในตัวเลือกนักพัฒนา แล้วรันอีกครั้ง |
 
 ## ติดตั้งและใช้งาน
 
-1. ดาวน์โหลด `PadCTS-2.0.0.apk` จาก [Releases](https://github.com/WaraGe/PadCTS/releases/latest) แล้วติดตั้ง ตรวจสอบความถูกต้องด้วย `.sha256` ได้
+1. ดาวน์โหลด `PadCTS-2.0.1.apk` จาก [Releases](https://github.com/WaraGe/PadCTS/releases/latest) แล้วติดตั้ง ตรวจสอบความถูกต้องด้วย `.sha256` ได้
 2. เตรียมรูทชั่วคราว: เริ่ม Shizuku → ใน Shark-en เลือก **Root manager → KernelSU** แล้วกด **[One-click root]** (รอ `DONE`) → อนุญาต PadCTS ใน KernelSU **ซูเปอร์ยูสเซอร์** → กด **ตรวจอีกครั้ง** ในหน้าแรก PadCTS
 3. ใน **SETUP** ของ PadCTS กด **ตั้ง Google เป็นผู้ช่วยเริ่มต้น** และ **เปิดการอ่านหน้าจอ** ตามลำดับ แล้วทดสอบ Circle to Search กับ Gemini จากหน้าแรก
 4. หากใช้การกดค้าง: ในการตั้งค่าแท็บเล็ต **ระบบนำทาง → ท่าทาง** เปิด 'กดค้างแถบนำทางเพื่อเปิด Breeno' → ใน PadCTS กด **ปิด Breeno** → อนุญาตการแจ้งเตือนและเปิด **เฝ้าดูบันทึก Breeno** หากใช้แค่ไทล์การตั้งค่าด่วน ข้ามข้อ 4 ได้
@@ -124,7 +124,7 @@ adb shell pm disable-user --user 0 com.heytap.speechassist
 
 - [คู่มือติดตั้งละเอียด (GUIDE-v1.0.md)](../GUIDE-v1.0.md) · [ซอฟต์แวร์ประกอบ (THIRD_PARTY_NOTICES.md)](../THIRD_PARTY_NOTICES.md)
 - สัญญาอนุญาต: **GPL-3.0-only** ([LICENSE](../LICENSE))
-- เป็นรุ่นเสถียรสุดท้ายที่อิง OPD2515 รอมจีน (ColorOS 17) บนรอมโกลบอลยืนยันเฉพาะฟังก์ชันพื้นฐาน
+- เป็นรุ่นเสถียรสุดท้ายที่อิง OPD2515 รอมจีน (ColorOS 17) บนรอมโกลบอลยืนยันเฉพาะฟังก์ชันพื้นฐาน หากให้สิทธิ์ไม่สำเร็จบน ColorOS 16+ โกลบอล ให้เปิด 'Disable system optimization' (อาจแสดงเฉพาะ UI ภาษาอังกฤษ) ในตัวเลือกนักพัฒนา แล้วรันอีกครั้ง
 
 </details>
 

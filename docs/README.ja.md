@@ -8,9 +8,9 @@
 
 **OPPO Pad Mini（OPD2515 · ColorOS 17）で一時 root（`su`）だけで Circle to Search と Gemini を起動するアプリ**
 
-[**⬇ 最新版をダウンロード（PadCTS-2.0.0.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [変更履歴（Releases）](https://github.com/WaraGe/PadCTS/releases)
+[**⬇ 最新版をダウンロード（PadCTS-2.0.1.apk）**](https://github.com/WaraGe/PadCTS/releases/latest) · [変更履歴（Releases）](https://github.com/WaraGe/PadCTS/releases)
 
-現在のバージョン **2.0.0**（versionCode 77） · パッケージ `dev.warage.padcts` · [詳しいインストールガイド](../GUIDE-v1.0.md)
+現在のバージョン **2.0.1**（versionCode 78） · パッケージ `dev.warage.padcts` · [詳しいインストールガイド](../GUIDE-v1.0.md)
 
 </div>
 
@@ -33,11 +33,11 @@
 | Android | Android 9.0 以上（minSdk 28） |
 | 準備 | Google アプリのインストールとログインが必須 · 一時 root（Shizuku · Shark-en **v2.6.1** · KernelSU **v3.3.1**） |
 | 権限 | 5 個（下の折りたたみを参照） |
-| グローバル ROM | 基本機能（クイック設定タイル 2 種・ホームのワンタップ・su 呼び出し・アプリ内更新）は Breeno ログ監視なしでそのまま使えます |
+| グローバル ROM | 基本機能（クイック設定タイル 2 種・ホームのワンタップ・su 呼び出し・アプリ内更新）は Breeno ログ監視なしでそのまま使えます。権限付与に失敗したら、開発者向けオプションで 'Disable system optimization'（権限モニタリングを使用しない、グローバル版 ColorOS 16+、英語 UI でのみ表示される場合があります）をオンにして再実行してください |
 
 ## インストールと使い方
 
-1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest) から `PadCTS-2.0.0.apk` をダウンロードしてインストールします。`.sha256` で整合性を確認できます。
+1. [Releases](https://github.com/WaraGe/PadCTS/releases/latest) から `PadCTS-2.0.1.apk` をダウンロードしてインストールします。`.sha256` で整合性を確認できます。
 2. 一時 root を準備します：Shizuku を開始 → Shark-en で **Root manager → KernelSU** を選んで **[One-click root]**（`DONE` を確認）→ KernelSU の**スーパーユーザー**で PadCTS を許可 → PadCTS ホームで**再確認**。
 3. PadCTS の **SETUP** で **Google を既定のアシスタントに設定** と **画面読み取りをオン** を順に押し、ホームで Circle to Search と Gemini をそれぞれ実行して確認します。
 4. 長押しを使う場合：タブレットの **設定 → システムナビゲーション → ジェスチャー** で「ジェスチャーガイドバーを長押しして Breeno を有効化」をオン → PadCTS で **Breeno を無効化** → 通知を許可して **Breeno ログ監視** をオンにします。クイック設定タイルだけなら 4 は不要です。
@@ -124,7 +124,7 @@ adb shell pm disable-user --user 0 com.heytap.speechassist
 
 - [詳しいインストールガイド（GUIDE-v1.0.md）](../GUIDE-v1.0.md) · [同梱ソフトウェア（THIRD_PARTY_NOTICES.md）](../THIRD_PARTY_NOTICES.md)
 - ライセンス：**GPL-3.0-only**（[LICENSE](../LICENSE)）
-- 中国版 OPD2515（ColorOS 17）基準の最終安定化リリースで、グローバル ROM では基本機能のみ確認済みです。
+- 中国版 OPD2515（ColorOS 17）基準の最終安定化リリースで、グローバル ROM では基本機能のみ確認済みです。グローバル版 ColorOS 16+ で権限付与に失敗したら、開発者向けオプションの 'Disable system optimization'（英語 UI でのみ表示される場合があります）をオンにして再実行してください。
 
 </details>
 

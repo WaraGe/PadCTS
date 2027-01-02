@@ -2,6 +2,15 @@
 
 PadCTS의 버전별 변경 기록입니다. 최신 변경점 요약은 [README.md](README.md)에 있고, 아래에는 `v2.0.0`, `v1.3.26`, `v1.3.25`, `v1.3.24`, `v1.3.23`, `v1.3.22`, `v1.3.21`, `v1.3.20`, `v1.3.19`, `v1.3.18`, `v1.3.17`, `v1.3.16`, `v1.3.15`, `v1.3.14`, `v1.3.13`, `v1.3.12`, `v1.3.11`, `v1.3.10`, `v1.3.9`, `v1.3.8`, `v1.3.7`, `v1.3.6`, `v1.3.5`, `v1.3.4`, `v1.3.3`, `v1.3.2`, `v1.3.1`, `v1.3.0`, `v1.2.9`와 그 이전(`v1.2.8`, `v1.2.7`, `v1.2.6`, `v1.2.5`, `v1.2.4`, `v1.2.3`, `v1.2.2`, `v1.2.1`, `v1.2`, `v1.1.8` ~ `v1.0.0`, `v0.1.0` ~ `v0.3.3`) 기록이 있습니다.
 
+## 변경점 (v2.0.1)
+
+- **PC 설치 스크립트 `settings put/get`에 `--user 0` 통일** — `tools/setup-unix.sh`의 `settings put secure assist_structure_enabled/assist_screenshot_enabled 1`·`settings get secure assistant`와 `tools/setup-windows.ps1`의 같은 세 곳을 `settings --user 0 put/get secure …`로 바꿨습니다(다른 사용자 프로필에서 실행해도 기본 사용자 값을 읽고 씀).
+- **ColorOS 내수롬 vs 글로벌롬 권한 안내** — `pm grant`·`appops set READ_SCREEN_CONTEXT`·어시스턴트 역할 부여가 적용되지 않으면 "개발자 옵션에서 '권한 모니터링 사용 안 함'(글로벌롬 ColorOS 16+: 'Disable system optimization', 영문 UI에서만 보일 수 있음)을 켜고 다시 실행하세요" 안내를 6개 언어로 한 번 출력하고, `cmd appops get READ_SCREEN_CONTEXT`로 적용 여부를 되읽어 확인합니다. 앱 GUIDE의 `guide_p1_body`·`guide_p3_body`·`guide_ps_optional` 6개 언어 행에도 같은 안내를 추가했습니다.
+- **문서** — README 7종(한국어·English·简体中文·繁體中文·日本語·Русский·ไทย)을 v2.0.1(`versionCode 78`, `PadCTS-2.0.1.apk`)로 올리고 글로벌롬 권한 안내를 한 줄 추가. `docs/releases/v2.0.1.md` 신규.
+- 버전: `v2.0.1` (`versionName="2.0.1"`, `versionCode="78"`) · 서명: 원래 키 `baebebd3…66fdff` v3-only · UA `PadCTS/2.0.1` · 권한 5개(`READ_LOGS` 없음, 훅 0개) · APK 1,448,164 bytes · 1,448.16 KB · 약 1.45 MB · SHA-256 `5d0054c298ce7b407bc83d079710271ab8da516f69334396de367618ce18dc25`
+- 테스트: `sh tests/run-tests.sh` **ALL TESTS PASSED** — JVM 2,670(+14, 신규 `fortySeventhRound`) · `padcts.sh` 117 · CI 도우미 38 · setup 스크립트 26 · setup-unix flow 121 — 합계 2,972체크
+- 릴리스 노트: [docs/releases/v2.0.1.md](docs/releases/v2.0.1.md)
+
 ## 변경점 (v2.0.0)
 
 - **최종 안정화 메이저 릴리스 (기준 `v1.3.26` → `v2.0.0`, `versionCode 76` → `77`)** — 새 기능을 더하지 않고 전체 코드·UI·문서를 마지막으로 감사·다듬은 기능 동결 릴리스입니다. 중국롬 OPD2515(ColorOS 17) 기준이며, 글로벌롬(OPD2516 등)에서도 기본 기능(빠른 설정 타일 2종 — 서클 투 서치·제미나이, 홈 원탭 실행, 임시 루팅 `su` 호출, 앱 내 업데이트)은 Breeno 로그 감시 없이 그대로 동작합니다.
